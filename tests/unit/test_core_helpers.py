@@ -26,6 +26,9 @@ class A:
     ("a new record", True, ["1"]),
     ("a new record", False, []),
     ("someone else", False, []),  # \bone\b must not match inside "someone"
+    ("Twenty-nine attorneys", False, ["29"]),            # a compound is one number, not 20
+    ("thirty three and forty-two", False, ["33", "42"]),
+    ("fifteen of the ninety", False, ["15", "90"]),
 ])
 def test_nums_in(s, a_is_one, want):
     assert verify.nums_in(s, a_is_one) == want
@@ -41,7 +44,7 @@ def test_speaker(sent, who):
 
 
 def test_norm_modes():
-    assert verify.norm("It’s  “Fine”\nNow") == 'it\'s "fine" now'
+    assert verify.norm("It’s  “Fine”\nNow") == "it's fine now"  # quote marks go, the apostrophe stays
     assert verify.norm("It’s", "strict") == "It’s"
 
 
@@ -65,6 +68,124 @@ def test_gate_changed_number():
                                      "q": {"o": "x", "t": "The storm killed 12 people"}}), arts)
     d = f["dropped"][0]
     assert (d["why"], d["miss"], d["have"]) == ("numbers", ["21"], ["12"])
+
+
+@pytest.mark.parametrize("src,quote", [
+    ("It was one of Russia’s newest vessels.", "one of Russia's newest vessels"),       # ’ written as '
+    ("He called it “a dangerous storm” on Friday.", 'called it "a dangerous storm"'),   # curly double quotes
+    ("Invited are Orvane CEO Mara […]", "Invited are Orvane CEO Mara [...]"),      # … written as ...
+    ("Talks in Geneva – the third round.", "Talks in Geneva - the third round"),       # en dash
+    ("It rose\n\nsharply last week.", "It rose sharply last week"),                    # paragraph break joined
+])
+def test_gate_ignores_typography_only(src, quote):
+    arts = _story(src)
+    f = verify.support_check(_facts({"t": "x", "o": ["x"], "q": {"o": "x", "t": quote}}), arts)
+    assert f["dropped"] == [] and len(f["shared"]) == 1
+    # the quote must also pass the "shown as verified" check, or the UI would flag a fact the gate kept
+    assert verify.verify_quote(arts, f["shared"][0]["q"])
+
+
+@pytest.mark.parametrize("src,quote", [
+    ('"Iran funded al-Qaeda," Pompeo claimed in an interview.', "Iran funded al-Qaeda."),         # , " -> .
+    ('He said the cuts would hurt "families and small businesses" this year.', '"families and small businesses"'),
+    ("Prices rose 4% last month, the report said.", "Prices rose 4% last month"),                # nothing to strip
+])
+def test_gate_ignores_edge_punctuation(src, quote):
+    arts = _story(src)
+    f = verify.support_check(_facts({"t": "x 4%" if "4%" in src else "x", "o": ["x"], "q": {"o": "x", "t": quote}}), arts)
+    assert f["dropped"] == [], f
+    rows = [*f["shared"], *f["claims"]]
+    assert rows and all(verify.verify_quote(arts, r["q"]) for r in rows)
+
+
+def _gate(src, quote, text="x"):
+    arts = _story(src)
+    return verify.support_check(_facts({"t": text, "o": ["x"], "q": {"o": "x", "t": quote}}), arts), arts
+
+
+@pytest.mark.parametrize("src,quote", [
+    ("Rubio called them “radical clerics” on Friday.", "Rubio called them 'radical clerics'"),   # “” written as ''
+    ("Rubio called them “radical clerics” on Friday.", "Rubio called them radical clerics"),      # marks dropped
+    ("Voters rejected ‘no deal’ to the plan.", 'Voters rejected "no deal" to the plan'),
+])
+def test_gate_ignores_which_quote_marks(src, quote):
+    f, arts = _gate(src, quote)
+    assert f["dropped"] == [] and verify.verify_quote(arts, f["shared"][0]["q"])
+
+
+def test_gate_apostrophe_is_still_a_letter():
+    f, _ = _gate("The company kept its own records.", "The company kept it's own records")
+    assert f["shared"] == [] and f["dropped"][0]["why"] == "missing"
+
+
+@pytest.mark.parametrize("quote", [
+    "The Orvane CEO and Alice Brandt... are widely regarded to have smuggled chips",
+    "The Orvane CEO and Alice Brandt [...] are widely regarded to have smuggled chips",
+    "The Orvane CEO and Alice Brandt … are widely regarded to have smuggled chips",
+])
+def test_gate_accepts_elision_of_a_clause(quote):
+    f, arts = _gate("The Orvane CEO and Alice Brandt, a former executive at a Singapore firm, are widely regarded "
+                    "to have smuggled chips to China.", quote)
+    assert f["dropped"] == [] and verify.verify_quote(arts, f["shared"][0]["q"])
+
+
+@pytest.mark.parametrize("quote", [
+    "are widely regarded to have smuggled... The Orvane CEO and Alice Brandt",          # pieces out of order
+    "The Orvane CEO and Alice Brandt... are widely regarded to have been jailed",        # a piece not in the text
+    "The Orvane CEO and Alice Brandt... chips",                                           # a piece too short to prove anything
+])
+def test_gate_rejects_bad_elision(quote):
+    f, _ = _gate("The Orvane CEO and Alice Brandt, a former executive, are widely regarded to have smuggled chips "
+                 "to China.", quote)
+    assert f["shared"] == [] and f["dropped"][0]["why"] == "missing"
+
+
+def test_gate_rejects_elision_that_splices_distant_sentences():
+    src = "The mayor opened the new library on Monday. " + "Filler words about the weather. " * 12 + \
+          "The council then voted to close the old pool."
+    f, _ = _gate(src, "The mayor opened the new library on Monday... The council then voted to close the old pool.")
+    assert f["shared"] == [] and f["dropped"][0]["why"] == "missing"
+
+
+def test_gate_widens_a_short_quote_to_the_sentence_that_has_the_number():
+    src = "Democrats proposed a bill that would force justices to retire after 18 years, though they could serve on."
+    f, arts = _gate(src, "Democrats proposed a bill that would force justices to retire",
+                    text="Democrats proposed forcing justices to retire after 18 years.")
+    assert f["dropped"] == [] and f["shared"][0]["q"]["t"] == src
+    assert verify.verify_quote(arts, f["shared"][0]["q"])
+
+
+def test_gate_does_not_widen_to_a_sentence_without_the_number():
+    f, _ = _gate("The bill would force justices to retire. Critics said 18 years is too long.",
+                 "The bill would force justices to retire", text="The bill would force justices to retire after 18 years.")
+    assert f["shared"] == [] and f["dropped"][0]["why"] == "numbers"
+
+
+def test_gate_does_not_widen_to_a_huge_sentence():
+    src = "The bill would force justices to retire " + "and then some more words " * 30 + "after 18 years."
+    f, _ = _gate(src, "The bill would force justices to retire", text="Justices retire after 18 years.")
+    assert f["shared"] == [] and f["dropped"][0]["why"] == "numbers"
+
+
+def test_gate_punctuation_only_quote_is_missing():
+    arts = _story("It was fine.")
+    f = verify.support_check(_facts({"t": "x", "o": ["x"], "q": {"o": "x", "t": " ... "}}), arts)
+    assert f["shared"] == [] and f["dropped"][0]["why"] == "missing"
+
+
+def test_gate_still_drops_real_differences():
+    arts = _story("It was one of Russia’s newest vessels.")
+    for bad in ("one of Russia's oldest vessels", "one ofRussia's newest vessels"):
+        f = verify.support_check(_facts({"t": "x", "o": ["x"], "q": {"o": "x", "t": bad}}), arts)
+        assert f["shared"] == [] and f["dropped"][0]["why"] == "missing"
+
+
+def test_gate_attribution_found_through_folded_match():
+    """A folded match must map back to the real text, or the 'said' next to the quote is missed."""
+    arts = _story("The plant isn’t unsafe, the mayor said on Monday.")
+    f = verify.support_check(_facts({"t": "The plant is safe.", "o": ["x"],
+                                     "q": {"o": "x", "t": "The plant isn't unsafe"}}), arts)
+    assert f["shared"] == [] and f["moved"] == 1
 
 
 def test_gate_lost_attribution_moves_to_claims():
@@ -127,3 +248,48 @@ def test_time_helpers():
     assert gzt.local_day_start(t) == datetime(2026, 11, 23, 6, 0, tzinfo=UTC)
     with pytest.raises(ValueError):
         gzt.to_iso(datetime(2026, 1, 1))
+
+
+# ---- numbers the gate must not mistake for claims, and ones it must still catch
+
+def test_gate_ignores_digits_that_are_part_of_a_name_the_article_uses():
+    src = "Xiaomi unveiled the 18 Pro Max. I put the camera to the test in Paris. The Xiaomi 18 Pro Max is a phone."
+    f, arts = _gate(src, "I put the camera to the test in Paris", text="The reviewer tested the Xiaomi 18 Pro Max camera in Paris.")
+    assert f["dropped"] == [] and len(f["shared"]) == 1
+
+
+def test_gate_still_drops_a_name_with_digits_the_article_never_uses():
+    f, _ = _gate("I put the phone to the test in Paris.", "I put the phone to the test in Paris",
+                 text="The reviewer tested the Xiaomi 18 Pro Max in Paris.")
+    assert f["shared"] == [] and f["dropped"][0]["why"] == "numbers" and f["dropped"][0]["miss"] == ["18"]
+
+
+def test_gate_does_not_treat_a_month_and_day_as_a_name():
+    """'November 12' is a date a quote must carry, even though 'November 12' is in the article."""
+    src = "Orvane named Quint. The firm said he had resigned on November 12 after the affairs."
+    f, _ = _gate(src, "Orvane named Quint", text="Quint resigned on November 12.")
+    assert f["shared"] == [] and f["dropped"][0]["miss"] == ["12"]
+
+
+@pytest.mark.parametrize("quote,text", [
+    ("a reward of up to $5m on his head", "The reward was 5,000,000 dollars."),
+    ("exposed details of more than 1.5 million individuals", "It exposed details of 1,500,000 people."),
+    ("a 2.5 billion fine", "A fine of 2,500,000,000 dollars."),
+    ("exposed 1,500,000 people", "It exposed 1.5 million people."),
+])
+def test_gate_equates_a_figure_with_its_spelled_out_form(quote, text):
+    f, _ = _gate(f"Officials said the case involved {quote}.", quote, text=text)
+    assert f["dropped"] == [], f
+
+
+def test_gate_still_drops_a_different_figure():
+    f, _ = _gate("The breach exposed more than 1.5 million individuals.", "exposed more than 1.5 million individuals",
+                 text="The breach exposed 15,000,000 people.")
+    assert f["shared"] == [] and f["dropped"][0]["why"] == "numbers"
+
+
+def test_gate_no_one_is_not_a_number():
+    f, _ = _gate("Silence is not proof that nobody is recording.", "Silence is not proof that nobody is recording",
+                 text="Silence does not prove no one is recording.")
+    assert f["dropped"] == [] and verify.nums_in("no one knew, one another, someone's") == []
+    assert sorted(verify.nums_in("one of the five")) == ["1", "5"]  # a real "one" still counts

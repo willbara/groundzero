@@ -22,13 +22,74 @@ from .text import JS_S, js_lower, js_trim
 GATE_MODES = ("normalized", "strict")
 
 
+# Typography only: the same words, spelled with different punctuation. Models write a straight ' for a
+# source's ’ and ... for …, almost every time, so a gate that ignores this punishes the model for nothing.
+# (The demo's displayed check folded curly quotes but its drop decision, `around`, did not; its
+# hand-written fixture never showed the difference, real model output does.)
+_FOLD = {"…": "...", "–": "-", "—": "-"}
+# Quote marks of every shape. Models also swap a source's inner “double” quotes for 'single' ones (or drop them),
+# so a quote mark that is not an apostrophe inside a word is ignored; the words are what the gate compares.
+_QUOTES = "'\"‘’“”"
+
+
 def norm(t: str, gate: str = "normalized") -> str:
-    if gate == "strict":
-        return t
-    t = re.sub("[‘’]", "'", t)
-    t = re.sub("[“”]", '"', t)
-    t = re.sub(f"{JS_S}+", " ", t)
-    return js_lower(t)
+    return t if gate == "strict" else _fold(t)[0]
+
+
+_EDGE = " .,;:!?\"'"
+
+
+def _core(folded: str) -> str:
+    """A folded quote without the punctuation at its edges. A model that copies a clause from the middle of a
+    sentence often ends it with a full stop, or wraps it in quote marks, where the source continues with
+    `,"` or `."`. The words are what the gate checks; sentence punctuation at the ends carries no claim."""
+    return folded.strip(_EDGE)
+
+
+_SENT_MAX = 400  # longest sentence a short quote may be widened to
+_GAP = 200      # most characters an elision "..." may skip
+_MIN_PIECE = 8  # shortest piece of an elided quote; a lone "the" proves nothing
+
+
+def _locate(Tf: str, qf: str) -> tuple[int, int] | None:
+    """Where a folded quote sits in folded text, as (start, end), or None. A quote with an elision
+    (`a ... b`, `a [...] b`) is found when each piece is verbatim, in order, within `_GAP` characters of
+    the last: the usual way to quote around a clause. Pieces from far apart are a splice, and fail."""
+    pieces = [p for p in (_core(x.strip(" []")) for x in qf.split("...")) if p]
+    if not pieces or (len(pieces) > 1 and min(map(len, pieces)) < _MIN_PIECE):
+        return None
+    first = end = 0
+    for n, p in enumerate(pieces):
+        k = Tf.find(p, end)
+        if k < 0 or (n and k - end > _GAP):
+            return None
+        first = k if n == 0 else first
+        end = k + len(p)
+    return first, end
+
+
+def _fold(s: str) -> tuple[str, list[int]]:
+    """`norm`, plus the index in `s` each folded character came from (for mapping a match back)."""
+    out: list[str] = []
+    idx: list[int] = []
+    prev_space = False
+    for i, ch in enumerate(s):
+        if ch in _QUOTES:
+            if 0 < i < len(s) - 1 and s[i - 1].isalnum() and s[i + 1].isalnum():
+                out.append("'")  # an apostrophe: don't, Newsom's
+                idx.append(i)
+            continue
+        if re.fullmatch(JS_S, ch):
+            if not prev_space:
+                out.append(" ")
+                idx.append(i)
+            prev_space = True
+            continue
+        prev_space = False
+        for c in js_lower(_FOLD.get(ch, ch)):
+            out.append(c)
+            idx.append(i)
+    return "".join(out), idx
 
 
 def stored_text(arts: Sequence[Art], feed: str) -> str:
@@ -38,20 +99,38 @@ def stored_text(arts: Sequence[Art], feed: str) -> str:
 
 def verify_quote(arts: Sequence[Art], q: dict, gate: str = "normalized") -> bool:
     t = stored_text(arts, q["o"])
-    return bool(t) and norm(q["t"], gate) in norm(t, gate)
+    if gate == "strict":
+        return bool(t) and q["t"] in t
+    return bool(t) and _locate(norm(t, gate), norm(q["t"], gate)) is not None
 
 
 NUMW = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
-        "ten": 10, "eleven": 11, "twelve": 12, "twenty": 20, "hundred": 100}
+        "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+        "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+        "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90, "hundred": 100}
 _NUMW_RX = [(re.compile(rf"\b{w}\b", re.ASCII), str(v)) for w, v in NUMW.items()]
+_TENS = {w: v for w, v in NUMW.items() if v in range(20, 100)}
+_UNITS = {w: v for w, v in NUMW.items() if v in range(1, 10)}
+# "twenty-nine" is 29, not 20 and 9: read the compound before the single words
+_COMPOUND = re.compile(rf"\b({'|'.join(_TENS)})[- ]({'|'.join(_UNITS)})\b", re.ASCII)
 _THOUSANDS = re.compile(r"(\d),(\d)", re.ASCII)
 _NUM = re.compile(r"\d+(?:\.\d+)?", re.ASCII)
 _A_AN = re.compile(r"\b(a|an)\b", re.ASCII)
+# "no one", "one another" and "one's" are not the number 1
+_NOT_ONE = re.compile(r"\b(?:no|any|every) one\b|\bone another\b|\bone's\b", re.ASCII)
+_MAG = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mn": 1e6, "million": 1e6, "b": 1e9, "bn": 1e9, "billion": 1e9}
+_MAG_RX = re.compile(r"(\d+(?:\.\d+)?)(?:\s?(thousand|million|billion|bn|mn)|(k|m|b))\b", re.ASCII)
+# A capitalised word with digits, like "Xiaomi 18", "Microsoft 365", "Platform9": a name, not a quantity.
+# Months and weekdays are left out on purpose: "November 12" is a date a quote must carry.
+_NAME_NUM = re.compile(r"\b(?!(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)[a-z]*\b)"
+                       r"[A-Z][A-Za-z]*\s?\d+(?:\.\d+)?\b")
 
 
 def nums_in(t: str, a_is_one: bool = False) -> list[str]:
     """Numbers in a text, digits and number words, in first-seen order (a JS Set)."""
     t = _THOUSANDS.sub(r"\1\2", js_lower(str(t)))
+    t = _COMPOUND.sub(lambda m: str(_TENS[m[1]] + _UNITS[m[2]]), t)
+    t = _NOT_ONE.sub(" ", t)
     out = dict.fromkeys(_NUM.findall(t))
     for rx, v in _NUMW_RX:
         if rx.search(t):
@@ -59,6 +138,20 @@ def nums_in(t: str, a_is_one: bool = False) -> list[str]:
     if a_is_one and _A_AN.search(t):
         out.setdefault("1")
     return list(out)
+
+
+def expanded(t: str) -> dict[str, str]:
+    """A figure written with a magnitude, spelled out in full: "1.5 million" -> {"1.5": "1500000"}, "$5m" ->
+    {"5": "5000000"}. A model often writes 5,000,000 where the source says $5m; both are the same number."""
+    out: dict[str, str] = {}
+    for m in _MAG_RX.finditer(_THOUSANDS.sub(r"\1\2", js_lower(str(t)))):
+        out[m[1]] = str(round(float(m[1]) * _MAG[m[2] or m[3]]))
+    return out
+
+
+def name_numbers(text: str, article: str) -> set[str]:
+    """Digits that are part of a name ("Xiaomi 18 Pro Max") which the article itself spells that way."""
+    return {n for m in _NAME_NUM.finditer(text) if m[0] in article for n in nums_in(m[0])}
 
 
 CUE_NEAR = re.compile(r"\b(said|says|say|claim(?:ed|ing|s)?|told|alleg(?:ed|es))\b", re.I | re.ASCII)
@@ -69,10 +162,12 @@ _BOUND = ".!?\n"
 def around(arts: Sequence[Art], q: dict) -> dict | None:
     """The sentence containing the quote and a window around it, or None if the quote isn't there."""
     T = stored_text(arts, q["o"])
-    i = js_lower(T).find(js_lower(q["t"]))
-    if i < 0:
+    Tf, idx = _fold(T)
+    span = _locate(Tf, _fold(q["t"])[0])
+    if span is None:
         return None
-    j = i + len(q["t"])
+    i = idx[span[0]]
+    j = idx[span[1] - 1] + 1
     a = i
     while a > 0 and T[a - 1] not in _BOUND:
         a -= 1
@@ -106,7 +201,17 @@ def check_row(r: dict, kind: str, arts: Sequence[Art]) -> tuple[str, dict]:
     if ctx is None:
         return "dropped", {"why": "missing", "closest": "", "sim": 0}
     have = nums_in(r["q"]["t"], kind == "fig")
-    miss = [n for n in nums_in(text, kind == "fig") if n not in have]
+    have_all = set(have) | set(expanded(r["q"]["t"]).values())
+    text_exp = expanded(text)
+    names = name_numbers(text, stored_text(arts, r["q"]["o"]))
+    miss = [n for n in nums_in(text, kind == "fig")
+            if n not in have_all and text_exp.get(n) not in have_all and n not in names]
+    if miss and len(ctx["sentence"]) <= _SENT_MAX:
+        # The quote is verbatim but stops short of the number (models cut a clause where it feels complete).
+        # If the source sentence it sits in carries every missing number, that sentence is the evidence.
+        if set(miss) <= set(nums_in(ctx["sentence"], kind == "fig")):
+            r["q"] = {**r["q"], "t": ctx["sentence"]}
+            miss = []
     if miss:
         return "dropped", {"why": "numbers", "miss": miss, "have": have}
     if (kind in ("shared", "unique") and not CUE_NEAR.search(text) and not CUE_SENT.search(text)
