@@ -28,6 +28,10 @@ for sec in ("runtime", "budget", "emulate", "chat", "embed", "gpu"):
 PY
 )"
 
+# Overrides (used by scripts/bench.py to run a candidate beside the normal servers)
+chat_model="${GZ_CHAT_MODEL:-$chat_model}"
+chat_url="${GZ_CHAT_URL:-$chat_url}"
+TAG="${GZ_RUN_TAG:-}"
 PROFILE="${GZ_PROFILE:-$runtime_profile}"
 if [[ "$PROFILE" == gpu ]]; then BIN="$runtime_llama_server_gpu"; else BIN="$runtime_llama_server_cpu"; fi
 port_of() { echo "${1##*:}"; }
@@ -55,19 +59,19 @@ wrap() {  # target emulation: pinned cores + shared RAM cap (CPU profile only)
 }
 
 start_one() {
-  local which="$1" pidf="$RUN/$1.pid"
+  local which="$1" pidf="$RUN/$1$TAG.pid"
   if [[ -f "$pidf" ]] && kill -0 "$(cat "$pidf")" 2>/dev/null; then echo "$which already running (pid $(cat "$pidf"))"; return; fi
   [[ -x "$BIN" ]] || { echo "llama-server not found at $BIN (see  install)"; exit 1; }
   local model; [[ "$which" == chat ]] && model="$chat_model" || model="$embed_model"
   [[ -f "$model" ]] || { echo "model file missing: $model"; exit 1; }
   # shellcheck disable=SC2046
-  nohup $(wrap) $(build_cmd "$which") >"$LOG/llama-$which.log" 2>&1 &
+  nohup $(wrap) $(build_cmd "$which") >"$LOG/llama-$which$TAG.log" 2>&1 &
   echo $! >"$pidf"
-  echo "started $which (pid $!, profile $PROFILE) → log data/logs/llama-$which.log"
+  echo "started $which (pid $!, profile $PROFILE) → log data/logs/llama-$which$TAG.log"
 }
 
 stop_one() {
-  local pidf="$RUN/$1.pid"
+  local pidf="$RUN/$1$TAG.pid"
   if [[ -f "$pidf" ]]; then kill "$(cat "$pidf")" 2>/dev/null || true; rm -f "$pidf"; echo "stopped $1"; else echo "$1 not running"; fi
 }
 
