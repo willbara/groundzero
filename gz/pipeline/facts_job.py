@@ -11,8 +11,8 @@ import numpy as np
 from .. import repo
 from ..config import Config
 from ..db import Database
+from ..llm import prompts
 from ..llm.client import LLMError, LLMUnavailable
-from ..llm.prompts import v1 as prompt
 from ..llm.services import LLM
 from ..models import Article, Feed
 from . import diff
@@ -62,10 +62,10 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
     hint = paywall_hint(db)
     names = {f.id: f.name for f in feeds.values()}
     folders = {f.id: f.name for f in repo.list_folders(db.conn)}
-    system_tokens = len(await llm.chat.tokenize(prompt.SYSTEM))
+    system_tokens = len(await llm.chat.tokenize(prompts.active().SYSTEM))
     sem = asyncio.Semaphore(max(1, opt.parallel))
     jobs: list[Job] = []
-    trunc = ctxcut = 0
+    trunc = ctxcut = cutoff = 0
     for i, d in enumerate(stories):
         picks, skipped = pick_articles(d, feeds, hint)
         cid = cluster_label(d.id)
@@ -80,6 +80,7 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
         sr = StoryResult(story=d, picks=picks, skipped=skipped, articles=ars)
         trunc += sum(1 for a in ars if a.truncated)
         ctxcut += sum(1 for a in ars if a.ctx_cut)
+        cutoff += sum(1 for a in ars if a.cut_off)
         errs = [a.error for a in ars if a.error]
         if sr.failed:
             log(f'<span class="e">failed</span> {cid} “{title}”: {esc(errs[0])}', "warn")
@@ -93,6 +94,10 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
     if trunc:
         log(f'<span class="w">truncated</span> {trunc} {"article" if trunc == 1 else "articles"} to {opt.trunc} tokens '
             "(input truncation setting)")
+    if cutoff:
+        log(f'<span class="w">output limit</span> {cutoff} {"article" if cutoff == 1 else "articles"} hit the '
+            f"{opt.max_tokens}-token output limit; the complete facts before the cut were kept. Raise chat.max_tokens.",
+            "warn")
     if ctxcut:
         log(f'<span class="w">truncated</span> {ctxcut} below {opt.trunc} tokens: the prompt did not fit the '
             f"{opt.slot_ctx}-token slot context with {opt.max_tokens} output tokens. Raise -c or lower trunc.", "warn")
@@ -141,7 +146,7 @@ async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, m
                 fv = lv = None
         shaped = diff.build(j.rows, fv, lv, j.story.arts, j.story.feeds)
         with db.tx() as c:
-            repo.save_story_facts(c, j.story.id, shaped, run_id, model, prompt.VERSION, j.sig, on_demand)
+            repo.save_story_facts(c, j.story.id, shaped, run_id, model, prompts.active().VERSION, j.sig, on_demand)
             if on_demand:
                 repo.set_story_extracted(c, j.story.id, j.sig, on_demand=True)
         tot["shared"] += len(shaped["shared"])

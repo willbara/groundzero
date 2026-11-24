@@ -19,9 +19,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from .. import repo
-from ..llm import schema
+from ..llm import prompts, schema
 from ..llm.client import LlamaClient, LLMError
-from ..llm.prompts import v1 as prompt
 from ..models import Article, Feed
 from .digest import Derived, DigestResult
 
@@ -84,6 +83,7 @@ class ArticleResult:
     error: str | None = None
     truncated: bool = False
     ctx_cut: bool = False
+    cut_off: bool = False        # output hit max_tokens; only the complete facts before the cut were kept
     tokens_in: int = 0
     prompt_tokens: int = 0
     completion_tokens: int = 0
@@ -128,7 +128,7 @@ class StoryResult:
 class ExtractOptions:
     model: str
     trunc: int = 1000
-    max_tokens: int = 384
+    max_tokens: int = 640
     temperature: float = 0.1
     seed: int = 42
     no_think: bool = True
@@ -139,6 +139,8 @@ class ExtractOptions:
 
 async def extract_story(chat: LlamaClient, d: Derived, picks: Sequence[Article], feed_names: dict[str, str],
                         opt: ExtractOptions, system_tokens: int, sem: asyncio.Semaphore) -> list[ArticleResult]:
+    pv = prompts.active()
+
     async def one(a: Article) -> ArticleResult:
         ar = ArticleResult(article=a)
         async with sem:
@@ -155,10 +157,11 @@ async def extract_story(chat: LlamaClient, d: Derived, picks: Sequence[Article],
                     cut, _, _ = await chat.truncate(cut, room)
                 title, _, text = cut.partition("\n\n")
                 extra = None if opt.api_model is None else {}
-                res = await chat.chat(prompt.messages(feed_names.get(a.feed, a.feed), title, text), schema=schema.FACTS_SCHEMA,
+                res = await chat.chat(pv.messages(feed_names.get(a.feed, a.feed), title, text), schema=schema.facts_schema(pv.FIELDS, pv.MAX_FACTS),
                                       max_tokens=opt.max_tokens, temperature=opt.temperature, seed=opt.seed,
                                       no_think=opt.no_think and opt.api_model is None, model=opt.api_model, extra=extra)
-                ar.items = schema.clean_items(res.data)
+                ar.items = schema.clean_items(res.data, pv.MAX_FACTS, pv.MAX_QUOTE_CHARS, pv.MAX_TEXT_CHARS)
+                ar.cut_off = res.salvaged
                 t = res.timings
                 ar.prompt_ms, ar.gen_ms = t.prompt_ms or t.wall_ms, t.gen_ms
                 ar.prompt_tokens, ar.completion_tokens = t.prompt_tokens, t.completion_tokens

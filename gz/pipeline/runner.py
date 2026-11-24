@@ -23,8 +23,7 @@ from ..db import Database
 from ..ingest import fetch as ingest_fetch
 from ..ingest import fulltext
 from ..ingest.ssrf import Guard, Resolver
-from ..llm import embed
-from ..llm.prompts import v1 as prompt_v1
+from ..llm import embed, prompts
 from ..time import local_day_start, to_iso
 from . import cluster, extract, facts_job
 from .digest import Settings as DigestSettings
@@ -304,9 +303,9 @@ async def stage_extract(ctx: RunContext) -> None:
             (meta[d.id]["sig"] if d.id in meta else None)]
     opt = await facts_job.options(llm, ctx.cfg, s)
     with ctx.db.tx() as t:
-        repo.run_set_model(t, ctx.run_id, opt.model, prompt_v1.VERSION)
+        repo.run_set_model(t, ctx.run_id, opt.model, prompts.active().VERSION)
     ctx.log(f"Tier B today: {len(chosen)} of {dset.cap} · {len(need)} to extract (new or changed article set) · "
-            f"{esc(opt.model)} · prompt {prompt_v1.VERSION} · trunc {opt.trunc} tokens · ctx {opt.slot_ctx} · "
+            f"{esc(opt.model)} · prompt {prompts.active().VERSION} · trunc {opt.trunc} tokens · ctx {opt.slot_ctx} · "
             f"{opt.parallel} {'slot' if opt.parallel == 1 else 'slots'}")
     jobs = await facts_job.do_extract(ctx.db, llm, opt, need, feeds, ctx.run_id, ctx.log, ctx.progress)
     ctx.services["jobs"] = jobs
@@ -390,7 +389,7 @@ class Runner:
 
     def _create(self, trigger: str) -> int:
         with self.db.tx() as c:
-            return repo.run_create(c, trigger, None, prompt_v1.VERSION)
+            return repo.run_create(c, trigger, None, prompts.active().VERSION)
 
     async def _run(self, run_id: int, stages: list[str] | None, force: bool) -> None:
         t0 = time.perf_counter()

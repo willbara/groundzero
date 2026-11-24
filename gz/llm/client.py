@@ -25,6 +25,20 @@ import httpx
 THINK_RE = re.compile(r"<think>.*?</think>\s*", re.S)
 
 
+def salvage_json(content: str) -> Any | None:
+    """Recover the complete items from JSON cut off mid-way (`finish_reason == "length"`).
+
+    Our schema is {"facts": [ {...}, {...} ]}: back up to the last closing brace that leaves valid JSON once
+    the array and object are closed. Returns None if nothing complete is left."""
+    ends = [i for i, ch in enumerate(content) if ch == "}"][-24:]
+    for i in reversed(ends):
+        try:
+            return json.loads(content[: i + 1] + "]}")
+        except json.JSONDecodeError:
+            continue
+    return None
+
+
 class LLMError(RuntimeError):
     pass
 
@@ -58,6 +72,7 @@ class ChatResult:
     timings: Timings
     model: str = ""
     finish_reason: str = ""
+    salvaged: bool = False      # output hit max_tokens; `data` holds only the complete items before the cut
     raw: dict = field(default_factory=dict)
 
 
@@ -154,7 +169,7 @@ class LlamaClient:
         return await self.detokenize(toks[:max_tokens]), len(toks), True
 
     # ── chat ──
-    async def chat(self, messages: list[dict], *, schema: dict | None = None, max_tokens: int = 384,
+    async def chat(self, messages: list[dict], *, schema: dict | None = None, max_tokens: int = 640,
                    temperature: float = 0.1, seed: int = 42, no_think: bool = True, model: str | None = None,
                    extra: dict | None = None) -> ChatResult:
         body: dict[str, Any] = {"messages": messages, "max_tokens": max_tokens, "temperature": temperature,
@@ -164,6 +179,10 @@ class LlamaClient:
         if schema is not None:
             body["response_format"] = {"type": "json_schema", "json_schema": {"name": "facts", "strict": True,
                                                                               "schema": schema}}
+        if schema is not None:
+            # llama.cpp (b1+, Nov 2026) otherwise files the model's text under `reasoning_content`
+            # and returns empty `content` for schema requests (seen with Qwen3-4B-Instruct-2507).
+            body["reasoning_format"] = "none"
         if no_think:
             body["chat_template_kwargs"] = {"enable_thinking": False}
         if extra:
@@ -174,14 +193,18 @@ class LlamaClient:
         choice = (data.get("choices") or [{}])[0]
         content = (choice.get("message") or {}).get("content") or ""
         content = THINK_RE.sub("", content).strip()
-        parsed = None
+        parsed, salvaged = None, False
+        finish = choice.get("finish_reason", "")
         if schema is not None:
             try:
                 parsed = json.loads(content)
             except json.JSONDecodeError as e:
-                raise LLMError(f"model returned invalid JSON ({e.msg} at {e.pos}); finish={choice.get('finish_reason')}") from e
+                parsed = salvage_json(content) if finish == "length" else None
+                if parsed is None:
+                    raise LLMError(f"model returned invalid JSON ({e.msg} at {e.pos}); finish={finish}") from e
+                salvaged = True
         return ChatResult(content=content, data=parsed, timings=Timings.from_response(data, wall),
-                          model=data.get("model", ""), finish_reason=choice.get("finish_reason", ""), raw=data)
+                          model=data.get("model", ""), finish_reason=finish, salvaged=salvaged, raw=data)
 
     # ── embeddings ──
     async def embed(self, texts: list[str], model: str | None = None) -> tuple[list[list[float]], Timings]:

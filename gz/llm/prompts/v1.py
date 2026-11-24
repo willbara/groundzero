@@ -11,6 +11,7 @@ VERSION = "v1"
 MAX_FACTS = 5
 MAX_QUOTE_CHARS = 160
 MAX_TEXT_CHARS = 200
+FIELDS = ("kind", "text", "quote", "who", "label", "value")  # the order the model writes them (see schema.py)
 
 SYSTEM = f"""You extract checkable facts from one news article.
 

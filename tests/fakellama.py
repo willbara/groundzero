@@ -97,10 +97,13 @@ class FakeLlama:
                 self.chat_router(body) if self.chat_router else self.default_reply)
             if isinstance(reply, dict) and "status" in reply:
                 return JSONResponse({"error": reply}, reply["status"])
+            finish = "stop"
+            if isinstance(reply, dict) and "content" in reply:      # {"content": "...", "finish_reason": "length"}
+                finish, reply = reply.get("finish_reason", "stop"), reply["content"]
             content = reply if isinstance(reply, str) else json.dumps(reply)
             n_prompt = sum(len(m["content"].split()) for m in body["messages"])
             return {"model": self.model, "choices": [{"message": {"role": "assistant", "content": content},
-                                                      "finish_reason": "stop"}],
+                                                      "finish_reason": finish}],
                     "usage": {"prompt_tokens": n_prompt, "completion_tokens": len(content.split())},
                     "timings": {"prompt_n": n_prompt, "prompt_ms": 12.5 * n_prompt / 10, "predicted_n": len(content.split()),
                                 "predicted_ms": 40.0}}
