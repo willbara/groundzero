@@ -175,5 +175,6 @@ def test_run_now_in_browser_two_clients(fake_server):
             x.close()
     assert not errors, errors
     assert "fixture data: feeds are not fetched" in log2 and "support check" in log2 and "quotes verified" in log2
-    assert "v1" in hist and "digest ready" in strip.lower()
+    from gz.llm import prompts
+    assert prompts.active().VERSION in hist and "digest ready" in strip.lower()  # the run history names the prompt used
     assert "\t97\t" in hist, "stories as of the run clock (the fixture's later items are not published yet)"

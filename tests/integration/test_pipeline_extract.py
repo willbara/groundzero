@@ -41,7 +41,7 @@ def test_extract_verify_diff(ex):
     client, chat, db = ex
     r = run(client)
     assert r["status"] == "ok", lines(r)
-    assert r["prompt_version"] == "v1" and r["model"] == "qwen-test-1.7b"
+    assert r["prompt_version"] == "v4" and r["model"] == "qwen-test-1.7b"
     assert r["stats"]["tier_b"] == 10 and r["stats"]["extracted"] >= 8
     # every call is recorded with real timings; the prompt carries the system instructions first
     calls = db.conn.execute("SELECT COUNT(*), SUM(ok), SUM(prompt_ms > 0) FROM llm_calls WHERE kind='extract'").fetchone()
@@ -61,7 +61,7 @@ def test_extract_verify_diff(ex):
     # the UI gets checked, grouped facts with ok flags; figures that differ survive as a group
     d = client.get("/api/derived").json()["stories"]
     lib = d["n-libya"]["facts"]
-    assert lib["checked"] and lib["model"] == "qwen-test-1.7b" and lib["prompt"] == "v1"
+    assert lib["checked"] and lib["model"] == "qwen-test-1.7b" and lib["prompt"] == "v4"
     assert lib["numbers"] and len(lib["numbers"][0]["vals"]) >= 2
     rows = [x for k in ("shared", "unique", "claims") for x in lib[k]]
     assert rows and all(x["ok"] for x in rows)

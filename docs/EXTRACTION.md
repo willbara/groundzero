@@ -61,3 +61,23 @@ baseline:
   "the incident"; a date used as a figure; a claim with no `who`; a fact with no event subject.
 
 The prompt versions live in `gz/llm/prompts/` and are compared with `scripts/bench.py --prompt <version>`.
+
+## The prompt in use
+
+`[chat] prompt` in `config/models.toml` selects it. The default is **v4**, chosen on 2026-11-24 by this rule,
+fixed before the final runs: it must meet the shape rules above (at most 1 pronoun-led fact, 2 dates used as
+figures and 3 claims without a named speaker per run), must not write more than 15% more output than the
+current prompt, and then has the best all-must-haves coverage; ties go to the shorter prompt.
+
+Scores (Qwen3.5 4B Q4_K_M, GPU runs, 58 articles, 18 hand-labelled, mean over seeds, today's gate):
+
+| Prompt | Core events | All must-haves | Verified | Dropped | Output (kept facts) | Shape rules met |
+|---|---|---|---|---|---|---|
+| v1 (first) | 76% | 67% | 89.4% | 1.6% | 273 | no |
+| **v4 (default)** | 92% | 83% | 87.5% | 4.5% | 262 | **yes** |
+| v6 lean | 98% | 84% | 89.9% | 2.5% | 275 | no (6.4 unnamed claims) |
+| v8 lean + shape lines | 98% | 81% | 89.9% | 2.8% | 273 | no (1.8 pronoun-led, 2.2 date figures) |
+| v9 lean + shape lines, 8 facts | 94% | 88% | 87.9% | 3.8% | 418 | no, and 60% more output |
+
+Results are from one 18-article labelled set, so a gap smaller than the spread across seeds is a tie. v9's
+extra coverage is real (its seed range does not overlap v4's) but costs 60% more output, which is CPU time.

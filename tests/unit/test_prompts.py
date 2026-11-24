@@ -7,7 +7,7 @@ import pytest
 
 from gz.config import get_config
 from gz.llm import prompts
-from gz.llm.prompts import v1, v2
+from gz.llm.prompts import v1, v2, v4
 from gz.llm.schema import FACTS_SCHEMA, clean_items, facts_schema
 from gz.pipeline import verify
 
@@ -21,8 +21,8 @@ class A:
     at: int = 0
 
 
-def test_default_is_v1_and_unknown_version_is_an_error(monkeypatch):
-    assert get_config().chat.prompt == "v1" and prompts.active() is v1
+def test_default_is_v4_and_unknown_version_is_an_error(monkeypatch):
+    assert get_config().chat.prompt == "v4" and prompts.active() is v4
     monkeypatch.setattr(get_config().chat, "prompt", "v2")
     assert prompts.active() is v2
     with pytest.raises(ValueError, match="unknown prompt version 'v99'"):
