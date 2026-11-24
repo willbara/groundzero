@@ -5,6 +5,7 @@
 #   scripts/llama.sh stop  [chat|embed|all]
 #   scripts/llama.sh status
 #   scripts/llama.sh flags                    # check that the flags we use exist in this build
+#   scripts/llama.sh run chat|embed           # foreground (systemd units)
 #
 # CPU profile with target emulation (pinned cores + RAM cap) is the default.
 # The app never spawns these; it only talks to their URLs.
@@ -100,5 +101,9 @@ case "$cmd" in
   status) status ;;
   flags) flags ;;
   print) build_cmd chat; build_cmd embed; wrap ;;
+  run) [[ $what == chat || $what == embed ]] || { echo "run needs chat or embed"; exit 2; }
+       # foreground, for systemd units (systemd applies CPUAffinity/MemoryMax)
+       # shellcheck disable=SC2046
+       exec $(build_cmd "$what") ;;
   *) echo "usage: $0 start|stop|status|flags|print [chat|embed|all]"; exit 2 ;;
 esac

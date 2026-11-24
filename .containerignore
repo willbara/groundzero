@@ -1,0 +1,8 @@
+.git
+.venv
+data
+demo
+tests
+**/__pycache__
+.env
+config/secrets.toml

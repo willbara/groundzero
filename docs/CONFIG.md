@@ -1,0 +1,49 @@
+# Configuration
+
+Three layers, highest precedence first:
+
+1. **Environment**: `GZ_<SECTION>__<KEY>`, e.g. `GZ_SERVER__PORT=8000`, `GZ_CHAT__URL=http://box:8081`.
+   A `.env` file in the repo root is read too (gitignored).
+2. **`config/secrets.toml`** (gitignored, mode 600): only `api_key`. The Settings page writes it; no
+   endpoint ever returns it.
+3. **`config/gz.toml`** (app) and **`config/models.toml`** (model servers). No secrets in either.
+
+User-facing settings (cutoff, cap, window, mute words, theme, …) are not config: they live in the
+database (`settings` table) and are edited in the UI (`GET/PUT /api/settings`, validated).
+
+## config/gz.toml
+
+| Key | Default | Meaning |
+|---|---|---|
+| `server.host` | `127.0.0.1` | Bind address. Anything but loopback requires `server.auth_token`. |
+| `server.port` | `8000` | |
+| `server.db_path` | `data/gz.db` | SQLite file (WAL). Relative paths are from the repo root. |
+| `server.web_dir` | `web` | Frontend served at `/`. |
+| `server.auth_token` | unset | Shared token. Browsers: open `/?token=…` once (sets an HttpOnly cookie). Scripts: `Authorization: Bearer …`. Set it via env, not in the file. |
+| `server.scheduler` | `true` | Periodic runs. Always off for a fixture DB (frozen demo clock). |
+| `server.log_level` | `info` | |
+| `server.log_json` | `true` | JSON lines to `data/logs/gz.log` (5 × 5 MB rotation) when started with `python -m gz`. |
+| `time.display_tz` | `America/Chicago` | Display only; everything is stored in UTC. |
+| `ingest.user_agent` | `Groundzero/0.1 (…)` | Honest default UA. Feeds can use a reader or browser profile instead. |
+| `ingest.timeout_s` | `20` | Per request. |
+| `ingest.per_host_concurrency` | `2` | Parallel requests to one host. |
+| `ingest.total_concurrency` | `8` | |
+| `ingest.fulltext_rate_per_host_s` | `2.0` | Minimum gap between article-page fetches to one host. |
+| `ingest.fulltext_max_per_run` | `60` | Article pages fetched per run. |
+| `ingest.allow_private_cidrs` | `[]` | LAN ranges feeds may live on (e.g. `["192.168.1.0/24"]`). Loopback, link-local and cloud metadata are always refused. |
+| `notify.ntfy_base` | `https://ntfy.sh` | ntfy server; the topic is a user setting. |
+
+## config/models.toml
+
+| Section | Keys | Meaning |
+|---|---|---|
+| `runtime` | `profile`, `llama_server_cpu`, `llama_server_gpu` | `cpu` is the target profile; `gpu` is an optional dev speed-up. Binaries live outside the repo. |
+| `budget` | `total_ram_gb` | Whole-stack RAM budget (chat + embed + app). **8 GB is an assumption to confirm.** |
+| `emulate` | `enabled`, `cpus`, `memory_max_gb` | Dev box imitates the target: `taskset` + a RAM-capped user slice. Also used for the systemd units' `CPUAffinity`/`MemoryMax`. |
+| `chat` | `url`, `model`, `name`, `ctx`, `parallel`, `threads`, `max_tokens`, `temperature`, `seed`, `timeout_s` | `ctx` is total context split across `parallel` slots. `name` is only a fallback label; the UI shows what `/props` reports. |
+| `embed` | `url`, `model`, `name`, `pooling`, `ctx`, `threads`, `batch`, `query_prefix`, `passage_prefix`, `timeout_s` | `name` keys the embedding cache: changing it re-embeds everything. e5 needs `query: `/`passage: ` prefixes, bge-m3 none. |
+| `gpu` | `ngl`, `chat_ctx`, `chat_parallel` | Only for `profile = "gpu"`. |
+| `[[candidates]]` | `name`, `path`, `no_think` | Models `scripts/bench.py` compares. Names are unverified suggestions: check Hugging Face before downloading. |
+
+`scripts/llama.sh` reads this file (the single source of truth). Overrides used by the benchmark:
+`GZ_CHAT_MODEL`, `GZ_CHAT_URL`, `GZ_RUN_TAG`, `GZ_PROFILE`.

@@ -1,0 +1,19 @@
+# One llama-server per instance: groundzero-llama@chat, groundzero-llama@embed (systemd --user).
+# Command line and limits come from config/models.toml via scripts/llama.sh run <chat|embed>.
+[Unit]
+Description=Groundzero llama-server (%i)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=@ROOT@
+ExecStart=@ROOT@/scripts/llama.sh run %i
+Restart=on-failure
+RestartSec=10
+# The target is a small CPU-only host: pin cores and cap RAM (tune in config/models.toml [emulate]
+# on a dev box; on the real target these limits are the machine itself).
+CPUAffinity=@CPUS@
+MemoryMax=@MEMMAX@G
+
+[Install]
+WantedBy=default.target
