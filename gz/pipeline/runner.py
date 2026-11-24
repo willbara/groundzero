@@ -24,8 +24,9 @@ from ..ingest import fetch as ingest_fetch
 from ..ingest import fulltext
 from ..ingest.ssrf import Guard, Resolver
 from ..llm import embed
-from ..time import to_iso, utc_now
-from . import cluster
+from ..llm.prompts import v1 as prompt_v1
+from ..time import local_day_start, to_iso
+from . import cluster, extract, facts_job
 from .digest import Settings as DigestSettings
 from .digest import derive
 from .text import esc
@@ -276,6 +277,71 @@ async def stage_tally(ctx: RunContext) -> None:
     ctx.stats.update(stories=result.totals["stories"], multi=len(multi), copies=cp)
 
 
+# ── extract → verify → diff ─────────────────────────────────────────────────
+
+@stage("extract")
+async def stage_extract(ctx: RunContext) -> None:
+    s = ctx.settings
+    ctx.services["jobs"] = []
+    if s.get("provider") == "off":
+        ctx.log("LLM off · skipping extraction (tally-only mode)")
+        return
+    llm = _llm(ctx)
+    c = ctx.db.conn
+    result = ctx.services.get("digest")
+    if result is None:
+        result = derive(repo.list_stories(c), repo.list_articles(c, since=_window_start(ctx)), repo.list_feeds(c),
+                        DigestSettings.from_dict(s))
+    dset = DigestSettings.from_dict(s)
+    today = extract.extracted_today(c, local_day_start(ctx.now, ctx.cfg.time.display_tz))
+    chosen = extract.select(result, dset.cutoff_of, dset.cap, today)
+    feeds = {f.id: f for f in repo.list_feeds(c)}
+    hint = facts_job.paywall_hint(ctx.db)
+    meta = repo.story_fact_meta(c)
+    need = [d for d in chosen if extract.signature(extract.pick_articles(d, feeds, hint)[0]) !=
+            (meta[d.id]["sig"] if d.id in meta else None)]
+    opt = await facts_job.options(llm, ctx.cfg, s)
+    with ctx.db.tx() as t:
+        repo.run_set_model(t, ctx.run_id, opt.model, prompt_v1.VERSION)
+    ctx.log(f"Tier B today: {len(chosen)} of {dset.cap} · {len(need)} to extract (new or changed article set) · "
+            f"{esc(opt.model)} · prompt {prompt_v1.VERSION} · trunc {opt.trunc} tokens · ctx {opt.slot_ctx} · "
+            f"{opt.parallel} {'slot' if opt.parallel == 1 else 'slots'}")
+    jobs = await facts_job.do_extract(ctx.db, llm, opt, need, feeds, ctx.run_id, ctx.log, ctx.progress)
+    ctx.services["jobs"] = jobs
+    ctx.services["model"] = opt.model
+    failed = len(need) - len(jobs)
+    secs = sum(j.result.seconds for j in jobs)
+    n_art = sum(len(j.result.picks) for j in jobs)
+    ctx.stats.update(tier_b=len(chosen), extracted=len(jobs), extract_failed=failed, extract_articles=n_art,
+                     extract_s=round(secs, 1))
+    if failed:
+        ctx.warnings.append(f"{failed} clusters failed extraction")
+        ctx.status = "warn" if ctx.status == "ok" else ctx.status
+
+
+@stage("verify")
+async def stage_verify(ctx: RunContext) -> None:
+    jobs = ctx.services.get("jobs") or []
+    if not jobs:
+        ctx.log("support check: nothing new to check")
+        return
+    counts = facts_job.do_verify(ctx.db, jobs, ctx.run_id, ctx.log)
+    ctx.stats.update(verified=counts["verified"], moved=counts["moved"], dropped=counts["dropped"])
+
+
+@stage("diff")
+async def stage_diff(ctx: RunContext) -> None:
+    jobs = ctx.services.get("jobs") or []
+    if not jobs:
+        ctx.log("diff: nothing new")
+        return
+    tot = await facts_job.do_diff(ctx.db, _llm(ctx), jobs, ctx.run_id, ctx.services.get("model", ""), ctx.log)
+    ctx.stats.update(differ=tot["differ"], shared=tot["shared"])
+    if ctx.emit:
+        for j in jobs:
+            ctx.emit("story.updated", {"id": j.story.id})
+
+
 # ── the run ─────────────────────────────────────────────────────────────────
 
 class Runner:
@@ -311,14 +377,14 @@ class Runner:
 
     def _create(self, trigger: str) -> int:
         with self.db.tx() as c:
-            return repo.run_create(c, trigger, self.services.get("model_name"), self.services.get("prompt_version"))
+            return repo.run_create(c, trigger, None, prompt_v1.VERSION)
 
     async def _run(self, run_id: int, stages: list[str] | None, force: bool) -> None:
         t0 = time.perf_counter()
         wanted = [s for s in STAGES if s in (stages or STAGES)]
         s = user_settings.load(self.db.conn)
-        ctx = RunContext(run_id=run_id, db=self.db, cfg=self.cfg, settings=s, guard=self.guard(), now=utc_now(),
-                         force=force, emit=self.emit, services=self.services)
+        ctx = RunContext(run_id=run_id, db=self.db, cfg=self.cfg, settings=s, guard=self.guard(), now=repo.clock(self.db.conn)[0],
+                         force=force, emit=self.emit, services=dict(self.services))
         try:
             ctx.stage = wanted[0] if wanted else "ingest"
             ctx.log(f'<span class="k">run #{run_id}</span> started · stages {", ".join(wanted)}')

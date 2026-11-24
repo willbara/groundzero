@@ -133,6 +133,18 @@ CREATE TABLE IF NOT EXISTS facts (
 );
 CREATE INDEX IF NOT EXISTS facts_story ON facts(story_id);
 
+-- The checked, grouped result of extract → verify → diff for a story (what the UI shows).
+CREATE TABLE IF NOT EXISTS story_facts (
+  story_id       TEXT PRIMARY KEY REFERENCES stories(id) ON DELETE CASCADE,
+  run_id         INTEGER REFERENCES runs(id) ON DELETE SET NULL,
+  model          TEXT,
+  prompt_version TEXT,
+  facts          TEXT NOT NULL,                    -- JSON, display shape (shared/numbers/unique/claims/dropped)
+  sig            TEXT,                             -- article-set signature it was extracted from
+  on_demand      INTEGER NOT NULL DEFAULT 0,       -- "extract now": not counted toward the daily cap
+  created_at     TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS fact_groups (
   id       INTEGER PRIMARY KEY,
   story_id TEXT NOT NULL REFERENCES stories(id) ON DELETE CASCADE,

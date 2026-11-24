@@ -34,6 +34,12 @@ def meta_set(c: sqlite3.Connection, key: str, value: str | None) -> None:
                   (key, value))
 
 
+def clock(c: sqlite3.Connection) -> tuple[datetime, bool]:
+    """(now, is_demo_clock). A fixture DB carries a frozen demo clock; a live one uses real time."""
+    demo = meta_get(c, "demo_now")
+    return (parse_iso(demo), True) if demo else (utc_now(), False)
+
+
 def settings_get(c: sqlite3.Connection) -> dict[str, Any]:
     return {r["key"]: json.loads(r["value"]) for r in c.execute("SELECT key, value FROM settings")}
 
@@ -206,9 +212,11 @@ def add_to_story(c: sqlite3.Connection, story_id: str, article_id: int, at: date
 def list_stories(c: sqlite3.Connection, with_facts: bool = True) -> list[Story]:
     rows = c.execute("SELECT * FROM stories ORDER BY seq").fetchall()
     facts = load_proposals_all(c) if with_facts else {}
+    checked = load_story_facts_all(c) if with_facts else {}
     return [Story(id=r["id"], folder=r["folder_id"], topic=r["topic"], created_at=parse_iso(r["created_at"]),
                   last_at=parse_iso(r["last_at"]), tier=r["tier"], lead_article_id=r["lead_article_id"],
-                  facts=facts.get(r["id"])) for r in rows]
+                  facts=facts.get(r["id"]) if r["id"] not in checked else None,
+                  checked=checked.get(r["id"])) for r in rows]
 
 
 def story_flags(c: sqlite3.Connection) -> dict[str, sqlite3.Row]:
@@ -324,6 +332,37 @@ def save_gate_status(c: sqlite3.Connection, story_id: str, checked: dict, run_id
     return counts
 
 
+def save_pipeline_rows(c: sqlite3.Connection, story_id: str, rows: list[dict], run_id: int | None) -> None:
+    """Per-article model output with the gate's verdict, one row per fact (for drop-rate stats)."""
+    c.execute("DELETE FROM facts WHERE story_id=?", (story_id,))
+    c.executemany(
+        "INSERT INTO facts(story_id,article_id,feed_id,kind,text,quote,who,claim_kind,label,outlets,ord,status,"
+        "drop_reason,drop_detail,run_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        [(story_id, r.get("article"), r["q"]["o"], r["kind"], r["t"], r["q"]["t"], r.get("who"), r.get("claim_kind"),
+          r.get("label"), J(r["o"]), i, r.get("status"), (r.get("info") or {}).get("why"), J(r.get("info") or {}), run_id)
+         for i, r in enumerate(rows)])
+    meta_set(c, f"facts_flags:{story_id}", None)
+
+
+def save_story_facts(c: sqlite3.Connection, story_id: str, facts: dict, run_id: int | None, model: str | None,
+                     prompt_version: str | None, sig: str | None, on_demand: bool = False) -> None:
+    c.execute("INSERT INTO story_facts(story_id,run_id,model,prompt_version,facts,sig,on_demand,created_at) "
+              "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(story_id) DO UPDATE SET run_id=excluded.run_id, model=excluded.model, "
+              "prompt_version=excluded.prompt_version, facts=excluded.facts, sig=excluded.sig, "
+              "on_demand=excluded.on_demand, created_at=excluded.created_at",
+              (story_id, run_id, model, prompt_version, J(facts), sig, int(on_demand), to_iso(utc_now())))
+    c.execute("UPDATE stories SET extract_sig=? WHERE id=?", (sig, story_id))
+
+
+def load_story_facts_all(c: sqlite3.Connection) -> dict[str, dict]:
+    return {r["story_id"]: {**json.loads(r["facts"]), "model": r["model"], "prompt": r["prompt_version"]}
+            for r in c.execute("SELECT * FROM story_facts")}
+
+
+def story_fact_meta(c: sqlite3.Connection) -> dict[str, sqlite3.Row]:
+    return {r["story_id"]: r for r in c.execute("SELECT story_id, sig, on_demand, created_at, model FROM story_facts")}
+
+
 # ── bookmarks / read state ──────────────────────────────────────────────────
 
 def bookmarks(c: sqlite3.Connection) -> list[sqlite3.Row]:
@@ -354,6 +393,11 @@ def read_set(c: sqlite3.Connection, story_id: str, on: bool) -> None:
 def run_create(c: sqlite3.Connection, trigger: str, model: str | None, prompt_version: str | None) -> int:
     return c.execute("INSERT INTO runs(started_at,trigger,model,prompt_version) VALUES(?,?,?,?)",
                      (to_iso(utc_now()), trigger, model, prompt_version)).lastrowid
+
+
+def run_set_model(c: sqlite3.Connection, run_id: int, model: str | None, prompt_version: str | None) -> None:
+    c.execute("UPDATE runs SET model=COALESCE(?, model), prompt_version=COALESCE(?, prompt_version) WHERE id=?",
+              (model, prompt_version, run_id))
 
 
 def run_finish(c: sqlite3.Connection, run_id: int, status: str, stats: dict) -> None:

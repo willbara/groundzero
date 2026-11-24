@@ -100,10 +100,11 @@ def derive(stories: Sequence[Story], articles: Iterable[Article], feeds: Sequenc
         src = sources_of(arts, feed_type)
         d = Derived(id=s.id, folder=s.folder, arts=arts, indep=src.indep, copy_of=src.copy_of, feeds=src.order,
                     first=arts[0].at, last=max(a.at for a in arts), lead=arts[lead_index([a.title for a in arts])],
-                    facts=copy.deepcopy(s.facts) if s.facts else None, extracted=s.id in extracted)
+                    facts=copy.deepcopy(s.checked or s.facts) if (s.checked or s.facts) else None,
+                    extracted=s.id in extracted)
         out[s.id] = d
         ranked.append(Ranked(id=s.id, folder=s.folder, indep=d.indep, n_feeds=len(d.feeds), first=d.first,
-                             has_facts=bool(s.facts)))
+                             has_facts=bool(s.facts or s.checked)))
 
     assign_tiers(ranked, settings.cutoff_of, settings.cap, settings.llm_on)
     for r in ranked:

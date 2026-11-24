@@ -54,16 +54,6 @@ def test_asof_unapplies_later_revisions(client):
     assert late[15]["h"] == "When You Run the Port They Let You Cut Safety Corners"
 
 
-def test_extract_now_demo_fallback(client):
-    st = client.get("/api/state").json()
-    tally_only = next(sid for sid, d in st["derived"]["stories"].items() if d["indep"] >= 2 and not d["facts"])
-    d = client.post(f"/api/stories/{tally_only}/extract").json()["stories"][tally_only]
-    assert d["extracted"] is True and d["facts"]["demo"] is True and d["facts"]["checked"] is True
-    for r in d["facts"]["shared"] + d["facts"]["unique"]:
-        assert r["ok"] is True  # lifted verbatim, so every quote is found
-    assert client.post("/api/stories/nope/extract").status_code == 404
-
-
 def test_settings_roundtrip_and_validation(client, secrets_tmp):
     s = client.get("/api/settings").json()
     assert s["cutoff"] == 3 and s["api_key_set"] is False and "apiKey" not in s

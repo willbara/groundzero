@@ -38,6 +38,8 @@ class FakeLlama:
         self.calls: list[tuple[str, dict]] = []
         self.chat_replies: list[str | dict] = []   # queue of contents (str) or full error dicts {"status": 500}
         self.default_reply = '{"facts": []}'
+        self.chat_router = None                    # optional: body -> content
+        self.die_after_chats: int | None = None    # simulate the server being killed mid-run
         self.app = self._build()
 
     def transport(self) -> httpx.AsyncBaseTransport:
@@ -88,7 +90,11 @@ class FakeLlama:
         async def chat(req: Request):
             body = await req.json()
             self.calls.append(("chat", body))
-            reply = self.chat_replies.pop(0) if self.chat_replies else self.default_reply
+            if self.die_after_chats is not None and self.count("chat") > self.die_after_chats:
+                self.up = False
+                return JSONResponse({"error": {"code": 500, "message": "killed"}}, 500)
+            reply = self.chat_replies.pop(0) if self.chat_replies else (
+                self.chat_router(body) if self.chat_router else self.default_reply)
             if isinstance(reply, dict) and "status" in reply:
                 return JSONResponse({"error": reply}, reply["status"])
             content = reply if isinstance(reply, str) else json.dumps(reply)

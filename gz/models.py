@@ -128,7 +128,8 @@ class Story(BaseModel):
     last_at: datetime | None = None
     tier: Tier = "C"
     lead_article_id: int | None = None
-    facts: dict[str, Any] | None = None  # StoryFacts-shaped; kept as a dict for the gate
+    facts: dict[str, Any] | None = None    # proposals (StoryFacts-shaped), checked at read time
+    checked: dict[str, Any] | None = None  # pipeline result: already checked and grouped
 
 
 class Edit(BaseModel):

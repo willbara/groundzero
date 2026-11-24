@@ -21,13 +21,9 @@ from .. import settings as user_settings
 from ..config import Config
 from ..models import Article, Edit, Feed
 from ..pipeline.digest import DigestResult, Settings, derive
-from ..time import fmt_hhmm, local_day_start, long_date, parse_iso, to_iso, tz_abbrev, utc_now
+from ..time import fmt_hhmm, local_day_start, long_date, to_iso, tz_abbrev
 
-
-def clock(c: sqlite3.Connection) -> tuple[datetime, bool]:
-    """(now, is_demo_clock). A fixture DB carries a frozen demo clock; a live one uses real time."""
-    demo = repo.meta_get(c, "demo_now")
-    return (parse_iso(demo), True) if demo else (utc_now(), False)
+clock = repo.clock
 
 
 def as_of(articles: list[Article], revs: list[Edit], asof: datetime) -> tuple[list[Article], list[Edit], list[Edit]]:

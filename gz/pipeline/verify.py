@@ -92,6 +92,29 @@ def speaker(sent: str) -> str:
     return re.sub(r"[.,]$", "", js_trim(m.group(1))) if m else "Unnamed source"
 
 
+def check_row(r: dict, kind: str, arts: Sequence[Art]) -> tuple[str, dict]:
+    """The three checks for one proposed row. `arts` must be in placement order.
+
+    kind: shared | unique | claim | fig. Returns (verdict, info):
+      ("ok", {})                                  quote found, numbers match, attribution kept
+      ("moved", {"who", "sentence"})              stated flatly but attributed in the source
+      ("dropped", {why: missing})                 quote not in the stored text
+      ("dropped", {why: numbers, miss, have})     the fact has numbers its quote does not
+    """
+    text = r.get("t") or r.get("v")
+    ctx = around(arts, r["q"])
+    if ctx is None:
+        return "dropped", {"why": "missing", "closest": "", "sim": 0}
+    have = nums_in(r["q"]["t"], kind == "fig")
+    miss = [n for n in nums_in(text, kind == "fig") if n not in have]
+    if miss:
+        return "dropped", {"why": "numbers", "miss": miss, "have": have}
+    if (kind in ("shared", "unique") and not CUE_NEAR.search(text) and not CUE_SENT.search(text)
+            and (CUE_NEAR.search(ctx["near"]) or CUE_SENT.search(ctx["sentence"]))):
+        return "moved", {"who": speaker(ctx["sentence"]), "sentence": ctx["sentence"]}
+    return "ok", {}
+
+
 def support_check(facts: dict[str, Any], arts: Sequence[Art]) -> dict[str, Any]:
     """Run the gate once over a story's facts (idempotent via `checked`). Mutates and returns `facts`."""
     f = facts
@@ -104,20 +127,14 @@ def support_check(facts: dict[str, Any], arts: Sequence[Art]) -> dict[str, Any]:
     f.setdefault("claims", [])
 
     def keep(r: dict, kind: str) -> bool:
-        text = r.get("t") or r.get("v")
-        ctx = around(arts, r["q"])
-        if ctx is None:
-            f["dropped"].append({"t": text, "o": r["q"]["o"], "q": r["q"], "why": "missing", "closest": "", "sim": 0})
+        verdict, info = check_row(r, kind, arts)
+        if verdict == "dropped":
+            text = r.get("t") or r.get("v")
+            f["dropped"].append({"t": text, "o": r["q"]["o"], "q": r["q"], **info})
             return False
-        have = nums_in(r["q"]["t"], kind == "fig")
-        miss = [n for n in nums_in(text, kind == "fig") if n not in have]
-        if miss:
-            f["dropped"].append({"t": text, "o": r["q"]["o"], "q": r["q"], "why": "numbers", "miss": miss, "have": have})
-            return False
-        if (kind in ("shared", "unique") and not CUE_NEAR.search(text) and not CUE_SENT.search(text)
-                and (CUE_NEAR.search(ctx["near"]) or CUE_SENT.search(ctx["sentence"]))):
-            f["claims"].append({"who": speaker(ctx["sentence"]), "t": text, "kind": "attributed", "o": r["o"],
-                                "q": r["q"], "moved": kind, "sentence": ctx["sentence"]})
+        if verdict == "moved":
+            f["claims"].append({"who": info["who"], "t": r.get("t") or r.get("v"), "kind": "attributed", "o": r["o"],
+                                "q": r["q"], "moved": kind, "sentence": info["sentence"]})
             f["moved"] += 1
             return False
         return True

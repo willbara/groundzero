@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import sqlite3
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from .. import repo
 from ..config import Config
 from ..db import Database
-from ..pipeline.extractive import extractive
+from ..llm.client import LLMError
+from ..pipeline import facts_job
 from . import deps
 from .state import demo_shape, derived_payload, full_state, snapshot
 
@@ -34,17 +35,25 @@ def derived(asof: str | None = None, c: sqlite3.Connection = Depends(deps.conn))
 
 
 @router.post("/stories/{story_id}/extract")
-def extract_now(story_id: str, asof: str | None = None, db: Database = Depends(deps.db)):
-    """On-demand extraction ("extract now"). Until a model is wired in (phase 6) this lifts sentences
-    verbatim from the summaries and the result is labelled demo."""
+async def extract_now(story_id: str, request: Request, asof: str | None = None):
+    """On-demand extraction ("extract now") with the chat model. Does not count toward the daily cap."""
+    db: Database = request.app.state.db
     c = db.conn
     at = deps.parse_asof(asof)
     snap = snapshot(c, at)
+    if snap.settings.get("provider") == "off":
+        raise HTTPException(409, "the LLM is switched off (Settings → Model)")
     d = snap.result.stories.get(story_id)
     if d is None:
         raise HTTPException(404, "no such story (or no articles yet)")
-    with db.tx() as t:
-        if not d.facts:
-            repo.save_proposals(t, story_id, extractive(d.arts, d.copy_of))
-        repo.set_story_extracted(t, story_id, None, on_demand=True)
-    return derived_payload(snapshot(c, at))
+    lines: list[str] = []
+    try:
+        jobs = await facts_job.extract_now(db, request.app.state.llm, request.app.state.cfg, snap.settings, d,
+                                           repo.list_feeds(c), lambda html, level="info": lines.append(html))
+    except LLMError as e:
+        raise HTTPException(503, f"model server unavailable: {e}") from e
+    if not jobs:
+        raise HTTPException(502, "; ".join(lines) or "extraction failed")
+    out = derived_payload(snapshot(c, at))
+    out["log"] = lines
+    return out
