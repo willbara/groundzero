@@ -7,13 +7,15 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from . import repo
-from .api import routes_feeds, routes_runs, routes_state, routes_user
+from .api import routes_feeds, routes_llm, routes_runs, routes_state, routes_user
 from .config import Config, get_config
 from .db import Database
+from .llm.services import LLM
+from .llm.services import build as build_llm
 from .pipeline.runner import Runner
 
 
-def create_app(cfg: Config | None = None, db: Database | None = None, resolver=None) -> FastAPI:
+def create_app(cfg: Config | None = None, db: Database | None = None, resolver=None, llm: LLM | None = None) -> FastAPI:
     cfg = cfg or get_config()
 
     @asynccontextmanager
@@ -22,10 +24,12 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
             app.state.db = Database(cfg.db_path)
         with app.state.db.tx() as c:
             repo.mark_stale_runs(c)
-        app.state.runner = Runner(app.state.db, cfg, resolver=resolver)
+        app.state.llm = llm or build_llm(cfg)
+        app.state.runner = Runner(app.state.db, cfg, resolver=resolver, services={"llm": app.state.llm})
         yield
         if app.state.runner.task and not app.state.runner.task.done():
             app.state.runner.task.cancel()
+        await app.state.llm.aclose()
 
     app = FastAPI(title="Groundzero", lifespan=lifespan)
     app.state.cfg = cfg
@@ -42,6 +46,7 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
     app.include_router(routes_user.router)
     app.include_router(routes_runs.router)
     app.include_router(routes_feeds.router)
+    app.include_router(routes_llm.router)
     app.mount("/", StaticFiles(directory=cfg.web_dir, html=True), name="web")
     return app
 

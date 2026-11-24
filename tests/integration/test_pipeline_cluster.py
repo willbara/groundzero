@@ -1,0 +1,76 @@
+"""Phase 5 acceptance with a fake llama-server: embed → cluster → tally."""
+from __future__ import annotations
+
+import pytest
+import respx
+from fakellama import FakeLlama
+from fastapi.testclient import TestClient
+from feedfix import fake_resolver, seed_feeds
+from test_ingest import FeedServer
+
+from gz.llm.services import build
+from gz.server import create_app
+
+STAGES = ["ingest", "embed", "cluster", "tally"]
+
+
+@pytest.fixture
+def pipe(cfg, empty_db):
+    seed_feeds(empty_db)
+    srv, chat, emb = FeedServer(), FakeLlama(), FakeLlama(model="multilingual-e5-small-q8.gguf")
+    with respx.mock(assert_all_called=False) as mock:
+        mock.get(url__regex=r"https://feeds\.example\.test/.*").mock(side_effect=srv.handler)
+        app = create_app(cfg, empty_db, resolver=fake_resolver,
+                         llm=build(cfg, chat_transport=chat.transport(), embed_transport=emb.transport()))
+        with TestClient(app) as client:
+            client.put("/api/settings", json={"sim": 0.5})
+            yield client, emb, empty_db
+
+
+def run(client, stages=STAGES):
+    r = client.post("/api/runs", json={"stages": stages, "force": True, "wait": True})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_cluster_pipeline_and_cached_embeddings(pipe):
+    client, emb, db = pipe
+    r1 = run(client)
+    assert r1["status"] == "ok", [ln["html"] for ln in r1["log"]]
+    n = db.conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
+    assert r1["stats"]["embedded"] == n and emb.count("embed") == r1["stats"]["embed_calls"] > 0
+    assert db.conn.execute("SELECT COUNT(*) FROM story_articles").fetchone()[0] == n
+    assert r1["stats"]["joined"] > 0, "related headlines should cluster at sim 0.5 with the hashed embedder"
+    # stories never cross folders (npr/pbs are News, ars is Tech)
+    mixed = db.conn.execute("""SELECT sa.story_id FROM story_articles sa JOIN articles a ON a.id=sa.article_id
+        JOIN feeds f ON f.id=a.feed_id GROUP BY sa.story_id HAVING COUNT(DISTINCT f.folder_id) > 1""").fetchall()
+    assert mixed == []
+    # tiers and lead headlines are persisted by the tally stage
+    assert db.conn.execute("SELECT COUNT(*) FROM stories WHERE lead_article_id IS NULL").fetchone()[0] == 0
+    before = dict(db.conn.execute("SELECT article_id, story_id FROM story_articles").fetchall())
+    calls = emb.count("embed")
+    r2 = run(client)
+    assert r2["stats"]["embedded"] == 0 and emb.count("embed") == calls, "second run must make zero embed calls"
+    assert dict(db.conn.execute("SELECT article_id, story_id FROM story_articles").fetchall()) == before
+    assert any("rest cached" in ln["html"] for ln in r2["log"])
+
+
+def test_embed_server_down_fails_stage_cleanly(pipe):
+    client, emb, db = pipe
+    emb.up = False
+    r = run(client)
+    assert r["status"] == "err"
+    lines = [ln["html"] for ln in r["log"]]
+    assert any("embed failed" in ln and "unreachable" in ln for ln in lines), lines
+    assert not any(ln.startswith("cluster ") for ln in lines), "later stages must not run after embed fails"
+    assert client.get("/api/healthz").json() == {"ok": True}
+    emb.up = True
+    assert run(client)["status"] == "ok"
+
+
+def test_llm_status(pipe):
+    client, emb, _ = pipe
+    s = client.get("/api/llm/status").json()
+    assert s["chat"]["state"] == "ok" and s["embed"]["model"] == "multilingual-e5-small-q8"
+    emb.up = False
+    assert client.get("/api/llm/status").json()["embed"]["state"] == "down"

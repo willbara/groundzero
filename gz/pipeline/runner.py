@@ -13,7 +13,7 @@ import time
 import traceback
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from .. import repo
@@ -23,7 +23,11 @@ from ..db import Database
 from ..ingest import fetch as ingest_fetch
 from ..ingest import fulltext
 from ..ingest.ssrf import Guard, Resolver
-from ..time import parse_iso, utc_now
+from ..llm import embed
+from ..time import to_iso, utc_now
+from . import cluster
+from .digest import Settings as DigestSettings
+from .digest import derive
 from .text import esc
 
 log = logging.getLogger("gz.runner")
@@ -191,25 +195,85 @@ async def stage_quality(ctx: RunContext) -> None:
     ctx.stats.update(fulltext_tried=len(results), fulltext_ok=nf)
 
 
-# ── cluster (placeholder until phase 5: every new article starts its own story) ─
+# ── embed ────────────────────────────────────────────────────────────────────
+
+def _window_start(ctx: RunContext) -> datetime:
+    return ctx.now - timedelta(hours=float(ctx.settings.get("window", 72)))
+
+
+def _llm(ctx: RunContext):
+    llm = ctx.services.get("llm")
+    if llm is None:
+        raise RuntimeError("no model servers configured")
+    return llm
+
+
+@stage("embed")
+async def stage_embed(ctx: RunContext) -> None:
+    llm = _llm(ctx)
+    c = ctx.db.conn
+    ids = [r[0] for r in c.execute(
+        "SELECT a.id FROM articles a LEFT JOIN story_articles sa ON sa.article_id=a.id "
+        "WHERE a.published_at >= ? OR sa.story_id IS NULL ORDER BY a.published_at", (to_iso(_window_start(ctx)),))]
+    todo = len(embed.missing(c, llm.embedder.model, ids))
+    ctx.log(f"embed {todo} of {len(ids)} articles in the window · {esc(llm.embedder.model)} · "
+            f"{esc(llm.embed_client.base)}" + (" · rest cached" if todo < len(ids) else ""))
+    st = await llm.embedder.ensure(ctx.db, ids, ctx.run_id, on_batch=lambda d, n: ctx.progress(d / max(1, n)))
+    ctx.stats.update(embedded=st.embedded, embed_calls=st.calls, embed_ms=round(st.ms))
+    if st.calls:
+        ctx.log(f"{st.embedded} embedded in {st.calls} calls · {st.ms / max(1, st.embedded):.0f} ms per article")
+
+
+# ── cluster ─────────────────────────────────────────────────────────────────
 
 @stage("cluster")
-async def stage_cluster_singletons(ctx: RunContext) -> None:
-    with ctx.db.tx() as c:
-        n = assign_singletons(c)
-    ctx.log(f"cluster: embeddings not wired yet · {n} new single-article stories")
+async def stage_cluster(ctx: RunContext) -> None:
+    llm = _llm(ctx)
+    p = cluster.Params.from_settings(ctx.settings)
+    c = ctx.db.conn
+    ctx.log(f"cluster {'within each folder' if p.per_folder else 'across all folders'} · {p.window_h:.0f} h window · "
+            f"threshold {p.sim:.2f}" + (" · entity/time check on" if p.sanity else ""))
+    ids = [r[0] for r in c.execute(
+        "SELECT a.id FROM articles a LEFT JOIN story_articles sa ON sa.article_id=a.id "
+        "WHERE a.published_at >= ? OR sa.story_id IS NULL",
+        (to_iso(_window_start(ctx) - timedelta(hours=p.window_h)),))]
+    vectors = embed.load(c, llm.embedder.model, ids)
+    with ctx.db.tx() as t:
+        res = cluster.cluster_new(t, vectors, p)
+    ctx.stats.update(joined=len(res.joined), new_stories=len(res.created), refused=len(res.refused))
+    ctx.log(f"{len(res.joined)} joined a story · {len(res.created)} started a story"
+            + (f" · {len(res.refused)} joins refused by the entity/time check" if res.refused else ""))
+    for r in res.refused[:10]:
+        ctx.log(f'<span class="w">kept apart</span> article {r["article"]} from {esc(r["story"])} '
+                f'(sim {r["sim"]:.2f}): {esc(r["why"])}')
+    if res.no_vector:
+        ctx.log(f"{len(res.no_vector)} articles have no embedding yet and wait for the next run", "warn")
+    if ctx.emit:
+        for sid in {s for _, s, _ in res.joined} | set(res.created):
+            ctx.emit("story.updated", {"id": sid})
 
 
-def assign_singletons(c) -> int:
-    rows = c.execute("SELECT a.id, a.published_at, f.folder_id FROM articles a JOIN feeds f ON f.id=a.feed_id "
-                     "LEFT JOIN story_articles sa ON sa.article_id=a.id WHERE sa.story_id IS NULL "
-                     "ORDER BY a.published_at, a.id").fetchall()
-    for r in rows:
-        sid = f"x{r['id']}"
-        at = parse_iso(r["published_at"])
-        repo.create_story(c, sid, r["folder_id"], at)
-        repo.add_to_story(c, sid, r["id"], at)
-    return len(rows)
+# ── tally ───────────────────────────────────────────────────────────────────
+
+@stage("tally")
+async def stage_tally(ctx: RunContext) -> None:
+    c = ctx.db.conn
+    arts = repo.list_articles(c, since=_window_start(ctx))
+    flags = repo.story_flags(c)
+    result = derive(repo.list_stories(c), arts, repo.list_feeds(c), DigestSettings.from_dict(ctx.settings),
+                    extracted={sid for sid, r in flags.items() if r["extracted"]})
+    with ctx.db.tx() as t:
+        repo.set_story_derived(t, [(d.id, d.tier, d.lead.id) for d in result.stories.values()])
+    ctx.services["digest"] = result
+    multi = result.ranked()
+    folders = {f.id: f.name for f in repo.list_folders(c)}
+    for fid, name in folders.items():
+        n = sum(1 for d in result.stories.values() if d.folder == fid)
+        ctx.log(f"{esc(name)}: {n} {'story' if n == 1 else 'stories'}, {len(result.ranked(fid))} with 2+ sources")
+    cp = result.totals["copies"]
+    ctx.log(f"syndication: {cp} {'copy' if cp == 1 else 'copies'} grouped, counted once · tally · coverage and "
+            f"“not covered by” for {len(multi)} {'story' if len(multi) == 1 else 'stories'}")
+    ctx.stats.update(stories=result.totals["stories"], multi=len(multi), copies=cp)
 
 
 # ── the run ─────────────────────────────────────────────────────────────────
