@@ -69,3 +69,82 @@ def test_v3_is_v2_with_v1_field_order():
     assert [list(f) for f in shown] == [list(v1.FIELDS)] * 3
     same = [a == b for a, b in zip(v2.SYSTEM.splitlines(), v3.SYSTEM.splitlines(), strict=True)]
     assert same.count(False) == 3  # the "quote" and "kind" field lines swap places, plus the example output line
+
+
+def test_v4_example_passes_the_gate_and_its_own_standard():
+    """v4's example must be what the baseline asks for: verbatim quotes, self-contained, a figure that is not a date."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("coverage_script", __import__("pathlib").Path(__file__).resolve().parents[2] / "scripts" / "coverage.py")
+    cov = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cov)
+    from gz.llm.prompts import v4
+    shown = json.loads(v4.SYSTEM.split("Output: ", 1)[1])
+    assert shown == {"facts": [{f: x[f] for f in v4.FIELDS} for x in v4.EXAMPLE_FACTS]}
+    items = clean_items(shown)
+    assert len(items) == 4 and v4.FIELDS == v1.FIELDS
+    arts = [A(1, "x", "Headline", v4.EXAMPLE_ARTICLE)]
+    for it in items:
+        row = {"t": it["text"] if it["kind"] != "figure" else f"{it['label']}: {it['value']}",
+               "o": ["x"], "q": {"o": "x", "t": it["quote"]}}
+        verdict, info = verify.check_row(row, {"fact": "unique", "claim": "claim", "figure": "fig"}[it["kind"]], arts)
+        assert verdict == "ok", (it, info)
+        assert not cov._PRONOUN.match(it["text"]), it["text"]          # stands alone
+        assert it["kind"] != "figure" or not cov.is_date_only(it["value"])  # a figure is not a date
+    for phrase in ("1. The event:", "Stand alone:", "A date is never a figure", "page furniture", "What happens next"):
+        assert phrase in v4.SYSTEM, phrase
+
+
+def test_v5_is_v4_with_only_the_stand_alone_line_changed():
+    from gz.llm.prompts import v4, v5
+    assert v5.FIELDS == v4.FIELDS and v5.EXAMPLE_FACTS == v4.EXAMPLE_FACTS
+    changed = [(a, b) for a, b in zip(v4.SYSTEM.splitlines(), v5.SYSTEM.splitlines(), strict=True) if a != b]
+    assert len(changed) == 1 and changed[0][1].startswith(changed[0][0])
+    assert "never a number or a date" in changed[0][1]
+
+
+@pytest.mark.parametrize("version", ["v4", "v6", "v7", "v8", "v9"])
+def test_example_in_each_current_prompt_passes_gate_and_shape(version):
+    """Whatever the prompt says to do, its worked example must do it: a verbatim quote, standing alone, a figure
+    that is not a date."""
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("coverage_script", Path(__file__).resolve().parents[2] / "scripts" / "coverage.py")
+    cov = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cov)
+    pv = prompts.get(version)
+    shown = json.loads(pv.SYSTEM.split("Output: ", 1)[1])
+    assert [list(f) for f in shown["facts"]] == [list(pv.FIELDS)] * len(pv.EXAMPLE_FACTS)
+    items = clean_items(shown, pv.MAX_FACTS, pv.MAX_QUOTE_CHARS, pv.MAX_TEXT_CHARS)
+    assert len(items) == len(pv.EXAMPLE_FACTS)
+    arts = [A(1, "x", "Headline", pv.EXAMPLE_ARTICLE)]
+    for it in items:
+        row = {"t": it["text"] if it["kind"] != "figure" else f"{it['label']}: {it['value']}",
+               "o": ["x"], "q": {"o": "x", "t": it["quote"]}}
+        verdict, info = verify.check_row(row, {"fact": "unique", "claim": "claim", "figure": "fig"}[it["kind"]], arts)
+        assert verdict == "ok", (it, info)
+        assert not cov._PRONOUN.match(it["text"]) and not (it["kind"] == "figure" and cov.is_date_only(it["value"]))
+
+
+def test_v6_is_shorter_and_v7_only_loosens_limits():
+    from gz.llm.prompts import v4, v6, v7
+    assert len(v6.SYSTEM) < 0.75 * len(v4.SYSTEM) and "What to extract" not in v6.SYSTEM
+    assert "at most 8 items" in v7.SYSTEM and "under 240 characters" in v7.SYSTEM
+    assert (v7.MAX_FACTS, v7.MAX_QUOTE_CHARS) == (8, 240) and v7.FIELDS == v4.FIELDS
+
+
+def test_limits_come_from_the_prompt_not_from_v1():
+    many = {"facts": [{"kind": "fact", "text": f"t{i}", "quote": "q" * 200 + f" {i}", "who": "", "label": "", "value": ""}
+                      for i in range(9)]}
+    assert len(clean_items(many)) == v1.MAX_FACTS                                   # default: v1's limits
+    out = clean_items(many, max_facts=8, max_quote=240, max_text=200)
+    assert len(out) == 8 and all(len(i["quote"]) > v1.MAX_QUOTE_CHARS for i in out)  # a roomy prompt keeps more
+    assert facts_schema(v2.FIELDS, 8)["properties"]["facts"]["maxItems"] == 8
+
+
+def test_v8_restores_the_shape_rules_v6_lacked_and_v9_only_loosens_limits():
+    from gz.llm.prompts import v4, v6, v8, v9
+    for phrase in ("stand alone", "A date is never a figure", "A claim always names who said it"):
+        assert phrase in v8.SYSTEM and phrase not in v6.SYSTEM, phrase
+    assert len(v8.SYSTEM) < len(v4.SYSTEM)
+    assert (v9.MAX_FACTS, v9.MAX_QUOTE_CHARS) == (8, 240) and "at most 8, as many as the article warrants" in v9.SYSTEM
+    assert v9.FIELDS == v8.FIELDS and v9.EXAMPLE_FACTS == v8.EXAMPLE_FACTS
