@@ -21,3 +21,5 @@ demo/
 models/
 # repo-local toolchain: cmake venv, llama.cpp source + builds
 .local/
+# local benchmark output: run results and per-run fact dumps (regenerate with scripts/bench.py)
+tests/golden/bench/
