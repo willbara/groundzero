@@ -18,6 +18,11 @@ from gz.db import Database  # noqa: E402
 from gz.seed import seed_fixture  # noqa: E402
 
 
+async def offline_resolver(host: str, port: int) -> list[str]:
+    """Tests never reach the network: every name resolves to loopback, which the SSRF guard refuses."""
+    return ["127.0.0.1"]
+
+
 def make_cfg(tmp_path: Path, **over) -> Config:
     cfg = Config()
     cfg.server.db_path = str(tmp_path / "gz.db")
@@ -49,7 +54,7 @@ def empty_db(cfg):
 @pytest.fixture
 def client(cfg, seeded_db):
     from gz.server import create_app
-    app = create_app(cfg, seeded_db)
+    app = create_app(cfg, seeded_db, resolver=offline_resolver)
     with TestClient(app) as c:
         yield c
 
@@ -66,7 +71,7 @@ def _free_port() -> int:
 def live_server(cfg, seeded_db):
     """The real app on a free port in a background thread. Yields the base URL."""
     from gz.server import create_app
-    app = create_app(cfg, seeded_db)
+    app = create_app(cfg, seeded_db, resolver=offline_resolver)
     port = _free_port()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     t = threading.Thread(target=server.run, daemon=True)

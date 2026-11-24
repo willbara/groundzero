@@ -6,7 +6,7 @@ import { listHTML, readerHTML, visibleStories } from "./render/digest.js";
 import { headlineResults } from "./render/headlines.js";
 import { startRun } from "./render/pipeline.js";
 import { SHOW, applySettings, estimate, input, range, select, toggle } from "./render/settings.js";
-import { DEFAULTS, FD, FM, S, SM, cfgOf, clusterId, hasSide, inScope, markRead, nowMin, removeSaved, save, setApiKey, setCfg, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
+import { DEFAULTS, FD, FM, S, SM, cfgOf, clusterId, hasSide, inScope, markRead, nowMin, patchFeed, removeSaved, save, setApiKey, setCfg, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
 import { $ } from "./util.js";
 
@@ -81,7 +81,7 @@ export function bindActions() {
       case "cgn": st.cgN = val === "all" ? "all" : +val; renderView(true); break;
       case "hlgroup": st.hlGroup = val; renderView(true); break;
       case "hlqual": st.hlQual = val; renderView(true); break;
-      case "pause": { const f = FD[el.dataset.o]; f.paused = !f.paused; renderView(true); renderSide(); toast(toneOf(f.folder), "rss", `${f.name} ${f.paused ? "paused" : "resumed"}`); break; }
+      case "pause": { const f = FD[el.dataset.o]; f.paused = !f.paused; patchFeed(f.id, { paused: f.paused }).catch(err => toast("rose", "alert", err.message)); renderView(true); renderSide(); toast(toneOf(f.folder), "rss", `${f.name} ${f.paused ? "paused" : "resumed"}`); break; }
       case "addfeed": addFeedModal(); break;
       case "savefeed": saveFeed(); break;
       case "gpu": st.gpu = !st.gpu; renderView(true); toast("violet", "monitor", st.gpu ? "desktop-gpu online · it will take extraction jobs" : "desktop-gpu offline"); break;
@@ -128,7 +128,7 @@ export function bindActions() {
     if (el.matches?.("[data-scope-select]")) setScope(el.value);
     else if (el.dataset?.frule) { const [fid, k] = el.dataset.frule.split(":"); S.folderRules[fid] = { ...(S.folderRules[fid] || {}), [k]: el.value }; if (!el.value) delete S.folderRules[fid][k]; save(); syncDerived().then(renderStrip); const est = $("#est"); if (est) est.innerHTML = estimate(); }
     else if (el.dataset?.fcfg) { const [fid, k] = el.dataset.fcfg.split(":"); setCfg(fid, k, el.value); }
-    else if (el.dataset?.fmeta) { const [fid, k] = el.dataset.fmeta.split(":"); FD[fid][k] = k === "country" ? el.value.toUpperCase() : el.value; renderSide(); if (st.view === "sources") renderView(true); }
+    else if (el.dataset?.fmeta) { const [fid, k] = el.dataset.fmeta.split(":"); FD[fid][k] = k === "country" ? el.value.toUpperCase() : el.value; patchFeed(fid, { [k]: FD[fid][k] }).then(() => { renderSide(); if (st.view === "sources") renderView(true); }).catch(err => toast("rose", "alert", err.message)); renderSide(); if (st.view === "sources") renderView(true); }
     else if (el.dataset?.cmp) { const [sid, side] = el.dataset.cmp.split(":"), other = $(`[data-cmp="${sid}:${side === "a" ? "b" : "a"}"]`).value; side === "a" ? openCompare(sid, el.value, other === el.value ? null : other) : openCompare(sid, other, el.value); }
     else if (el.dataset?.secret === "apiKey") { const v = el.value.trim(); el.value = ""; if (v) setApiKey(v).then(() => { renderView(true); toast("green", "check", "API key stored on the server"); }).catch(err => toast("rose", "alert", err.message)); }
     else if (el.id === "opmlIn" && el.files[0]) { el.files[0].text().then(importOPML); el.value = ""; }

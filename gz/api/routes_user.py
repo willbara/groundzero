@@ -86,7 +86,7 @@ def export(c: sqlite3.Connection = Depends(deps.conn)):
         "app": "groundzero", "version": 2, "exported": to_iso(utc_now()), "settings": s,
         "folders": [{"id": f.id, "name": f.name, "tone": s["folderTones"].get(f.id, f.tone)} for f in repo.list_folders(c)],
         "feeds": [{"name": f.name, "domain": f.domain, "url": f.url, "folder": f.folder, "type": f.type,
-                   "country": f.country, **f.cfg.model_dump(), **s["feedCfg"].get(f.id, {})} for f in feeds],
+                   "country": f.country, **f.cfg.model_dump()} for f in feeds],
         "bookmarks": [{"link": a.url, "h": a.title, "f": a.feed, "at": to_iso(a.at), "savedAt": r["saved_at"]}
                       for r in repo.bookmarks(c) if (a := arts.get(r["article_id"]))],
     }

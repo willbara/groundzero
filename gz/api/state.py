@@ -14,11 +14,12 @@ import json
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from .. import repo
 from .. import settings as user_settings
 from ..config import Config
-from ..models import Article, Edit
+from ..models import Article, Edit, Feed
 from ..pipeline.digest import DigestResult, Settings, derive
 from ..time import fmt_hhmm, local_day_start, long_date, parse_iso, to_iso, tz_abbrev, utc_now
 
@@ -92,13 +93,6 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
             d["ed"] = applied_by[a.id]
         return d
 
-    def feed(f) -> dict:
-        d = {"id": f.id, "name": f.name, "domain": f.domain, "url": f.url, "folder": f.folder, "type": f.type,
-             "country": f.country, "health": f.health, "note": f.note}
-        if f.video:
-            d["video"] = True
-        return d
-
     return {
         "date": long_date(now, tz),
         "now": fmt_hhmm(now, tz),
@@ -107,7 +101,7 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
         "tz": tz_abbrev(now, tz),
         "demoClock": snap.demo,
         "folders": [{"id": f.id, "name": f.name, "tone": f.tone} for f in repo.list_folders(c)],
-        "feeds": [feed(f) for f in repo.list_feeds(c)],
+        "feeds": [feed_out(c, f) for f in repo.list_feeds(c)],
         "stories": [{"id": s.id, "folder": s.folder, "topic": s.topic} for s in repo.list_stories(c, with_facts=False)],
         "articles": [art(a) for a in sorted(snap.articles, key=lambda a: a.id)],
         "edits": [{"id": e.article_id, "field": e.field, "now": e.new, "seen": fmt_hhmm(e.seen_at, tz),
@@ -119,6 +113,26 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
         "read": repo.read_ids(c),
         "paywallHint": json.loads(repo.meta_get(c, "paywall_hint") or "[]"),
     }
+
+
+def fetch_summary(c: sqlite3.Connection, feed_id: str, n: int = 8) -> dict[str, Any]:
+    rows = c.execute("SELECT status, ms, error, at FROM feed_fetch_log WHERE feed_id=? ORDER BY id DESC LIMIT ?",
+                     (feed_id, n)).fetchall()
+    if not rows:
+        return {"n": 0}
+    last = rows[0]
+    return {"n": len(rows), "n304": sum(1 for r in rows if r["status"] == 304), "status": last["status"],
+            "ms": last["ms"], "error": last["error"], "at": last["at"]}
+
+
+def feed_out(c: sqlite3.Connection, f: Feed) -> dict:
+    row = repo.feed_row(c, f.id)
+    d = {"id": f.id, "name": f.name, "domain": f.domain, "url": f.url, "folder": f.folder, "type": f.type,
+         "country": f.country, "health": f.health, "note": f.note, "paused": f.paused, "cfg": f.cfg.model_dump(),
+         "fetch": fetch_summary(c, f.id), "next_try_at": row["next_try_at"], "last_ok_at": row["last_ok_at"]}
+    if f.video:
+        d["video"] = True
+    return d
 
 
 def is_listed_story(story_id: str, topic: str | None, facts: dict | None, n_arts: int) -> bool:

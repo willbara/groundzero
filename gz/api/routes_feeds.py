@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import hashlib
-import sqlite3
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
@@ -14,29 +13,10 @@ from ..ingest import fetch as ingest_fetch
 from ..ingest.ssrf import UnsafeURL
 from ..models import Feed, FeedCfg
 from . import deps
+from .state import feed_out
 
 router = APIRouter(prefix="/api")
 EDITABLE = {"name", "folder", "type", "country", "paused"}
-
-
-def fetch_summary(c: sqlite3.Connection, feed_id: str, n: int = 8) -> dict[str, Any]:
-    rows = c.execute("SELECT status, ms, error, at FROM feed_fetch_log WHERE feed_id=? ORDER BY id DESC LIMIT ?",
-                     (feed_id, n)).fetchall()
-    if not rows:
-        return {"n": 0}
-    last = rows[0]
-    return {"n": len(rows), "n304": sum(1 for r in rows if r["status"] == 304), "status": last["status"],
-            "ms": last["ms"], "error": last["error"], "at": last["at"]}
-
-
-def feed_out(c: sqlite3.Connection, f: Feed) -> dict:
-    row = repo.feed_row(c, f.id)
-    d = {"id": f.id, "name": f.name, "domain": f.domain, "url": f.url, "folder": f.folder, "type": f.type,
-         "country": f.country, "health": f.health, "note": f.note, "paused": f.paused, "cfg": f.cfg.model_dump(),
-         "fetch": fetch_summary(c, f.id), "next_try_at": row["next_try_at"], "last_ok_at": row["last_ok_at"]}
-    if f.video:
-        d["video"] = True
-    return d
 
 
 async def _check_url(request: Request, url: str) -> str:

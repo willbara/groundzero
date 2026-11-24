@@ -4,10 +4,10 @@ import { api } from "./api.js";
 import { renderAll, setView } from "./render/chrome.js";
 import { fav, outLink, qBadge, qLabel, seg, short } from "./render/common.js";
 import { markText } from "./render/headlines.js";
-import { TONES, field, input, select } from "./render/settings.js";
-import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, SAVED, SM, VIEWS, articles, cfgOf, factRows, feedsIn, hasSide, multi, paywalled, st, stories, toneOf, words } from "./state.js";
+import { field, input, select } from "./render/settings.js";
+import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SAVED, SM, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, hasSide, isoMin, multi, paywalled, st, stories, toneOf, words } from "./state.js";
 import { tip, toast } from "./ui.js";
-import { $, I, esc, fmt, hashStr, plural, safeHref, span, srand } from "./util.js";
+import { $, I, esc, fmt, plural, safeHref, span } from "./util.js";
 
 /* ── modals ── */
 export const modal = $("#modal");
@@ -34,17 +34,20 @@ export function openArticle(sid, fid) {
 /* ── per-feed settings: fetch profile, full-text method, paywall, tags ── */
 export function openFeed(fid) {
   const f = FD[fid], c = cfgOf(fid), mine = articles.filter(a => a.f === fid), latest = [...mine].sort((a, b) => b.time - a.time)[0];
-  const r = srand(fid + "net"), err = f.health === "err", stale = f.health === "warn";
-  const n304 = Math.round(4 + r * 4), lat = (0.3 + r * 0.9).toFixed(1);
-  const status = err ? `<span class="bad">${I("alert")}${esc(f.note)}</span><span>backing off · next try ${fmt(st.lastRun.at + 120)}</span>`
-    : stale ? `<span class="warnt">${I("clock")}${esc(f.note)}</span>` : `<span class="ok">${I("check")}HTTP 200 · ${lat}s</span>${c.cond ? `<span>304 Not Modified on ${n304} of the last 8 fetches</span>` : "<span>full download every fetch</span>"}`;
+  const err = f.health === "err", stale = f.health === "warn", fx = f.fetch || { n: 0 };
+  const httpLine = fx.n ? `<span class="ok">${I("check")}HTTP ${fx.status ?? "–"} · ${((fx.ms || 0) / 1000).toFixed(1)}s</span>${c.cond ? `<span>304 Not Modified on ${fx.n304} of the last ${plural(fx.n, "fetch", "fetches")}</span>` : "<span>full download every fetch</span>"}`
+    : `<span>${I("clock")}Not fetched by this server yet</span>`;
+  const status = err ? `<span class="bad">${I("alert")}${esc(f.note)}</span>${f.next_try_at ? `<span>backing off · next try ${fmt(isoMin(f.next_try_at))}</span>` : ""}`
+    : stale ? `<span class="warnt">${I("clock")}${esc(f.note)}</span>` : httpLine;
   const seg2 = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-act="fcfg" data-f="${fid}" data-k="${k}" data-val="${v}" aria-pressed="${String(c[k]) === String(v)}">${l}</button>`).join("")}</div>`;
   const t = st.ftTest && st.ftTest.fid === fid ? st.ftTest : null;
   const pwAuto = PAYWALL_HINT.has(fid);
-  const test = t ? `<div class="ftest t-${t.q === "F" ? "green" : t.paywall ? "violet" : "amber"}"><div class="ft-top"><span>${esc(latest ? latest.h : "No items today")}</span></div>
-      <div class="ft-res">${latest ? qBadge(latest.q) : ""}<span>${latest ? latest.text.length : 0} chars in the feed</span>${I("chevR")}${t.paywall ? `<span class="badge-q t-violet">PAYWALL</span>` : qBadge(t.q)}<span>${t.chars.toLocaleString()} chars with ${esc(t.label)}</span></div>
-      ${t.paywall ? `<p class="note" style="margin:6px 0 0">The page stops at a subscribe wall. Items stay teasers and are marked paywalled, not low quality.</p>` : latest ? `<p class="ft-prev">${esc(latest.text.slice(0, 240))}${latest.text.length > 240 ? " …" : ""}</p>` : ""}
-      <p class="note" style="margin:6px 0 0">Demo: the extraction result is simulated and the preview is the feed's own summary.</p></div>` : "";
+  const test = !t ? "" : t.pending ? `<div class="ftest t-slate"><div class="ft-top"><span>Fetching the feed and its latest item…</span></div></div>`
+    : t.error ? `<div class="ftest t-rose"><div class="ft-top"><span>${I("alert")}Test fetch failed</span></div><p class="note" style="margin:6px 0 0">${esc(t.error)}</p></div>`
+    : `<div class="ftest t-${t.q === "F" ? "green" : t.paywall ? "violet" : "amber"}"><div class="ft-top"><span>${esc(t.latest ? t.latest.title : "The feed has no items")}</span></div>
+      <div class="ft-res">${t.latest ? qBadge(t.latest.quality) : ""}<span>${t.latest ? t.latest.chars : 0} chars in the feed</span>${I("chevR")}${t.paywall ? `<span class="badge-q t-violet">PAYWALL</span>` : qBadge(t.q)}<span>${t.chars.toLocaleString()} chars with ${esc(t.label)}</span></div>
+      ${t.paywall ? `<p class="note" style="margin:6px 0 0">The page stops at a subscribe wall. Items stay teasers and are marked paywalled, not low quality.</p>` : t.preview ? `<p class="ft-prev">${esc(t.preview)}${t.preview.length >= 240 ? " …" : ""}</p>` : ""}
+      <p class="note" style="margin:6px 0 0">Live test: HTTP ${esc(t.status ?? "–")} in ${t.ms} ms · ${plural(t.items, "item")} in the feed${t.note ? ` · ${esc(t.note)}` : ""}.</p></div>`;
   openModal(`<div class="m-head">${fav(fid, "lg")}<h3>${esc(f.name)}<div class="tag" style="margin-top:3px">${f.video ? "YouTube channel · " : ""}${plural(mine.length, "item")} today</div></h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
     <div class="m-body feedcfg t-${toneOf(f.folder)}">
       ${f.url ? `<div class="furl"><span class="tag">Feed URL</span><code>${esc(f.url)}</code><button class="ext" data-act="copyurl" data-u="${esc(f.url)}" aria-label="Copy feed URL" data-tip="${esc("<b>Copy</b>")}">${I("copy")}</button></div>` : ""}
@@ -59,7 +62,7 @@ export function openFeed(fid) {
       ${field("", `<button class="btn" data-act="fttest" data-f="${fid}">${I("zap")}Test on the latest item</button>`)}
       ${test}
       <h4>Paywall</h4>
-      ${field("Treat as paywalled", seg2("paywall", [["auto", "Auto"], ["yes", "Yes"], ["no", "No"]]), c.paywall === "auto" ? (pwAuto ? "Auto: a test fetch hit a subscribe wall (simulated)." : "Auto: no subscribe wall found.") : "")}
+      ${field("Treat as paywalled", seg2("paywall", [["auto", "Auto"], ["yes", "Yes"], ["no", "No"]]), c.paywall === "auto" ? (pwAuto ? "Auto: a fetch hit a subscribe wall, so items stay teasers." : "Auto: no subscribe wall found.") : "")}
       <h4>Tags</h4>
       ${field("Folder", `<select data-fmeta="${fid}:folder">${FOLDERS.map(fo => `<option value="${fo.id}" ${fo.id === f.folder ? "selected" : ""}>${esc(fo.name)}</option>`).join("")}</select>`)}
       ${field("Type", `<input type="text" data-fmeta="${fid}:type" value="${esc(f.type)}">`)}
@@ -68,12 +71,14 @@ export function openFeed(fid) {
     </div>
     <div class="m-foot"><button class="btn primary" data-act="close">Done</button></div>`, "wide");
 }
-export function testFeed(fid) {
-  const c = cfgOf(fid), latest = articles.filter(a => a.f === fid).sort((a, b) => b.time - a.time)[0], r = srand(fid + c.ft + c.sel);
-  if (c.ft === "feed" || !latest) st.ftTest = { fid, q: latest ? latest.q : "T", chars: latest ? latest.text.length : 0, label: "feed content", paywall: false };
-  else if (paywalled(fid) || (c.paywall === "auto" && PAYWALL_HINT.has(fid))) st.ftTest = { fid, q: "T", chars: Math.round(280 + r * 240), label: c.ft === "reader" ? "Readability" : "the selector", paywall: true };
-  else st.ftTest = { fid, q: "F", chars: Math.round(2400 + r * 4200), label: c.ft === "reader" ? "Readability" : "the selector", paywall: false };
-  openFeed(fid);
+export async function testFeed(fid) {
+  st.ftTest = { fid, pending: true }; openFeed(fid);
+  try {
+    const r = await api.post(`/api/feeds/${encodeURIComponent(fid)}/test`);
+    if (r.error || !r.latest) st.ftTest = { fid, error: r.error || "The feed has no items" };
+    else { const ft = r.fulltext || {}; st.ftTest = { fid, q: ft.quality || r.latest.quality, chars: ft.chars ?? r.latest.chars, label: ft.method || "feed content", paywall: !!ft.paywall, latest: r.latest, preview: ft.preview || r.latest.preview, status: r.status, ms: r.ms, items: r.items, note: ft.note }; }
+  } catch (e) { st.ftTest = { fid, error: e.message }; }
+  if (modal.open && st.ftTest?.fid === fid) openFeed(fid);
 }
 
 /* ── compare two outlets: sentences aligned by word overlap (no LLM) ── */
@@ -99,24 +104,14 @@ export function openCompare(sid, fa, fb) {
 }
 
 /* ── data: OPML import and config export ── */
-export function importOPML(text) {
-  const doc = new DOMParser().parseFromString(text, "text/xml");
-  if (doc.querySelector("parsererror")) { toast("rose", "alert", "That file isn't valid OPML"); return; }
-  let added = 0, skipped = 0; const newFolders = new Set();
-  doc.querySelectorAll("outline[xmlUrl]").forEach(o => {
-    const parent = o.parentElement?.closest("outline:not([xmlUrl])");
-    const fname = (parent?.getAttribute("title") || parent?.getAttribute("text") || "Imported").trim();
-    let fo = FOLDERS.find(x => x.name.toLowerCase() === fname.toLowerCase());
-    if (!fo) { fo = { id: "f" + hashStr(fname).toString(36).slice(0, 5), name: fname, tone: TONES[FOLDERS.length % TONES.length], open: true }; FOLDERS.push(fo); FM[fo.id] = fo; newFolders.add(fname); }
-    const url = o.getAttribute("xmlUrl"), name = (o.getAttribute("title") || o.getAttribute("text") || url).trim();
-    let domain = ""; try { domain = new URL(o.getAttribute("htmlUrl") || url).hostname.replace(/^www\./, ""); } catch { domain = url; }
-    if (FEEDS.some(f => f.url === url || (f.domain === domain && f.name.toLowerCase() === name.toLowerCase()))) { skipped++; return; }
-    const id = "u" + hashStr(url).toString(36).slice(0, 6);
-    const f = { id, name, domain, url, folder: fo.id, type: "Other", country: "—", health: "ok", note: "", idx: FEEDS.length, paused: false };
-    FEEDS.push(f); FD[id] = f; added++;
-  });
-  renderAll(true);
-  toast("indigo", "upload", `Imported ${plural(added, "feed")}${newFolders.size ? ` · ${plural(newFolders.size, "new folder")}` : ""}${skipped ? ` · ${skipped} already here` : ""}`);
+export async function importOPML(text) {
+  try {
+    const r = await api.postRaw("/api/opml", text, "text/xml");
+    const st2 = await api.get("/api/state");
+    addFeeds(st2.feeds.filter(f => r.feeds.includes(f.id)), st2.folders);
+    renderAll(true);
+    toast("indigo", "upload", `Imported ${plural(r.added, "feed")}${r.new_folders.length ? ` · ${plural(r.new_folders.length, "new folder")}` : ""}${r.skipped ? ` · ${r.skipped} already here` : ""}${r.invalid ? ` · ${r.invalid} invalid` : ""}`);
+  } catch (e) { toast("rose", "alert", e.message.includes("OPML") ? "That file isn't valid OPML" : e.message); }
 }
 export function exportConfig() {
   const a = document.createElement("a");
@@ -133,15 +128,15 @@ export function addFeedModal() {
     </form></div><div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="savefeed">${I("plus")}Add feed</button></div>`);
   setTimeout(() => $('#feedForm input[name="url"]')?.focus(), 30);
 }
-export function saveFeed() {
+export async function saveFeed() {
   const form = $("#feedForm"); if (!form.reportValidity()) return;
   const d = Object.fromEntries(new FormData(form));
-  const id = "u" + hashStr(d.url + Date.now()).toString(36).slice(0, 6);
-  const domain = d.url.replace(/^https?:\/\//, "").split("/")[0];
-  const f = { id, name: d.name, domain, folder: d.folder, type: d.type || "Other", country: (d.country || "—").toUpperCase(), health: "ok", note: "", idx: FEEDS.length, paused: false };
-  FEEDS.push(f); FD[id] = f;
-  modal.close(); renderAll(true);
-  toast(toneOf(f.folder), "rss", `${d.name} added to ${FM[d.folder].name} · first fetch on the next run`);
+  try {
+    const f = await api.post("/api/feeds", d);
+    addFeeds([f]);
+    modal.close(); renderAll(true);
+    toast(toneOf(f.folder), "rss", `${f.name} added to ${FM[f.folder].name} · first fetch on the next run`);
+  } catch (e) { toast("rose", "alert", e.message.replace(/^POST \S+: /, "")); }
 }
 
 /* ── command palette ── */

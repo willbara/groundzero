@@ -23,7 +23,7 @@ DEFAULTS: dict[str, Any] = {
     "window": 72, "sim": 0.78, "embedder": "multilingual-e5-small", "sanity": True, "perFolder": True,
     "reader": "Miniflux", "readerUrl": "http://miniflux.lan:8080", "fulltext": "reader", "schedule": "Hourly",
     "ntfy": "gz-digest",
-    "folderTones": {}, "folderRules": {}, "feedCfg": {}, "mute": [],
+    "folderTones": {}, "folderRules": {}, "mute": [],
     "sideCollapsed": False, "syncRead": True, "syncStars": True, "ntfyChanges": True,
 }
 CHOICES = {

@@ -104,7 +104,7 @@ def parse_feed(body: bytes | str, base_url: str = "") -> list[Entry]:
         title = clean.one_line(e.get("title"), 400)
         if not title:
             continue
-        summary = clean.html_to_text(e.get("summary") or e.get("description") or "", 4000)
+        summary = clean.strip_boilerplate(clean.html_to_text(e.get("summary") or e.get("description") or "", 4000))
         content = "\n".join(clean.html_to_text(c.get("value", ""), 60000) for c in e.get("content") or [])
         if content.strip() == summary.strip():
             content = ""

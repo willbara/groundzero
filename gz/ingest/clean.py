@@ -40,6 +40,19 @@ def html_to_text(s: str | None, limit: int = 20000) -> str:
     return "\n".join(ln for ln in lines if ln)[:limit]
 
 
+_BOILER = [re.compile(p, re.I) for p in (
+    r"^the post .{1,300} appeared first on .{1,120}$",            # WordPress feed footer
+    r"^(subscribe|read more|follow us|connect with|download|watch more|listen|sign up)\b[^\n]{0,80}https?://\S+$",
+    r"^https?://\S+$",                                            # a bare link on its own line
+    r"^#\w+(\s+#\w+)*$",                                         # a line of hashtags (YouTube)
+)]
+
+
+def strip_boilerplate(text: str) -> str:
+    """Drop feed boilerplate lines (CMS footers, subscribe/follow links) that are not article text."""
+    return "\n".join(ln for ln in text.split("\n") if not any(rx.match(ln.strip()) for rx in _BOILER)).strip()
+
+
 def one_line(s: str | None, limit: int = 500) -> str:
     return _WS.sub(" ", html_to_text(s, limit * 2).replace("\n", " ")).strip()[:limit]
 

@@ -59,6 +59,12 @@ def test_clean():
     assert clean.canonical_url("https://x.org/a?utm_source=rss&id=3&fbclid=9") == "https://x.org/a?id=3"
 
 
+def test_strip_boilerplate():
+    t = ("Real first line.\nThe post Spotted on the Metro appeared first on The American Conservative.\n"
+         "Subscribe: http://smarturl.it/AssociatedPress\nhttps://example.org/x\n#news #ap\nReal last line.")
+    assert clean.strip_boilerplate(t) == "Real first line.\nReal last line."
+
+
 def test_parse_feed_atom_and_rss():
     atom = b"""<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>t</title>
     <entry><id>tag:1</id><title>Hello &lt;b&gt;world&lt;/b&gt;</title><link href="https://x.org/1?utm_medium=feed"/>

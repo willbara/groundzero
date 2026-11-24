@@ -3,6 +3,7 @@ import { api } from "./api.js";
 import { grain } from "./grain.js";
 import { modelName } from "./render/common.js";
 import { field } from "./render/settings.js";
+import { toast } from "./ui.js";
 import { $, durStr, fmt, hashStr, srand, toMin } from "./util.js";
 
 export let D;
@@ -15,7 +16,7 @@ export const DEFAULTS = {
   cutoff: 3, cap: 10, v: 2, gate: "normalized", showDropped: true,
   window: 72, sim: 0.78, embedder: "multilingual-e5-small", sanity: true, perFolder: true,
   reader: "Miniflux", readerUrl: "http://miniflux.lan:8080", fulltext: "reader", schedule: "Hourly", ntfy: "gz-digest",
-  folderTones: {}, folderRules: {}, feedCfg: {}, mute: [],
+  folderTones: {}, folderRules: {}, mute: [],
   sideCollapsed: false, syncRead: true, syncStars: true, ntfyChanges: true,
 };
 export const S = structuredClone(DEFAULTS);
@@ -184,9 +185,15 @@ export const editsOf = s => s.arts.filter(a => a.edits).flatMap(a => a.edits.map
 
 /* ── per-feed settings ── */
 export const PAYWALL_HINT = new Set();   // demo stand-in for a test fetch that hits a subscribe wall (from the server)
-export const FEED_DEFAULTS = { guardianworld: { ua: "reader" }, guardianprivacy: { ua: "reader" } };
-export const cfgOf = fid => ({ ua: "default", cond: true, interval: "inherit", ft: "reader", sel: "", paywall: "auto", tags: [], ...(FEED_DEFAULTS[fid] || {}), ...(S.feedCfg[fid] || {}) });
-export const setCfg = (fid, k, v) => { S.feedCfg[fid] = { ...(S.feedCfg[fid] || {}), [k]: v }; save(); };
+// Per-feed fetch profile, stored on the feed (PATCH /api/feeds/{id}).
+export const cfgOf = fid => ({ ua: "default", cond: true, interval: "inherit", ft: "reader", sel: "", paywall: "auto", tags: [], ...(FD[fid]?.cfg || {}) });
+export const patchFeed = (fid, body) => api.patch(`/api/feeds/${encodeURIComponent(fid)}`, body).then(f => { Object.assign(FD[fid], { ...f, idx: FD[fid].idx }); return FD[fid]; });
+export const setCfg = (fid, k, v) => { FD[fid].cfg = { ...cfgOf(fid), [k]: v }; return patchFeed(fid, { cfg: { [k]: v } }).catch(e => toast("rose", "alert", e.message)); };
+// Feeds added or imported on the server join the client's lists.
+export function addFeeds(list, folders = []) {
+  folders.forEach(fo => { if (!FM[fo.id]) { fo.open = true; FOLDERS.push(fo); FM[fo.id] = fo; } });
+  list.forEach(f => { if (!FD[f.id]) { f.idx = FEEDS.length; f.paused = !!f.paused; FEEDS.push(f); FD[f.id] = f; } });
+}
 export const paywalled = fid => { const c = cfgOf(fid); return c.paywall === "yes" || (c.paywall === "auto" && PAYWALL_HINT.has(fid)); };
 
 /* ── mute words: muted stories still count everywhere, they're only collapsed in lists ── */
@@ -197,13 +204,13 @@ export const mutedBy = s => S.mute.find(w => s.arts.some(a => new RegExp(`\\b${e
 export function init(data) {
   D = data;
   Object.assign(S, D.settings || {});
-  ["folderTones", "folderRules", "feedCfg"].forEach(k => { if (!S[k] || typeof S[k] !== "object" || Array.isArray(S[k])) S[k] = {}; });
+  ["folderTones", "folderRules"].forEach(k => { if (!S[k] || typeof S[k] !== "object" || Array.isArray(S[k])) S[k] = {}; });
   if (!Array.isArray(S.mute)) S.mute = [];
   SECRET.apiKeySet = !!D.api_key_set;
   (D.paywallHint || []).forEach(f => PAYWALL_HINT.add(f));
   T0 = performance.now(); NOW0 = isoMin(D.nowIso);
   FOLDERS = D.folders; FOLDERS.forEach(f => { FM[f.id] = f; f.open = true; });
-  FEEDS = D.feeds; FEEDS.forEach((f, i) => { f.idx = i; f.paused = false; FD[f.id] = f; });
+  FEEDS = D.feeds; FEEDS.forEach((f, i) => { f.idx = i; f.paused = !!f.paused; FD[f.id] = f; });
   D.stories.forEach(r => mkStory(r.id, r.folder, r.topic, null));
   D.articles.forEach(a => {
     a.time = isoMin(a.at);
