@@ -121,13 +121,13 @@ def next_folder_sort(c: sqlite3.Connection) -> int:
 
 # ── articles ─────────────────────────────────────────────────────────────────
 
-_ART_SQL = ("SELECT a.*, sa.story_id FROM articles a LEFT JOIN story_articles sa ON sa.article_id = a.id")
+_ART_SQL = ("SELECT a.*, sa.story_id, sa.sim FROM articles a LEFT JOIN story_articles sa ON sa.article_id = a.id")
 
 
 def _article(r: sqlite3.Row) -> Article:
     return Article(id=r["id"], feed=r["feed_id"], title=r["title"], text=r["text"], url=r["url"], guid=r["guid"],
                    img=r["img"], quality=r["text_quality"], at=parse_iso(r["published_at"]),
-                   first_seen_at=parse_iso(r["first_seen_at"]), story=r["story_id"])
+                   first_seen_at=parse_iso(r["first_seen_at"]), story=r["story_id"], sim=r["sim"])
 
 
 def insert_article(c: sqlite3.Connection, a: Article, summary: str | None = None, content_hash: str = "",

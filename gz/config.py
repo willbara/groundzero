@@ -27,6 +27,7 @@ class ServerCfg(BaseModel):
     db_path: str = "data/gz.db"
     web_dir: str = "web"
     auth_token: SecretStr | None = None  # phase 8: required when binding beyond localhost
+    scheduler: bool = True               # periodic runs (off automatically for a demo-clock fixture DB)
 
 
 class TimeCfg(BaseModel):
@@ -66,7 +67,7 @@ class EmulateCfg(BaseModel):
 class ChatCfg(BaseModel):
     url: str = "http://127.0.0.1:8081"
     model: str = "~/models/chat.gguf"
-    name: str = "unset"
+    name: str = ""
     ctx: int = 4096
     parallel: int = 1
     threads: int = 6

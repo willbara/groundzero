@@ -1,7 +1,7 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { fav, ftag, kpi, names, noData, qBadge, secHead, short, thumb } from "./common.js";
 import { FD, FEEDS, inScope, indep, live, scopeFolders, showFacts, stories, toneOf } from "../state.js";
-import { $, esc, fmt, plural, span } from "../util.js";
+import { esc, fmt, plural, span } from "../util.js";
 
 /* ── blindspots ── */
 export function viewBlind() {

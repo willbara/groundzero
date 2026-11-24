@@ -2,7 +2,7 @@
 import { ftag, linkClose, linkOpen, short, thumb } from "./common.js";
 import { FD, SAVED, savedInScope, toneOf } from "../state.js";
 import { tip } from "../ui.js";
-import { $, I, esc, span } from "../util.js";
+import { I, esc, span } from "../util.js";
 
 /* ── saved ── */
 export function viewSaved() {

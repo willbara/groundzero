@@ -3,16 +3,16 @@ import { rerenderReader } from "./actions.js";
 import { api } from "./api.js";
 import { renderStrip } from "./render/chrome.js";
 import { listHTML } from "./render/digest.js";
-import { S, SM, applyDerived, articles, factStats, minIso, nowMin, st, stories } from "./state.js";
+import { D, S, SM, applyDerived, articles, factStats, minIso, nowMin, st, stories } from "./state.js";
 import { toast } from "./ui.js";
-import { $, plural, sleep } from "./util.js";
+import { $, esc, plural, sleep } from "./util.js";
 
 /* ── on-demand extraction ── */
 export async function extract(id) {
   const s = SM[id];
   if (!s || st.extracting) return;
   const k = Math.min(s.feeds.size, 6);
-  const steps = [`Reading ${k} articles · about ${k * S.trunc} tokens`, `Prompt processing on ${S.provider === "api" ? S.apiProvider : st.gpu ? "desktop-gpu" : "homelab-cpu"}`, "Generating facts, each with a source quote", "Checking every quote against the article text", "Fact-level embed: shared, unique, differing figures"];
+  const steps = [`Reading ${k} articles · about ${k * S.trunc} tokens`, `Prompt processing on ${S.provider === "api" ? S.apiProvider : esc(D.workers?.[0]?.name || "the model server")}`, "Generating facts, each with a source quote", "Checking every quote against the article text", "Fact-level embed: shared, unique, differing figures"];
   st.extracting = { id, p: 0, msg: steps[0] };
   if (st.view === "digest" && st.sel === id) rerenderReader();
   const req = api.post(`/api/stories/${encodeURIComponent(id)}/extract?asof=${encodeURIComponent(minIso(nowMin()))}`);

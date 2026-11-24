@@ -9,6 +9,7 @@ from ..config import Config
 from ..db import Database
 from ..llm.client import LLMError
 from ..pipeline import facts_job
+from ..time import to_iso
 from . import deps
 from .state import demo_shape, derived_payload, full_state, snapshot
 
@@ -21,11 +22,16 @@ def healthz():
 
 
 @router.get("/state")
-def state(asof: str | None = None, shape: str | None = None, c: sqlite3.Connection = Depends(deps.conn),
-          cfg: Config = Depends(deps.cfg)):
+def state(request: Request, asof: str | None = None, shape: str | None = None,
+          c: sqlite3.Connection = Depends(deps.conn), cfg: Config = Depends(deps.cfg)):
     if shape == "demo":
         return demo_shape(c, cfg)
-    return full_state(c, cfg, deps.parse_asof(asof))
+    out = full_state(c, cfg, deps.parse_asof(asof))
+    sch = getattr(request.app.state, "scheduler", None)
+    runner = getattr(request.app.state, "runner", None)
+    out["nextRun"] = to_iso(sch.next_at) if sch and sch.task and sch.next_at else None
+    out["activeRun"] = runner.active if runner else None
+    return out
 
 
 @router.get("/derived")

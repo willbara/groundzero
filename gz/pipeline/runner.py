@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from .. import repo
+from .. import notify, repo
 from .. import settings as user_settings
 from ..config import Config
 from ..db import Database
@@ -95,10 +95,12 @@ async def stage_ingest(ctx: RunContext) -> None:
     c = ctx.db.conn
     feeds = repo.list_feeds(c)
     default_interval = ingest_fetch.INTERVALS.get(ctx.settings.get("schedule", "Hourly"), 60)
+    rules = ctx.settings.get("folderRules") or {}
     jobs, skipped = [], {}
     for f in feeds:
         row = repo.feed_row(c, f.id)
-        why = "paused" if f.paused else (None if ctx.force else ingest_fetch.due(row, f, ctx.now, default_interval))
+        folder_iv = ingest_fetch.INTERVALS.get((rules.get(f.folder) or {}).get("schedule"), default_interval)
+        why = "paused" if f.paused else (None if ctx.force else ingest_fetch.due(row, f, ctx.now, folder_iv))
         if why:
             skipped[f.id] = why
             continue
@@ -259,7 +261,7 @@ async def stage_cluster(ctx: RunContext) -> None:
 @stage("tally")
 async def stage_tally(ctx: RunContext) -> None:
     c = ctx.db.conn
-    arts = repo.list_articles(c, since=_window_start(ctx))
+    arts = repo.list_articles(c, since=_window_start(ctx), until=ctx.now)
     flags = repo.story_flags(c)
     result = derive(repo.list_stories(c), arts, repo.list_feeds(c), DigestSettings.from_dict(ctx.settings),
                     extracted={sid for sid, r in flags.items() if r["extracted"]})
@@ -290,7 +292,7 @@ async def stage_extract(ctx: RunContext) -> None:
     c = ctx.db.conn
     result = ctx.services.get("digest")
     if result is None:
-        result = derive(repo.list_stories(c), repo.list_articles(c, since=_window_start(ctx)), repo.list_feeds(c),
+        result = derive(repo.list_stories(c), repo.list_articles(c, since=_window_start(ctx), until=ctx.now), repo.list_feeds(c),
                         DigestSettings.from_dict(s))
     dset = DigestSettings.from_dict(s)
     today = extract.extracted_today(c, local_day_start(ctx.now, ctx.cfg.time.display_tz))
@@ -342,6 +344,17 @@ async def stage_diff(ctx: RunContext) -> None:
             ctx.emit("story.updated", {"id": j.story.id})
 
 
+# ── render ───────────────────────────────────────────────────────────────────
+
+@stage("render")
+async def stage_render(ctx: RunContext) -> None:
+    # The web app is the digest in v1; a static HTML export is deferred (phase 8).
+    ctx.log(f"digest ready · {ctx.stats.get('multi', '–')} stories with 2+ sources")
+    msg = await notify.after_run(ctx.db.conn, ctx.cfg.notify.ntfy_base, ctx.settings, ctx.run_id,
+                                 transport=ctx.services.get("ntfy_transport"))
+    ctx.log(esc(msg))
+
+
 # ── the run ─────────────────────────────────────────────────────────────────
 
 class Runner:
@@ -381,13 +394,18 @@ class Runner:
 
     async def _run(self, run_id: int, stages: list[str] | None, force: bool) -> None:
         t0 = time.perf_counter()
+        demo = repo.clock(self.db.conn)[1]
+        if demo and stages is None:
+            # A fixture DB is a frozen snapshot: process it, but never fetch live feeds into it.
+            stages = [s for s in STAGES if s not in ("ingest", "quality")]
         wanted = [s for s in STAGES if s in (stages or STAGES)]
         s = user_settings.load(self.db.conn)
         ctx = RunContext(run_id=run_id, db=self.db, cfg=self.cfg, settings=s, guard=self.guard(), now=repo.clock(self.db.conn)[0],
                          force=force, emit=self.emit, services=dict(self.services))
         try:
             ctx.stage = wanted[0] if wanted else "ingest"
-            ctx.log(f'<span class="k">run #{run_id}</span> started · stages {", ".join(wanted)}')
+            ctx.log(f'<span class="k">run #{run_id}</span> started · stages {", ".join(wanted)}'
+                    + (" · fixture data: feeds are not fetched" if demo else ""))
             for name in wanted:
                 ctx.stage = name
                 ctx.progress(0)

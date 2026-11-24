@@ -2,7 +2,7 @@
 import { bmBtn, fav, ftag, linkClose, linkOpen, qBadge, seg, thumb } from "./common.js";
 import { input } from "./settings.js";
 import { FD, FM, FOLDERS, SM, articles, mutedBy, rankCmp, scopeOf, st, toneOf } from "../state.js";
-import { $, I, esc, fmt, plural, span } from "../util.js";
+import { I, esc, fmt, plural, span } from "../util.js";
 
 /* ── headlines ── */
 export function viewHeadlines() {

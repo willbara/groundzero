@@ -1,8 +1,8 @@
-// Split mechanically from demo/app.js. Behaviour unchanged.
+// Sources view. Split from demo/app.js in phase 3.
 import { fav, kpi, secHead } from "./common.js";
-import { FEEDS, FM, FOLDERS, S, articles, cfgOf, feedsIn, indep, live, paywalled, st, stories, toneOf } from "../state.js";
+import { FEEDS, FM, FOLDERS, articles, cfgOf, feedsIn, indep, live, paywalled, st, stories, toneOf } from "../state.js";
 import { tip } from "../ui.js";
-import { $, I, esc, fmt, pct, plural, span } from "../util.js";
+import { I, esc, fmt, pct, plural, span } from "../util.js";
 
 /* ── sources ── */
 export function viewSources() {
@@ -20,7 +20,7 @@ export function viewSources() {
       <div class="src-status">${status}<button class="switch" role="switch" aria-checked="${!f.paused}" aria-label="Fetch ${esc(f.name)}" data-act="pause" data-o="${f.id}"></button></div>
     </div>`;
   };
-  return `<div class="kpis">${kpi("sky", "rss", "Feeds", FEEDS.length, `${FOLDERS.length} folders`)}${kpi("green", "check", "Healthy", FEEDS.filter(f => f.health === "ok").length, "fetched this hour")}${kpi("rose", "alert", "Failing", FEEDS.filter(f => f.health === "err").length, "HTTP errors")}${kpi("amber", "clock", "Stale", FEEDS.filter(f => f.health === "warn").length, "no new items")}${kpi("indigo", "layers", "Articles today", articles.length, `${q.F} full · ${q.P} part · ${q.T} teaser`)}${kpi("orange", "server", "Reader", esc(S.reader), esc(S.readerUrl.replace(/^https?:\/\//, "")))}</div>
+  return `<div class="kpis">${kpi("sky", "rss", "Feeds", FEEDS.length, `${FOLDERS.length} folders`)}${kpi("green", "check", "Healthy", FEEDS.filter(f => f.health === "ok").length, "fetched this hour")}${kpi("rose", "alert", "Failing", FEEDS.filter(f => f.health === "err").length, "HTTP errors")}${kpi("amber", "clock", "Stale", FEEDS.filter(f => f.health === "warn").length, "no new items")}${kpi("indigo", "layers", "Articles today", articles.length, `${q.F} full · ${q.P} part · ${q.T} teaser`)}${kpi("orange", "server", "Fetcher", "Built-in", st.lastRun.n ? `run #${st.lastRun.n} · ${fmt(st.lastRun.at)}` : "no runs yet")}</div>
     <div class="toolbar"><span class="qlegend"><span><i style="background:var(--c-green)"></i>full text</span><span><i style="background:var(--c-amber)"></i>partial</span><span><i style="background:var(--c-slate)"></i>teaser</span></span><span style="flex:1"></span><button class="btn primary" data-act="addfeed">${I("plus")}Add feed</button></div>
     ${FOLDERS.map(fo => `<section style="margin-bottom:28px">${secHead(toneOf(fo.id), "folder", esc(fo.name), plural(feedsIn(fo.id).length, "feed"))}<div class="cards">${feedsIn(fo.id).map(card).join("")}</div></section>`).join("")}`;
 }

@@ -1,21 +1,26 @@
 """FastAPI app factory and uvicorn entry: `uvicorn gz.server:app`."""
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from . import repo
-from .api import routes_feeds, routes_llm, routes_runs, routes_state, routes_user
+from . import settings as user_settings
+from .api import routes_feeds, routes_llm, routes_runs, routes_state, routes_user, sse
+from .api.sse import Bus
 from .config import Config, get_config
 from .db import Database
 from .llm.services import LLM
 from .llm.services import build as build_llm
 from .pipeline.runner import Runner
+from .pipeline.scheduler import Scheduler
 
 
-def create_app(cfg: Config | None = None, db: Database | None = None, resolver=None, llm: LLM | None = None) -> FastAPI:
+def create_app(cfg: Config | None = None, db: Database | None = None, resolver=None, llm: LLM | None = None,
+               services: dict | None = None) -> FastAPI:
     cfg = cfg or get_config()
 
     @asynccontextmanager
@@ -25,8 +30,16 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
         with app.state.db.tx() as c:
             repo.mark_stale_runs(c)
         app.state.llm = llm or build_llm(cfg)
-        app.state.runner = Runner(app.state.db, cfg, resolver=resolver, services={"llm": app.state.llm})
+        app.state.bus = Bus()
+        app.state.bus.loop = asyncio.get_running_loop()
+        app.state.runner = Runner(app.state.db, cfg, resolver=resolver, emit=app.state.bus.publish,
+                                  services={"llm": app.state.llm, **(services or {})})
+        app.state.scheduler = Scheduler(app.state.runner, lambda: user_settings.load(app.state.db.conn))
+        demo = repo.clock(app.state.db.conn)[1]
+        if cfg.server.scheduler and not demo:
+            app.state.scheduler.start()
         yield
+        await app.state.scheduler.stop()
         if app.state.runner.task and not app.state.runner.task.done():
             app.state.runner.task.cancel()
         await app.state.llm.aclose()
@@ -47,6 +60,7 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
     app.include_router(routes_runs.router)
     app.include_router(routes_feeds.router)
     app.include_router(routes_llm.router)
+    app.include_router(sse.router)
     app.mount("/", StaticFiles(directory=cfg.web_dir, html=True), name="web")
     return app
 

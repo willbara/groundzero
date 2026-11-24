@@ -1,9 +1,9 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { bmBtn, fav, linkClose, linkOpen, names, qBadge, sThumb, secHead, short, srcLine } from "./common.js";
 import { range } from "./settings.js";
-import { FD, S, SM, articles, copyOf, editsOf, feedsIn, held, inScope, indep, live, mutedBy, nowMin, scopeFolders, scopeOf, st, stories, toneOf } from "../state.js";
+import { FD, S, SM, articles, copyOf, editsOf, feedsIn, inScope, indep, live, mutedBy, nowMin, scopeFolders, scopeOf, st, stories, toneOf } from "../state.js";
 import { tip } from "../ui.js";
-import { $, I, esc, fmt, pad2, plural, span } from "../util.js";
+import { I, esc, fmt, pad2, plural, span } from "../util.js";
 
 /* ── overview: the landing page. Every story with 2+ sources, ranked by a live importance score ── */
 // Score rises with sources (and more with sources added in the last two hours), and decays as a story goes quiet.
@@ -75,5 +75,5 @@ export function viewOverview() {
   const sNew = all.filter(s => s.first > st.seenAt).length, sGrew = all.filter(s => s.first <= st.seenAt && sinceN(s)).length;
   const sEd = articles.filter(a => a.edits && inScope(SM[a.story])).reduce((n, a) => n + a.edits.filter(e => e.at > st.seenAt).length, 0);
   const since = !(sNew || sGrew || sEd) ? "" : `<div class="since-bar">${I("eye")}<span>Since you last looked at <b>${fmt(st.seenAt)}</b>: <b>${sNew}</b> new · <b>${sGrew}</b> grew · <b>${sEd}</b> ${sEd === 1 ? "edit" : "edits"}</span><button class="btn sm ghost" data-act="markseen">Mark all seen</button></div>`;
-  return `${since}<div class="ov"><div class="ov-main">${main}</div><aside class="ov-side">${secHead("slate", "radio", "Live log", held.length ? "live" : "caught up")}<div class="panel t-slate ov-log"><div class="events">${evs}</div></div></aside></div>`;
+  return `${since}<div class="ov"><div class="ov-main">${main}</div><aside class="ov-side">${secHead("slate", "radio", "Live log", st.run.active ? "live" : "caught up")}<div class="panel t-slate ov-log"><div class="events">${evs}</div></div></aside></div>`;
 }

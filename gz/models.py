@@ -64,6 +64,7 @@ class Article(BaseModel):
     at: datetime  # published_at, aware UTC
     first_seen_at: datetime | None = None
     story: str | None = None
+    sim: float | None = None  # cosine to the story when it joined (None: started the story)
 
 
 class Quote(BaseModel):

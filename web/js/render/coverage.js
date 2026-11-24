@@ -2,7 +2,7 @@
 import { fav, feedTip, noData, seg, short } from "./common.js";
 import { FD, feedsIn, multi, scopeFolders, scopeOf, st, stories, toneOf, typesIn } from "../state.js";
 import { tip } from "../ui.js";
-import { $, I, esc, fmt, span } from "../util.js";
+import { I, esc, fmt, span } from "../util.js";
 
 /* ── coverage grid ── */
 export function viewCoverage() {

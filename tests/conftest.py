@@ -26,6 +26,7 @@ async def offline_resolver(host: str, port: int) -> list[str]:
 def make_cfg(tmp_path: Path, **over) -> Config:
     cfg = Config()
     cfg.server.db_path = str(tmp_path / "gz.db")
+    cfg.server.scheduler = False
     for k, v in over.items():
         setattr(cfg, k, v)
     return cfg
@@ -67,11 +68,7 @@ def _free_port() -> int:
     return port
 
 
-@pytest.fixture
-def live_server(cfg, seeded_db):
-    """The real app on a free port in a background thread. Yields the base URL."""
-    from gz.server import create_app
-    app = create_app(cfg, seeded_db, resolver=offline_resolver)
+def serve_app(app):
     port = _free_port()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     t = threading.Thread(target=server.run, daemon=True)
@@ -83,3 +80,10 @@ def live_server(cfg, seeded_db):
     yield f"http://127.0.0.1:{port}/"
     server.should_exit = True
     t.join(5)
+
+
+@pytest.fixture
+def live_server(cfg, seeded_db):
+    """The real app on a free port in a background thread. Yields the base URL."""
+    from gz.server import create_app
+    yield from serve_app(create_app(cfg, seeded_db, resolver=offline_resolver))

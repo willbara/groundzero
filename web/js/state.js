@@ -1,10 +1,8 @@
-// Split mechanically from demo/app.js. Behaviour unchanged.
+// Client state. Split from demo/app.js in phase 3; derived values, runs and settings now come from the server.
 import { api } from "./api.js";
-import { grain } from "./grain.js";
 import { modelName } from "./render/common.js";
-import { field } from "./render/settings.js";
 import { toast } from "./ui.js";
-import { $, durStr, fmt, hashStr, srand, toMin } from "./util.js";
+import { $, fmt, hashStr } from "./util.js";
 
 export let D;
 
@@ -31,9 +29,8 @@ export const save = () => {
 export const setApiKey = key => api.put("/api/settings", { apiKey: key }).then(r => { SECRET.apiKeySet = !!r.api_key_set; });
 
 export let T0, NOW0;
-export let clockOff = 0;
-export const advanceClock = m => { clockOff += m; };
-export const nowMin = () => NOW0 + clockOff + (performance.now() - T0) / 60000;
+// Server time (D.nowIso) plus time elapsed in this page. A fixture DB has a frozen clock.
+export const nowMin = () => NOW0 + (performance.now() - T0) / 60000;
 // The client keeps the demo's minute scale: minutes since local midnight of the digest day (D.day0, UTC).
 export const isoMin = iso => (Date.parse(iso) - Date.parse(D.day0)) / 60000;
 export const minIso = m => new Date(Date.parse(D.day0) + m * 60000).toISOString();
@@ -46,7 +43,7 @@ export const feedsIn = folder => FEEDS.filter(f => f.folder === folder);
 export const typesIn = folder => [...new Set(feedsIn(folder).map(f => f.type))];
 export const orderedFeeds = folder => { const t = typesIn(folder); return feedsIn(folder).sort((a, b) => t.indexOf(a.type) - t.indexOf(b.type) || a.idx - b.idx); };
 
-export const stories = [], SM = {}, articles = [], held = [];
+export const stories = [], SM = {}, articles = [];
 export function mkStory(id, folder, topic, facts) {
   const s = { id, folder, topic, facts, arts: [], feeds: new Set(), first: 1e9, last: 0, extracted: false, live: 0, tier: "C", indep: 0, copyOf: {}, leadId: null };
   stories.push(s); SM[id] = s; return s;
@@ -76,7 +73,8 @@ export const indep = s => s.arts.length ? s.indep : 0;
 export const copyOf = s => s.copyOf || {};
 export const ruleOf = (folder, k) => S.folderRules[folder]?.[k];
 export const cutoffOf = folder => +ruleOf(folder, "cutoff") || S.cutoff;
-export const modelFor = folder => S.provider === "local" ? (ruleOf(folder, "model") || S.model) : modelName();
+// One model per llama-server process in v1: the per-folder model rule is stored but not used (phase 8).
+export const modelFor = () => modelName();
 
 export const rankCmp = (a, b) => indep(b) - indep(a) || b.feeds.size - a.feeds.size || a.first - b.first;
 export const multi = folder => live().filter(s => indep(s) >= 2 && (!folder || s.folder === folder)).sort(rankCmp);
@@ -96,6 +94,11 @@ export async function syncDerived() {
   if (saving || saveT) await flushSettings();
   applyDerived(await api.get("/api/derived?asof=" + encodeURIComponent(minIso(nowMin()))));
 }
+export const secPerArticle = () => {
+  if (D.timing?.n) return D.timing.avg_ms / 1000;
+  const b = (D.bench?.rows || []).find(r => r.profile === "cpu" && r.model === st.lastRun?.model) || (D.bench?.rows || [])[0];
+  return b ? b.sec_per_article : null;
+};
 export const showFacts = s => !!s.facts && (s.tier === "B" || s.extracted);
 export const clusterId = s => "c-" + hashStr(s.id).toString(16).slice(0, 4);
 
@@ -109,26 +112,14 @@ export function factStats(s) {
 }
 export const totals = () => ({ ...D.totals });
 
-/* ── run history (derived from today's data) and benchmark (illustrative) ── */
-export const runs = [];
-function buildRuns() {
-  const t = totals();
-  ["17:00", "16:00", "15:00", "14:00", "13:00", "12:00", "11:00", "10:00"].forEach((at, i) => {
-    const k = 1 - i * 0.11;
-    runs.push({ n: 318 - i, at, status: at === "11:00" ? "warn" : "ok", note: at === "11:00" ? "Ollama timeout on 1 cluster, retried" : "",
-      newItems: articles.filter(a => a.time <= toMin(at) && a.time > toMin(at) - 60).length,
-      stories: Math.max(1, Math.round(t.stories * k)), tierB: Math.max(1, Math.min(t.tierB, Math.round(t.tierB * k + .4))),
-      facts: Math.round(t.ok * k), dropped: i ? Math.round(srand(at) * 2) : t.bad, model: i > 6 ? "gemma3:4b" : "qwen3:4b", prompt: i > 6 ? "v6" : "v7",
-      dur: durStr(380 + srand(at + "d") * 400 + (6 - i) * 40) });
-  });
+/* ── run history, last run, workers, benchmark: all from the server (setOps) ── */
+export function setOps(N) {
+  Object.assign(D, { runs: N.runs || [], lastRun: N.lastRun || null, workers: N.workers || [], llm: N.llm || {}, bench: N.bench || { rows: [] },
+    timing: N.timing || { n: 0 }, nextRun: N.nextRun || null, activeRun: N.activeRun ?? null, nowIso: N.nowIso, demoClock: N.demoClock });
+  const r = D.lastRun;
+  st.lastRun = r ? { n: r.id, at: isoMin(r.finished_at || r.started_at), stats: r.stats || {}, model: r.model } : { n: 0, at: NOW0, stats: {} };
+  if (!st.run?.active) st.log = r ? r.log.map(l => ({ ts: fmt(isoMin(l.ts)), html: l.html })) : [];
 }
-export const BENCH = [
-  { model: "qwen3:4b", verified: 91, facts: 4.2, sec: 21, ram: 4.1 },
-  { model: "gemma3:4b", verified: 87, facts: 3.6, sec: 24, ram: 4.6 },
-  { model: "phi4-mini", verified: 84, facts: 4.8, sec: 19, ram: 3.9 },
-  { model: "llama3.2:3b", verified: 79, facts: 3.1, sec: 16, ram: 3.2 },
-  { model: "qwen3:30b-a3b", verified: 95, facts: 4.6, sec: 34, ram: 19.5 },
-];
 
 /* ── ui state ── */
 export const st = {};
@@ -136,9 +127,8 @@ const initSt = () => Object.assign(st, {
   view: "overview", scope: "all", sel: multi()[0]?.id, tab: "stories", filter: "all", reading: false,
   read: new Set(), open: new Set(), covTab: "sources", gateOpen: false, allHeads: false, distinct: false,
   cgN: 8, ovOpen: new Set(), seenAt: NOW0 - 135, showMuted: false, ftTest: null, hlGroup: "story", hlQ: "", hlQual: "all",
-  wire: [], extracting: null, reveal: null, gpu: false,
-  run: { active: false, stage: -1, prog: 0 }, log: [],
-  lastRun: { n: runs[0].n, at: toMin(runs[0].at), maxArt: Math.max(...articles.map(a => a.id)) }, freshRun: false, conn: null,
+  wire: [], extracting: null, reveal: null, llm: null, llmChecked: false, offline: false,
+  run: { active: false, stage: -1, prog: 0 }, log: [], lastRun: { n: 0, at: NOW0, stats: {} }, freshRun: false, conn: null,
 });
 
 export const VIEWS = [
@@ -216,16 +206,16 @@ export function init(data) {
     a.time = isoMin(a.at);
     if (a.ed) a.edits = a.ed.map(e => ({ field: e.field, was: e.was, now: e.now, at: isoMin(e.seen) }));
   });
-  [...D.articles].sort((a, b) => a.time - b.time).forEach(a => { if (a.time > NOW0) held.push(a); else place(a); });
-  (D.edits || []).forEach(e => held.push({ edit: e, time: isoMin(e.seenIso) }));
+  // A live DB only sends the rolling window. A fixture DB is a frozen snapshot: items after its clock stay unplaced.
+  [...D.articles].sort((a, b) => a.time - b.time || a.id - b.id).forEach(a => { if (a.time <= NOW0 + 0.5) place(a); });
   applyDerived(D.derived);
-  live().forEach(s => { s._srcPrev = { ...copyOf(s) }; });
   if (window.__probe) window.__GZ = { stories, SM, copyOf, indep };
-  buildRuns();
   initSt();
+  setOps(D);
+  if (D.activeRun) st.run = { active: true, stage: 0, prog: 0, id: D.activeRun };
   (D.read || []).forEach(id => st.read.add(id));
   st.read.add(st.sel);
-  [...articles].sort((a, b) => b.time - a.time).slice(0, 8).forEach(a => st.wire.push({ a, sim: 0.8 + srand(a.id) * 0.13 }));
+  [...articles].sort((a, b) => b.time - a.time).slice(0, 8).forEach(a => st.wire.push({ a, sim: a.sim ?? 0 }));
   const byId = Object.fromEntries(D.articles.map(a => [a.id, a]));
   SAVED = (D.bookmarks || []).filter(b => byId[b.id]).map(b => savedItem(byId[b.id], isoMin(b.savedAt)));
 }

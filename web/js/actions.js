@@ -1,10 +1,12 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
+import { api } from "./api.js";
 import { extract } from "./extract.js";
+import { refresh } from "./live.js";
 import { addFeedModal, exportConfig, importOPML, modal, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, saveFeed, testFeed } from "./modals.js";
 import { renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView } from "./render/chrome.js";
 import { listHTML, readerHTML, visibleStories } from "./render/digest.js";
 import { headlineResults } from "./render/headlines.js";
-import { startRun } from "./render/pipeline.js";
+import { refreshLLM, startRun } from "./render/pipeline.js";
 import { SHOW, applySettings, estimate, input, range, select, toggle } from "./render/settings.js";
 import { DEFAULTS, FD, FM, S, SM, cfgOf, clusterId, hasSide, inScope, markRead, nowMin, patchFeed, removeSaved, save, setApiKey, setCfg, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
@@ -52,7 +54,7 @@ export function bindActions() {
         const on = toggleSave(+el.dataset.a);
         document.querySelectorAll(`.bm-btn[data-a="${el.dataset.a}"]`).forEach(b => { b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
         renderRail(); hideTip();
-        toast(on ? "amber" : "slate", "bookmark", on ? (S.syncStars ? `Saved · starred in ${S.reader}` : "Saved for later") : "Bookmark removed");
+        toast(on ? "amber" : "slate", "bookmark", on ? "Saved for later" : "Bookmark removed");
         break;
       }
       case "unsave": removeSaved(el.dataset.link); renderRail(); renderTop(); renderView(true); hideTip(); toast("slate", "bookmark", "Bookmark removed"); break;
@@ -84,14 +86,13 @@ export function bindActions() {
       case "pause": { const f = FD[el.dataset.o]; f.paused = !f.paused; patchFeed(f.id, { paused: f.paused }).catch(err => toast("rose", "alert", err.message)); renderView(true); renderSide(); toast(toneOf(f.folder), "rss", `${f.name} ${f.paused ? "paused" : "resumed"}`); break; }
       case "addfeed": addFeedModal(); break;
       case "savefeed": saveFeed(); break;
-      case "gpu": st.gpu = !st.gpu; renderView(true); toast("violet", "monitor", st.gpu ? "desktop-gpu online · it will take extraction jobs" : "desktop-gpu offline"); break;
       case "set": { const k = el.dataset.k; S[k] = typeof DEFAULTS[k] === "number" ? +val : val; save(); applySettings(); if (k === "provider") { st.conn = null; syncDerived().then(() => renderAll(true)); } renderAll(true); break; }
       case "toggle": { const k = el.dataset.k; S[k] = !S[k]; save(); el.setAttribute("aria-checked", S[k]); break; }
       case "accent": S.hue = +el.dataset.h; S.sat = +el.dataset.s; save(); applySettings(); renderView(true); break;
       case "ftone": S.folderTones[el.dataset.f] = el.dataset.t; save(); renderAll(true); break;
-      case "testconn": st.conn = "…"; renderView(true); setTimeout(() => { st.conn = S.provider === "local" ? `OK · ${S.model} loaded · 412 ms` : `OK · ${S.apiModel || "model"} reachable · 286 ms`; if (st.view === "settings") renderView(true); }, 900); break;
+      case "testconn": st.conn = "…"; renderView(true); refreshLLM().then(l => { const c = l.chat || {}, e = l.embed || {}; st.conn = c.ok ? `OK · ${c.model || "model"} loaded · n_ctx ${c.n_ctx ?? "?"} · ${Math.round(c.latency_ms ?? 0)} ms${e.ok ? ` · embed ${e.model || "ok"}` : ` · embed server ${e.state || "down"}`}` : `Chat server ${c.state || "down"}${c.error ? ` · ${c.error}` : ""}`; st.connOk = !!c.ok; if (st.view === "settings") renderView(true); }); break;
       case "clearkey": setApiKey("").then(() => { renderView(true); toast("slate", "x", "API key removed"); }); break;
-      case "ntfytest": toast("teal", "bell", `Test ping sent to ntfy topic “${S.ntfy}”`); break;
+      case "ntfytest": api.post("/api/notify/test").then(r => toast("teal", "bell", `Test ping sent to ntfy topic “${r.topic}”`)).catch(err => toast("rose", "alert", err.message.replace(/^POST \S+: /, ""))); break;
       case "reset": Object.keys(S).forEach(k => delete S[k]); Object.assign(S, structuredClone(DEFAULTS)); save(); applySettings(); syncDerived().then(() => renderAll(true)); renderAll(true); toast("slate", "refresh", "Settings reset"); break;
     }
   });

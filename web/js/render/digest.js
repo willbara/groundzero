@@ -1,8 +1,7 @@
-// Split mechanically from demo/app.js. Behaviour unchanged.
-import { api } from "../api.js";
+// Digest: story list, wire and reader. Split from demo/app.js in phase 3.
 import { extract } from "../extract.js";
 import { artTip, barcode, bmBtn, changeOf, countPill, fav, ftag, kpi, names, noData, outLink, qBadge, sThumb, secHead, seg, short, srcLine, thumb, wordDiff } from "./common.js";
-import { FD, FM, S, SM, STOP, articles, clusterId, copyOf, cutoffOf, editsOf, factStats, feedsIn, held, inScope, indep, live, llmOn, modelFor, mutedBy, nowMin, orderedFeeds, rankCmp, rankOf, runs, scopeFolders, scopeOf, showFacts, st, stories, toneOf, typesIn, words } from "../state.js";
+import { D, FD, FM, S, SM, STOP, articles, clusterId, copyOf, cutoffOf, editsOf, factStats, feedsIn, inScope, indep, isoMin, live, llmOn, mutedBy, nowMin, orderedFeeds, rankCmp, rankOf, scopeFolders, scopeOf, secPerArticle, showFacts, st, stories, toneOf, typesIn, words } from "../state.js";
 import { tip } from "../ui.js";
 import { $, I, durStr, esc, fmt, pad2, pct, plural, span } from "../util.js";
 
@@ -45,8 +44,7 @@ export function cardHTML(s) {
 }
 export function wireHTML() {
   const items = st.wire.filter(w => inScope(SM[w.a.story]));
-  const next = fmt(Math.ceil((nowMin() + .01) / 60) * 60);
-  return `<div class="wire-live"><span class="dot"></span>${held.length ? `Ingesting · ${plural(held.length, "item")} waiting at the reader` : `Caught up · next fetch ${next}`}</div>` + (items.map(w => {
+  return `<div class="wire-live"><span class="dot"></span>${st.run.active ? "Ingesting · a run is in progress" : `Caught up · ${D.nextRun ? `next fetch ${fmt(isoMin(D.nextRun))}` : "next fetch on the next run"}`}</div>` + (items.map(w => {
     const a = w.a, s = SM[a.story], f = FD[a.f];
     if (w.edit) return `<div class="wire-item edit t-pink${w.fresh ? " fresh" : ""}"><div class="w-top">${fav(a.f, "sm")}<span class="o">${esc(f.name)}</span><span>${fmt(w.edit.at)}</span><span style="margin-left:auto">${bmBtn(a)}</span></div><h4 class="diff">${wordDiff(w.edit.was, w.edit.now, w.edit.field === "text")}</h4><div class="w-route">${I("edit")}<span>${w.edit.field === "title" ? "Headline" : "Summary"} changed · same URL, seen in the ${fmt(w.edit.at)} fetch</span></div></div>`;
     const route = indep(s) <= 1 && s.feeds.size <= 1
@@ -80,10 +78,10 @@ export function readerHTML() {
   if (f) factsPart = factsPanel(s);
   else if (st.extracting?.id === s.id) factsPart = `<div class="callout t-orange r-sec">${I("zap")}<div style="flex:1"><h4>Extracting facts from ${Math.min(n, 6)} articles…</h4><p id="exMsg">${esc(st.extracting.msg)}</p><div class="progress"><i id="exBar" style="width:${Math.round(st.extracting.p * 100)}%"></i></div></div></div>`;
   else if (!llmOn()) factsPart = `<div class="callout t-slate r-sec">${I("info")}<div><h4>Tally only</h4><p>The LLM is switched off. Coverage and headlines below need no model.</p></div><button class="btn act" data-act="view" data-v="settings">${I("settings")}Model settings</button></div>`;
-  else factsPart = `<div class="callout t-orange r-sec">${I("zap")}<div><h4>Tally only</h4><p>${ind} independent ${ind === 1 ? "source" : "sources"}, below the ${esc(FM[s.folder].name)} cutoff of ${cutoffOf(s.folder)}. Extracting takes about ${durStr(Math.min(n, 6) * (S.provider === "api" ? 3 : st.gpu ? 7 : 21))} on ${S.provider === "api" ? "the API" : st.gpu ? "desktop-gpu" : "homelab-cpu"} and doesn't count toward the daily cap.</p></div><button class="btn tone act" data-act="extract" data-id="${s.id}">${I("zap")}Extract facts</button></div>`;
+  else factsPart = `<div class="callout t-orange r-sec">${I("zap")}<div><h4>Tally only</h4><p>${ind} independent ${ind === 1 ? "source" : "sources"}, below the ${esc(FM[s.folder].name)} cutoff of ${cutoffOf(s.folder)}. ${secPerArticle() ? `Extracting takes about ${durStr(Math.min(n, 6) * secPerArticle())} (measured ${secPerArticle().toFixed(1)} s per article)` : "Extraction time is measured once the model has run"} and doesn't count toward the daily cap.</p></div><button class="btn tone act" data-act="extract" data-id="${s.id}">${I("zap")}Extract facts</button></div>`;
 
   return `<article class="reader t-${tone}">${head}${glance}${editsPanel(s)}${factsPart}${coveragePanel(s)}${headlinesPanel(s)}
-    <div class="run-foot"><span>run #${st.lastRun.n}</span><span>${esc(f ? modelFor(s.folder) : "no model")}</span><span>prompt v7</span><span>${esc(S.embedder)}</span><span>clustered within ${esc(FM[s.folder].name)}</span></div></article>`;
+    <div class="run-foot"><span>${st.lastRun.n ? `run #${st.lastRun.n}` : "no runs yet"}</span><span>${esc(f ? (f.model || "fixture facts") : "no model")}</span><span>prompt ${esc(f?.prompt || "–")}</span><span>${esc(D.llm?.embed_name || "")}</span><span>clustered within ${esc(FM[s.folder].name)}</span></div></article>`;
 }
 export function editsPanel(s) {
   const ed = editsOf(s);
@@ -125,7 +123,7 @@ export function factsPanel(s) {
       ${!movedList.length && !f.dropped.length ? `<p class="note">Every fact passed all three checks.</p>` : ""}</div>` : "";
   const dropped = checks;
   const empty = !f.shared.length && !f.unique.length && !f.claims.length && !f.numbers.length;
-  return `<section class="panel t-green r-sec"><header><h3>${I("shield")}Facts</h3>${f.demo ? `<span class="pmeta" style="margin-left:0" data-tip="${esc("<b>Demo stand-in</b><span class='m'>No model runs in this demo, so stories without prepared facts get sentences lifted verbatim from the feed summaries. The real service sends these articles to your model.</span>")}">demo · lifted from summaries</span>` : ""}${gate}</header>
+  return `<section class="panel t-green r-sec"><header><h3>${I("shield")}Facts</h3>${gate}</header>
     ${empty ? `<p class="note" style="margin:0">Nothing to extract: these feeds only carry headlines and a line of text. A full-text method for these feeds would help (Sources → feed settings).</p>` : ""}
     <div class="facts-grid">
       ${group("green", "users", "Shared", "Reported by two or more outlets", f.shared, shared)}

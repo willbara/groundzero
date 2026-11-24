@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import sqlite3
 
-from fastapi import APIRouter, Body, Depends, HTTPException
+import httpx
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from .. import repo
+from .. import notify, repo
 from .. import settings as user_settings
 from ..config import Config, get_config
 from ..db import Database
@@ -91,3 +92,20 @@ def export(c: sqlite3.Connection = Depends(deps.conn)):
                       for r in repo.bookmarks(c) if (a := arts.get(r["article_id"]))],
     }
     return JSONResponse(body, headers={"Content-Disposition": 'attachment; filename="groundzero-config.json"'})
+
+
+@router.post("/notify/test")
+async def notify_test(request: Request):
+    """Send a real test ping to the configured ntfy topic."""
+    c = request.app.state.db.conn
+    s = user_settings.load(c)
+    topic = (s.get("ntfy") or "").strip()
+    if not topic:
+        raise HTTPException(422, "no ntfy topic set")
+    base = request.app.state.cfg.notify.ntfy_base
+    try:
+        await notify.send(base, topic, "Groundzero test", "Test ping from Groundzero",
+                          transport=request.app.state.runner.services.get("ntfy_transport"))
+    except httpx.HTTPError as e:
+        raise HTTPException(502, f"ntfy at {base} failed: {type(e).__name__} {e}"[:200]) from e
+    return {"sent": True, "topic": topic, "base": base}

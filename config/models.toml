@@ -23,7 +23,7 @@ memory_max_gb = 8                     # systemd-run --user --scope -p MemoryMax=
 [chat]
 url = "http://127.0.0.1:8081"
 model = "~/models/chat.gguf"          # symlink to the chosen candidate
-name = "unset"                        # display name reported when /props has none
+name = ""                             # display name if /props reports none (normally left empty)
 ctx = 4096                            # -c total, split across -np slots
 parallel = 1                          # -np
 threads = 6                           # -t (physical cores on the target)

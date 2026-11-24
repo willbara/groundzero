@@ -1,5 +1,4 @@
 // Thin fetch wrapper for the Groundzero API.
-import { $ } from "./util.js";
 
 async function call(method, url, body) {
   const r = await fetch(url, { method, headers: body === undefined ? {} : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });

@@ -13,12 +13,12 @@ from __future__ import annotations
 import json
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from .. import repo
 from .. import settings as user_settings
-from ..config import Config
+from ..config import ROOT, Config
 from ..models import Article, Edit, Feed
 from ..pipeline.digest import DigestResult, Settings, derive
 from ..time import fmt_hhmm, local_day_start, long_date, to_iso, tz_abbrev
@@ -51,11 +51,12 @@ class Snapshot:
 def snapshot(c: sqlite3.Connection, asof: datetime | None = None) -> Snapshot:
     now, demo = clock(c)
     asof = asof or now
-    arts, applied, pending = as_of(repo.list_articles(c), repo.list_revisions(c), asof)
+    s = user_settings.load(c)
+    since = None if demo else asof - timedelta(hours=float(s.get("window", 72)))
+    arts, applied, pending = as_of(repo.list_articles(c, since=since), repo.list_revisions(c), asof)
     visible = [a for a in arts if a.at <= asof]
     vis_ids = {a.id for a in visible}
     flags = repo.story_flags(c)
-    s = user_settings.load(c)
     result = derive(repo.list_stories(c), visible, repo.list_feeds(c), Settings.from_dict(s),
                     extracted={sid for sid, r in flags.items() if r["extracted"]},
                     edits_count=sum(1 for e in applied if e.article_id in vis_ids))
@@ -84,7 +85,7 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
 
     def art(a: Article) -> dict:
         d = {"id": a.id, "f": a.feed, "t": fmt_hhmm(a.at, tz), "at": to_iso(a.at), "h": a.title, "link": a.url,
-             "img": a.img, "q": a.quality, "text": a.text, "s": a.story}
+             "img": a.img, "q": a.quality, "text": a.text, "s": a.story, "sim": a.sim}
         if a.id in applied_by:
             d["ed"] = applied_by[a.id]
         return d
@@ -108,6 +109,35 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
         "bookmarks": [{"id": r["article_id"], "savedAt": r["saved_at"]} for r in repo.bookmarks(c)],
         "read": repo.read_ids(c),
         "paywallHint": json.loads(repo.meta_get(c, "paywall_hint") or "[]"),
+        **ops_state(c, cfg),
+    }
+
+
+def timing_split(c: sqlite3.Connection, n: int = 200) -> dict:
+    """Where extraction time goes, measured: prompt processing vs generation over recent calls."""
+    r = c.execute("SELECT COUNT(*), SUM(prompt_ms), SUM(gen_ms), AVG(prompt_ms+gen_ms) FROM (SELECT prompt_ms, gen_ms "
+                  "FROM llm_calls WHERE kind='extract' AND ok=1 ORDER BY id DESC LIMIT ?)", (n,)).fetchone()
+    return {"n": r[0], "prompt_ms": r[1] or 0, "gen_ms": r[2] or 0, "avg_ms": r[3] or 0}
+
+
+def bench_latest() -> dict:
+    p = ROOT / "tests" / "golden" / "bench" / "latest.json"
+    return json.loads(p.read_text()) if p.exists() else {"rows": [], "missing": True}
+
+
+def ops_state(c: sqlite3.Connection, cfg: Config) -> dict:
+    """Pipeline view data: runs, the last run's log, workers, model servers, benchmark, timing."""
+    runs = repo.runs_list(c, 10)
+    last = repo.run_get(c, runs[0]["id"]) if runs else None
+    return {
+        "runs": runs,
+        "lastRun": last,
+        "workers": repo.workers(c),
+        "llm": {"chat_url": cfg.chat.url, "chat_name": cfg.chat.name, "embed_url": cfg.embed.url,
+                "embed_name": cfg.embed.name, "max_tokens": cfg.chat.max_tokens, "profile": cfg.runtime.profile},
+        "bench": bench_latest(),
+        "timing": timing_split(c),
+        "ntfyBase": cfg.notify.ntfy_base,
     }
 
 

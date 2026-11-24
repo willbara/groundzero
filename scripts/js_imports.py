@@ -13,6 +13,7 @@ from pathlib import Path
 root = Path(sys.argv[1] if len(sys.argv) > 1 else "web/js")
 EXPORT = re.compile(r"^export\s+(?:async\s+)?(?:function\s+([\w$]+)|(?:const|let)\s+(.*))", re.M)
 IDENT = re.compile(r"(?<![\w$.])([A-Za-z_$][\w$]*)")
+OBJ_KEY = re.compile(r"([{,]\s*)[A-Za-z_$][\w$]*(?=\s*:(?!:))")
 
 
 def declarators(s: str) -> list[str]:
@@ -63,7 +64,9 @@ for p, s in mods.items():
         lines.pop(0)
     body = "\n".join(lines)
     own = {n for n, o in owner.items() if o == p}
-    used = set(IDENT.findall(body.replace("...", " ")))  # spread is not property access
+    scan = body.replace("...", " ").replace("${", " {")      # spread is not property access; ${ is not $
+    scan = OBJ_KEY.sub(r"\1 ", scan)                          # object-literal keys ({ key: … , key: …) are not uses
+    used = set(IDENT.findall(scan))
     imps: dict[Path, list[str]] = {}
     for n in sorted(used - own):
         if n in owner:

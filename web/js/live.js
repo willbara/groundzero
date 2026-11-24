@@ -1,0 +1,74 @@
+// Live updates: server-sent events from /api/events, and merging a fresh /api/state into the page.
+// Replaces the demo's simulated wire, held queue and client-side run.
+import { api } from "./api.js";
+import { renderAll } from "./render/chrome.js";
+import { short } from "./render/common.js";
+import { STAGES, paintRun } from "./render/pipeline.js";
+import { FD, SM, addFeeds, applyDerived, articles, copyOf, isoMin, mkStory, place, setOps, st, toneOf } from "./state.js";
+import { toast } from "./ui.js";
+import { fmt, plural } from "./util.js";
+
+let refreshT = 0, refreshing = null;
+export const scheduleRefresh = (ms = 1500) => { clearTimeout(refreshT); refreshT = setTimeout(refresh, ms); };
+
+export function connect() {
+  if (!window.EventSource) return;
+  const es = new EventSource("/api/events");
+  const on = (ev, fn) => es.addEventListener(ev, e => { try { fn(JSON.parse(e.data)); } catch (err) { console.warn(ev, err); } });
+  on("run.stage", d => { st.run = { active: true, stage: d.index, prog: d.progress, id: d.run_id }; paintRun(); });
+  on("run.log", d => {
+    if (!st.run.active || st.run.id !== d.run_id) { st.run = { active: true, stage: Math.max(0, STAGES.findIndex(s => s.k === d.stage)), prog: 0, id: d.run_id }; st.log = []; }
+    st.log.push({ ts: fmt(isoMin(d.ts)), html: d.html }); if (st.log.length > 300) st.log.shift();
+    paintRun();
+  });
+  on("run.done", async d => {
+    st.run = { active: false, stage: -1, prog: 0 }; st.freshRun = true;
+    await refresh();
+    const tone = d.status === "ok" ? "green" : d.status === "warn" ? "amber" : "rose";
+    toast(tone, "bell", `Run #${d.run_id} ${d.status === "ok" ? "finished" : `finished with status ${d.status}`}${d.stats?.new != null ? ` · ${plural(d.stats.new, "new article")}` : ""}`);
+  });
+  ["article.new", "article.edited", "story.updated"].forEach(ev => on(ev, () => { if (!st.run.active) scheduleRefresh(); }));
+  es.onerror = () => { st.offline = true; };
+  es.onopen = () => { if (st.offline) { st.offline = false; scheduleRefresh(100); } };
+}
+
+// Merge a fresh snapshot: new articles join the wire, changed ones become edits, derived values are replaced.
+export async function refresh() {
+  if (refreshing) return refreshing;
+  refreshing = (async () => {
+    const N = await api.get("/api/state");
+    addFeeds(N.feeds.filter(f => !FD[f.id]), N.folders);
+    N.feeds.forEach(f => { if (FD[f.id]) Object.assign(FD[f.id], { health: f.health, note: f.note, fetch: f.fetch, next_try_at: f.next_try_at, paused: !!f.paused }); });
+    N.stories.forEach(r => { if (!SM[r.id]) mkStory(r.id, r.folder, r.topic, null); });
+    const known = new Map(articles.map(a => [a.id, a])), fresh = [], edited = [];
+    N.articles.forEach(a => {
+      const old = known.get(a.id);
+      a.time = isoMin(a.at);
+      const eds = (a.ed || []).map(e => ({ field: e.field, was: e.was, now: e.now, at: isoMin(e.seen) }));
+      if (!old) { a.edits = eds.length ? eds : undefined; place(a); a.arrived = true; fresh.push(a); return; }
+      if (eds.length > (old.edits?.length || 0)) {
+        const added = eds.slice(old.edits?.length || 0);
+        old.edits = eds; old.h = a.h; old.text = a.text;
+        added.forEach(e => edited.push({ a: old, e }));
+      }
+    });
+    applyDerived(N.derived);
+    setOps(N);
+    fresh.sort((x, y) => x.time - y.time).forEach(a => {
+      const s = SM[a.story];
+      if (s.feeds.size > 1) s.live++;
+      st.wire.unshift({ a, sim: a.sim ?? 0, fresh: true });
+    });
+    edited.forEach(({ a, e }) => st.wire.unshift({ a, edit: e, fresh: true }));
+    if (st.wire.length > 80) st.wire.length = 80;
+    renderAll(true);
+    st.wire.forEach(w => { w.fresh = false; });
+    if (fresh.length === 1 && !edited.length) {
+      const a = fresh[0], s = SM[a.story], cpf = copyOf(s)[a.f];
+      if (s.feeds.size > 1) toast(toneOf(s.folder), cpf ? "copy" : "radio", cpf ? `${short(FD[a.f].name)} ran ${short(FD[cpf].name)}'s copy · counted once` : `${short(FD[a.f].name)} joined “${s.title.slice(0, 52)}${s.title.length > 52 ? "…" : ""}”`);
+    } else if (fresh.length || edited.length) {
+      toast("teal", "radio", [fresh.length && plural(fresh.length, "new article"), edited.length && plural(edited.length, "edit")].filter(Boolean).join(" · "));
+    }
+  })().finally(() => { refreshing = null; });
+  return refreshing;
+}
