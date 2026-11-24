@@ -23,3 +23,5 @@ models/
 .local/
 # local benchmark output: run results and per-run fact dumps (regenerate with scripts/bench.py)
 tests/golden/bench/
+# generated sheet for reviewing the labelled set (scripts/coverage.py --review); coverage counts come from local runs
+tests/golden/coverage/REVIEW.md

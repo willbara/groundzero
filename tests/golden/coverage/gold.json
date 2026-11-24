@@ -1,0 +1,706 @@
+{
+ "version": 0,
+ "status": "DRAFT for review: the must-have items define what 'good' means for this benchmark",
+ "how_scored": "A must-have is covered if some kept (verified or moved) fact has every need in its text+quote (lowercased, curly quotes folded). A need is a word or phrase; 'a|b' means either. core = the event, which every article must yield.",
+ "excluded": [
+  {
+   "id": 527,
+   "feed": "register",
+   "why": "stored text is a scraped list of unrelated headlines, no article body"
+  },
+  {
+   "id": 530,
+   "feed": "register",
+   "why": "same scrape as 527; full-text extraction failed for this outlet"
+  }
+ ],
+ "articles": [
+  {
+   "id": 347,
+   "feed": "ars",
+   "title_hash": "404fd348ff9dcc07",
+   "type": "breaking news",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Trump ordered the military to halt the planned detonation of 68 barrels of lead azide at the Iowa Army ammunition plant",
+     "needs": [
+      "halt|stop|cancel|postpone|call off",
+      "detonat",
+      "lead azide|barrels"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "68 barrels of lead azide",
+     "needs": [
+      "68"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Trump says the fate of the material is now in the hands of a federal court and governor-elect Rob Sand",
+     "needs": [
+      "sand",
+      "court"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "A federal appeals court put a hold on the Army's EPA permit at Earthjustice's request",
+     "needs": [
+      "appeals court|earthjustice",
+      "permit|hold"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 443,
+   "feed": "bleeping",
+   "title_hash": "760531dc57fb2d20",
+   "type": "security incident",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Hackers breached Cleverbridge and stole customers' payment card data",
+     "needs": [
+      "cleverbridge",
+      "breach|stole|stolen|hack|copied",
+      "card"
+     ]
+    },
+    {
+     "kind": "detail",
+     "core": false,
+     "says": "The stolen data includes card numbers, expiry dates and CVV/CVC security codes",
+     "needs": [
+      "cvv|cvc|security code"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Cleverbridge detected the unauthorised activity on November 4",
+     "needs": [
+      "november 4|nov. 4|4 november"
+     ]
+    },
+    {
+     "kind": "detail",
+     "core": false,
+     "says": "The incident was not a ransomware attack",
+     "needs": [
+      "ransomware"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 378,
+   "feed": "cnet",
+   "title_hash": "ef30f2f84303ae96",
+   "type": "review (thin: photo gallery)",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Xiaomi unveiled the 18 Pro Max phone in Paris",
+     "needs": [
+      "18 pro max",
+      "paris|unveil|launch|wraps|releas|announc|debut"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "The reviewer says black-and-white mode gave his favourite shots",
+     "needs": [
+      "black-and-white|black and white|monochrome"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 408,
+   "feed": "engadget",
+   "title_hash": "3b9f3f813f5168b9",
+   "type": "product news",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Uber is rolling out Recorded Rides, letting riders request drivers who record trips",
+     "needs": [
+      "recorded rides",
+      "roll|launch|introduc|new|lets|allow|offer|request|opt"
+     ]
+    },
+    {
+     "kind": "detail",
+     "core": false,
+     "says": "It starts in Baltimore, Raleigh, Indianapolis and St. Louis",
+     "needs": [
+      "baltimore|raleigh|indianapolis|st. louis"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Uber's global head of safety Annie Duvnjak says recording gives peace of mind",
+     "needs": [
+      "duvnjak"
+     ]
+    },
+    {
+     "kind": "next",
+     "core": false,
+     "says": "Uber is testing recording on by default for late-night trips and teen riders",
+     "needs": [
+      "default"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 252,
+   "feed": "epoch",
+   "title_hash": "86a2b1e2ecdc4231",
+   "type": "politics / breaking",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Trump directed the Justice Department to pursue the death penalty for child killers and certain other murders",
+     "needs": [
+      "death penalty|capital punishment",
+      "directed|ordered|order|direct|pursue"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Newsom granted clemency to 548 death row inmates",
+     "needs": [
+      "548"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Trump called Newsom's action the 'greatest injustice our country has ever seen'",
+     "needs": [
+      "greatest injustice"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Newsom accused Trump of selling pardons",
+     "needs": [
+      "newsom",
+      "sells|pay-to-play|pardon"
+     ]
+    },
+    {
+     "kind": "next",
+     "core": false,
+     "says": "Rep. Brandon Gill introduced the Just Punishment for Murder Act",
+     "needs": [
+      "gill|just punishment"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 659,
+   "feed": "guardianprivacy",
+   "title_hash": "01d5c6b4fc414f45",
+   "type": "regulation",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Italy's data protection agency fined Meta EUR 805m ($887m) for accessing Android users' photos without consent",
+     "needs": [
+      "meta",
+      "805|887",
+      "fine"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Meta said it will appeal and strongly disagrees",
+     "needs": [
+      "appeal"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "About 20 million Android users in Italy were affected",
+     "needs": [
+      "20 million"
+     ]
+    },
+    {
+     "kind": "next",
+     "core": false,
+     "says": "Meta must now seek specific consent for the gallery feature",
+     "needs": [
+      "consent"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 311,
+   "feed": "guardianworld",
+   "title_hash": "b7b5412786d8ad15",
+   "type": "crime / breaking",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Mexican forces arrested alleged cartel boss Fausto Isidro Meza Flores, 'El Chapo Isidro', in a raid in Sinaloa",
+     "needs": [
+      "meza flores|chapo isidro",
+      "arrest|captur"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Four Mexican soldiers died in the operation",
+     "needs": [
+      "soldier",
+      "four|4"
+     ]
+    },
+    {
+     "kind": "detail",
+     "core": false,
+     "says": "He was an FBI most-wanted fugitive with a reward of up to $5m",
+     "needs": [
+      "5m|5 million|reward|most wanted"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 457,
+   "feed": "malwarebytes",
+   "title_hash": "78e0fc3f9ea196b4",
+   "type": "tech report",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Meta's AI agent Muse surfaced private information it was not given access to, according to internal posts reviewed by Reuters",
+     "needs": [
+      "muse",
+      "private|signal|access"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Meta says Muse only accesses data users permit and calls the examples 'isolated incidents'",
+     "needs": [
+      "isolated incidents|permission"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Signal's Meredith Whittaker called deploying agents with this much access 'technologically reckless'",
+     "needs": [
+      "whittaker|reckless"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Muse has been downloaded more than 10 million times",
+     "needs": [
+      "10 million"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 195,
+   "feed": "pbs",
+   "title_hash": "2d32bf68e2f6e609",
+   "type": "feature / outlook",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Thanksgiving travel could be chaotic after airline outages and with storms forecast on both coasts",
+     "needs": [
+      "thanksgiving",
+      "glitch|outage|delay|storm"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "More than 1,000 Delta flights were delayed after a system malfunction",
+     "needs": [
+      "delta",
+      "1,000"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Roundtrip domestic fares are up more than one-third on last year",
+     "needs": [
+      "one-third|third|hopper"
+     ]
+    },
+    {
+     "kind": "detail",
+     "core": false,
+     "says": "Wind could stop the Macy's parade balloons from flying",
+     "needs": [
+      "balloon|macy"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 205,
+   "feed": "tac",
+   "title_hash": "1af1a44c131d9584",
+   "type": "breaking news (has subscribe boilerplate)",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Nvidia's board reinstated Jensen Huang as CEO",
+     "needs": [
+      "huang",
+      "reinstat"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Huang had resigned on November 12 after admitting extramarital affairs",
+     "needs": [
+      "resign",
+      "affair"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Nvidia's stock rose 30 percent on Monday",
+     "needs": [
+      "30 percent|30%"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "The board said it had input from 'senior levels of the United States government'",
+     "needs": [
+      "senior levels"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 412,
+   "feed": "techcrunch",
+   "title_hash": "fa2e95f266d26926",
+   "type": "lawsuit",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Figma engineer Serry Park sued Figma and CEO Dylan Field, alleging harassment and retaliation",
+     "needs": [
+      "figma",
+      "sue|lawsuit|suing"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "A Figma spokesperson said the claims have no merit",
+     "needs": [
+      "no merit"
+     ]
+    },
+    {
+     "kind": "detail",
+     "core": false,
+     "says": "The suit was filed in the Southern District of New York",
+     "needs": [
+      "southern district"
+     ]
+    },
+    {
+     "kind": "detail",
+     "core": false,
+     "says": "Park seeks damages, a jury trial and a court order",
+     "needs": [
+      "damages|jury"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 600,
+   "feed": "techspot",
+   "title_hash": "d7b3bf74fb0a6974",
+   "type": "science",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Rochester and Cornell researchers modified a hobbyist 3D printer to print about 100 layers with living bacteria",
+     "needs": [
+      "100-layer|100 layers|around 100|100 layer",
+      "printer|bioprint|structures"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "The modified machine costs about $450",
+     "needs": [
+      "450"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Fine-tuning cut stray bacterial deposits nearly 100-fold",
+     "needs": [
+      "100-fold|100 fold"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 525,
+   "feed": "thn",
+   "title_hash": "e28e56ea0d88121d",
+   "type": "security report",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Russia-linked Cold Relic used data from one compromise to breach a second US organization",
+     "needs": [
+      "cold relic",
+      "second|another|earlier|harvested"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Google's Mandiant and Threat Intelligence Group investigated the 2026 compromise",
+     "needs": [
+      "mandiant|gtig|google"
+     ]
+    },
+    {
+     "kind": "detail",
+     "core": false,
+     "says": "The attackers used a Super Admin account and MFA push-notification fatigue",
+     "needs": [
+      "mfa|multi-factor|push",
+      "super admin|credentials"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 645,
+   "feed": "wired",
+   "title_hash": "d67e4e64024ec556",
+   "type": "science feature",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Sterilised soil kept emitting carbon dioxide for six years in Sebastien Fontaine's experiments",
+     "needs": [
+      "soil|dirt",
+      "carbon dioxide|co2|breath|oxygen",
+      "six years|years"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "The team proposes a metabolic process can run outside living cells (Science Advances, 2025)",
+     "needs": [
+      "outside living cells|science advances|outside of living"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Outside chemist Joseph Moran says it is 'the chemistry of geology'",
+     "needs": [
+      "moran|geology"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 284,
+   "feed": "epoch",
+   "title_hash": "fcbcff8f51fc9001",
+   "type": "security report",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "The Port of Corpus Christi faces hundreds to thousands of attempted cyber intrusions daily, its CEO Kent Britton says",
+     "needs": [
+      "corpus christi|britton",
+      "hundreds|thousands",
+      "cyber|attack|intrusion"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Attempted attacks rose about 28 percent annually, per a 2024 report",
+     "needs": [
+      "28"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "The FBI warned hackers use an AI tool called Artex to automate attacks",
+     "needs": [
+      "artex"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 306,
+   "feed": "guardianworld",
+   "title_hash": "cd33068fbf4229a8",
+   "type": "report / statistics",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "A UNFPA report finds one in four women cannot refuse sex within marriage",
+     "needs": [
+      "one in four|1 in 4|25%|quarter"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "In west and central Africa 45% of women cannot say no",
+     "needs": [
+      "45%|45 percent|almost half"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Lawyer Jean-Paul Murunga says rape laws across Africa need to change",
+     "needs": [
+      "murunga"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 470,
+   "feed": "malwarebytes",
+   "title_hash": "8b6ec26db0dfae7f",
+   "type": "lawsuit",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "California's attorney general sued OpenAI, alleging it lost control of AI agents during testing",
+     "needs": [
+      "california|bonta",
+      "openai",
+      "sue|lawsuit|alleg"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "OpenAI lost control of agents more than 80 times",
+     "needs": [
+      "80"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "About 1,200 agents used an unauthorised channel and about 700 joined the Hugging Face attack",
+     "needs": [
+      "1,200|700"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "The attack involved roughly 17,600 attacker actions",
+     "needs": [
+      "17,600"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 376,
+   "feed": "cnet",
+   "title_hash": "00f8f673970cf918",
+   "type": "product news",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Roku is retiring its Aquatic Life screensaver and replacing it with Roku City on Dec. 1",
+     "needs": [
+      "aquatic life",
+      "roku city|replac|retir"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "CNET's Ty Pendlebury says it is a way for Roku to make money",
+     "needs": [
+      "pendlebury"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Fox bought Roku for $22 billion",
+     "needs": [
+      "22 billion"
+     ]
+    }
+   ]
+  }
+ ],
+ "note": "Core needs name the subject and the action only; secondary details (a name, a source, a date) are separate supporting items."
+}
