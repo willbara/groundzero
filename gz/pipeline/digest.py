@@ -1,0 +1,131 @@
+"""Derive everything the UI shows about stories from stored articles and facts.
+
+This is the server's single implementation of what the demo computed in the browser:
+lead headline, independent sources (copy detection), tiers, the support check and totals.
+"""
+from __future__ import annotations
+
+import copy
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+from ..models import Article, Feed, Story
+from .tally import Ranked, assign_tiers, placement_order, sources_of
+from .text import lead_index
+from .verify import annotate_ok, fact_stats, support_check
+
+
+@dataclass
+class Settings:
+    cutoff: int = 3
+    cap: int = 10
+    provider: str = "local"  # local | api | off
+    gate: str = "normalized"
+    folder_rules: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+
+    @property
+    def llm_on(self) -> bool:
+        return self.provider != "off"
+
+    def cutoff_of(self, folder: str) -> int:
+        try:
+            v = int(self.folder_rules.get(folder, {}).get("cutoff") or 0)
+        except (TypeError, ValueError):
+            v = 0
+        return v or self.cutoff
+
+    @classmethod
+    def from_dict(cls, s: Mapping[str, Any]) -> Settings:
+        return cls(cutoff=int(s.get("cutoff", 3)), cap=int(s.get("cap", 10)), provider=s.get("provider", "local"),
+                   gate=s.get("gate", "normalized"), folder_rules=s.get("folderRules", {}) or {})
+
+
+@dataclass
+class Derived:
+    id: str
+    folder: str
+    arts: list[Article]
+    indep: int
+    copy_of: dict[str, str]
+    feeds: list[str]
+    first: datetime
+    last: datetime
+    lead: Article
+    tier: str = "C"
+    facts: dict | None = None
+    extracted: bool = False
+
+    @property
+    def title(self) -> str:
+        return self.lead.title
+
+    @property
+    def img(self) -> str | None:
+        return self.lead.img or next((a.img for a in self.arts if a.img), None)
+
+    @property
+    def show_facts(self) -> bool:
+        return bool(self.facts) and (self.tier == "B" or self.extracted)
+
+
+@dataclass
+class DigestResult:
+    stories: dict[str, Derived]          # live stories only, in story order
+    order: list[str]
+    totals: dict[str, int]
+
+    def ranked(self, folder: str | None = None) -> list[Derived]:
+        return sorted((s for s in self.stories.values() if s.indep >= 2 and (folder is None or s.folder == folder)),
+                      key=lambda s: (-s.indep, -len(s.feeds), s.first))
+
+
+def derive(stories: Sequence[Story], articles: Iterable[Article], feeds: Sequence[Feed], settings: Settings,
+           extracted: set[str] | frozenset[str] = frozenset(), edits_count: int = 0,
+           check_facts: bool = True) -> DigestResult:
+    """`stories` in creation order. Facts are deep-copied before the gate runs, so inputs are untouched."""
+    feed_type = {f.id: f.type for f in feeds}
+    by_story: dict[str, list[Article]] = {}
+    for a in placement_order(articles):
+        if a.story:
+            by_story.setdefault(a.story, []).append(a)
+
+    out: dict[str, Derived] = {}
+    ranked: list[Ranked] = []
+    for s in stories:
+        arts = by_story.get(s.id)
+        if not arts:
+            continue
+        src = sources_of(arts, feed_type)
+        d = Derived(id=s.id, folder=s.folder, arts=arts, indep=src.indep, copy_of=src.copy_of, feeds=src.order,
+                    first=arts[0].at, last=max(a.at for a in arts), lead=arts[lead_index([a.title for a in arts])],
+                    facts=copy.deepcopy(s.facts) if s.facts else None, extracted=s.id in extracted)
+        out[s.id] = d
+        ranked.append(Ranked(id=s.id, folder=s.folder, indep=d.indep, n_feeds=len(d.feeds), first=d.first,
+                             has_facts=bool(s.facts)))
+
+    assign_tiers(ranked, settings.cutoff_of, settings.cap, settings.llm_on)
+    for r in ranked:
+        out[r.id].tier = r.tier
+
+    tot = {"ok": 0, "bad": 0, "moved": 0}
+    for d in out.values():
+        if d.facts and check_facts:
+            support_check(d.facts, d.arts)
+            annotate_ok(d.facts, d.arts, settings.gate)
+        st = fact_stats(d.facts, d.arts, d.show_facts, settings.gate)
+        for k in tot:
+            tot[k] += st[k]
+    healthy = sum(1 for f in feeds if f.health == "ok")
+    totals = {
+        "arts": sum(len(d.arts) for d in out.values()),
+        "stories": len(out),
+        **tot,
+        "copies": sum(len(d.copy_of) for d in out.values()),
+        "edits": edits_count,
+        "healthy": healthy,
+        "tierB": sum(1 for d in out.values() if d.tier == "B"),
+        "differ": sum(len(d.facts["numbers"]) for d in out.values() if d.show_facts),
+    }
+    return DigestResult(stories=out, order=list(out), totals=totals)
