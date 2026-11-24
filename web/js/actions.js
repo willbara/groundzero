@@ -1,0 +1,144 @@
+// Split mechanically from demo/app.js. Behaviour unchanged.
+import { extract } from "./extract.js";
+import { addFeedModal, exportConfig, importOPML, modal, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, saveFeed, testFeed } from "./modals.js";
+import { renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView } from "./render/chrome.js";
+import { listHTML, readerHTML, visibleStories } from "./render/digest.js";
+import { headlineResults } from "./render/headlines.js";
+import { startRun } from "./render/pipeline.js";
+import { SHOW, applySettings, estimate, input, range, select, toggle } from "./render/settings.js";
+import { DEFAULTS, FD, FM, S, SM, assignTiers, cfgOf, clusterId, hasSide, inScope, nowMin, persistSaved, removeSaved, save, setCfg, st, stories, toggleSave, toneOf } from "./state.js";
+import { hideTip, toast } from "./ui.js";
+import { $ } from "./util.js";
+
+/* ── actions ── */
+export function selectStory(id) {
+  const s = SM[id];
+  st.sel = id; st.read.add(id); st.reading = true; st.allHeads = false; st.gateOpen = false;
+  if (!inScope(s)) st.scope = "folder:" + s.folder;
+  if (st.view !== "digest") { st.view = "digest"; renderAll(); return; }
+  renderRail(); renderSide(); renderTop();
+  $(".view").classList.add("reading");
+  const list = $("#dList"), y = list.scrollTop; list.innerHTML = listHTML(); list.scrollTop = y;
+  $("#dRead").innerHTML = readerHTML(); $("#dRead").scrollTop = 0;
+}
+export function rerenderReader() { const rd = $("#dRead"); if (!rd) return; const y = rd.scrollTop; rd.innerHTML = readerHTML(); rd.scrollTop = y; }
+
+export function bindActions() {
+  document.addEventListener("click", e => {
+    if (e.target === modal) { modal.close(); return; }
+    const el = e.target.closest("[data-act]");
+    if (!el) return;
+    const act = el.dataset.act, val = el.dataset.val;
+    switch (act) {
+      case "view": setView(el.dataset.v); break;
+      case "scope": setScope(el.dataset.scope); break;
+      case "fold": { e.stopPropagation(); const fo = FM[el.dataset.f]; fo.open = !fo.open; renderSide(); break; }
+      case "goblind": st.view = "blind"; st.scope = el.dataset.scope; renderAll(); break;
+      case "scope-headlines": st.view = "headlines"; st.scope = el.dataset.scope; renderAll(); break;
+      case "story": selectStory(el.dataset.id); break;
+      case "markseen": st.seenAt = Math.floor(nowMin()); renderView(true); toast("accent", "eye", "Marked all seen"); break;
+      case "showmuted": st.showMuted = !st.showMuted; renderView(true); break;
+      case "unmute": S.mute = S.mute.filter(w => w !== el.dataset.w); save(); renderView(true); break;
+      case "compare": openCompare(el.dataset.s); break;
+      case "feedcfg": st.ftTest = null; openFeed(el.dataset.f); break;
+      case "fcfg": { const v = el.dataset.val; setCfg(el.dataset.f, el.dataset.k, v === "true" ? true : v === "false" ? false : v); if (el.dataset.k !== "cond") st.ftTest = null; openFeed(el.dataset.f); if (st.view === "sources") renderView(true); break; }
+      case "fttest": testFeed(el.dataset.f); break;
+      case "untag": { const c = cfgOf(el.dataset.f); setCfg(el.dataset.f, "tags", c.tags.filter(t => t !== el.dataset.w)); openFeed(el.dataset.f); break; }
+      case "export": exportConfig(); break;
+      case "sidetoggle": S.sideCollapsed = !S.sideCollapsed; save(); hideTip(); renderRail(); renderSide(); break;
+      case "copyurl": navigator.clipboard?.writeText(el.dataset.u).catch(() => {}); toast("slate", "copy", "Feed URL copied"); break;
+      case "ovexp": { const id = el.dataset.id; st.ovOpen.has(id) ? st.ovOpen.delete(id) : st.ovOpen.add(id); renderView(true); break; }
+      case "bookmark": {
+        const on = toggleSave(+el.dataset.a);
+        document.querySelectorAll(`.bm-btn[data-a="${el.dataset.a}"]`).forEach(b => { b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+        renderRail(); hideTip();
+        toast(on ? "amber" : "slate", "bookmark", on ? (S.syncStars ? `Saved · starred in ${S.reader}` : "Saved for later") : "Bookmark removed");
+        break;
+      }
+      case "unsave": removeSaved(el.dataset.link); persistSaved(); renderRail(); renderTop(); renderView(true); hideTip(); toast("slate", "bookmark", "Bookmark removed"); break;
+      case "back": st.reading = false; $(".view").classList.remove("reading"); break;
+      case "tab": st.tab = val; $("#dList").innerHTML = listHTML(); $("#dList").scrollTop = 0; break;
+      case "filter": st.filter = val; $("#dList").innerHTML = listHTML(); break;
+      case "fact": {
+        const k = el.dataset.k;
+        if (st.open.has(k)) st.open.delete(k);
+        else { const fig = k.match(/^(.*n\d+v)\d+$/); if (fig) [...st.open].filter(x => x.startsWith(fig[1])).forEach(x => st.open.delete(x)); st.open.add(k); }
+        rerenderReader(); break;
+      }
+      case "gate": st.gateOpen = !st.gateOpen; rerenderReader(); break;
+      case "covtab": st.covTab = val; rerenderReader(); break;
+      case "distinct": st.distinct = !st.distinct; rerenderReader(); break;
+      case "allheads": st.allHeads = !st.allHeads; rerenderReader(); break;
+      case "extract": extract(el.dataset.id); break;
+      case "article": openArticle(el.dataset.s, el.dataset.o); break;
+      case "unread": st.read.delete(el.dataset.id); renderRail(); $("#dList").innerHTML = listHTML(); toast("slate", "eye", "Marked unread"); break;
+      case "copylink": { const url = `http://groundzero.lan/story/${clusterId(SM[el.dataset.id])}`; navigator.clipboard?.writeText(url).catch(() => {}); toast("slate", "link", `Copied ${url}`); break; }
+      case "run": startRun(); break;
+      case "theme": S.theme = document.documentElement.dataset.theme === "light" ? "dark" : "light"; save(); applySettings(); renderRail(); if (st.view === "settings") renderView(true); break;
+      case "palette": openPalette(); break;
+      case "pal": palGo(+el.dataset.i); break;
+      case "close": modal.close(); break;
+      case "cgn": st.cgN = val === "all" ? "all" : +val; renderView(true); break;
+      case "hlgroup": st.hlGroup = val; renderView(true); break;
+      case "hlqual": st.hlQual = val; renderView(true); break;
+      case "pause": { const f = FD[el.dataset.o]; f.paused = !f.paused; renderView(true); renderSide(); toast(toneOf(f.folder), "rss", `${f.name} ${f.paused ? "paused" : "resumed"}`); break; }
+      case "addfeed": addFeedModal(); break;
+      case "savefeed": saveFeed(); break;
+      case "gpu": st.gpu = !st.gpu; renderView(true); toast("violet", "monitor", st.gpu ? "desktop-gpu online · it will take extraction jobs" : "desktop-gpu offline"); break;
+      case "set": { const k = el.dataset.k; S[k] = typeof DEFAULTS[k] === "number" ? +val : val; save(); applySettings(); if (k === "provider") { st.conn = null; assignTiers(); } renderAll(true); break; }
+      case "toggle": { const k = el.dataset.k; S[k] = !S[k]; save(); el.setAttribute("aria-checked", S[k]); break; }
+      case "accent": S.hue = +el.dataset.h; S.sat = +el.dataset.s; save(); applySettings(); renderView(true); break;
+      case "ftone": S.folderTones[el.dataset.f] = el.dataset.t; save(); renderAll(true); break;
+      case "testconn": st.conn = "…"; renderView(true); setTimeout(() => { st.conn = S.provider === "local" ? `OK · ${S.model} loaded · 412 ms` : `OK · ${S.apiModel || "model"} reachable · 286 ms`; if (st.view === "settings") renderView(true); }, 900); break;
+      case "ntfytest": toast("teal", "bell", `Test ping sent to ntfy topic “${S.ntfy}”`); break;
+      case "reset": Object.keys(S).forEach(k => delete S[k]); Object.assign(S, structuredClone(DEFAULTS)); save(); applySettings(); assignTiers(); renderAll(true); toast("slate", "refresh", "Settings reset"); break;
+    }
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Enter" && e.target.matches?.(".row.folder")) { e.target.click(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); modal.open ? modal.close() : openPalette(); return; }
+    if (modal.open && modal.classList.contains("palette")) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); palMove(e.key === "ArrowDown" ? 1 : -1); }
+      else if (e.key === "Enter") { e.preventDefault(); palGo(palSel); }
+      return;
+    }
+    if (modal.open || /input|textarea|select/i.test(e.target.tagName)) return;
+    if (e.key === "/") { e.preventDefault(); openPalette(); }
+    if (e.key === "[" && hasSide()) { S.sideCollapsed = !S.sideCollapsed; save(); renderRail(); renderSide(); }
+    if (st.view === "digest" && (e.key === "j" || e.key === "k")) {
+      const list = visibleStories(), i = list.findIndex(s => s.id === st.sel);
+      const nx = list[Math.max(0, Math.min(list.length - 1, i + (e.key === "j" ? 1 : -1)))];
+      if (nx) { selectStory(nx.id); $(`.s-card[data-sid="${nx.id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    }
+  });
+  document.addEventListener("input", e => {
+    const el = e.target;
+    if (el.id === "hlSearch") { st.hlQ = el.value; $("#hlResults").innerHTML = headlineResults(); return; }
+    if (el.id === "palIn") { palSearch(el.value); return; }
+    const k = el.dataset?.set; if (!k) return;
+    S[k] = el.type === "range" || typeof DEFAULTS[k] === "number" ? +el.value : el.value;
+    save(); applySettings();
+    const out = $(`[data-out="${k}"]`); if (out && SHOW[k]) out.textContent = SHOW[k](S[k]);
+    const est = $("#est"); if (est) est.innerHTML = estimate();
+    if (["cap", "model", "apiModel"].includes(k)) renderStrip();
+  });
+  document.addEventListener("change", e => {
+    const el = e.target;
+    if (el.matches?.("[data-scope-select]")) setScope(el.value);
+    else if (el.dataset?.frule) { const [fid, k] = el.dataset.frule.split(":"); S.folderRules[fid] = { ...(S.folderRules[fid] || {}), [k]: el.value }; if (!el.value) delete S.folderRules[fid][k]; save(); assignTiers(); renderStrip(); const est = $("#est"); if (est) est.innerHTML = estimate(); }
+    else if (el.dataset?.fcfg) { const [fid, k] = el.dataset.fcfg.split(":"); setCfg(fid, k, el.value); }
+    else if (el.dataset?.fmeta) { const [fid, k] = el.dataset.fmeta.split(":"); FD[fid][k] = k === "country" ? el.value.toUpperCase() : el.value; renderSide(); if (st.view === "sources") renderView(true); }
+    else if (el.dataset?.cmp) { const [sid, side] = el.dataset.cmp.split(":"), other = $(`[data-cmp="${sid}:${side === "a" ? "b" : "a"}"]`).value; side === "a" ? openCompare(sid, el.value, other === el.value ? null : other) : openCompare(sid, other, el.value); }
+    else if (el.id === "opmlIn" && el.files[0]) { el.files[0].text().then(importOPML); el.value = ""; }
+  });
+  document.addEventListener("keydown", e => {
+    const el = e.target;
+    if (e.key !== "Enter" || !el.matches?.("#muteIn, [data-tagin]")) return;
+    const w = el.value.trim(); if (!w) return;
+    e.preventDefault();
+    if (el.id === "muteIn") { if (!S.mute.includes(w)) S.mute.push(w); save(); renderView(true); setTimeout(() => $("#muteIn")?.focus(), 0); toast("slate", "mute", `Muted “${w}” · stories collapse, counts don't change`); }
+    else { const fid = el.dataset.tagin, c = cfgOf(fid); if (!c.tags.includes(w)) setCfg(fid, "tags", [...c.tags, w]); openFeed(fid); setTimeout(() => $(`[data-tagin="${fid}"]`)?.focus(), 0); }
+  }, true);
+  modal.addEventListener("close", () => { modal.className = "modal"; });
+  matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (S.theme === "system") { applySettings(); renderRail(); } });
+}
