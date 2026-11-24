@@ -1,0 +1,25 @@
+# Groundzero app config (non-secret). Env vars GZ_* override; secrets go in .env or
+# config/secrets.toml (gitignored), never here.
+
+[server]
+host = "127.0.0.1"
+port = 8000
+db_path = "data/gz.db"
+web_dir = "web"
+
+[time]
+display_tz = "America/Chicago"
+
+[ingest]
+user_agent = "Groundzero/0.1 (+personal news digest; contact: set GZ_INGEST__USER_AGENT)"
+timeout_s = 20
+per_host_concurrency = 2
+total_concurrency = 8
+fulltext_rate_per_host_s = 2.0
+fulltext_max_per_run = 60
+# Private LAN ranges allowed for user-supplied feed URLs (homelab feeds). Loopback, link-local
+# and cloud metadata are always blocked.
+allow_private_cidrs = []
+
+[notify]
+ntfy_base = "https://ntfy.sh"

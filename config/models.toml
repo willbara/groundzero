@@ -1,0 +1,67 @@
+# Groundzero model servers (llama.cpp llama-server). One source of truth: scripts/llama.sh
+# and gz/config.py both read this file. No secrets here.
+#
+# Model files live in ~/models/ (outside the repo). Names below are CANDIDATES, not verified:
+# confirm availability and GGUF quality on Hugging Face before downloading.
+
+[runtime]
+# Which build to use. CPU is the target profile; GPU is an optional dev speed-up.
+profile = "cpu"                       # "cpu" | "gpu"
+llama_server_cpu = "~/llama.cpp/build/bin/llama-server"
+llama_server_gpu = "~/llama.cpp-gpu/build/bin/llama-server"
+
+[budget]
+# Whole stack (chat server + embed server + app) must fit here. Assumed value; confirm with the user.
+total_ram_gb = 8.0
+
+[emulate]
+# Imitate the target host (i5-8500T: 6 cores, AVX2) on the dev box.
+enabled = true
+cpus = "0-5"                          # taskset core list
+memory_max_gb = 8                     # systemd-run --user --scope -p MemoryMax=
+
+[chat]
+url = "http://127.0.0.1:8081"
+model = "~/models/chat.gguf"          # symlink to the chosen candidate
+name = "unset"                        # display name reported when /props has none
+ctx = 4096                            # -c total, split across -np slots
+parallel = 1                          # -np
+threads = 6                           # -t (physical cores on the target)
+max_tokens = 384                      # bound generation on CPU
+temperature = 0.1
+seed = 42
+timeout_s = 180
+
+[embed]
+url = "http://127.0.0.1:8082"
+model = "~/models/embed.gguf"
+name = "multilingual-e5-small"
+pooling = "mean"                      # per model: e5 = mean, bge = cls, nomic = mean
+ctx = 512
+threads = 2
+batch = 16                            # articles per /v1/embeddings call
+query_prefix = "query: "              # e5 needs query:/passage:, bge-m3 none
+passage_prefix = "passage: "
+timeout_s = 60
+
+[gpu]
+# Extra flags when profile = "gpu"
+ngl = 99
+chat_ctx = 8192
+chat_parallel = 2
+
+# Benchmark candidates (phase 6). bench.py iterates these; each `path` must exist locally.
+[[candidates]]
+name = "qwen3-1.7b-q4_k_m"
+path = "~/models/Qwen3-1.7B-Q4_K_M.gguf"
+no_think = true
+
+[[candidates]]
+name = "gemma-3-1b-it-q4_k_m"
+path = "~/models/gemma-3-1b-it-Q4_K_M.gguf"
+no_think = false
+
+[[candidates]]
+name = "llama-3.2-3b-instruct-q4_k_m"
+path = "~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf"
+no_think = false

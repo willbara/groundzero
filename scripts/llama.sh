@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Start/stop the two llama-server processes described in config/models.toml.
+#
+#   scripts/llama.sh start [chat|embed|all]   # default all
+#   scripts/llama.sh stop  [chat|embed|all]
+#   scripts/llama.sh status
+#   scripts/llama.sh flags                    # check that the flags we use exist in this build
+#
+# CPU profile with target emulation (pinned cores + RAM cap) is the default.
+# The app never spawns these; it only talks to their URLs.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+CFG="${GZ_MODELS_TOML:-$ROOT/config/models.toml}"
+RUN="$ROOT/data/run"; LOG="$ROOT/data/logs"
+mkdir -p "$RUN" "$LOG"
+
+# Flatten the TOML into shell variables (stdlib tomllib; no deps).
+eval "$(python3 - "$CFG" <<'PY'
+import os, shlex, sys, tomllib
+c = tomllib.load(open(sys.argv[1], "rb"))
+def out(k, v):
+    if isinstance(v, bool): v = int(v)
+    if isinstance(v, str): v = os.path.expanduser(v)
+    print(f"{k}={shlex.quote(str(v))}")
+for sec in ("runtime", "budget", "emulate", "chat", "embed", "gpu"):
+    for k, v in c.get(sec, {}).items():
+        out(f"{sec}_{k}", v)
+PY
+)"
+
+PROFILE="${GZ_PROFILE:-$runtime_profile}"
+if [[ "$PROFILE" == gpu ]]; then BIN="$runtime_llama_server_gpu"; else BIN="$runtime_llama_server_cpu"; fi
+port_of() { echo "${1##*:}"; }
+
+build_cmd() {  # $1 = chat|embed  -> prints the llama-server argv
+  local which="$1" ngl=0 ctx np
+  [[ "$PROFILE" == gpu ]] && ngl="$gpu_ngl"
+  if [[ "$which" == chat ]]; then
+    ctx="$chat_ctx"; np="$chat_parallel"
+    [[ "$PROFILE" == gpu ]] && { ctx="$gpu_chat_ctx"; np="$gpu_chat_parallel"; }
+    echo "$BIN" -m "$chat_model" --host 127.0.0.1 --port "$(port_of "$chat_url")" \
+      -c "$ctx" -np "$np" -ngl "$ngl" -t "$chat_threads" --jinja
+  else
+    echo "$BIN" -m "$embed_model" --host 127.0.0.1 --port "$(port_of "$embed_url")" \
+      --embeddings --pooling "$embed_pooling" -c "$embed_ctx" -ngl "$ngl" -t "$embed_threads"
+  fi
+}
+
+wrap() {  # target emulation: pinned cores + shared RAM cap (CPU profile only)
+  if [[ "$PROFILE" == cpu && "$emulate_enabled" == 1 ]]; then
+    systemctl --user set-property --runtime gz-llm.slice "MemoryMax=${emulate_memory_max_gb}G" >/dev/null 2>&1 || true
+    echo systemd-run --user --scope --quiet --slice=gz-llm.slice -p "MemoryMax=${emulate_memory_max_gb}G" \
+      taskset -c "$emulate_cpus"
+  fi
+}
+
+start_one() {
+  local which="$1" pidf="$RUN/$1.pid"
+  if [[ -f "$pidf" ]] && kill -0 "$(cat "$pidf")" 2>/dev/null; then echo "$which already running (pid $(cat "$pidf"))"; return; fi
+  [[ -x "$BIN" ]] || { echo "llama-server not found at $BIN (see  install)"; exit 1; }
+  local model; [[ "$which" == chat ]] && model="$chat_model" || model="$embed_model"
+  [[ -f "$model" ]] || { echo "model file missing: $model"; exit 1; }
+  # shellcheck disable=SC2046
+  nohup $(wrap) $(build_cmd "$which") >"$LOG/llama-$which.log" 2>&1 &
+  echo $! >"$pidf"
+  echo "started $which (pid $!, profile $PROFILE) → log data/logs/llama-$which.log"
+}
+
+stop_one() {
+  local pidf="$RUN/$1.pid"
+  if [[ -f "$pidf" ]]; then kill "$(cat "$pidf")" 2>/dev/null || true; rm -f "$pidf"; echo "stopped $1"; else echo "$1 not running"; fi
+}
+
+status() {
+  for w in chat embed; do
+    local url; [[ $w == chat ]] && url="$chat_url" || url="$embed_url"
+    local code; code=$(curl -s -o /dev/null -w '%{http_code}' "$url/health" || true)
+    local pid="-"; [[ -f "$RUN/$w.pid" ]] && pid=$(cat "$RUN/$w.pid")
+    local rss="-"; [[ "$pid" != "-" ]] && rss=$(ps -o rss= -p "$pid" 2>/dev/null | awk '{printf "%.0f MB", $1/1024}')
+    echo "$w  $url  health=$code  pid=$pid  rss=$rss"
+  done
+}
+
+flags() {
+  local help; help="$("$BIN" --help 2>&1)" || true
+  for f in --jinja --embeddings --pooling -np -ngl -c -t --host --port; do
+    grep -q -- "$f" <<<"$help" && echo "ok   $f" || echo "MISSING $f"
+  done
+  "$BIN" --version 2>&1 | head -2
+}
+
+cmd="${1:-status}"; what="${2:-all}"
+case "$cmd" in
+  start) [[ $what == all || $what == chat ]] && start_one chat; [[ $what == all || $what == embed ]] && start_one embed ;;
+  stop)  [[ $what == all || $what == chat ]] && stop_one chat;  [[ $what == all || $what == embed ]] && stop_one embed ;;
+  status) status ;;
+  flags) flags ;;
+  print) build_cmd chat; build_cmd embed; wrap ;;
+  *) echo "usage: $0 start|stop|status|flags|print [chat|embed|all]"; exit 2 ;;
+esac
