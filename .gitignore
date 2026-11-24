@@ -1,0 +1,21 @@
+# data & runtime
+data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+# models & secrets
+*.gguf
+.env
+config/secrets.toml
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+# test artifacts
+tests/golden/screens_current/
+test-results/
+demo/
+models/
