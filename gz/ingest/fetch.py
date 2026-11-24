@@ -1,0 +1,241 @@
+"""Feed fetching: conditional GET, per-host concurrency, timeouts, backoff and feed health.
+
+fetch_all() does network I/O only and returns FetchResults; store_result() writes one result to the DB
+(new articles, revisions of known URLs, feed health). Keeping them apart makes both easy to test.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import re
+import sqlite3
+import time
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from urllib.parse import urlsplit
+
+import feedparser
+import httpx
+
+from .. import repo
+from ..models import Article, Feed
+from ..time import parse_iso, to_iso
+from . import clean, quality, revisions
+from .ssrf import Guard, UnsafeURL
+
+USER_AGENTS = {
+    # "default" comes from config (honest, identifies the app)
+    "reader": "Mozilla/5.0 (compatible; Groundzero/0.1; RSS reader; +https://github.com/)",
+    "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+}
+ACCEPT = "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5"
+INTERVALS = {"Every 30 min": 30, "Hourly": 60, "Every 3 hours": 180}
+STALE_HOURS = 48
+MAX_BODY = 8 * 1024 * 1024
+
+
+@dataclass
+class Entry:
+    guid: str
+    url: str
+    title: str
+    summary: str
+    content: str            # content:encoded / atom content, as text ("" if none)
+    published: datetime | None
+    img: str | None
+
+
+@dataclass
+class FetchResult:
+    feed_id: str
+    status: int | None = None
+    ms: float = 0
+    not_modified: bool = False
+    etag: str | None = None
+    last_modified: str | None = None
+    entries: list[Entry] = field(default_factory=list)
+    error: str | None = None
+    skipped: str | None = None
+
+
+def user_agent(feed: Feed, default_ua: str) -> str:
+    return USER_AGENTS.get(feed.cfg.ua, default_ua)
+
+
+def _dt(struct) -> datetime | None:
+    if not struct:
+        return None
+    try:
+        return datetime(*struct[:6], tzinfo=UTC)
+    except (TypeError, ValueError):
+        return None
+
+
+_IMG = re.compile(r"""<img[^>]+src=["']([^"']+)["']""", re.I)
+
+
+def _image(e) -> str | None:
+    for key in ("media_content", "media_thumbnail"):
+        for m in e.get(key) or []:
+            u = clean.safe_url(m.get("url"))
+            if u and (key == "media_thumbnail" or (m.get("medium") in (None, "image")) or
+                      str(m.get("type", "")).startswith("image")):
+                return u
+    for enc in e.get("enclosures") or []:
+        if str(enc.get("type", "")).startswith("image"):
+            if u := clean.safe_url(enc.get("href") or enc.get("url")):
+                return u
+    for html_ in [e.get("summary", "")] + [c.get("value", "") for c in e.get("content") or []]:
+        if m := _IMG.search(html_ or ""):
+            if u := clean.safe_url(m.group(1)):
+                return u
+    return None
+
+
+def parse_feed(body: bytes | str, base_url: str = "") -> list[Entry]:
+    d = feedparser.parse(body, response_headers={"content-location": base_url} if base_url else None)
+    out = []
+    for e in d.entries:
+        url = clean.safe_url(e.get("link"))
+        if not url:
+            continue
+        url = clean.canonical_url(url)
+        title = clean.one_line(e.get("title"), 400)
+        if not title:
+            continue
+        summary = clean.html_to_text(e.get("summary") or e.get("description") or "", 4000)
+        content = "\n".join(clean.html_to_text(c.get("value", ""), 60000) for c in e.get("content") or [])
+        if content.strip() == summary.strip():
+            content = ""
+        published = _dt(e.get("published_parsed")) or _dt(e.get("updated_parsed"))
+        out.append(Entry(guid=(e.get("id") or url)[:1000], url=url, title=title, summary=summary, content=content,
+                         published=published, img=_image(e)))
+    return out
+
+
+def due(row: sqlite3.Row, feed: Feed, now: datetime, default_interval_min: int) -> str | None:
+    """Why a feed should not be fetched now, or None if it is due."""
+    if feed.paused:
+        return "paused"
+    nt = parse_iso(row["next_try_at"]) if row["next_try_at"] else None
+    if nt and nt > now:
+        return f"backing off until {to_iso(nt)}"
+    interval = INTERVALS.get(feed.cfg.interval, default_interval_min)
+    last = parse_iso(row["last_fetch_at"]) if row["last_fetch_at"] else None
+    if last and last + timedelta(minutes=interval) - timedelta(seconds=30) > now:
+        return "not due"
+    return None
+
+
+class Fetcher:
+    """Fetch many feeds with a global and a per-host concurrency limit."""
+
+    def __init__(self, guard: Guard, default_ua: str, timeout_s: float = 20, per_host: int = 2, total: int = 8):
+        self.guard, self.default_ua, self.timeout = guard, default_ua, timeout_s
+        self.per_host, self.total = per_host, asyncio.Semaphore(total)
+        self.hosts: dict[str, asyncio.Semaphore] = {}
+
+    def _host_sem(self, url: str) -> asyncio.Semaphore:
+        h = urlsplit(url).hostname or ""
+        return self.hosts.setdefault(h, asyncio.Semaphore(self.per_host))
+
+    async def fetch(self, client: httpx.AsyncClient, feed: Feed, etag: str | None, last_modified: str | None) -> FetchResult:
+        res = FetchResult(feed_id=feed.id)
+        headers = {"User-Agent": user_agent(feed, self.default_ua), "Accept": ACCEPT}
+        if feed.cfg.cond:
+            if etag:
+                headers["If-None-Match"] = etag
+            if last_modified:
+                headers["If-Modified-Since"] = last_modified
+        t0 = time.perf_counter()
+        async with self.total, self._host_sem(feed.url):
+            try:
+                r = await client.get(feed.url, headers=headers, timeout=self.timeout, follow_redirects=True)
+            except UnsafeURL as e:
+                res.error = f"refused: {e}"
+                return res
+            except httpx.TimeoutException:
+                res.error = "timeout"
+                return res
+            except httpx.HTTPError as e:
+                res.error = f"{type(e).__name__}: {e}"[:200]
+                return res
+            finally:
+                res.ms = (time.perf_counter() - t0) * 1000
+        res.status = r.status_code
+        if r.status_code == 304:
+            res.not_modified = True
+            res.etag, res.last_modified = etag, last_modified
+            return res
+        if r.status_code >= 400:
+            res.error = f"HTTP {r.status_code}"
+            return res
+        if len(r.content) > MAX_BODY:
+            res.error = "feed too large"
+            return res
+        res.etag = r.headers.get("etag")
+        res.last_modified = r.headers.get("last-modified")
+        try:
+            res.entries = parse_feed(r.content, str(r.url))
+        except Exception as e:  # feedparser is lenient; anything else is a broken feed
+            res.error = f"parse error: {e}"[:200]
+        return res
+
+    async def fetch_all(self, client: httpx.AsyncClient, jobs: Iterable[tuple[Feed, str | None, str | None]]) -> list[FetchResult]:
+        return list(await asyncio.gather(*(self.fetch(client, f, et, lm) for f, et, lm in jobs)))
+
+
+def backoff_minutes(fail_count: int) -> int:
+    return min(5 * 2 ** max(0, fail_count - 1), 6 * 60)
+
+
+@dataclass
+class StoreStats:
+    new: list[int] = field(default_factory=list)
+    revised: list[int] = field(default_factory=list)
+    seen: int = 0
+
+
+def content_hash(title: str, summary: str) -> str:
+    return hashlib.sha1(f"{title}\n{summary}".encode()).hexdigest()[:16]
+
+
+def store_result(c: sqlite3.Connection, feed: Feed, res: FetchResult, now: datetime) -> StoreStats:
+    """Write one fetch result: feed state and health, new articles, revisions of known ones."""
+    stats = StoreStats()
+    row = repo.feed_row(c, feed.id)
+    c.execute("INSERT INTO feed_fetch_log(feed_id,at,status,ms,new_items,error) VALUES(?,?,?,?,?,?)",
+              (feed.id, to_iso(now), res.status, round(res.ms, 1), 0, res.error))
+    log_id = c.execute("SELECT last_insert_rowid()").fetchone()[0]
+    if res.error:
+        fails = (row["fail_count"] or 0) + 1
+        repo.update_feed_fetch_state(c, feed.id, last_fetch_at=to_iso(now), fail_count=fails,
+                                     next_try_at=to_iso(now + timedelta(minutes=backoff_minutes(fails))),
+                                     health="err", health_note=res.error)
+        return stats
+    for e in res.entries:
+        published = min(e.published or now, now)
+        existing = repo.article_row_by_url(c, e.url) or repo.article_row_by_guid(c, feed.id, e.guid)
+        if existing:
+            stats.seen += 1
+            if existing["feed_id"] == feed.id and revisions.record(c, existing, e.title, e.summary, now):
+                stats.revised.append(existing["id"])
+            continue
+        text = e.summary
+        full = False
+        if feed.cfg.ft == "feed" and len(e.content) > len(e.summary):
+            text, full = e.content, True
+        art = Article(id=0, feed=feed.id, title=e.title, text=text, url=e.url, guid=e.guid, img=e.img,
+                      quality=quality.classify(text, full), at=published, first_seen_at=now)
+        aid = repo.insert_article(c, art, summary=e.summary, content_hash=content_hash(e.title, e.summary))
+        stats.new.append(aid)
+    newest = c.execute("SELECT MAX(published_at) FROM articles WHERE feed_id=?", (feed.id,)).fetchone()[0]
+    stale = newest is None or parse_iso(newest) < now - timedelta(hours=STALE_HOURS)
+    repo.update_feed_fetch_state(
+        c, feed.id, last_fetch_at=to_iso(now), last_ok_at=to_iso(now), fail_count=0, next_try_at=None,
+        etag=res.etag, last_modified=res.last_modified,
+        health="warn" if stale else "ok",
+        health_note=(f"No new items in {STALE_HOURS} h" if newest else "Feed has no items") if stale else "")
+    c.execute("UPDATE feed_fetch_log SET new_items=? WHERE id=?", (len(stats.new), log_id))
+    return stats

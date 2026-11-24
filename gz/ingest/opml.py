@@ -1,0 +1,102 @@
+"""OPML import, server-side. Folders come from outline nesting; feeds dedupe by URL (and by domain+name,
+as the demo did). Python's expat refuses external entities and caps entity expansion."""
+from __future__ import annotations
+
+import hashlib
+import re
+import sqlite3
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
+from urllib.parse import urlsplit
+
+from .. import repo
+from ..models import Feed, FeedCfg, Folder
+from . import clean
+
+TONES = ["sky", "pink", "green", "amber", "violet", "teal", "indigo", "orange", "rose", "slate"]
+
+
+class OPMLError(ValueError):
+    pass
+
+
+@dataclass
+class Outline:
+    folder: str
+    title: str
+    xml_url: str
+    html_url: str
+
+
+def parse(text: str | bytes) -> list[Outline]:
+    if isinstance(text, bytes) and len(text) > 5_000_000 or isinstance(text, str) and len(text) > 5_000_000:
+        raise OPMLError("OPML file too large")
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as e:
+        raise OPMLError(f"not valid OPML: {e}") from e
+    body = root.find("body")
+    if root.tag != "opml" or body is None:
+        raise OPMLError("not an OPML document")
+    out: list[Outline] = []
+
+    def walk(node: ET.Element, folder: str):
+        for o in node.findall("outline"):
+            url = o.get("xmlUrl")
+            name = (o.get("title") or o.get("text") or "").strip()
+            if url:
+                out.append(Outline(folder=folder, title=name or url, xml_url=url.strip(),
+                                   html_url=(o.get("htmlUrl") or "").strip()))
+            else:
+                walk(o, name or folder)
+
+    walk(body, "Imported")
+    return out
+
+
+def _slug(prefix: str, s: str, n: int = 6) -> str:
+    return prefix + hashlib.sha1(s.encode()).hexdigest()[:n]
+
+
+def domain_of(url: str) -> str:
+    return re.sub(r"^www\.", "", urlsplit(url).hostname or "")
+
+
+@dataclass
+class ImportStats:
+    added: list[str] = field(default_factory=list)
+    skipped: int = 0
+    invalid: int = 0
+    new_folders: list[str] = field(default_factory=list)
+
+
+def import_outlines(c: sqlite3.Connection, outlines: list[Outline]) -> ImportStats:
+    st = ImportStats()
+    folders = {f.name.lower(): f for f in repo.list_folders(c)}
+    feeds = repo.list_feeds(c)
+    urls = {f.url for f in feeds}
+    names = {(f.domain, f.name.lower()) for f in feeds}
+    for o in outlines:
+        url = clean.safe_url(o.xml_url)
+        if not url:
+            st.invalid += 1
+            continue
+        name = clean.one_line(o.title, 200) or url
+        domain = domain_of(o.html_url or url)
+        if url in urls or (domain, name.lower()) in names:
+            st.skipped += 1
+            continue
+        fo = folders.get(o.folder.lower())
+        if fo is None:
+            fo = Folder(id=_slug("f", o.folder.lower(), 5), name=clean.one_line(o.folder, 80) or "Imported",
+                        tone=TONES[len(folders) % len(TONES)], sort=repo.next_folder_sort(c))
+            repo.upsert_folder(c, fo)
+            folders[fo.name.lower()] = fo
+            st.new_folders.append(fo.name)
+        fid = _slug("u", url)
+        repo.upsert_feed(c, Feed(id=fid, folder=fo.id, name=name, domain=domain, url=url, cfg=FeedCfg(),
+                                 sort=repo.next_feed_sort(c)))
+        urls.add(url)
+        names.add((domain, name.lower()))
+        st.added.append(fid)
+    return st

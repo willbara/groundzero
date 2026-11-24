@@ -33,6 +33,17 @@ CREATE TABLE IF NOT EXISTS feeds (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS feeds_url ON feeds(url) WHERE url <> '';
 
+CREATE TABLE IF NOT EXISTS feed_fetch_log (
+  id        INTEGER PRIMARY KEY,
+  feed_id   TEXT NOT NULL REFERENCES feeds(id) ON DELETE CASCADE,
+  at        TEXT NOT NULL,
+  status    INTEGER,                                  -- HTTP status (304 = not modified); NULL on network error
+  ms        REAL,
+  new_items INTEGER NOT NULL DEFAULT 0,
+  error     TEXT
+);
+CREATE INDEX IF NOT EXISTS feed_fetch_log_feed ON feed_fetch_log(feed_id, id);
+
 CREATE TABLE IF NOT EXISTS articles (
   id            INTEGER PRIMARY KEY,
   feed_id       TEXT NOT NULL REFERENCES feeds(id) ON DELETE CASCADE,

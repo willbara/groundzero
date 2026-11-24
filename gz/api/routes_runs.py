@@ -1,0 +1,42 @@
+from __future__ import annotations
+
+import sqlite3
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
+
+from .. import repo
+from ..pipeline.runner import STAGES, Busy
+from . import deps
+
+router = APIRouter(prefix="/api")
+
+
+@router.post("/runs")
+async def start_run(request: Request, body: dict | None = Body(default=None)):
+    """Start a run now. Body (optional): {"stages": [...], "force": bool, "wait": bool}. 409 if one is active."""
+    body = body or {}
+    stages = body.get("stages")
+    if stages is not None and (not isinstance(stages, list) or set(stages) - set(STAGES)):
+        raise HTTPException(422, f"stages must be a subset of {STAGES}")
+    runner = request.app.state.runner
+    try:
+        if body.get("wait"):
+            run_id = await runner.run("manual", stages, bool(body.get("force")))
+        else:
+            run_id = await runner.start("manual", stages, bool(body.get("force")))
+    except Busy as e:
+        raise HTTPException(409, str(e)) from e
+    return repo.run_get(request.app.state.db.conn, run_id)
+
+
+@router.get("/runs")
+def list_runs(limit: int = 20, c: sqlite3.Connection = Depends(deps.conn)):
+    return repo.runs_list(c, min(max(limit, 1), 200))
+
+
+@router.get("/runs/{run_id}")
+def get_run(run_id: int, c: sqlite3.Connection = Depends(deps.conn)):
+    r = repo.run_get(c, run_id)
+    if not r:
+        raise HTTPException(404, "no such run")
+    return r
