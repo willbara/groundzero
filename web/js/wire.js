@@ -4,19 +4,20 @@ import { renderRail, renderSide, renderStrip, renderTop, renderView } from "./re
 import { short } from "./render/common.js";
 import { listHTML } from "./render/digest.js";
 import { field } from "./render/settings.js";
-import { FD, SM, advanceClock, articles, held, nowMin, place, setTitle, sourcesOf, st, toneOf } from "./state.js";
+import { FD, SM, advanceClock, articles, copyOf, held, isoMin, nowMin, place, setTitle, st, syncDerived, toneOf } from "./state.js";
 import { toast } from "./ui.js";
-import { $, srand, toMin } from "./util.js";
+import { $, srand } from "./util.js";
 
 /* ── the wire: real items published after the demo start time arrive one by one ── */
-export function applyEdit(e) {
+export async function applyEdit(e) {
   const a = articles.find(x => x.id === e.id); if (!a) return;
-  const at = toMin(e.seen);
+  const at = isoMin(e.seenIso);
   if (at > nowMin()) advanceClock(at - nowMin());
   const ed = { field: e.field, was: e.field === "title" ? a.h : a.text, now: e.now, at };
   (a.edits = a.edits || []).push(ed);
   if (e.field === "title") a.h = e.now; else a.text = e.now;
-  const s = SM[a.story]; setTitle(s);
+  const s = SM[a.story];
+  await syncDerived().catch(err => console.warn(err));
   st.wire.unshift({ a, edit: ed, fresh: true }); st.freshArt = a.id;
   renderStrip(); renderSide(); renderTop();
   if (st.view === "digest") { const list = $("#dList"); if (list) { const y = list.scrollTop; list.innerHTML = listHTML(); list.scrollTop = y; } if (st.sel === s.id) rerenderReader(); }
@@ -24,20 +25,21 @@ export function applyEdit(e) {
   st.wire.forEach(w => { w.fresh = false; });
   toast("pink", "edit", `${short(FD[a.f].name)} changed a ${e.field === "title" ? "headline" : "summary"} after publishing`);
 }
-export function nextWire() {
+export async function nextWire() {
   const a = held.shift();
   if (!a) { if (st.view === "digest" && st.tab === "wire") $("#dList").innerHTML = listHTML(); return; }
-  if (a.edit) { applyEdit(a.edit); setTimeout(nextWire, 5000 + Math.random() * 3000); return; }
+  if (a.edit) { await applyEdit(a.edit); setTimeout(nextWire, 5000 + Math.random() * 3000); return; }
   if (FD[a.f].paused) { setTimeout(nextWire, 500); return; }
   if (a.time > nowMin()) advanceClock(a.time - nowMin());   // the demo clock catches up with the item
   const s = place(a);
   a.arrived = true; st.freshArt = a.id;
   if (s.feeds.size > 1) s.live++;
   setTitle(s);
+  await syncDerived().catch(err => console.warn(err));
   st.wire.unshift({ a, sim: s.feeds.size > 1 ? 0.8 + srand(a.id) * 0.12 : 0, fresh: true });
-  const before = { ...(s._srcPrev || {}) }, cpf = sourcesOf(s).copyOf[a.f];
-  const newlyCopied = Object.keys(sourcesOf(s).copyOf).filter(f => f !== a.f && !before[f] && sourcesOf(s).copyOf[f] === a.f);
-  s._srcPrev = { ...sourcesOf(s).copyOf };
+  const before = { ...(s._srcPrev || {}) }, cpf = copyOf(s)[a.f];
+  const newlyCopied = Object.keys(copyOf(s)).filter(f => f !== a.f && !before[f] && copyOf(s)[f] === a.f);
+  s._srcPrev = { ...copyOf(s) };
   renderStrip(); renderRail(); renderSide(); renderTop();
   if (st.view === "digest") {
     const list = $("#dList"); if (list) { const y = list.scrollTop; list.innerHTML = listHTML(); list.scrollTop = y; }

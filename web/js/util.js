@@ -5,6 +5,7 @@ export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;"
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const pad2 = n => String(n).padStart(2, "0");
 export const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+export const safeHref = u => /^https?:\/\//i.test(String(u ?? "").trim()) ? String(u).trim() : null;
 export const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 
 /* ── icons ── */

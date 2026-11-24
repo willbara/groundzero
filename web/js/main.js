@@ -1,5 +1,6 @@
-// Boot: load data, then run what the demo ran at load, in the same order.
+// Boot: load the snapshot from the server, then run what the demo ran at load, in the same order.
 import { bindActions } from "./actions.js";
+import { api } from "./api.js";
 import { grain } from "./grain.js";
 import { renderAll, renderTop } from "./render/chrome.js";
 import { startRun } from "./render/pipeline.js";
@@ -8,7 +9,7 @@ import { init, nowMin, st } from "./state.js";
 import { bindUI } from "./ui.js";
 import { nextWire } from "./wire.js";
 
-init(window.GZ_DATA);
+init(await api.get("/api/state"));
 bindUI();
 bindActions();
 

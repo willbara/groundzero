@@ -1,12 +1,26 @@
-"""Build the whole-UI snapshot from the database in the shape of the demo's `window.GZ_DATA`."""
+"""Build the whole-UI snapshot from the database.
+
+`full_state` is what the frontend boots from: the demo's `window.GZ_DATA` shape plus everything the
+server now owns (indep, copyOf, tier, lead headline, post-gate facts, totals), user state (settings,
+bookmarks, read) and clock info. `demo_shape` is the exact GZ_DATA round-trip of phase 2.
+
+Everything can be computed "as of" an instant: articles published later are left out of the derived
+values, and title/summary revisions seen later are un-applied. The demo clock replays the fixture
+this way; with the real clock `asof` is simply now.
+"""
 from __future__ import annotations
 
+import json
 import sqlite3
+from dataclasses import dataclass
 from datetime import datetime
 
 from .. import repo
+from .. import settings as user_settings
 from ..config import Config
-from ..time import fmt_hhmm, long_date, parse_iso, tz_abbrev, utc_now
+from ..models import Article, Edit
+from ..pipeline.digest import DigestResult, Settings, derive
+from ..time import fmt_hhmm, local_day_start, long_date, parse_iso, to_iso, tz_abbrev, utc_now
 
 
 def clock(c: sqlite3.Connection) -> tuple[datetime, bool]:
@@ -15,21 +29,108 @@ def clock(c: sqlite3.Connection) -> tuple[datetime, bool]:
     return (parse_iso(demo), True) if demo else (utc_now(), False)
 
 
+def as_of(articles: list[Article], revs: list[Edit], asof: datetime) -> tuple[list[Article], list[Edit], list[Edit]]:
+    """Articles with revisions seen after `asof` un-applied; (articles, applied, pending)."""
+    pending = [e for e in revs if e.seen_at > asof]
+    applied = [e for e in revs if e.seen_at <= asof]
+    old: dict[int, dict[str, str]] = {}
+    for e in sorted(pending, key=lambda e: e.seen_at, reverse=True):
+        old.setdefault(e.article_id, {})["title" if e.field == "title" else "text"] = e.old
+    return [a.model_copy(update=old[a.id]) if a.id in old else a for a in articles], applied, pending
+
+
+@dataclass
+class Snapshot:
+    now: datetime
+    demo: bool
+    asof: datetime
+    articles: list[Article]          # every article, values as of `asof`
+    applied: list[Edit]
+    pending: list[Edit]
+    result: DigestResult             # derived over articles published <= asof
+    settings: dict
+
+
+def snapshot(c: sqlite3.Connection, asof: datetime | None = None) -> Snapshot:
+    now, demo = clock(c)
+    asof = asof or now
+    arts, applied, pending = as_of(repo.list_articles(c), repo.list_revisions(c), asof)
+    visible = [a for a in arts if a.at <= asof]
+    vis_ids = {a.id for a in visible}
+    flags = repo.story_flags(c)
+    s = user_settings.load(c)
+    result = derive(repo.list_stories(c), visible, repo.list_feeds(c), Settings.from_dict(s),
+                    extracted={sid for sid, r in flags.items() if r["extracted"]},
+                    edits_count=sum(1 for e in applied if e.article_id in vis_ids))
+    return Snapshot(now=now, demo=demo, asof=asof, articles=arts, applied=applied, pending=pending, result=result,
+                    settings=s)
+
+
+def derived_payload(snap: Snapshot) -> dict:
+    return {
+        "asof": to_iso(snap.asof),
+        "stories": {d.id: {"indep": d.indep, "copyOf": d.copy_of, "tier": d.tier, "lead": d.lead.id,
+                           "extracted": d.extracted, "facts": d.facts}
+                    for d in snap.result.stories.values()},
+        "totals": snap.result.totals,
+    }
+
+
+def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None) -> dict:
+    tz = cfg.time.display_tz
+    snap = snapshot(c, asof)
+    now = snap.now
+    applied_by: dict[int, list[dict]] = {}
+    for e in snap.applied:
+        applied_by.setdefault(e.article_id, []).append({"field": e.field, "was": e.old, "now": e.new,
+                                                        "seen": to_iso(e.seen_at)})
+
+    def art(a: Article) -> dict:
+        d = {"id": a.id, "f": a.feed, "t": fmt_hhmm(a.at, tz), "at": to_iso(a.at), "h": a.title, "link": a.url,
+             "img": a.img, "q": a.quality, "text": a.text, "s": a.story}
+        if a.id in applied_by:
+            d["ed"] = applied_by[a.id]
+        return d
+
+    def feed(f) -> dict:
+        d = {"id": f.id, "name": f.name, "domain": f.domain, "url": f.url, "folder": f.folder, "type": f.type,
+             "country": f.country, "health": f.health, "note": f.note}
+        if f.video:
+            d["video"] = True
+        return d
+
+    return {
+        "date": long_date(now, tz),
+        "now": fmt_hhmm(now, tz),
+        "nowIso": to_iso(now),
+        "day0": to_iso(local_day_start(now, tz)),
+        "tz": tz_abbrev(now, tz),
+        "demoClock": snap.demo,
+        "folders": [{"id": f.id, "name": f.name, "tone": f.tone} for f in repo.list_folders(c)],
+        "feeds": [feed(f) for f in repo.list_feeds(c)],
+        "stories": [{"id": s.id, "folder": s.folder, "topic": s.topic} for s in repo.list_stories(c, with_facts=False)],
+        "articles": [art(a) for a in sorted(snap.articles, key=lambda a: a.id)],
+        "edits": [{"id": e.article_id, "field": e.field, "now": e.new, "seen": fmt_hhmm(e.seen_at, tz),
+                   "seenIso": to_iso(e.seen_at)} for e in snap.pending],
+        "derived": derived_payload(snap),
+        "settings": snap.settings,
+        "api_key_set": user_settings.api_key_set(cfg),
+        "bookmarks": [{"id": r["article_id"], "savedAt": r["saved_at"]} for r in repo.bookmarks(c)],
+        "read": repo.read_ids(c),
+        "paywallHint": json.loads(repo.meta_get(c, "paywall_hint") or "[]"),
+    }
+
+
 def is_listed_story(story_id: str, topic: str | None, facts: dict | None, n_arts: int) -> bool:
     """The demo lists only real clusters in `stories`; a lone article without topic or facts has `s: null`."""
     return n_arts > 1 or bool(topic) or bool(facts)
 
 
 def demo_shape(c: sqlite3.Connection, cfg: Config) -> dict:
+    """Exactly the demo's window.GZ_DATA (phase 2 round-trip; also a handy export)."""
     tz = cfg.time.display_tz
     now, _ = clock(c)
-    articles = sorted(repo.list_articles(c), key=lambda a: a.id)
-    revs = repo.list_revisions(c)
-    # Un-apply revisions not yet seen at `now`; those are pending edits the client replays.
-    pending = [e for e in revs if e.seen_at > now]
-    as_of: dict[int, dict[str, str]] = {}
-    for e in sorted(pending, key=lambda e: e.seen_at, reverse=True):
-        as_of.setdefault(e.article_id, {})[e.field] = e.old
+    articles, _, pending = as_of(sorted(repo.list_articles(c), key=lambda a: a.id), repo.list_revisions(c), now)
     stories = repo.list_stories(c)
     n_arts: dict[str, int] = {}
     for a in articles:
@@ -43,12 +144,6 @@ def demo_shape(c: sqlite3.Connection, cfg: Config) -> dict:
             d["video"] = True
         return d
 
-    def art(a):
-        old = as_of.get(a.id, {})
-        return {"id": a.id, "f": a.feed, "t": fmt_hhmm(a.at, tz), "h": old.get("title", a.title), "link": a.url,
-                "img": a.img, "q": a.quality, "text": old.get("text", a.text),
-                "s": a.story if a.story in listed else None}
-
     def story(s):
         d = {"id": s.id, "folder": s.folder, "topic": s.topic}
         if s.facts:
@@ -56,13 +151,12 @@ def demo_shape(c: sqlite3.Connection, cfg: Config) -> dict:
         return d
 
     return {
-        "date": long_date(now, tz),
-        "now": fmt_hhmm(now, tz),
-        "tz": tz_abbrev(now, tz),
+        "date": long_date(now, tz), "now": fmt_hhmm(now, tz), "tz": tz_abbrev(now, tz),
         "folders": [{"id": f.id, "name": f.name, "tone": f.tone} for f in repo.list_folders(c)],
         "feeds": [feed(f) for f in repo.list_feeds(c)],
         "stories": [story(s) for s in stories if s.id in listed],
-        "articles": [art(a) for a in articles],
+        "articles": [{"id": a.id, "f": a.feed, "t": fmt_hhmm(a.at, tz), "h": a.title, "link": a.url, "img": a.img,
+                      "q": a.quality, "text": a.text, "s": a.story if a.story in listed else None} for a in articles],
         "edits": [{"id": e.article_id, "field": e.field, "now": e.new, "seen": fmt_hhmm(e.seen_at, tz)}
                   for e in pending],
     }

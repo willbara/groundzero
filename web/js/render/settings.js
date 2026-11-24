@@ -1,8 +1,9 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
+import { api } from "../api.js";
 import { grain } from "../grain.js";
 import { seg } from "./common.js";
 import { timeline } from "./digest.js";
-import { BENCH, FOLDERS, S, articles, cutoffOf, feedsIn, indep, live, rankCmp, st, stories, toneOf } from "../state.js";
+import { BENCH, FOLDERS, S, SECRET, articles, cutoffOf, feedsIn, indep, live, rankCmp, st, stories, toneOf } from "../state.js";
 import { tip } from "../ui.js";
 import { $, I, durStr, esc, plural, span } from "../util.js";
 
@@ -26,7 +27,7 @@ export function viewSettings() {
   const model = S.provider === "local"
     ? field("Ollama endpoint", input("ollamaUrl"), "num_ctx is set explicitly on every request.") + field("Model", select("model", BENCH.map(b => b.model)), "Benchmarked on 20 hand-picked clusters; see Pipeline.") + field("num_ctx", select("numCtx", [2048, 4096, 8192])) + field("Input truncation", range("trunc", 500, 2000, 250), "Most facts live in the opening paragraphs.") + field("", `<button class="btn" data-act="testconn">${I("zap")}Test connection</button>${conn}`)
     : S.provider === "api"
-      ? field("Provider", select("apiProvider", ["Anthropic", "OpenAI-compatible"])) + field("Base URL", input("apiBase")) + field("API key", input("apiKey", "password", 'placeholder="Paste a key" autocomplete="off"'), "Kept on the server; never sent back to the browser.") + field("Model", input("apiModel", "text", 'placeholder="claude-haiku-5-5"')) + `<div class="warnbox">${I("alert")}<span>With an API, the first ~${S.trunc} tokens of each Tier B article leave your network. Coverage, blindspots and headlines never need a model.</span></div>` + field("", `<button class="btn" data-act="testconn">${I("zap")}Test connection</button>${conn}`)
+      ? field("Provider", select("apiProvider", ["Anthropic", "OpenAI-compatible"])) + field("Base URL", input("apiBase")) + field("API key", `<input type="password" data-secret="apiKey" value="" placeholder="${SECRET.apiKeySet ? "Set · paste a new key to replace" : "Not set · paste a key"}" autocomplete="off">${SECRET.apiKeySet ? `<button class="btn sm ghost" data-act="clearkey" style="margin-top:8px">${I("x")}Remove key</button>` : ""}`, `${SECRET.apiKeySet ? "<b>Set.</b> " : ""}Kept on the server; never sent back to the browser.`) + field("Model", input("apiModel", "text", 'placeholder="claude-haiku-5-5"')) + `<div class="warnbox">${I("alert")}<span>With an API, the first ~${S.trunc} tokens of each Tier B article leave your network. Coverage, blindspots and headlines never need a model.</span></div>` + field("", `<button class="btn" data-act="testconn">${I("zap")}Test connection</button>${conn}`)
       : `<div class="callout t-slate" style="margin-top:6px">${I("info")}<div><h4>Tally-only mode</h4><p>Digest, coverage, timeline, blindspots and headlines all work without a model. Fact extraction is skipped.</p></div></div>`;
   return `<div class="set-grid">
     <div class="set-col">

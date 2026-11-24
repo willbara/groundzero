@@ -43,6 +43,7 @@ markers = [
   "ui: Playwright browser tests (slow)",
 ]
 addopts = "-m 'not live and not llm'"
+filterwarnings = ["ignore::DeprecationWarning:fastapi.testclient", "ignore:Using `httpx` with `starlette.testclient`"]
 
 [tool.ruff]
 line-length = 120
@@ -51,3 +52,6 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
 ignore = ["E501"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Body", "fastapi.Query", "fastapi.Path", "fastapi.File", "fastapi.Form"]

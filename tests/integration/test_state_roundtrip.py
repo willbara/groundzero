@@ -16,7 +16,7 @@ def _norm_story(s):
 
 
 def test_state_roundtrips_fixture(client):
-    got = client.get("/api/state").json()
+    got = client.get("/api/state?shape=demo").json()
     want = read_demo_json()
     for k in ("date", "now", "tz"):
         assert got[k] == want[k], k
@@ -30,7 +30,7 @@ def test_state_roundtrips_fixture(client):
 
 
 def test_counts(client):
-    got = client.get("/api/state").json()
+    got = client.get("/api/state?shape=demo").json()
     assert (len(got["feeds"]), len(got["folders"]), len(got["articles"]), len(got["stories"]), len(got["edits"])) == \
         (25, 2, 174, 20, 5)
 

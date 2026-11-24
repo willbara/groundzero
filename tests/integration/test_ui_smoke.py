@@ -8,6 +8,11 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 from shots import new_page  # noqa: E402
 
 
+def _close(page):
+    page.click('#modal [data-act="close"]')
+    page.wait_for_selector("#modal:not([open])", state="attached")
+
+
 def _clickall(page, sel, limit=3):
     for el in page.locator(sel).all()[:limit]:
         if el.is_visible():
@@ -25,6 +30,17 @@ def test_click_through_without_errors(live_server):
                 and errors.append(f"console: {m.text}"))
         page.goto(live_server)
         page.wait_for_selector(".ov-sec")
+        try:
+            _click_through(page)
+        except Exception as e:
+            raise AssertionError(f"{e}\nJS errors so far: {errors}") from e
+        ctx.close()
+        browser.close()
+    assert not errors, errors
+
+
+def _click_through(page):
+    if True:
 
         # overview: expand a story, mark seen
         _clickall(page, '[data-act="ovexp"]', 2)
@@ -39,10 +55,10 @@ def test_click_through_without_errors(live_server):
             page.click(f'[data-act="covtab"][data-val="{tab}"]')
         _clickall(page, '[data-act="distinct"]', 1)
         page.locator('[data-act="article"]').first.click()
-        page.click('#modal [data-act="close"]')
+        _close(page)
         _clickall(page, '[data-act="compare"]', 1)
         if page.locator("#modal[open]").count():
-            page.click('#modal [data-act="close"]')
+            _close(page)
         _clickall(page, '[data-act="tab"][data-val="wire"]', 1)
         _clickall(page, '[data-act="tab"][data-val="stories"]', 1)
         _clickall(page, '[data-act="filter"][data-val="unread"]', 1)
@@ -70,7 +86,7 @@ def test_click_through_without_errors(live_server):
         page.click('[data-act="view"][data-v="sources"]')
         page.locator('[data-act="feedcfg"]').first.click()
         page.click('#modal [data-act="fttest"]')
-        page.click('#modal [data-act="close"]')
+        _close(page)
         # palette
         page.keyboard.press("Control+k")
         page.fill("#palIn", "quint")
@@ -89,6 +105,3 @@ def test_click_through_without_errors(live_server):
         # let the wire deliver held articles and edits
         page.click('[data-act="view"][data-v="overview"]')
         page.clock.run_for(120_000)
-        ctx.close()
-        browser.close()
-    assert not errors, errors

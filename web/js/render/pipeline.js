@@ -1,8 +1,9 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
+import { api } from "../api.js";
 import { extract } from "../extract.js";
 import { renderAll, renderStrip, renderTop } from "./chrome.js";
 import { modelName } from "./common.js";
-import { BENCH, FEEDS, FM, FOLDERS, S, articles, assignTiers, cfgOf, clusterId, cutoffOf, indep, live, llmOn, modelFor, multi, nowMin, paywalled, rankCmp, runs, setTitle, st, stories, totals, verify } from "../state.js";
+import { BENCH, FEEDS, FM, FOLDERS, S, articles, cfgOf, clusterId, cutoffOf, indep, live, llmOn, modelFor, multi, nowMin, paywalled, rankCmp, runs, st, stories, syncDerived, totals } from "../state.js";
 import { tip, toast } from "../ui.js";
 import { $, I, durStr, esc, fmt, plural, sleep, span, srand } from "../util.js";
 
@@ -91,8 +92,8 @@ export async function startRun() {
       paintRun();
     }
   }
-  assignTiers();
-  stories.forEach(s => { setTitle(s); s.live = 0; });
+  await syncDerived().catch(e => console.warn(e));
+  stories.forEach(s => { s.live = 0; });
   const t = totals(), took = 40 + fresh.length * 0.3 + exSec + 8;
   articles.forEach(a => { a.arrived = false; });
   runs.unshift({ n, at: fmt(started), status: "ok", note: "", newItems: fresh.length, stories: t.stories, tierB: t.tierB, facts: t.ok, dropped: t.bad, model: modelName(), prompt: "v7", dur: durStr(took) });

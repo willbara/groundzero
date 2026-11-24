@@ -6,14 +6,14 @@ import { listHTML, readerHTML, visibleStories } from "./render/digest.js";
 import { headlineResults } from "./render/headlines.js";
 import { startRun } from "./render/pipeline.js";
 import { SHOW, applySettings, estimate, input, range, select, toggle } from "./render/settings.js";
-import { DEFAULTS, FD, FM, S, SM, assignTiers, cfgOf, clusterId, hasSide, inScope, nowMin, persistSaved, removeSaved, save, setCfg, st, stories, toggleSave, toneOf } from "./state.js";
+import { DEFAULTS, FD, FM, S, SM, cfgOf, clusterId, hasSide, inScope, markRead, nowMin, removeSaved, save, setApiKey, setCfg, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
 import { $ } from "./util.js";
 
 /* ── actions ── */
 export function selectStory(id) {
   const s = SM[id];
-  st.sel = id; st.read.add(id); st.reading = true; st.allHeads = false; st.gateOpen = false;
+  st.sel = id; if (!st.read.has(id)) markRead(id); st.read.add(id); st.reading = true; st.allHeads = false; st.gateOpen = false;
   if (!inScope(s)) st.scope = "folder:" + s.folder;
   if (st.view !== "digest") { st.view = "digest"; renderAll(); return; }
   renderRail(); renderSide(); renderTop();
@@ -55,7 +55,7 @@ export function bindActions() {
         toast(on ? "amber" : "slate", "bookmark", on ? (S.syncStars ? `Saved · starred in ${S.reader}` : "Saved for later") : "Bookmark removed");
         break;
       }
-      case "unsave": removeSaved(el.dataset.link); persistSaved(); renderRail(); renderTop(); renderView(true); hideTip(); toast("slate", "bookmark", "Bookmark removed"); break;
+      case "unsave": removeSaved(el.dataset.link); renderRail(); renderTop(); renderView(true); hideTip(); toast("slate", "bookmark", "Bookmark removed"); break;
       case "back": st.reading = false; $(".view").classList.remove("reading"); break;
       case "tab": st.tab = val; $("#dList").innerHTML = listHTML(); $("#dList").scrollTop = 0; break;
       case "filter": st.filter = val; $("#dList").innerHTML = listHTML(); break;
@@ -71,7 +71,7 @@ export function bindActions() {
       case "allheads": st.allHeads = !st.allHeads; rerenderReader(); break;
       case "extract": extract(el.dataset.id); break;
       case "article": openArticle(el.dataset.s, el.dataset.o); break;
-      case "unread": st.read.delete(el.dataset.id); renderRail(); $("#dList").innerHTML = listHTML(); toast("slate", "eye", "Marked unread"); break;
+      case "unread": st.read.delete(el.dataset.id); markRead(el.dataset.id, false); renderRail(); $("#dList").innerHTML = listHTML(); toast("slate", "eye", "Marked unread"); break;
       case "copylink": { const url = `http://groundzero.lan/story/${clusterId(SM[el.dataset.id])}`; navigator.clipboard?.writeText(url).catch(() => {}); toast("slate", "link", `Copied ${url}`); break; }
       case "run": startRun(); break;
       case "theme": S.theme = document.documentElement.dataset.theme === "light" ? "dark" : "light"; save(); applySettings(); renderRail(); if (st.view === "settings") renderView(true); break;
@@ -85,13 +85,14 @@ export function bindActions() {
       case "addfeed": addFeedModal(); break;
       case "savefeed": saveFeed(); break;
       case "gpu": st.gpu = !st.gpu; renderView(true); toast("violet", "monitor", st.gpu ? "desktop-gpu online · it will take extraction jobs" : "desktop-gpu offline"); break;
-      case "set": { const k = el.dataset.k; S[k] = typeof DEFAULTS[k] === "number" ? +val : val; save(); applySettings(); if (k === "provider") { st.conn = null; assignTiers(); } renderAll(true); break; }
+      case "set": { const k = el.dataset.k; S[k] = typeof DEFAULTS[k] === "number" ? +val : val; save(); applySettings(); if (k === "provider") { st.conn = null; syncDerived().then(() => renderAll(true)); } renderAll(true); break; }
       case "toggle": { const k = el.dataset.k; S[k] = !S[k]; save(); el.setAttribute("aria-checked", S[k]); break; }
       case "accent": S.hue = +el.dataset.h; S.sat = +el.dataset.s; save(); applySettings(); renderView(true); break;
       case "ftone": S.folderTones[el.dataset.f] = el.dataset.t; save(); renderAll(true); break;
       case "testconn": st.conn = "…"; renderView(true); setTimeout(() => { st.conn = S.provider === "local" ? `OK · ${S.model} loaded · 412 ms` : `OK · ${S.apiModel || "model"} reachable · 286 ms`; if (st.view === "settings") renderView(true); }, 900); break;
+      case "clearkey": setApiKey("").then(() => { renderView(true); toast("slate", "x", "API key removed"); }); break;
       case "ntfytest": toast("teal", "bell", `Test ping sent to ntfy topic “${S.ntfy}”`); break;
-      case "reset": Object.keys(S).forEach(k => delete S[k]); Object.assign(S, structuredClone(DEFAULTS)); save(); applySettings(); assignTiers(); renderAll(true); toast("slate", "refresh", "Settings reset"); break;
+      case "reset": Object.keys(S).forEach(k => delete S[k]); Object.assign(S, structuredClone(DEFAULTS)); save(); applySettings(); syncDerived().then(() => renderAll(true)); renderAll(true); toast("slate", "refresh", "Settings reset"); break;
     }
   });
   document.addEventListener("keydown", e => {
@@ -125,10 +126,11 @@ export function bindActions() {
   document.addEventListener("change", e => {
     const el = e.target;
     if (el.matches?.("[data-scope-select]")) setScope(el.value);
-    else if (el.dataset?.frule) { const [fid, k] = el.dataset.frule.split(":"); S.folderRules[fid] = { ...(S.folderRules[fid] || {}), [k]: el.value }; if (!el.value) delete S.folderRules[fid][k]; save(); assignTiers(); renderStrip(); const est = $("#est"); if (est) est.innerHTML = estimate(); }
+    else if (el.dataset?.frule) { const [fid, k] = el.dataset.frule.split(":"); S.folderRules[fid] = { ...(S.folderRules[fid] || {}), [k]: el.value }; if (!el.value) delete S.folderRules[fid][k]; save(); syncDerived().then(renderStrip); const est = $("#est"); if (est) est.innerHTML = estimate(); }
     else if (el.dataset?.fcfg) { const [fid, k] = el.dataset.fcfg.split(":"); setCfg(fid, k, el.value); }
     else if (el.dataset?.fmeta) { const [fid, k] = el.dataset.fmeta.split(":"); FD[fid][k] = k === "country" ? el.value.toUpperCase() : el.value; renderSide(); if (st.view === "sources") renderView(true); }
     else if (el.dataset?.cmp) { const [sid, side] = el.dataset.cmp.split(":"), other = $(`[data-cmp="${sid}:${side === "a" ? "b" : "a"}"]`).value; side === "a" ? openCompare(sid, el.value, other === el.value ? null : other) : openCompare(sid, other, el.value); }
+    else if (el.dataset?.secret === "apiKey") { const v = el.value.trim(); el.value = ""; if (v) setApiKey(v).then(() => { renderView(true); toast("green", "check", "API key stored on the server"); }).catch(err => toast("rose", "alert", err.message)); }
     else if (el.id === "opmlIn" && el.files[0]) { el.files[0].text().then(importOPML); el.value = ""; }
   });
   document.addEventListener("keydown", e => {
@@ -139,6 +141,6 @@ export function bindActions() {
     if (el.id === "muteIn") { if (!S.mute.includes(w)) S.mute.push(w); save(); renderView(true); setTimeout(() => $("#muteIn")?.focus(), 0); toast("slate", "mute", `Muted “${w}” · stories collapse, counts don't change`); }
     else { const fid = el.dataset.tagin, c = cfgOf(fid); if (!c.tags.includes(w)) setCfg(fid, "tags", [...c.tags, w]); openFeed(fid); setTimeout(() => $(`[data-tagin="${fid}"]`)?.focus(), 0); }
   }, true);
-  modal.addEventListener("close", () => { modal.className = "modal"; });
+  modal.addEventListener("close", () => { if (!modal.open) modal.className = "modal"; });   // a modal reopened before this event fires keeps its classes
   matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (S.theme === "system") { applySettings(); renderRail(); } });
 }

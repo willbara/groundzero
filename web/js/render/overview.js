@@ -1,7 +1,7 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
-import { bmBtn, fav, names, qBadge, sThumb, secHead, short, srcLine } from "./common.js";
+import { bmBtn, fav, linkClose, linkOpen, names, qBadge, sThumb, secHead, short, srcLine } from "./common.js";
 import { range } from "./settings.js";
-import { FD, S, SM, articles, editsOf, feedsIn, held, inScope, indep, live, mutedBy, nowMin, scopeFolders, scopeOf, sourcesOf, st, stories, toneOf } from "../state.js";
+import { FD, S, SM, articles, copyOf, editsOf, feedsIn, held, inScope, indep, live, mutedBy, nowMin, scopeFolders, scopeOf, st, stories, toneOf } from "../state.js";
 import { tip } from "../ui.js";
 import { $, I, esc, fmt, pad2, plural, span } from "../util.js";
 
@@ -9,7 +9,7 @@ import { $, I, esc, fmt, pad2, plural, span } from "../util.js";
 // Score rises with sources (and more with sources added in the last two hours), and decays as a story goes quiet.
 export function hotAt(s, t) {
   const arts = s.arts.filter(a => a.time <= t);
-  const cp = sourcesOf(s).copyOf, feeds = new Set(arts.filter(a => !cp[a.f]).map(a => a.f)).size;
+  const cp = copyOf(s), feeds = new Set(arts.filter(a => !cp[a.f]).map(a => a.f)).size;
   if (feeds < 2) return null;
   const recent = new Set(arts.filter(a => a.time > t - 120).map(a => a.f)).size;
   const last = Math.max(...arts.map(a => a.time));
@@ -42,7 +42,7 @@ export function viewOverview() {
   const recentN = s => new Set(s.arts.filter(a => a.time > now - 60).map(a => a.f)).size;
   const sinceN = s => { const seen = new Set(s.arts.filter(a => a.time <= st.seenAt).map(a => a.f)); return new Set(s.arts.filter(a => a.time > st.seenAt && !seen.has(a.f)).map(a => a.f)).size; };
   const sinceTag = s => { const n = sinceN(s), ed = editsOf(s).filter(x => x.e.at > st.seenAt).length; return (s.first > st.seenAt ? `<span class="since">new since you looked</span>` : n ? `<span class="since">+${n} since you looked</span>` : "") + (ed ? `<span class="edtag">${I("edit")}edited</span>` : ""); };
-  const entries = s => `<div class="ov-exp">${[...s.arts].sort((a, b) => a.time - b.time).map(a => `<div class="ov-entry"><span class="t">${fmt(a.time)}</span>${fav(a.f, "sm")}<a class="h" href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">${esc(a.h)}<small>${esc(FD[a.f].name)}</small></a>${qBadge(a.q, a.f)}${bmBtn(a)}</div>`).join("")}
+  const entries = s => `<div class="ov-exp">${[...s.arts].sort((a, b) => a.time - b.time).map(a => `<div class="ov-entry"><span class="t">${fmt(a.time)}</span>${fav(a.f, "sm")}${linkOpen(a.link, "h")}${esc(a.h)}<small>${esc(FD[a.f].name)}</small>${linkClose(a.link)}${qBadge(a.q, a.f)}${bmBtn(a)}</div>`).join("")}
     <div class="ov-exp-foot"><button class="btn sm tone" data-act="story" data-id="${s.id}">${I("digest")}Open in digest</button></div></div>`;
   const chev = s => I("chevD", "chev" + (st.ovOpen.has(s.id) ? " open" : ""));
   const main = scopeFolders().map(fo => {

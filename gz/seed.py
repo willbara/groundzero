@@ -2,25 +2,11 @@
 their proposed facts and 5 edits. Used by scripts/seed_fixture.py and the tests."""
 from __future__ import annotations
 
+import json
+
 from . import fixture, repo
 from .db import Database
 from .time import to_iso
-
-DEFAULT_SETTINGS = {
-    # appearance
-    "theme": "dark", "hue": 32, "sat": 92, "grain": 0.08, "glow": 1,
-    # model
-    "provider": "local", "trunc": 1000,
-    "apiProvider": "Anthropic", "apiModel": "claude-haiku-5-5",
-    # extraction
-    "cutoff": 3, "cap": 10, "v": 2, "gate": "normalized", "showDropped": True,
-    # clustering
-    "window": 72, "sim": 0.78, "sanity": True, "perFolder": True,
-    # ingest & notify
-    "reader": "Built-in", "readerUrl": "", "fulltext": "own", "schedule": "Hourly", "ntfy": "gz-digest",
-    "folderTones": {}, "folderRules": {}, "mute": [],
-    "sideCollapsed": False, "syncRead": True, "syncStars": True, "ntfyChanges": True,
-}
 
 
 def seed_fixture(db: Database, demo_clock: bool = True) -> fixture.Fixture:
@@ -48,8 +34,8 @@ def seed_fixture(db: Database, demo_clock: bool = True) -> fixture.Fixture:
                 repo.add_to_story(c, s.id, a.id, a.at)
             if s.facts:
                 repo.save_proposals(c, s.id, s.facts)
-        repo.settings_put(c, DEFAULT_SETTINGS)
-        repo.settings_put(c, {"paywallHint": sorted(fixture.PAYWALL_HINT)})
+        # Demo stand-in for "a test fetch hit a subscribe wall" on these feeds (paywall = auto).
+        repo.meta_set(c, "paywall_hint", json.dumps(sorted(fixture.PAYWALL_HINT)))
         if demo_clock:
             repo.meta_set(c, "demo_now", to_iso(fx.now))
         repo.meta_set(c, "source", "fixture")

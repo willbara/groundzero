@@ -1,7 +1,8 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
+import { api } from "../api.js";
 import { extract } from "../extract.js";
 import { artTip, barcode, bmBtn, changeOf, countPill, fav, ftag, kpi, names, noData, outLink, qBadge, sThumb, secHead, seg, short, srcLine, thumb, wordDiff } from "./common.js";
-import { FD, FM, S, SM, STOP, articles, clusterId, cutoffOf, editsOf, factStats, feedsIn, held, inScope, indep, live, llmOn, modelFor, mutedBy, nowMin, orderedFeeds, rankCmp, rankOf, runs, scopeFolders, scopeOf, showFacts, sourcesOf, st, stories, toneOf, typesIn, verify, words } from "../state.js";
+import { FD, FM, S, SM, STOP, articles, clusterId, copyOf, cutoffOf, editsOf, factStats, feedsIn, held, inScope, indep, live, llmOn, modelFor, mutedBy, nowMin, orderedFeeds, rankCmp, rankOf, runs, scopeFolders, scopeOf, showFacts, st, stories, toneOf, typesIn, words } from "../state.js";
 import { tip } from "../ui.js";
 import { $, I, durStr, esc, fmt, pad2, pct, plural, span } from "../util.js";
 
@@ -134,7 +135,7 @@ export function factsPanel(s) {
     </div>${dropped}</section>`;
 }
 export function factDetail(s, r) {
-  const q = r.q, ok = verify(s, q), others = r.o.filter(o => o !== q.o), a = s.arts.find(x => x.f === q.o);
+  const q = r.q, ok = !!r.ok, others = r.o.filter(o => o !== q.o), a = s.arts.find(x => x.f === q.o);
   return `<div class="f-detail"><blockquote class="quote">“${esc(q.t)}”</blockquote>
     <div class="q-meta"><span class="src">${fav(q.o, "sm")}${esc(FD[q.o].name)}</span>
       <span class="${ok ? "ok" : "bad"}">${I(ok ? "check" : "x")}${ok ? "found verbatim" : "not found"}</span>
@@ -196,6 +197,6 @@ export function headlinesPanel(s) {
     mark = h => h.split(/(\s+)/).map(p => { const w = p.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "").replace(/['’]s$/, ""); return w.length > 2 && !STOP.has(w) && cnt[w] === 1 ? `<mark>${esc(p)}</mark>` : esc(p); }).join("");
   }
   return `<section class="panel t-orange r-sec"><header><h3>${I("type")}Headlines</h3><span class="pmeta">${plural(arts.length, "article")}</span>${new Set(s.arts.map(a => a.f)).size >= 2 ? `<button class="chip plain" data-act="compare" data-s="${s.id}">${I("columns")}Compare</button>` : ""}<button class="chip plain${st.distinct ? " on" : ""}" data-act="distinct" data-tip="${esc("<b>Highlight words used in only one headline</b><span class='m'>A plain word count, no LLM</span>")}">Distinct wording</button></header>
-    <div class="heads">${shown.map(a => { const cp = sourcesOf(s).copyOf[a.f]; return `<div class="head-row">${fav(a.f)}<span class="h">${mark(a.h)}</span><span class="by">${esc(FD[a.f].name)} · ${fmt(a.time)}${cp ? ` · <span class="cptag">${I("copy")}copy of ${esc(short(FD[cp].name))}</span>` : ""}${a.edits ? ` · <span class="edtag">${I("edit")}edited</span>` : ""}</span><span class="ra"><button class="ext" data-act="article" data-s="${s.id}" data-o="${a.f}" aria-label="Reading mode" data-tip="${esc("<b>Reading mode</b>")}">${I("book")}</button>${outLink(a, I("ext"), "ext")}</span></div>`; }).join("")}</div>
+    <div class="heads">${shown.map(a => { const cp = copyOf(s)[a.f]; return `<div class="head-row">${fav(a.f)}<span class="h">${mark(a.h)}</span><span class="by">${esc(FD[a.f].name)} · ${fmt(a.time)}${cp ? ` · <span class="cptag">${I("copy")}copy of ${esc(short(FD[cp].name))}</span>` : ""}${a.edits ? ` · <span class="edtag">${I("edit")}edited</span>` : ""}</span><span class="ra"><button class="ext" data-act="article" data-s="${s.id}" data-o="${a.f}" aria-label="Reading mode" data-tip="${esc("<b>Reading mode</b>")}">${I("book")}</button>${outLink(a, I("ext"), "ext")}</span></div>`; }).join("")}</div>
     ${arts.length > 6 ? `<button class="btn sm ghost show-more" data-act="allheads">${st.allHeads ? "Show fewer" : `Show all ${arts.length}`}</button>` : ""}</section>`;
 }
