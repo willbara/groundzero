@@ -28,6 +28,8 @@ class ServerCfg(BaseModel):
     web_dir: str = "web"
     auth_token: SecretStr | None = None  # phase 8: required when binding beyond localhost
     scheduler: bool = True               # periodic runs (off automatically for a demo-clock fixture DB)
+    log_level: str = "info"
+    log_json: bool = True                 # JSON lines to data/logs/gz.log (rotated)
 
 
 class TimeCfg(BaseModel):

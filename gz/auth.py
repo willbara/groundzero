@@ -1,0 +1,58 @@
+"""Optional shared-token auth, required when the server binds beyond localhost.
+
+The token is accepted as `Authorization: Bearer <token>` (scripts, ntfy-style clients) or as the
+`gz_token` cookie, which a browser gets by visiting `/?token=<token>` once. Without a token configured
+the server refuses to bind to a non-loopback address.
+"""
+from __future__ import annotations
+
+import hmac
+import ipaddress
+
+from fastapi import Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+
+COOKIE = "gz_token"
+OPEN_PATHS = {"/api/healthz"}
+LOGIN_PAGE = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Groundzero</title><body style="font:16px system-ui;background:#000;color:#ddd;display:grid;place-items:center;height:100vh">
+<form method="get" action="/"><p>This Groundzero server needs its access token.</p>
+<input name="token" type="password" autofocus style="font:inherit;padding:8px;width:20em"> <button>Open</button></form>"""
+
+
+def is_loopback(host: str) -> bool:
+    if host in ("localhost", ""):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def check_bind(host: str, token: str | None) -> None:
+    if not is_loopback(host) and not token:
+        raise SystemExit(f"refusing to bind to {host} without server.auth_token (set GZ_SERVER__AUTH_TOKEN)")
+
+
+def _ok(given: str | None, token: str) -> bool:
+    return bool(given) and hmac.compare_digest(given.encode(), token.encode())
+
+
+def middleware(token: str):
+    async def mw(request: Request, call_next) -> Response:
+        path = request.url.path
+        if path in OPEN_PATHS:
+            return await call_next(request)
+        q = request.query_params.get("token")
+        if q is not None and _ok(q, token):
+            resp = RedirectResponse(path or "/", status_code=303)
+            resp.set_cookie(COOKIE, token, httponly=True, samesite="strict", max_age=400 * 86400)
+            return resp
+        auth = request.headers.get("authorization", "")
+        bearer = auth[7:] if auth.lower().startswith("bearer ") else None
+        if _ok(bearer, token) or _ok(request.cookies.get(COOKIE), token):
+            return await call_next(request)
+        if path.startswith("/api/"):
+            return JSONResponse({"detail": "token required"}, status_code=401)
+        return HTMLResponse(LOGIN_PAGE, status_code=401)
+    return mw

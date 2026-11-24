@@ -8,7 +8,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 SCHEMA = Path(__file__).with_name("schema.sql")
-SCHEMA_VERSION = 1
+MIGRATIONS = Path(__file__).with_name("migrations")
+SCHEMA_VERSION = 1  # the baseline schema.sql; later versions come from MIGRATIONS
 
 
 def connect(path: str | Path) -> sqlite3.Connection:
@@ -24,9 +25,45 @@ def connect(path: str | Path) -> sqlite3.Connection:
     return conn
 
 
-def init_schema(conn: sqlite3.Connection) -> None:
+def init_schema(conn: sqlite3.Connection, migrations: Path = MIGRATIONS) -> int:
     conn.executescript(SCHEMA.read_text())
     conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
+    return migrate(conn, migrations)
+
+
+def pending_migrations(conn: sqlite3.Connection, migrations: Path = MIGRATIONS) -> list[tuple[int, Path]]:
+    cur = int(conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()[0])
+    files = sorted((int(p.name.split("_", 1)[0]), p) for p in migrations.glob("[0-9][0-9][0-9][0-9]_*.sql"))
+    return [(n, p) for n, p in files if n > cur]
+
+
+def migrate(conn: sqlite3.Connection, migrations: Path = MIGRATIONS) -> int:
+    """Apply versioned SQL files above the stored schema_version, each in one transaction."""
+    for n, p in pending_migrations(conn, migrations):
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            for stmt in _statements(p.read_text()):
+                conn.execute(stmt)
+            conn.execute("UPDATE meta SET value=? WHERE key='schema_version'", (str(n),))
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+        conn.execute("COMMIT")
+    return int(conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()[0])
+
+
+def _statements(sql: str) -> list[str]:
+    out, buf = [], ""
+    for line in sql.splitlines(keepends=True):
+        buf += line
+        if sqlite3.complete_statement(buf):
+            if buf.strip():
+                out.append(buf.strip())
+            buf = ""
+    rest = [ln for ln in buf.splitlines() if ln.strip() and not ln.strip().startswith("--")]
+    if rest:
+        raise ValueError(f"incomplete SQL statement: {' '.join(rest)[:80]}")
+    return out
 
 
 class Database:

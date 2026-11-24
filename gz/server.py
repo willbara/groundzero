@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from . import repo
+from . import auth, repo
 from . import settings as user_settings
 from .api import routes_feeds, routes_llm, routes_runs, routes_state, routes_user, sse
 from .api.sse import Bus
@@ -47,6 +47,9 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
     app = FastAPI(title="Groundzero", lifespan=lifespan)
     app.state.cfg = cfg
     app.state.db = db
+
+    if cfg.server.auth_token and cfg.server.auth_token.get_secret_value():
+        app.middleware("http")(auth.middleware(cfg.server.auth_token.get_secret_value()))
 
     @app.middleware("http")
     async def no_store_api(request, call_next):

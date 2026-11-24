@@ -3,6 +3,7 @@ from __future__ import annotations
 import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse
 
 from .. import repo
 from ..config import Config
@@ -63,3 +64,10 @@ async def extract_now(story_id: str, request: Request, asof: str | None = None):
     out = derived_payload(snapshot(c, at))
     out["log"] = lines
     return out
+
+
+@router.get("/digest.html", response_class=HTMLResponse)
+def digest_html(c: sqlite3.Connection = Depends(deps.conn), cfg: Config = Depends(deps.cfg)):
+    """Static HTML digest (no JavaScript), e.g. to save or mail."""
+    from ..export import digest_html as render
+    return HTMLResponse(render(c, cfg), headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
