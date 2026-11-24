@@ -1,0 +1,415 @@
+"""Repository: every SQL statement lives here. Functions take a sqlite3 connection."""
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import Iterable, Sequence
+from datetime import datetime
+from typing import Any
+
+from .models import Article, Edit, Feed, FeedCfg, Folder, Story
+from .time import parse_iso, to_iso, utc_now
+
+J = json.dumps
+
+
+def _j(s: str | None, default: Any = None) -> Any:
+    if s is None or s == "":
+        return default
+    return json.loads(s)
+
+
+# ── meta / settings ──────────────────────────────────────────────────────────
+
+def meta_get(c: sqlite3.Connection, key: str, default: str | None = None) -> str | None:
+    r = c.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+    return r["value"] if r else default
+
+
+def meta_set(c: sqlite3.Connection, key: str, value: str | None) -> None:
+    if value is None:
+        c.execute("DELETE FROM meta WHERE key=?", (key,))
+    else:
+        c.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                  (key, value))
+
+
+def settings_get(c: sqlite3.Connection) -> dict[str, Any]:
+    return {r["key"]: json.loads(r["value"]) for r in c.execute("SELECT key, value FROM settings")}
+
+
+def settings_put(c: sqlite3.Connection, values: dict[str, Any]) -> None:
+    c.executemany("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                  [(k, J(v)) for k, v in values.items()])
+
+
+def settings_delete(c: sqlite3.Connection, keys: Iterable[str]) -> None:
+    c.executemany("DELETE FROM settings WHERE key=?", [(k,) for k in keys])
+
+
+# ── folders / feeds ──────────────────────────────────────────────────────────
+
+def upsert_folder(c: sqlite3.Connection, f: Folder) -> None:
+    c.execute("INSERT INTO folders(id,name,tone,sort) VALUES(?,?,?,?) "
+              "ON CONFLICT(id) DO UPDATE SET name=excluded.name, tone=excluded.tone, sort=excluded.sort",
+              (f.id, f.name, f.tone, f.sort))
+
+
+def list_folders(c: sqlite3.Connection) -> list[Folder]:
+    return [Folder(id=r["id"], name=r["name"], tone=r["tone"], sort=r["sort"])
+            for r in c.execute("SELECT * FROM folders ORDER BY sort, id")]
+
+
+def _feed(r: sqlite3.Row) -> Feed:
+    return Feed(id=r["id"], folder=r["folder_id"], name=r["name"], domain=r["domain"], url=r["url"], type=r["type"],
+                country=r["country"], video=bool(r["video"]), paused=bool(r["paused"]), health=r["health"],
+                note=r["health_note"], cfg=FeedCfg(**_j(r["cfg"], {})), sort=r["sort"])
+
+
+def upsert_feed(c: sqlite3.Connection, f: Feed) -> None:
+    c.execute(
+        "INSERT INTO feeds(id,folder_id,name,domain,url,type,country,video,paused,cfg,health,health_note,sort) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET folder_id=excluded.folder_id, "
+        "name=excluded.name, domain=excluded.domain, url=excluded.url, type=excluded.type, country=excluded.country, "
+        "video=excluded.video, paused=excluded.paused, cfg=excluded.cfg, health=excluded.health, "
+        "health_note=excluded.health_note, sort=excluded.sort",
+        (f.id, f.folder, f.name, f.domain, f.url, f.type, f.country, int(f.video), int(f.paused),
+         f.cfg.model_dump_json(), f.health, f.note, f.sort))
+
+
+def list_feeds(c: sqlite3.Connection) -> list[Feed]:
+    return [_feed(r) for r in c.execute("SELECT * FROM feeds ORDER BY sort, id")]
+
+
+def get_feed(c: sqlite3.Connection, feed_id: str) -> Feed | None:
+    r = c.execute("SELECT * FROM feeds WHERE id=?", (feed_id,)).fetchone()
+    return _feed(r) if r else None
+
+
+def feed_row(c: sqlite3.Connection, feed_id: str) -> sqlite3.Row | None:
+    return c.execute("SELECT * FROM feeds WHERE id=?", (feed_id,)).fetchone()
+
+
+def update_feed_fetch_state(c: sqlite3.Connection, feed_id: str, **cols: Any) -> None:
+    allowed = {"etag", "last_modified", "last_ok_at", "last_fetch_at", "fail_count", "next_try_at", "health",
+               "health_note"}
+    bad = set(cols) - allowed
+    if bad:
+        raise ValueError(f"not fetch-state columns: {bad}")
+    if cols:
+        sets = ", ".join(f"{k}=?" for k in cols)
+        c.execute(f"UPDATE feeds SET {sets} WHERE id=?", (*cols.values(), feed_id))
+
+
+def delete_feed(c: sqlite3.Connection, feed_id: str) -> None:
+    c.execute("DELETE FROM feeds WHERE id=?", (feed_id,))
+
+
+def next_feed_sort(c: sqlite3.Connection) -> int:
+    return c.execute("SELECT COALESCE(MAX(sort),-1)+1 FROM feeds").fetchone()[0]
+
+
+def next_folder_sort(c: sqlite3.Connection) -> int:
+    return c.execute("SELECT COALESCE(MAX(sort),-1)+1 FROM folders").fetchone()[0]
+
+
+# ── articles ─────────────────────────────────────────────────────────────────
+
+_ART_SQL = ("SELECT a.*, sa.story_id FROM articles a LEFT JOIN story_articles sa ON sa.article_id = a.id")
+
+
+def _article(r: sqlite3.Row) -> Article:
+    return Article(id=r["id"], feed=r["feed_id"], title=r["title"], text=r["text"], url=r["url"], guid=r["guid"],
+                   img=r["img"], quality=r["text_quality"], at=parse_iso(r["published_at"]),
+                   first_seen_at=parse_iso(r["first_seen_at"]), story=r["story_id"])
+
+
+def insert_article(c: sqlite3.Connection, a: Article, summary: str | None = None, content_hash: str = "",
+                   explicit_id: bool = False) -> int:
+    cols = ("feed_id", "guid", "url", "title", "summary", "text", "text_quality", "img", "published_at",
+            "first_seen_at", "content_hash")
+    vals = (a.feed, a.guid, a.url, a.title, a.text if summary is None else summary, a.text, a.quality, a.img,
+            to_iso(a.at), to_iso(a.first_seen_at or utc_now()), content_hash)
+    if explicit_id:
+        cols, vals = ("id", *cols), (a.id, *vals)
+    cur = c.execute(f"INSERT INTO articles({','.join(cols)}) VALUES({','.join('?' * len(cols))})", vals)
+    return cur.lastrowid if not explicit_id else a.id
+
+
+def list_articles(c: sqlite3.Connection, since: datetime | None = None, until: datetime | None = None) -> list[Article]:
+    q, args = _ART_SQL + " WHERE 1=1", []
+    if since:
+        q += " AND a.published_at >= ?"
+        args.append(to_iso(since))
+    if until:
+        q += " AND a.published_at <= ?"
+        args.append(to_iso(until))
+    return [_article(r) for r in c.execute(q + " ORDER BY a.published_at, a.id", args)]
+
+
+def get_article(c: sqlite3.Connection, article_id: int) -> Article | None:
+    r = c.execute(_ART_SQL + " WHERE a.id=?", (article_id,)).fetchone()
+    return _article(r) if r else None
+
+
+def article_row_by_url(c: sqlite3.Connection, url: str) -> sqlite3.Row | None:
+    return c.execute("SELECT * FROM articles WHERE url=?", (url,)).fetchone()
+
+
+def article_row_by_guid(c: sqlite3.Connection, feed_id: str, guid: str) -> sqlite3.Row | None:
+    return c.execute("SELECT * FROM articles WHERE feed_id=? AND guid=?", (feed_id, guid)).fetchone()
+
+
+def update_article(c: sqlite3.Connection, article_id: int, **cols: Any) -> None:
+    allowed = {"title", "summary", "text", "text_quality", "img", "content_hash", "fulltext_at", "fulltext_note"}
+    if set(cols) - allowed:
+        raise ValueError(f"bad article columns: {set(cols) - allowed}")
+    if cols:
+        c.execute(f"UPDATE articles SET {', '.join(f'{k}=?' for k in cols)} WHERE id=?", (*cols.values(), article_id))
+
+
+def article_text_counts(c: sqlite3.Connection) -> dict[str, int]:
+    return {r[0]: r[1] for r in c.execute("SELECT text_quality, COUNT(*) FROM articles GROUP BY 1")}
+
+
+# ── revisions (edits) ────────────────────────────────────────────────────────
+
+def add_revision(c: sqlite3.Connection, e: Edit) -> None:
+    c.execute("INSERT INTO article_revisions(article_id,field,old,new,seen_at) VALUES(?,?,?,?,?)",
+              (e.article_id, e.field, e.old, e.new, to_iso(e.seen_at)))
+
+
+def list_revisions(c: sqlite3.Connection) -> list[Edit]:
+    return [Edit(article_id=r["article_id"], field=r["field"], old=r["old"], new=r["new"],
+                 seen_at=parse_iso(r["seen_at"]))
+            for r in c.execute("SELECT * FROM article_revisions ORDER BY seen_at, id")]
+
+
+# ── stories ──────────────────────────────────────────────────────────────────
+
+def next_story_seq(c: sqlite3.Connection) -> int:
+    return c.execute("SELECT COALESCE(MAX(seq),-1)+1 FROM stories").fetchone()[0]
+
+
+def create_story(c: sqlite3.Connection, story_id: str, folder: str, at: datetime, topic: str | None = None,
+                 seq: int | None = None) -> None:
+    c.execute("INSERT INTO stories(id,folder_id,topic,created_at,last_at,seq) VALUES(?,?,?,?,?,?)",
+              (story_id, folder, topic, to_iso(at), to_iso(at), next_story_seq(c) if seq is None else seq))
+
+
+def add_to_story(c: sqlite3.Connection, story_id: str, article_id: int, at: datetime, sim: float | None = None) -> None:
+    c.execute("INSERT INTO story_articles(story_id,article_id,sim,joined_at) VALUES(?,?,?,?)",
+              (story_id, article_id, sim, to_iso(at)))
+    c.execute("UPDATE stories SET last_at=MAX(last_at, ?) WHERE id=?", (to_iso(at), story_id))
+
+
+def list_stories(c: sqlite3.Connection, with_facts: bool = True) -> list[Story]:
+    rows = c.execute("SELECT * FROM stories ORDER BY seq").fetchall()
+    facts = load_proposals_all(c) if with_facts else {}
+    return [Story(id=r["id"], folder=r["folder_id"], topic=r["topic"], created_at=parse_iso(r["created_at"]),
+                  last_at=parse_iso(r["last_at"]), tier=r["tier"], lead_article_id=r["lead_article_id"],
+                  facts=facts.get(r["id"])) for r in rows]
+
+
+def story_flags(c: sqlite3.Connection) -> dict[str, sqlite3.Row]:
+    return {r["id"]: r for r in c.execute("SELECT id, extracted, extract_sig, tier FROM stories")}
+
+
+def set_story_derived(c: sqlite3.Connection, rows: Sequence[tuple[str, str, int | None]]) -> None:
+    """(story_id, tier, lead_article_id)"""
+    c.executemany("UPDATE stories SET tier=?, lead_article_id=? WHERE id=?", [(t, lead, sid) for sid, t, lead in rows])
+
+
+def set_story_extracted(c: sqlite3.Connection, story_id: str, sig: str | None, on_demand: bool = False) -> None:
+    c.execute("UPDATE stories SET extract_sig=?, extracted=MAX(extracted, ?) WHERE id=?",
+              (sig, int(on_demand), story_id))
+
+
+def log_story_event(c: sqlite3.Connection, story_id: str, kind: str, detail: dict) -> None:
+    c.execute("INSERT INTO story_events(story_id,kind,detail,at) VALUES(?,?,?,?)",
+              (story_id, kind, J(detail), to_iso(utc_now())))
+
+
+# ── facts ────────────────────────────────────────────────────────────────────
+
+def _article_for(c: sqlite3.Connection, story_id: str, feed_id: str) -> int | None:
+    r = c.execute("SELECT a.id FROM articles a JOIN story_articles sa ON sa.article_id=a.id "
+                  "WHERE sa.story_id=? AND a.feed_id=? ORDER BY a.published_at, a.id LIMIT 1",
+                  (story_id, feed_id)).fetchone()
+    return r[0] if r else None
+
+
+def save_proposals(c: sqlite3.Connection, story_id: str, facts: dict, run_id: int | None = None) -> None:
+    """Replace a story's proposed facts with a demo-shaped dict (pre-gate)."""
+    c.execute("DELETE FROM facts WHERE story_id=?", (story_id,))
+    ord_ = 0
+    rows = []
+
+    def add(kind, text, q, outlets, who=None, claim_kind=None, label=None, pre=0, detail=None):
+        nonlocal ord_
+        rows.append((story_id, _article_for(c, story_id, q["o"]), q["o"], kind, text, q["t"], who, claim_kind, label,
+                     J(outlets), ord_, pre, J(detail or {}), run_id))
+        ord_ += 1
+
+    for r in facts.get("shared", []):
+        add("shared", r["t"], r["q"], r["o"])
+    for r in facts.get("unique", []):
+        add("unique", r["t"], r["q"], r["o"])
+    for r in facts.get("claims", []):
+        add("claim", r["t"], r["q"], r["o"], who=r.get("who"), claim_kind=r.get("kind"))
+    for g in facts.get("numbers", []):
+        for v in g["vals"]:
+            add("figure", v["v"], v["q"], v["o"], label=g["label"])
+    for d in facts.get("dropped", []):
+        detail = {k: d[k] for k in ("closest", "sim") if k in d}
+        add("shared", d["t"], d["q"], d["o"], pre=1, detail=detail)
+    c.executemany("INSERT INTO facts(story_id,article_id,feed_id,kind,text,quote,who,claim_kind,label,outlets,ord,"
+                  "pre_dropped,drop_detail,run_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+    flags = {k: facts[k] for k in ("demo",) if facts.get(k)}
+    meta_set(c, f"facts_flags:{story_id}", J(flags) if flags else None)
+
+
+def _rows_to_facts(rows: Sequence[sqlite3.Row], flags: dict | None) -> dict:
+    f: dict[str, Any] = {"shared": [], "numbers": [], "unique": [], "claims": [], "dropped": []}
+    groups: dict[str, dict] = {}
+    for r in rows:
+        q = {"o": r["feed_id"], "t": r["quote"]}
+        outlets = _j(r["outlets"], [])
+        if r["pre_dropped"]:
+            f["dropped"].append({"t": r["text"], "o": r["feed_id"], "q": q, **_j(r["drop_detail"], {})})
+        elif r["kind"] in ("shared", "unique"):
+            f[r["kind"]].append({"t": r["text"], "o": outlets, "q": q})
+        elif r["kind"] == "claim":
+            f["claims"].append({"who": r["who"], "t": r["text"], "kind": r["claim_kind"], "o": outlets, "q": q})
+        else:
+            g = groups.get(r["label"])
+            if g is None:
+                g = groups[r["label"]] = {"label": r["label"], "vals": []}
+                f["numbers"].append(g)
+            g["vals"].append({"v": r["text"], "o": outlets, "q": q})
+    if flags:
+        f.update(flags)
+    return f
+
+
+def load_proposals_all(c: sqlite3.Connection) -> dict[str, dict]:
+    by: dict[str, list] = {}
+    for r in c.execute("SELECT * FROM facts ORDER BY story_id, ord, id"):
+        by.setdefault(r["story_id"], []).append(r)
+    flags = {r["key"][12:]: _j(r["value"]) for r in c.execute("SELECT * FROM meta WHERE key LIKE 'facts_flags:%'")}
+    return {sid: _rows_to_facts(rows, flags.get(sid)) for sid, rows in by.items()}
+
+
+def save_gate_status(c: sqlite3.Connection, story_id: str, checked: dict, run_id: int | None = None) -> dict[str, int]:
+    """Persist the gate's decision for each proposed row. Returns counts by status."""
+    rows = c.execute("SELECT id, feed_id, text, quote, kind, pre_dropped FROM facts WHERE story_id=? ORDER BY ord, id",
+                     (story_id,)).fetchall()
+    key = lambda o, t, q: (o, t, q)  # noqa: E731
+    status: dict[tuple, tuple[str, str | None, dict]] = {}
+    for r in [*checked.get("shared", []), *checked.get("unique", []), *checked.get("claims", [])]:
+        st = "moved" if r.get("moved") else "verified"
+        status[key(r["q"]["o"], r["t"], r["q"]["t"])] = (st, None, {"sentence": r["sentence"]} if r.get("moved") else {})
+    for g in checked.get("numbers", []):
+        for v in g["vals"]:
+            status[key(v["q"]["o"], v["v"], v["q"]["t"])] = ("verified", None, {})
+    for d in checked.get("dropped", []):
+        detail = {k: d[k] for k in ("miss", "have", "closest", "sim") if k in d}
+        status[key(d["q"]["o"], d["t"], d["q"]["t"])] = ("dropped", d.get("why", "missing"), detail)
+    counts = {"verified": 0, "moved": 0, "dropped": 0}
+    for r in rows:
+        st, why, detail = status.get(key(r["feed_id"], r["text"], r["quote"]), ("dropped", "figure_unpaired", {}))
+        counts[st] += 1
+        c.execute("UPDATE facts SET status=?, drop_reason=?, drop_detail=?, run_id=COALESCE(?, run_id) WHERE id=?",
+                  (st, why, J(detail), run_id, r["id"]))
+    return counts
+
+
+# ── bookmarks / read state ──────────────────────────────────────────────────
+
+def bookmarks(c: sqlite3.Connection) -> list[sqlite3.Row]:
+    return c.execute("SELECT article_id, saved_at FROM bookmarks ORDER BY saved_at DESC, article_id DESC").fetchall()
+
+
+def bookmark_set(c: sqlite3.Connection, article_id: int, on: bool) -> None:
+    if on:
+        c.execute("INSERT OR IGNORE INTO bookmarks(article_id,saved_at) VALUES(?,?)", (article_id, to_iso(utc_now())))
+    else:
+        c.execute("DELETE FROM bookmarks WHERE article_id=?", (article_id,))
+
+
+def read_ids(c: sqlite3.Connection) -> list[str]:
+    return [r[0] for r in c.execute("SELECT story_id FROM read_state ORDER BY read_at")]
+
+
+def read_set(c: sqlite3.Connection, story_id: str, on: bool) -> None:
+    if on:
+        c.execute("INSERT INTO read_state(story_id,read_at) VALUES(?,?) ON CONFLICT(story_id) DO NOTHING",
+                  (story_id, to_iso(utc_now())))
+    else:
+        c.execute("DELETE FROM read_state WHERE story_id=?", (story_id,))
+
+
+# ── runs / logs / llm calls ─────────────────────────────────────────────────
+
+def run_create(c: sqlite3.Connection, trigger: str, model: str | None, prompt_version: str | None) -> int:
+    return c.execute("INSERT INTO runs(started_at,trigger,model,prompt_version) VALUES(?,?,?,?)",
+                     (to_iso(utc_now()), trigger, model, prompt_version)).lastrowid
+
+
+def run_finish(c: sqlite3.Connection, run_id: int, status: str, stats: dict) -> None:
+    c.execute("UPDATE runs SET finished_at=?, status=?, stats=? WHERE id=?", (to_iso(utc_now()), status, J(stats), run_id))
+
+
+def run_log(c: sqlite3.Connection, run_id: int, stage: str, html: str, level: str = "info") -> dict:
+    ts = to_iso(utc_now())
+    c.execute("INSERT INTO run_log(run_id,ts,level,stage,html_safe_text) VALUES(?,?,?,?,?)",
+              (run_id, ts, level, stage, html))
+    return {"run_id": run_id, "ts": ts, "level": level, "stage": stage, "html": html}
+
+
+def runs_list(c: sqlite3.Connection, limit: int = 20) -> list[dict]:
+    return [_run(r) for r in c.execute("SELECT * FROM runs ORDER BY id DESC LIMIT ?", (limit,))]
+
+
+def _run(r: sqlite3.Row) -> dict:
+    return {"id": r["id"], "started_at": r["started_at"], "finished_at": r["finished_at"], "status": r["status"],
+            "trigger": r["trigger"], "model": r["model"], "prompt_version": r["prompt_version"],
+            "stats": _j(r["stats"], {})}
+
+
+def run_get(c: sqlite3.Connection, run_id: int) -> dict | None:
+    r = c.execute("SELECT * FROM runs WHERE id=?", (run_id,)).fetchone()
+    if not r:
+        return None
+    out = _run(r)
+    out["log"] = [{"ts": x["ts"], "level": x["level"], "stage": x["stage"], "html": x["html_safe_text"]}
+                  for x in c.execute("SELECT * FROM run_log WHERE run_id=? ORDER BY id", (run_id,))]
+    return out
+
+
+def mark_stale_runs(c: sqlite3.Connection) -> None:
+    """A run left 'running' by a crash is closed as an error on startup."""
+    c.execute("UPDATE runs SET status='err', finished_at=? WHERE status='running'", (to_iso(utc_now()),))
+
+
+def llm_call(c: sqlite3.Connection, **cols: Any) -> None:
+    cols.setdefault("at", to_iso(utc_now()))
+    c.execute(f"INSERT INTO llm_calls({','.join(cols)}) VALUES({','.join('?' * len(cols))})", tuple(cols.values()))
+
+
+# ── workers ──────────────────────────────────────────────────────────────────
+
+def workers(c: sqlite3.Connection) -> list[dict]:
+    return [{**dict(r), "info": _j(r["info"], {})} for r in c.execute("SELECT * FROM workers ORDER BY id")]
+
+
+def upsert_worker(c: sqlite3.Connection, wid: str, name: str, url: str, kind: str, enabled: bool = True,
+                  info: dict | None = None) -> None:
+    c.execute("INSERT INTO workers(id,name,url,kind,enabled,info) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
+              "name=excluded.name, url=excluded.url, kind=excluded.kind, info=excluded.info",
+              (wid, name, url, kind, int(enabled), J(info or {})))
+
+
+def worker_seen(c: sqlite3.Connection, wid: str, info: dict | None = None) -> None:
+    c.execute("UPDATE workers SET last_seen_at=?, info=COALESCE(?, info) WHERE id=?",
+              (to_iso(utc_now()), J(info) if info is not None else None, wid))
