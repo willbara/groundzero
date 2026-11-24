@@ -1,0 +1,185 @@
+{
+ "about": "Hand-picked correct same-event stories for testing the cross-outlet diff (scripts/diff_probe.py). Article ids refer to data/corpus.db, the frozen local snapshot; titles let you re-map them if the corpus is rebuilt. 'event' is the one-line headline each outlet should agree on. Expected shared facts and real differences are NOT labelled yet.",
+ "stories": [
+  {
+   "id": "t01",
+   "articles": [
+    {
+     "id": 425,
+     "feed": "techcrunch",
+     "title_hash": "fbb03471d10a9c7e"
+    },
+    {
+     "id": 257,
+     "feed": "epoch",
+     "title_hash": "c09a9006e338d51f"
+    }
+   ]
+  },
+  {
+   "id": "t02",
+   "articles": [
+    {
+     "id": 365,
+     "feed": "ars",
+     "title_hash": "649d43f803ff68bf"
+    },
+    {
+     "id": 422,
+     "feed": "techcrunch",
+     "title_hash": "ab0dc17bee623f0d"
+    }
+   ]
+  },
+  {
+   "id": "t03",
+   "articles": [
+    {
+     "id": 502,
+     "feed": "thn",
+     "title_hash": "b0d14ac1f12b9624"
+    },
+    {
+     "id": 598,
+     "feed": "techspot",
+     "title_hash": "fbbff0db266cf168"
+    }
+   ]
+  },
+  {
+   "id": "t04",
+   "articles": [
+    {
+     "id": 462,
+     "feed": "malwarebytes",
+     "title_hash": "2e779ba9de0bc8c8"
+    },
+    {
+     "id": 605,
+     "feed": "techspot",
+     "title_hash": "c2473c12979174b6"
+    }
+   ]
+  },
+  {
+   "id": "t05",
+   "articles": [
+    {
+     "id": 442,
+     "feed": "bleeping",
+     "title_hash": "db243b4a53f90f9a"
+    },
+    {
+     "id": 485,
+     "feed": "thn",
+     "title_hash": "ed9f33ac9ccf8d23"
+    }
+   ]
+  },
+  {
+   "id": "t06",
+   "articles": [
+    {
+     "id": 492,
+     "feed": "thn",
+     "title_hash": "41fd634208d6c2c6"
+    },
+    {
+     "id": 444,
+     "feed": "bleeping",
+     "title_hash": "6c2822b2e6986714"
+    }
+   ]
+  },
+  {
+   "id": "t07",
+   "articles": [
+    {
+     "id": 584,
+     "feed": "techspot",
+     "title_hash": "35db549281e4ba7b"
+    },
+    {
+     "id": 351,
+     "feed": "ars",
+     "title_hash": "f5f6702834fa3b61"
+    }
+   ]
+  },
+  {
+   "id": "t08",
+   "articles": [
+    {
+     "id": 191,
+     "feed": "pbs",
+     "title_hash": "7e8315ba687fe280"
+    },
+    {
+     "id": 346,
+     "feed": "guardianworld",
+     "title_hash": "125740036c700cce"
+    },
+    {
+     "id": 264,
+     "feed": "epoch",
+     "title_hash": "476f2fc6c75e0eb2"
+    },
+    {
+     "id": 19,
+     "feed": "npr",
+     "title_hash": "7af3415904fced01"
+    }
+   ]
+  },
+  {
+   "id": "t09",
+   "articles": [
+    {
+     "id": 347,
+     "feed": "ars",
+     "title_hash": "404fd348ff9dcc07"
+    },
+    {
+     "id": 196,
+     "feed": "pbs",
+     "title_hash": "7efaa47643a916fd"
+    },
+    {
+     "id": 282,
+     "feed": "epoch",
+     "title_hash": "6e1209ff44200820"
+    },
+    {
+     "id": 343,
+     "feed": "guardianworld",
+     "title_hash": "813751cdd2b63c11"
+    }
+   ]
+  },
+  {
+   "id": "t10",
+   "articles": [
+    {
+     "id": 354,
+     "feed": "ars",
+     "title_hash": "f2c63a59fdb2a437"
+    },
+    {
+     "id": 581,
+     "feed": "techspot",
+     "title_hash": "1bd0d7ddf0f6668c"
+    },
+    {
+     "id": 628,
+     "feed": "wired",
+     "title_hash": "24ccc260e186c819"
+    },
+    {
+     "id": 345,
+     "feed": "guardianworld",
+     "title_hash": "9ee8c58867221f86"
+    }
+   ]
+  }
+ ]
+}

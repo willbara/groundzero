@@ -5,7 +5,7 @@ stories, counts **independent** sources (syndicated copies count once), and for 
 stories asks a small local model (llama.cpp) for facts. Every fact must quote the article verbatim,
 carry the quote's numbers and keep its attribution; plain code checks that, not another model.
 
-`demo/` is the original UI mock and test fixture (read-only). `notes.md` is the build plan.
+`demo/` is the original UI mock and test fixture (read-only, gitignored). `notes.md` is the current plan and the handoff notes.
 
 ## Run it
 
@@ -64,7 +64,7 @@ on a schedule (hourly by default) or with **Run now**. Progress streams to every
 ```sh
 uv run pytest                 # unit + integration + browser (Playwright), no network, no model
 uv run pytest -m live         # 3 real feeds
-uv run pytest -m llm          # against running llama-servers (not run yet)
+uv run pytest -m llm          # against running llama-servers (scripts/llama.sh start chat / embed)
 uv run python scripts/eval_cluster.py   # cluster P/R/F1 vs fixture labels (needs the embed server)
 uv run python scripts/bench.py          # model benchmark on the CPU profile (needs model files)
 ```
@@ -86,10 +86,16 @@ Configuration reference: [docs/CONFIG.md](docs/CONFIG.md).
 
 ## Status
 
-Phases 0–7 of `notes.md` are implemented, plus the phase 8 hardening items that don't need extra
-hardware. Not done yet, because they need models or the target machine:
+The service itself (phases 0 to 8b of the original plan) is built. The model work is also done: llama.cpp
+is built and pinned, Qwen3.5-4B Q4_K_M is the chat model, extraction prompt v4 is the default, and the support
+check, the benchmark and the scoring tools are in place (`docs/EXTRACTION.md`; the measurements are in `notes.md`).
+The `-m llm` tests pass against running servers. One model call per article, with the output checked by plain
+code, is a design rule.
 
-- llama.cpp build and model downloads; `-m llm` tests; `scripts/bench.py` results; the clustering
-  baseline (`tests/golden/cluster_baseline.json`); an end-to-end run on live feeds with local models.
-- Validation on the real CPU-only target (AVX2 build, timings, `cap`/`cutoff` estimates).
-- Multi-worker job hand-off (desktop GPU), llama-swap for per-folder models, Miniflux/FreshRSS sync.
+**Not trustworthy yet: the cross-outlet comparison.** Clustering joins unrelated articles into very large
+stories, and the diff stage then produces false "figures differ" cards and finds few shared facts. That is the
+next work, with a plan and success criteria in `notes.md`.
+
+Still open from the original plan, because they need the real target machine or more hardware: validation on
+the CPU-only target (AVX2 build, real timings, `cap` and `cutoff`), multi-worker hand-off to a desktop GPU,
+llama-swap for per-folder models, and Miniflux/FreshRSS sync.
