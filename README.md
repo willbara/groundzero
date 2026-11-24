@@ -20,15 +20,23 @@ Production-style: `uv run python -m gz` (honours host/port/auth/JSON logs from c
 
 ### Model servers (llama.cpp)
 
-Not installed yet on this machine. To set up:
+Everything is repo-local and gitignored: `.local/` (cmake venv + llama.cpp source/builds) and `models/`.
 
-1. CPU build of llama.cpp in `~/llama.cpp/` (`cmake -B build -DGGML_NATIVE=ON && cmake --build build -j`;
-   for the target, build for AVX2 instead of native). Record the commit you built here:
-   **llama.cpp commit: _not built yet_**.
-2. A small chat model and an embedding model in `~/models/`, symlinked as `chat.gguf` / `embed.gguf`
-   (or edit `config/models.toml`).
-3. `scripts/llama.sh flags` (checks the flags this code uses exist in your build), then
-   `scripts/llama.sh start` and `scripts/llama.sh status`.
+1. Toolchain and build (CPU, AVX2 not native, so the dev box runs the same instruction set as the
+   i5-8500T target and its timings aren't flattered by AVX-512):
+   ```sh
+   uv venv .local/tools && uv pip install --python .local/tools/bin/python cmake
+   git clone --depth 1 https://github.com/ggml-org/llama.cpp .local/llama.cpp
+   PATH=$PWD/.local/tools/bin:$PATH cmake -S .local/llama.cpp -B .local/llama.cpp/build-cpu -G Ninja \
+     -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON \
+     -DGGML_BMI2=ON -DGGML_AVX512=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
+   PATH=$PWD/.local/tools/bin:$PATH cmake --build .local/llama.cpp/build-cpu -j --target llama-server llama-bench
+   ```
+   **llama.cpp commit: `12d47ba`** (2026-11-23). Pin it: `git -C .local/llama.cpp checkout 12d47ba` before a rebuild.
+2. Models in `models/`: `chat.gguf` (symlink to the chosen candidate), `embed.gguf` (multilingual-e5-small
+   Q8_0 from `keisuke-miyako/multilingual-e5-small-gguf-q8_0`; the `cstr/…` conversion does not load).
+   Benchmark candidates are listed in `config/models.toml`.
+3. `scripts/llama.sh flags`, then `scripts/llama.sh start` and `scripts/llama.sh status`.
 
 Ingest, coverage and headlines work without them; clustering needs the **embed** server and
 extraction needs **chat**. When a server is down, that stage fails with a clear log line and the next

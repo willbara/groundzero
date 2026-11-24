@@ -10,7 +10,7 @@
 # CPU profile with target emulation (pinned cores + RAM cap) is the default.
 # The app never spawns these; it only talks to their URLs.
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"; export ROOT
 CFG="${GZ_MODELS_TOML:-$ROOT/config/models.toml}"
 RUN="$ROOT/data/run"; LOG="$ROOT/data/logs"
 mkdir -p "$RUN" "$LOG"
@@ -22,6 +22,8 @@ c = tomllib.load(open(sys.argv[1], "rb"))
 def out(k, v):
     if isinstance(v, bool): v = int(v)
     if isinstance(v, str): v = os.path.expanduser(v)
+    if isinstance(v, str) and k.split("_", 1)[1] in ("model", "llama_server_cpu", "llama_server_gpu"):
+        v = v if os.path.isabs(v) else os.path.join(os.environ["ROOT"], v)
     print(f"{k}={shlex.quote(str(v))}")
 for sec in ("runtime", "budget", "emulate", "chat", "embed", "gpu"):
     for k, v in c.get(sec, {}).items():
@@ -32,6 +34,8 @@ PY
 # Overrides (used by scripts/bench.py to run a candidate beside the normal servers)
 chat_model="${GZ_CHAT_MODEL:-$chat_model}"
 chat_url="${GZ_CHAT_URL:-$chat_url}"
+emulate_cpus="${GZ_EMULATE_CPUS:-$emulate_cpus}"                          # parallel benches: one core set each
+emulate_memory_max_gb="${GZ_EMULATE_MEMORY_MAX_GB:-$emulate_memory_max_gb}"  # the cap is on a shared slice: raise it for several
 TAG="${GZ_RUN_TAG:-}"
 PROFILE="${GZ_PROFILE:-$runtime_profile}"
 if [[ "$PROFILE" == gpu ]]; then BIN="$runtime_llama_server_gpu"; else BIN="$runtime_llama_server_cpu"; fi
@@ -44,7 +48,8 @@ build_cmd() {  # $1 = chat|embed  -> prints the llama-server argv
     ctx="$chat_ctx"; np="$chat_parallel"
     [[ "$PROFILE" == gpu ]] && { ctx="$gpu_chat_ctx"; np="$gpu_chat_parallel"; }
     echo "$BIN" -m "$chat_model" --host 127.0.0.1 --port "$(port_of "$chat_url")" \
-      -c "$ctx" -np "$np" -ngl "$ngl" -t "$chat_threads" --jinja
+      -c "$ctx" -np "$np" -ngl "$ngl" -t "$chat_threads" --jinja \
+      ${chat_cache_ram_mb:+--cache-ram "$chat_cache_ram_mb"} ${GZ_CHAT_EXTRA_ARGS:-}
   else
     echo "$BIN" -m "$embed_model" --host 127.0.0.1 --port "$(port_of "$embed_url")" \
       --embeddings --pooling "$embed_pooling" -c "$embed_ctx" -ngl "$ngl" -t "$embed_threads"
@@ -81,7 +86,7 @@ status() {
     local url; [[ $w == chat ]] && url="$chat_url" || url="$embed_url"
     local code; code=$(curl -s -o /dev/null -w '%{http_code}' "$url/health" || true)
     local pid="-"; [[ -f "$RUN/$w.pid" ]] && pid=$(cat "$RUN/$w.pid")
-    local rss="-"; [[ "$pid" != "-" ]] && rss=$(ps -o rss= -p "$pid" 2>/dev/null | awk '{printf "%.0f MB", $1/1024}')
+    local rss="-"; if [[ "$pid" != "-" ]]; then rss=$(ps -o rss= -p "$pid" 2>/dev/null | awk '{printf "%.0f MB", $1/1024}' || true); fi
     echo "$w  $url  health=$code  pid=$pid  rss=$rss"
   done
 }
@@ -96,8 +101,10 @@ flags() {
 
 cmd="${1:-status}"; what="${2:-all}"
 case "$cmd" in
-  start) [[ $what == all || $what == chat ]] && start_one chat; [[ $what == all || $what == embed ]] && start_one embed ;;
-  stop)  [[ $what == all || $what == chat ]] && stop_one chat;  [[ $what == all || $what == embed ]] && stop_one embed ;;
+  start) if [[ $what == all || $what == chat ]]; then start_one chat; fi
+         if [[ $what == all || $what == embed ]]; then start_one embed; fi ;;
+  stop)  if [[ $what == all || $what == chat ]]; then stop_one chat; fi
+         if [[ $what == all || $what == embed ]]; then stop_one embed; fi ;;
   status) status ;;
   flags) flags ;;
   print) build_cmd chat; build_cmd embed; wrap ;;

@@ -20,8 +20,8 @@ def bench():
     """The latest model benchmark from scripts/bench.py (tests/golden/bench/latest.json), if any."""
     import json
 
-    from ..config import ROOT
-    p = ROOT / "tests" / "golden" / "bench" / "latest.json"
+    from ..config import bench_file
+    p = bench_file()
     if not p.exists():
         return {"rows": [], "missing": True}
     return json.loads(p.read_text())

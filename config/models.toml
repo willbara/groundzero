@@ -1,40 +1,46 @@
 # Groundzero model servers (llama.cpp llama-server). One source of truth: scripts/llama.sh
 # and gz/config.py both read this file. No secrets here.
 #
-# Model files live in ~/models/ (outside the repo). Names below are CANDIDATES, not verified:
-# confirm availability and GGUF quality on Hugging Face before downloading.
+# Paths may be absolute, ~/..., or relative to the repo root. Model files live in models/ and the
+# llama.cpp source + builds in .local/ (both gitignored).
 
 [runtime]
 # Which build to use. CPU is the target profile; GPU is an optional dev speed-up.
 profile = "cpu"                       # "cpu" | "gpu"
-llama_server_cpu = "~/llama.cpp/build/bin/llama-server"
-llama_server_gpu = "~/llama.cpp-gpu/build/bin/llama-server"
+llama_server_cpu = ".local/llama.cpp/build-cpu/bin/llama-server"
+llama_server_gpu = ".local/llama-cuda/llama-server"   # prebuilt release b12680 (CUDA 13.5), same commit as the CPU build
 
 [budget]
-# Whole stack (chat server + embed server + app) must fit here. Assumed value; confirm with the user.
-total_ram_gb = 8.0
+# Whole stack (chat server + embed server + app). Production is an LXC container capped at 10 GB; the
+# homelab host has about 20 GB free. Stay under the soft limit; the hard limit is the container's.
+soft_ram_gb = 8.0
+hard_ram_gb = 10.0
 
 [emulate]
 # Imitate the target host (i5-8500T: 6 cores, AVX2) on the dev box.
 enabled = true
 cpus = "0-5"                          # taskset core list
-memory_max_gb = 8                     # systemd-run --user --scope -p MemoryMax=
+memory_max_gb = 10                    # the hard limit; systemd-run --user --scope -p MemoryMax=
 
 [chat]
 url = "http://127.0.0.1:8081"
-model = "~/models/chat.gguf"          # symlink to the chosen candidate
+model = "models/chat.gguf"            # symlink to the chosen candidate
 name = ""                             # display name if /props reports none (normally left empty)
 ctx = 4096                            # -c total, split across -np slots
 parallel = 1                          # -np
 threads = 6                           # -t (physical cores on the target)
-max_tokens = 384                      # bound generation on CPU
+max_tokens = 640                      # bound generation on CPU; 5 facts run 350-450 tokens
 temperature = 0.1
 seed = 42
 timeout_s = 180
+# llama-server keeps evicted prompts in an in-RAM cache that defaults to 8192 MB, and it fills as each new
+# article is processed (Qwen3.5-4B: 6.4 GB of real memory after 40 articles, 1.9 GB with this cap). The slot's
+# own cache still reuses the system prompt, so prompt speed is unchanged. 0 disables it.
+cache_ram_mb = 256
 
 [embed]
 url = "http://127.0.0.1:8082"
-model = "~/models/embed.gguf"
+model = "models/embed.gguf"
 name = "multilingual-e5-small"
 pooling = "mean"                      # per model: e5 = mean, bge = cls, nomic = mean
 ctx = 512
@@ -51,17 +57,18 @@ chat_ctx = 8192
 chat_parallel = 2
 
 # Benchmark candidates (phase 6). bench.py iterates these; each `path` must exist locally.
+# no_think: send enable_thinking=false (hybrid-reasoning models); harmless for others.
 [[candidates]]
-name = "qwen3-1.7b-q4_k_m"
-path = "~/models/Qwen3-1.7B-Q4_K_M.gguf"
+name = "qwen3.5-4b-q4_k_m"
+path = "models/Qwen3.5-4B-Q4_K_M.gguf"
 no_think = true
 
 [[candidates]]
-name = "gemma-3-1b-it-q4_k_m"
-path = "~/models/gemma-3-1b-it-Q4_K_M.gguf"
-no_think = false
+name = "gemma-4-e4b-it-q4_k_m"
+path = "models/gemma-4-E4B-it-Q4_K_M.gguf"
+no_think = true
 
 [[candidates]]
-name = "llama-3.2-3b-instruct-q4_k_m"
-path = "~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf"
-no_think = false
+name = "lfm3-1.7b-q8_0"
+path = "models/LFM3-1.7B-Q8_0.gguf"
+no_think = true

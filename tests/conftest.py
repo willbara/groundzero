@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import socket
 import sys
 import threading
@@ -11,6 +12,7 @@ import uvicorn
 from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parent.parent
+os.environ["GZ_BENCH_FILE"] = str(ROOT / "tests" / "golden" / "bench" / "none.json")  # never exists: no bench data in tests
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from gz.config import Config  # noqa: E402

@@ -18,7 +18,7 @@ from typing import Any
 
 from .. import repo
 from .. import settings as user_settings
-from ..config import ROOT, Config
+from ..config import Config, bench_file
 from ..models import Article, Edit, Feed
 from ..pipeline.digest import DigestResult, Settings, derive
 from ..time import fmt_hhmm, local_day_start, long_date, to_iso, tz_abbrev
@@ -121,7 +121,7 @@ def timing_split(c: sqlite3.Connection, n: int = 200) -> dict:
 
 
 def bench_latest() -> dict:
-    p = ROOT / "tests" / "golden" / "bench" / "latest.json"
+    p = bench_file()
     return json.loads(p.read_text()) if p.exists() else {"rows": [], "missing": True}
 
 

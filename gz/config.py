@@ -16,6 +16,17 @@ ROOT = Path(__file__).resolve().parent.parent
 CONFIG_DIR = Path(os.environ.get("GZ_CONFIG_DIR", ROOT / "config"))
 
 
+def bench_file() -> Path:
+    """The latest model benchmark (written by scripts/bench.py, read by the Pipeline view).
+    GZ_BENCH_FILE overrides it; the test suite points it at nothing so UI tests don't depend on a bench run.
+    Otherwise it is the bench of the prompt in use (latest-<version>.json), falling back to latest.json."""
+    if os.environ.get("GZ_BENCH_FILE"):
+        return Path(os.environ["GZ_BENCH_FILE"])
+    d = ROOT / "tests" / "golden" / "bench"
+    mine = d / f"latest-{get_config().chat.prompt}.json"
+    return mine if mine.exists() else d / "latest.json"
+
+
 def _p(path: str | Path) -> Path:
     p = Path(os.path.expanduser(str(path)))
     return p if p.is_absolute() else ROOT / p
@@ -52,37 +63,40 @@ class NotifyCfg(BaseModel):
 
 class RuntimeCfg(BaseModel):
     profile: str = "cpu"
-    llama_server_cpu: str = "~/llama.cpp/build/bin/llama-server"
-    llama_server_gpu: str = "~/llama.cpp-gpu/build/bin/llama-server"
+    llama_server_cpu: str = ".local/llama.cpp/build-cpu/bin/llama-server"
+    llama_server_gpu: str = ".local/llama.cpp/build-gpu/bin/llama-server"
 
 
 class BudgetCfg(BaseModel):
-    total_ram_gb: float = 8.0
+    soft_ram_gb: float = 8.0     # target for the whole stack
+    hard_ram_gb: float = 10.0    # the LXC container's limit
 
 
 class EmulateCfg(BaseModel):
     enabled: bool = True
     cpus: str = "0-5"
-    memory_max_gb: float = 8
+    memory_max_gb: float = 10
 
 
 class ChatCfg(BaseModel):
     url: str = "http://127.0.0.1:8081"
-    model: str = "~/models/chat.gguf"
+    model: str = "models/chat.gguf"
     name: str = ""
     ctx: int = 4096
     parallel: int = 1
     threads: int = 6
-    max_tokens: int = 384
+    max_tokens: int = 640
     temperature: float = 0.1
     seed: int = 42
     timeout_s: float = 180
     no_think: bool = True
+    cache_ram_mb: int = 256       # llama-server's in-RAM prompt cache (its own default is 8192)
+    prompt: str = "v1"            # extraction prompt version: a module in gz/llm/prompts/
 
 
 class EmbedCfg(BaseModel):
     url: str = "http://127.0.0.1:8082"
-    model: str = "~/models/embed.gguf"
+    model: str = "models/embed.gguf"
     name: str = "multilingual-e5-small"
     pooling: str = "mean"
     ctx: int = 512

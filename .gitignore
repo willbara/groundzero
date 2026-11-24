@@ -19,3 +19,5 @@ tests/golden/screens_current/
 test-results/
 demo/
 models/
+# repo-local toolchain: cmake venv, llama.cpp source + builds
+.local/
