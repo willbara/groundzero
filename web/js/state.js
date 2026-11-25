@@ -159,6 +159,23 @@ export function inScope(s) {
 }
 export const scopeFolders = () => { const { k, id } = scopeOf(); return k === "all" ? FOLDERS : k === "folder" ? [FM[id]] : [FM[FD[id].folder]]; };
 
+/* ── article text: the snapshot holds only the start of a long article (`cut`) ── */
+const loading = new Map();
+// Fetch the whole text of those still cut. Resolves false, and says why, if the server can't be reached.
+export function loadText(arts) {
+  const need = arts.filter(a => a.cut);
+  if (!need.length) return Promise.resolve(true);
+  const key = need.map(a => a.id).join(",");
+  if (!loading.has(key)) loading.set(key, (async () => {
+    for (let i = 0; i < need.length; i += 500) {
+      const some = need.slice(i, i + 500), full = await api.get(`/api/articles/text?ids=${some.map(a => a.id).join(",")}`);
+      some.forEach(a => { if (a.id in full) a.text = full[a.id]; delete a.cut; });
+    }
+    return true;
+  })().catch(e => { toast("rose", "alert", `Couldn't load the article text: ${e.message}`); return false; }).finally(() => loading.delete(key)));
+  return loading.get(key);
+}
+
 /* ── bookmarks: individual RSS entries only, never grouped stories. Stored on the server. ── */
 export let SAVED = [];
 const savedItem = (a, savedAtMin) => ({ id: a.id, link: a.link, h: a.h, img: a.img, f: a.f, time: a.time, q: a.q, text: a.text, savedAt: savedAtMin });

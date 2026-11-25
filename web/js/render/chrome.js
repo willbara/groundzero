@@ -92,12 +92,28 @@ export function renderStrip() {
 }
 
 /* ── views ── */
+// Headline groups off screen have estimated heights (see .hl-group), so a scroll offset doesn't name a place in
+// that list. When redrawing it, hold the group at the top of the screen where it is.
+const fromTop = (v, g) => g.getBoundingClientRect().top - v.getBoundingClientRect().top;
+function topGroup(v) {
+  const g = v.scrollTop > 0 && [...v.querySelectorAll(".hl-group")].find(x => x.getBoundingClientRect().bottom > v.getBoundingClientRect().top + 1);
+  return g ? { key: g.dataset.g, at: fromTop(v, g) } : null;
+}
+// Again over the next frames: that is when the groups near the screen get their real heights.
+function hold(v, held, frames = 3) {
+  const same = v.querySelector(`.hl-group[data-g="${CSS.escape(held.key)}"]`);
+  if (!same) return;
+  v.scrollTop += fromTop(v, same) - held.at;
+  if (frames) requestAnimationFrame(() => hold(v, held, frames - 1));
+}
 export function renderView(keep = false) {
   const v = $("#view");
+  const held = keep && st.view === "headlines" ? topGroup(v) : null;
   const y = keep ? v.scrollTop : 0, ly = keep ? $("#dList")?.scrollTop || 0 : 0, ry = keep ? $("#dRead")?.scrollTop || 0 : 0;
   v.className = "view" + (st.view === "digest" ? " digest" + (st.reading ? " reading" : "") : "") + (keep ? "" : " fade-in");
   v.innerHTML = ({ saved: viewSaved, overview: viewOverview, digest: viewDigest, blind: viewBlind, coverage: viewCoverage, headlines: viewHeadlines, sources: viewSources, pipeline: viewPipeline, settings: viewSettings })[st.view]();
   v.scrollTop = y;
+  if (held) hold(v, held);
   if (st.view === "digest") { $("#dList").scrollTop = ly; $("#dRead").scrollTop = ry; }
   if (st.view === "pipeline") { const l = $("#log"); if (l) l.scrollTop = l.scrollHeight; }
 }

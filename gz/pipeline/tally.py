@@ -22,9 +22,16 @@ class Art(Protocol):
     at: Any  # anything totally ordered: datetime or minutes
 
 
-def is_copy(a: Art, b: Art) -> bool:
-    h = overlap(tri(a.title), tri(b.title))
-    t = overlap(tri(f"{a.title} {a.text}"), tri(f"{b.title} {b.text}"))
+Grams = tuple[set[str], set[str]]  # word trigrams of the headline, and of headline plus text
+
+
+def grams(a: Art) -> Grams:
+    return tri(a.title), tri(f"{a.title} {a.text}")
+
+
+def is_copy(a: Art, b: Art, of: Callable[[Art], Grams] = grams) -> bool:
+    (ha, ta), (hb, tb) = of(a), of(b)
+    h, t = overlap(ha, hb), overlap(ta, tb)
     return (h >= 0.9 and t >= 0.35) or t >= 0.6
 
 
@@ -42,6 +49,14 @@ class Sources:
 
 def sources_of(arts: Sequence[Art], feed_type: Mapping[str, str]) -> Sources:
     arts = placement_order(arts)
+    # an article is compared with many others: its trigrams are worked out once, and let go with the story
+    seen: dict[int, Grams] = {}
+
+    def of(a: Art) -> Grams:
+        if (g := seen.get(a.id)) is None:
+            g = seen[a.id] = grams(a)
+        return g
+
     order: list[str] = list(dict.fromkeys(a.feed for a in arts))
     pos = {f: i for i, f in enumerate(order)}
     copy_of: dict[str, str] = {}
@@ -50,7 +65,7 @@ def sources_of(arts: Sequence[Art], feed_type: Mapping[str, str]) -> Sources:
         src = None
         every = True
         for a in (x for x in arts if x.feed == f):
-            b = next((b for b in earlier if b.at <= a.at and is_copy(a, b)), None)
+            b = next((b for b in earlier if b.at <= a.at and is_copy(a, b, of)), None)
             if b is not None:
                 src = b.feed
             else:
@@ -64,7 +79,7 @@ def sources_of(arts: Sequence[Art], feed_type: Mapping[str, str]) -> Sources:
         for f in order:
             if f == w or feed_type.get(f) == "Wire":
                 continue
-            if all(any(is_copy(a, b) for b in wa) for a in arts if a.feed == f):
+            if all(any(is_copy(a, b, of) for b in wa) for a in arts if a.feed == f):
                 copy_of[f] = w
         for f in list(copy_of):
             if copy_of.get(copy_of[f]) == w:

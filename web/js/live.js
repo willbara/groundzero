@@ -69,7 +69,7 @@ export async function refresh() {
       if (!old) { a.edits = eds.length ? eds : undefined; place(a); a.arrived = true; fresh.push(a); return; }
       if (eds.length > (old.edits?.length || 0)) {
         const added = eds.slice(old.edits?.length || 0);
-        old.edits = eds; old.h = a.h; old.text = a.text;
+        old.edits = eds; old.h = a.h; old.text = a.text; old.cut = a.cut;
         added.forEach(e => edited.push({ a: old, e }));
       }
     });

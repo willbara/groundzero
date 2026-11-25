@@ -5,6 +5,7 @@ import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from . import auth, repo
@@ -58,6 +59,9 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
         if request.url.path.startswith("/api/"):
             resp.headers["Cache-Control"] = "no-store"
         return resp
+
+    # Text compresses to about a third. The live-updates stream is left alone (text/event-stream is excluded).
+    app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
 
     app.include_router(routes_state.router)
     app.include_router(routes_user.router)

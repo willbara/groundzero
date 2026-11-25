@@ -12,7 +12,7 @@ from ..llm.client import LLMError
 from ..pipeline import facts_job
 from ..time import to_iso
 from . import deps
-from .state import demo_shape, derived_payload, full_state, snapshot
+from .state import demo_shape, derived_payload, full_state, full_texts, snapshot
 
 router = APIRouter(prefix="/api")
 
@@ -33,6 +33,18 @@ def state(request: Request, asof: str | None = None, shape: str | None = None,
     out["nextRun"] = to_iso(sch.next_at) if sch and sch.task and sch.next_at else None
     out["activeRun"] = runner.active if runner else None
     return out
+
+
+@router.get("/articles/text")
+def article_text(ids: str, c: sqlite3.Connection = Depends(deps.conn)):
+    """`ids`: up to 500 article ids, comma-separated. Returns {id: text}."""
+    try:
+        want = [int(x) for x in ids.split(",")]
+    except ValueError:
+        raise HTTPException(422, "ids must be article numbers") from None
+    if len(want) > 500:
+        raise HTTPException(422, "at most 500 ids at a time")
+    return full_texts(c, want)
 
 
 @router.get("/derived")

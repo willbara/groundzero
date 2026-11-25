@@ -6,7 +6,7 @@ import { renderAll, setView } from "./render/chrome.js";
 import { fav, outLink, qBadge, qLabel, seg, short } from "./render/common.js";
 import { markText } from "./render/headlines.js";
 import { field, input, select } from "./render/settings.js";
-import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SM, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, hasSide, isoMin, multi, paywalled, savedShown, st, stories, toneOf, words } from "./state.js";
+import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SM, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, hasSide, isoMin, loadText, multi, paywalled, savedShown, st, stories, toneOf, words } from "./state.js";
 import { tip, toast } from "./ui.js";
 import { $, I, esc, fmt, plural, safeHref, span } from "./util.js";
 
@@ -15,6 +15,7 @@ export const modal = $("#modal");
 export function openModal(html, cls = "") { modal.className = "modal open " + cls; modal.innerHTML = html; if (!modal.open) modal.showModal(); }
 export function openArticle(sid, fid) {
   const s = SM[sid], f = FD[fid], arts = s.arts.filter(a => a.f === fid);
+  if (arts.some(a => a.cut)) { loadText(arts).then(ok => ok && openArticle(sid, fid)); return; }
   // a pipeline row's source lines, or (demo data) the quote itself
   const quotes = s.facts ? factRows(s).flatMap(r => r.lines?.length ? r.lines.filter(l => l.o === fid).map(l => l.t) : r.q.o === fid && r.ok ? [r.q.t] : []) : [];
   const drops = s.facts ? s.facts.dropped.filter(d => d.o === fid) : [];
@@ -86,6 +87,7 @@ export async function testFeed(fid) {
 /* ── compare two outlets: sentences aligned by word overlap (no LLM) ── */
 export function openCompare(sid, fa, fb) {
   const s = SM[sid], fs = [...new Set(s.arts.map(a => a.f))];
+  if (s.arts.some(a => a.cut)) { loadText(s.arts).then(ok => ok && openCompare(sid, fa, fb)); return; }
   fa = fa || fs[0]; fb = fb && fb !== fa ? fb : fs.find(f => f !== fa);
   const sents = fid => s.arts.filter(a => a.f === fid).flatMap(a => [a.h, ...a.text.split(/(?<=[.!?])\s+|\n+/)]).map(x => x.trim()).filter(x => x.length > 12 && !/^(continue reading|read more|read entire article)|latest updates$/i.test(x));
   const A = sents(fa), B = sents(fb), wa = A.map(words), wb = B.map(words), used = new Set(), rows = [];

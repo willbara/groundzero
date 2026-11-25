@@ -24,6 +24,9 @@ from ..pipeline.digest import DigestResult, Settings, derive
 from ..time import fmt_hhmm, local_day_start, long_date, to_iso, tz_abbrev
 
 clock = repo.clock
+# The page lists only the start of an article; it fetches the rest where the whole text is read. Sending every
+# article whole made the snapshot about 11 MB at 2,400 articles.
+PREVIEW_CHARS = 500
 
 
 def as_of(articles: list[Article], revs: list[Edit], asof: datetime) -> tuple[list[Article], list[Edit], list[Edit]]:
@@ -64,6 +67,12 @@ def snapshot(c: sqlite3.Connection, asof: datetime | None = None) -> Snapshot:
                     settings=s)
 
 
+def full_texts(c: sqlite3.Connection, article_ids: list[int]) -> dict[str, str]:
+    """The whole text of these articles, at the same instant the snapshot shows them. Unknown ids are left out."""
+    arts = [a for i in dict.fromkeys(article_ids) if (a := repo.get_article(c, i))]
+    return {str(a.id): a.text for a in as_of(arts, repo.list_revisions(c), clock(c)[0])[0]}
+
+
 def derived_payload(snap: Snapshot) -> dict:
     return {
         "asof": to_iso(snap.asof),
@@ -94,7 +103,9 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
 
     def art(a: Article) -> dict:
         d = {"id": a.id, "f": a.feed, "t": fmt_hhmm(a.at, tz), "at": to_iso(a.at), "h": a.title, "link": a.url,
-             "img": a.img, "q": a.quality, "text": a.text, "s": a.story, "sim": a.sim}
+             "img": a.img, "q": a.quality, "text": a.text[:PREVIEW_CHARS], "s": a.story, "sim": a.sim}
+        if len(a.text) > PREVIEW_CHARS:
+            d["cut"] = True
         if a.id in applied_by:
             d["ed"] = applied_by[a.id]
         return d

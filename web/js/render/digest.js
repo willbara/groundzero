@@ -1,7 +1,7 @@
 // Digest: story list, wire and reader. Split from demo/app.js in phase 3.
 import { extract } from "../extract.js";
 import { artTip, barcode, bmBtn, changeOf, countPill, fav, ftag, kpi, markExact, names, noData, outLink, qBadge, sThumb, secHead, seg, short, srcLine, thumb, wordDiff } from "./common.js";
-import { D, FD, FM, S, SM, STOP, articles, clusterId, copyOf, cutoffOf, editsOf, factStats, feedsOf, folderNames, inScope, indep, isoMin, live, llmOn, mutedBy, nowMin, orderedFeedsOf, rankCmp, rankOf, scopeFolders, scopeOf, secPerArticle, showFacts, st, stories, toneOf, typesOf, words } from "../state.js";
+import { D, FD, FM, S, SM, STOP, articles, clusterId, copyOf, cutoffOf, editsOf, factStats, feedsOf, folderNames, inScope, indep, isoMin, live, llmOn, loadText, mutedBy, nowMin, orderedFeedsOf, rankCmp, rankOf, scopeFolders, scopeOf, secPerArticle, showFacts, st, stories, toneOf, typesOf, words } from "../state.js";
 import { tip } from "../ui.js";
 import { $, I, durStr, esc, fmt, fmtTick, pad2, pct, plural, span } from "../util.js";
 
@@ -61,6 +61,11 @@ export function wireHTML() {
 export function readerHTML() {
   const s = SM[st.sel];
   if (!s) return `<div class="empty">Pick a story.</div>`;
+  // a one-source story shows its article, and quoted sentences open in their paragraph: both need the whole text
+  if ((indep(s) < 2 || showFacts(s)) && s.arts.some(a => a.cut)) loadText(s.arts).then(ok => {
+    const rd = $("#dRead");
+    if (ok && rd && st.view === "digest" && st.sel === s.id) { const y = rd.scrollTop; rd.innerHTML = readerHTML(); rd.scrollTop = y; }
+  });
   const tone = toneOf(s.folder), n = s.feeds.size, ind = indep(s), total = feedsOf(s).length, first = s.arts[0];
   const eyebrow = `<div class="r-eyebrow">${ftag(s.folder)}${s.topic ? `<span>${esc(s.topic)}</span>` : ""}<span>${ind >= 2 ? `Story #${rankOf(s)}` : "Single source"}</span><span>Tier ${s.extracted && s.tier !== "B" ? "B · expanded" : s.tier}</span><span>${clusterId(s)}</span></div>`;
   const head = `<button class="btn ghost r-back" data-act="back">${I("back")}Stories</button>${eyebrow}
@@ -96,7 +101,7 @@ export function singleBody(s) {
   const a = s.arts[0];
   return `<section class="panel t-violet r-sec"><header><h3>${I("user")}One source here: ${esc(FD[a.f].name)}</h3><span class="pmeta">Tier C · no model needed</span></header>
       <p class="note" style="margin:0 0 14px">${SINGLE_NOTE}</p>
-      ${a.text ? `<p class="serif" style="font-size:17px;line-height:1.6;margin:0 0 10px">${esc(a.text)}</p><p class="note" style="margin:0 0 14px">The feed's own summary, as published.</p>` : `<p class="note" style="margin:0 0 14px">The feed gave a headline only.</p>`}
+      ${a.text ? `<p class="serif" style="font-size:17px;line-height:1.6;margin:0 0 10px">${esc(a.text)}${a.cut ? " …" : ""}</p><p class="note" style="margin:0 0 14px">${a.cut ? "Loading the rest of the text…" : "The feed's own summary, as published."}</p>` : `<p class="note" style="margin:0 0 14px">The feed gave a headline only.</p>`}
       <div class="chips">${qBadge(a.q, a.f)}<span class="tag">${fmt(a.time)}</span>${outLink(a, `${I("ext")}Read at ${esc(short(FD[a.f].name))}`, "btn sm")}</div>
     </section>${coveragePanel(s)}`;
 }

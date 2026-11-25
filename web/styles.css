@@ -542,7 +542,9 @@ table.cg { --rh: 230px; width: 100%; table-layout: fixed; border-collapse: separ
 .search-box { flex: 1 1 240px; max-width: 400px; display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--faint); }
 .search-box:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
 .search-box input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); }
-.hl-group { margin-bottom: 24px; }
+/* hundreds of groups: the ones off screen aren't laid out (their height is estimated from the row count).
+   That also clips painting at the group's edge, so the box reaches past its contents to keep the dots' glow. */
+.hl-group { margin: -8px -10px 24px; padding: 8px 10px 0; content-visibility: auto; contain-intrinsic-size: auto calc(32px + var(--rows, 4) * 58px); }
 .hl-group > header { display: flex; align-items: center; gap: 10px; padding: 0 4px 9px; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
 .hl-group > header h3 { margin: 0; font: 600 15px/1.3 var(--serif); color: var(--text-strong); text-align: left; }
 .hl-group > header button:hover h3 { color: var(--tone-ink); }
