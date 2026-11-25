@@ -1,7 +1,7 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { bmBtn, fav, linkClose, linkOpen, names, qBadge, sThumb, secHead, short, srcLine } from "./common.js";
 import { range } from "./settings.js";
-import { FD, S, SM, articles, copyOf, editsOf, feedsIn, inScope, indep, live, mutedBy, nowMin, scopeFolders, scopeOf, st, stories, toneOf } from "../state.js";
+import { FD, S, SM, articles, copyOf, editsOf, feedsOf, inScope, indep, live, mutedBy, nowMin, scopeFolders, scopeOf, st, stories, toneOf } from "../state.js";
 import { tip } from "../ui.js";
 import { I, esc, fmt, pad2, plural, span } from "../util.js";
 
@@ -57,7 +57,7 @@ export function viewOverview() {
       <div class="ov-leadwrap${st.ovOpen.has(lead.id) ? " open" : ""}"><button class="ov-lead t-${tone}" data-act="ovexp" data-id="${lead.id}" aria-expanded="${st.ovOpen.has(lead.id)}">${sThumb(lead)}
         <span class="body"><span class="ov-top"><span class="rk">#1</span>${moveTag(lead, 0, base)}<span>${esc(lead.topic || fo.name)}</span></span>
           <span class="h">${esc(lead.title)}</span>${favStack(lead, 10)}
-          <span class="ov-meta"><span>${srcLine(lead, feedsIn(fo.id).length)}</span>${sinceTag(lead)}${ln ? `<span><b>+${ln}</b> this hour</span>` : ""}<span>updated ${span(now - lead.last)} ago</span><span class="who">Who's reporting ${chev(lead)}</span></span>${growth(lead, 200, 34)}</span></button>
+          <span class="ov-meta"><span>${srcLine(lead, feedsOf(lead).length)}</span>${sinceTag(lead)}${ln ? `<span><b>+${ln}</b> this hour</span>` : ""}<span>updated ${span(now - lead.last)} ago</span><span class="who">Who's reporting ${chev(lead)}</span></span>${growth(lead, 200, 34)}</span></button>
         ${st.ovOpen.has(lead.id) ? entries(lead) : ""}</div>
       ${rest.length ? `<div class="ov-list">${rest.map((s, i) => `<div class="ov-item${st.ovOpen.has(s.id) ? " open" : ""}"><button class="ov-row t-${tone}" data-act="ovexp" data-id="${s.id}" aria-expanded="${st.ovOpen.has(s.id)}"><span class="rkcol"><span class="rk">${pad2(i + 2)}</span>${moveTag(s, i + 1, base)}</span><span class="h">${esc(s.title)}<small>${esc(s.topic || fo.name)} · updated ${span(now - s.last)} ago ${sinceTag(s)}</small></span>${favStack(s, 5)}<span class="count" data-tip="${esc(`<b>${indep(s)} independent of ${s.feeds.size} outlets</b>`)}">${I("users")}${indep(s)}</span>${growth(s)}${chev(s)}</button>${st.ovOpen.has(s.id) ? entries(s) : ""}</div>`).join("")}</div>` : ""}
       ${muted.length ? `<button class="muted-row" data-act="showmuted">${I("mute")}<span>${plural(muted.length, "muted story", "muted stories")}</span><span class="tag">${st.showMuted ? "hide" : "show"}</span></button>` : ""}

@@ -1,7 +1,7 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { api } from "../api.js";
 import { extract } from "../extract.js";
-import { D, FD, FEEDS, FM, S, copyOf, indep, isSaved, live, orderedFeeds, paywalled, st, toneOf, words } from "../state.js";
+import { D, FD, FEEDS, FM, S, copyOf, indep, isSaved, live, orderedFeedsOf, paywalled, st, toneOf, words } from "../state.js";
 import { tip } from "../ui.js";
 import { I, esc, fmt, plural, safeHref, span } from "../util.js";
 
@@ -68,7 +68,7 @@ export function feedTip(f, s) {
   return esc(`<b>${esc(f.name)}</b><span class="m">${esc(f.type)} · ${esc(f.country)} · ${state}</span>${a ? `<span class="hq">${esc(a.h)}</span>` : ""}`);
 }
 export function barcode(s) {
-  const list = orderedFeeds(s.folder);
+  const list = orderedFeedsOf(s);
   const cp = copyOf(s);
   return `<div class="barcode lg" role="img" aria-label="Covered by ${s.feeds.size} of ${list.length} sources">${list.map(f => `<i class="${s.feeds.has(f.id) ? (cp[f.id] ? "on cp" : "on") : noData(f) ? "nd" : ""}" data-tip="${feedTip(f, s)}"></i>`).join("")}</div>`;
 }

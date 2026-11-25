@@ -22,8 +22,7 @@ unit() { local name=$1; shift; systemctl --user is-active --quiet "$name" && { e
          systemd-run --user --quiet --unit="$name" --collect -p Restart=on-failure -p RestartSec=10 -p MemoryMax=1G \
            -p WorkingDirectory="$ROOT" "$@"; echo "started $name"; }
 
-# A new database: the demo's 25 feeds. Grouping threshold 0.88 (the product default 0.78 is wrong for the
-# current embed model: notes.md). No ntfy topic: the default posts to a public ntfy.sh topic after each run.
+# A new database: the demo's 25 feeds. No ntfy topic: the default posts to a public ntfy.sh topic after each run.
 init_db() {
   [[ -f "$DB" ]] && return 0
   [[ -f demo/data.js ]] || { echo "demo/data.js is needed for the feed list"; exit 1; }
@@ -39,7 +38,7 @@ with db.tx() as c:
     for f in fx.feeds:
         repo.upsert_feed(c, f)
     repo.meta_set(c, "paywall_hint", json.dumps(sorted(fixture.PAYWALL_HINT)))
-    repo.settings_put(c, {"provider": "off", "ntfy": "", "sim": 0.88, "schedule": "Hourly"})
+    repo.settings_put(c, {"provider": "off", "ntfy": "", "schedule": "Hourly"})
 print(f"created {sys.argv[1]} with {len(fx.feeds)} feeds")
 PY
 }

@@ -1,12 +1,19 @@
-"""Incremental story clustering. No LLM: embeddings from the embed server, then numpy.
+"""Incremental story clustering. No LLM: embeddings from the embed server, word counts, then numpy.
 
-Each unassigned article (oldest first) joins the most similar existing story in its folder (when
-clustering per folder) whose articles fall inside the rolling window, if
-  1. cosine(article, story centroid) >= sim, and
+A story is a whole ongoing story: an article belongs if what it is mainly about reports, reacts to or follows
+from an event in it. Each unassigned article (oldest first) joins the best existing story whose articles fall
+inside the rolling window (in any folder, unless clustering per folder), if
+  1. score(article, story) >= sim, where score is the cosine to the story's average embedding plus
+     LEX_WEIGHT times the TF-IDF cosine to the story's words, and
   2. the sanity check passes (when enabled): the article shares at least one named entity with the
      story and lies within 36 h of it.
 Otherwise it starts a new story "s<article id>". Assigned articles never move, so story IDs are stable
 across runs. Stories are never merged or split silently; a refused join is logged as a story event.
+
+Why words as well as embeddings: embeddings put articles on one topic close together (every security flaw
+looks like every other). Rare shared words ("Java4Shell", a surname) tell one story from its topic.
+Roundups and coupon pages (`stands_alone`) never join a story and nothing joins theirs.
+Measured on hand-labelled real articles with scripts/cluster_gold.py.
 
 "Named entity" without an LLM: capitalized tokens (and acronyms/numbers with letters) from the headline
 and the opening of the text, lower-cased, minus stopwords and generic headline words. Title Case
@@ -14,8 +21,11 @@ headlines make this generous, which is fine: the check only refuses joins that s
 """
 from __future__ import annotations
 
+import html
+import math
 import re
 import sqlite3
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -28,6 +38,47 @@ from ..time import parse_iso, to_iso
 from .text import STOP
 
 MAX_GAP_H = 36
+SIM = 0.922         # join score needed. Chosen on labelled real articles; not a plain cosine (can exceed 1)
+LEX_WEIGHT = 0.1    # how much the word overlap adds to the embedding cosine
+TITLE_WEIGHT = 3    # a headline word counts this many times
+LEX_CHARS = 600     # how much of the text's opening is counted
+LEX_STOP = frozenset("""a about after again against all also am an and any are as at be because been before being below
+between both but by can could did do does doing down during each few for from further had has have having he her here hers
+him his how i if in into is it its just me more most my new no nor not now of off on once only or other our out over own
+said says same she should so some such than that the their them then there these they this those through to too under
+until up us very was we were what when where which while who whom why will with would you your one two first last year
+years week day days time may might get got make made like back""".split())
+_LEX = re.compile(r"[a-z0-9][a-z0-9\-]{1,}")
+
+# Headlines of pages that are about no single story. These only ever keep articles apart.
+_ROUNDUP = re.compile(r"\b(?:weekly (?:recap|roundup|digest)|(?:a )?week in (?:security|review|tech|photos)|news wrap|"
+                      r"morning (?:briefing|risk report)|evening news|full broadcast|day in photos|in photos:|world news)\b|"
+                      r"\+ ?\d+ more stories\b", re.I)
+_COMMERCE = re.compile(r"\b(?:promo codes?|coupons?(?: codes?)?|discount codes?)\b", re.I)
+
+
+def stands_alone(title: str) -> bool:
+    """A roundup, a coupon page, or two headlines joined by a semicolon (a digest of separate stories)."""
+    if _ROUNDUP.search(title) or _COMMERCE.search(title):
+        return True
+    return sum(len(part.split()) >= 4 for part in title.split(";")) >= 2
+
+
+def words(title: str, text: str) -> Counter[str]:
+    raw = " ".join([title] * TITLE_WEIGHT + [(text or "")[:LEX_CHARS]])
+    plain = html.unescape(re.sub(r"<[^>]+>", " ", raw)).lower()
+    return Counter(w for w in _LEX.findall(plain) if w not in LEX_STOP)
+
+
+def tfidf(docs: Mapping[int, Counter[str]]) -> dict[int, dict[str, float]]:
+    """Unit-length TF-IDF vectors: a word found in few of these documents counts for more."""
+    df = Counter(w for d in docs.values() for w in d)
+    out = {}
+    for i, d in docs.items():
+        v = {w: (1 + math.log(n)) * math.log((len(docs) + 1) / (df[w] + 1)) for w, n in d.items()}
+        norm = math.sqrt(sum(x * x for x in v.values())) or 1.0
+        out[i] = {w: x / norm for w, x in v.items()}
+    return out
 GENERIC = frozenset("""a an the this that these those it its he she they we you i his her their our my your
 mr mrs ms dr st new news live update updates breaking watch video photos opinion analysis report reports exclusive
 how why what when where who which while after before as at by for from in into of on over to with without about
@@ -48,16 +99,16 @@ def entities(title: str, text: str = "", text_chars: int = 400) -> set[str]:
 
 @dataclass
 class Params:
-    sim: float = 0.78
+    sim: float = SIM
     window_h: float = 72
-    per_folder: bool = True
+    per_folder: bool = False
     sanity: bool = True
     max_gap_h: float = MAX_GAP_H
 
     @classmethod
     def from_settings(cls, s: Mapping) -> Params:
-        return cls(sim=float(s.get("sim", 0.78)), window_h=float(s.get("window", 72)),
-                   per_folder=bool(s.get("perFolder", True)), sanity=bool(s.get("sanity", True)))
+        return cls(sim=float(s.get("sim", SIM)), window_h=float(s.get("window", 72)),
+                   per_folder=bool(s.get("perFolder", False)), sanity=bool(s.get("sanity", True)))
 
 
 @dataclass
@@ -69,6 +120,7 @@ class _Story:
     first: datetime
     last: datetime
     ents: set[str]
+    lex: dict[str, float] = field(default_factory=dict)  # sum of the members' unit TF-IDF vectors
 
     def centroid(self) -> np.ndarray | None:
         if self.vsum is None or self.n == 0:
@@ -76,7 +128,13 @@ class _Story:
         nrm = np.linalg.norm(self.vsum)
         return self.vsum / nrm if nrm else None
 
-    def add(self, v: np.ndarray | None, at: datetime, ents: set[str]) -> None:
+    def word_cosine(self, doc: Mapping[str, float]) -> float:
+        norm = math.sqrt(sum(x * x for x in self.lex.values()))
+        return sum(x * self.lex.get(w, 0.0) for w, x in doc.items()) / norm if norm else 0.0
+
+    def add(self, v: np.ndarray | None, at: datetime, ents: set[str], doc: Mapping[str, float]) -> None:
+        for w, x in doc.items():
+            self.lex[w] = self.lex.get(w, 0.0) + x
         if v is not None:
             self.vsum = v.copy() if self.vsum is None else self.vsum + v
             self.n += 1
@@ -101,7 +159,7 @@ def _gap_h(at: datetime, s: _Story) -> float:
 def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: Params,
                 article_ids: Iterable[int] | None = None) -> Result:
     """Assign every unassigned article (or those in `article_ids`) to a story. Writes to the DB."""
-    q = ("SELECT a.id, a.title, a.text, a.published_at, f.folder_id FROM articles a JOIN feeds f ON f.id=a.feed_id "
+    q = ("SELECT a.id, a.title, a.text, a.summary, a.published_at, f.folder_id FROM articles a JOIN feeds f ON f.id=a.feed_id "
          "LEFT JOIN story_articles sa ON sa.article_id=a.id WHERE sa.story_id IS NULL ORDER BY a.published_at, a.id")
     todo = c.execute(q).fetchall()
     if article_ids is not None:
@@ -114,15 +172,24 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: Par
     t0 = parse_iso(todo[0]["published_at"]) - window
     # existing stories with articles in the window
     stories: dict[str, _Story] = {}
-    rows = c.execute("SELECT s.id, s.folder_id, a.id aid, a.title, a.text, a.published_at FROM stories s "
+    rows = c.execute("SELECT s.id, s.folder_id, a.id aid, a.title, a.text, a.summary, a.published_at FROM stories s "
                      "JOIN story_articles sa ON sa.story_id=s.id JOIN articles a ON a.id=sa.article_id "
                      "WHERE s.last_at >= ? ORDER BY a.published_at, a.id", (to_iso(t0),)).fetchall()
+    # word weights are relative to the articles in play now: those of recent stories and those waiting
+    docs = tfidf({**{r["aid"]: words(r["title"], r["text"] or r["summary"]) for r in rows},
+                  **{r["id"]: words(r["title"], r["text"] or r["summary"]) for r in todo}})
+    closed: set[str] = set()  # stories started by a page that stands alone
     for r in rows:
         at = parse_iso(r["published_at"])
         s = stories.get(r["id"])
+        if r["id"] in closed:
+            continue
         if s is None:
+            if stands_alone(r["title"]):
+                closed.add(r["id"])
+                continue
             s = stories[r["id"]] = _Story(r["id"], r["folder_id"], None, 0, at, at, set())
-        s.add(vectors.get(r["aid"]), at, entities(r["title"], r["text"]))
+        s.add(vectors.get(r["aid"]), at, entities(r["title"], r["text"]), docs[r["aid"]])
 
     for r in todo:
         aid, at = r["id"], parse_iso(r["published_at"])
@@ -131,8 +198,9 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: Par
         if v is None:
             res.no_vector.append(aid)
             continue
+        doc, alone = docs[aid], stands_alone(r["title"])
         best, best_sim = None, -1.0
-        for s in stories.values():
+        for s in stories.values() if not alone else ():
             if p.per_folder and s.folder != r["folder_id"]:
                 continue
             if s.last < at - window or s.first > at + window:
@@ -140,7 +208,7 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: Par
             cen = s.centroid()
             if cen is None:
                 continue
-            sim = float(np.dot(v, cen))
+            sim = float(np.dot(v, cen)) + LEX_WEIGHT * s.word_cosine(doc)
             if sim > best_sim:
                 best, best_sim = s, sim
         join = best is not None and best_sim >= p.sim
@@ -154,13 +222,14 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: Par
                 join = False
         if join:
             repo.add_to_story(c, best.id, aid, at, sim=round(best_sim, 4))
-            best.add(v, at, ents)
+            best.add(v, at, ents, doc)
             res.joined.append((aid, best.id, best_sim))
         else:
             sid = f"s{aid}"
             repo.create_story(c, sid, r["folder_id"], at)
             repo.add_to_story(c, sid, aid, at, sim=None)
-            stories[sid] = _Story(sid, r["folder_id"], v.copy(), 1, at, at, set(ents))
+            if not alone:
+                stories[sid] = _Story(sid, r["folder_id"], v.copy(), 1, at, at, set(ents), dict(doc))
             res.created.append(sid)
     return res
 

@@ -4,7 +4,10 @@ Embeds the 174 fixture articles with the configured embed server, clusters them 
 order, and scores pairwise precision / recall / F1 against the fixture's `s` labels.
 
 Be honest about what this measures: the labels came from the original build, so they are a regression
-baseline, not ground truth; the 90 unlabeled articles count as singletons.
+baseline, not ground truth; the 90 unlabeled articles count as singletons. The labels were made folder by
+folder (three events appear as one News and one Tech story, and no story spans folders), so this scores
+with grouping kept within folders. The app now groups across folders by default; scripts/cluster_gold.py
+scores that on real articles, which is the measure that decides grouping changes.
 
     uv run python scripts/eval_cluster.py                      # score at the settings' sim/window
     uv run python scripts/eval_cluster.py --sweep 0.70:0.90:0.02
@@ -95,11 +98,12 @@ def main():
         db, fx = fresh_db(Path(d) / "eval.db")
         vecs, model = asyncio.run(embed_all(db, args.fake))
         gold = gold_labels(fx)
-        sims = [args.sim or 0.78]
+        sims = [args.sim or cluster.SIM]
         if args.sweep:
             a, b, st = (float(x) for x in args.sweep.split(":"))
             sims = [round(a + i * st, 4) for i in range(int(round((b - a) / st)) + 1)]
-        rows = [score(db, vecs, gold, cluster.Params(sim=s, window_h=args.window, sanity=not args.no_sanity)) for s in sims]
+        rows = [score(db, vecs, gold, cluster.Params(sim=s, window_h=args.window, sanity=not args.no_sanity, per_folder=True))
+                for s in sims]
     print(f"model {model} · {len(gold)} articles · {sum(1 for v in gold.values() if v)} labelled into "
           f"{len({v for v in gold.values() if v})} stories")
     print(f"{'sim':>6} {'P':>7} {'R':>7} {'F1':>7} {'stories':>8} {'refused':>8}")
@@ -109,7 +113,9 @@ def main():
     if args.write_baseline:
         if args.fake:
             raise SystemExit("refusing to write a baseline from the fake embedder")
-        BASELINE.write_text(json.dumps({"model": model, "note": "regression baseline vs original-build labels, not ground truth",
+        BASELINE.write_text(json.dumps({"model": model, "note": "regression baseline vs original-build labels, not ground truth; "
+                                        "scored within folders, as the labels were made. Was F1 0.798 (cosine only, sim 0.88) "
+                                        "before 2026-11-24: lowered when grouping was retuned on real articles",
                                         **best}, indent=1) + "\n")
         print(f"wrote {BASELINE.relative_to(ROOT)} (best F1 {best['f1']:.3f} at sim {best['sim']:.2f})")
     return rows

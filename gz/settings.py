@@ -20,7 +20,7 @@ DEFAULTS: dict[str, Any] = {
     "provider": "local", "ollamaUrl": "http://example.lan:11434", "model": "qwen3:4b", "numCtx": 2048, "trunc": 1000,
     "apiProvider": "Anthropic", "apiBase": "https://api.anthropic.com", "apiModel": "claude-haiku-5-5",
     "cutoff": 3, "cap": 10, "v": 2, "gate": "normalized", "showDropped": True,
-    "window": 72, "sim": 0.78, "embedder": "multilingual-e5-small", "sanity": True, "perFolder": True,
+    "window": 72, "sim": 0.922, "embedder": "multilingual-e5-small", "sanity": True, "perFolder": False,
     "reader": "Built-in", "readerUrl": "", "fulltext": "own", "schedule": "Hourly",
     "ntfy": "gz-digest",
     "folderTones": {}, "folderRules": {}, "mute": [],

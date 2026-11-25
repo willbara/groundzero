@@ -184,14 +184,21 @@ async def stage_quality(ctx: RunContext) -> None:
             cols: dict[str, Any] = {"fulltext_at": ctx.now.strftime("%Y-%m-%dT%H:%M:%SZ"), "fulltext_note": res.note}
             if res.quality == "F":
                 cols.update(text=res.text, text_quality="F")
+                if res.text != r["text"]:
+                    repo.forget_vectors(t, r["id"])  # made from the old text; the embed stage redoes it
             if res.paywall and f.cfg.paywall == "auto":
                 paywalled.add(f.id)
             repo.update_article(t, r["id"], **cols)
+        furniture = repo.drop_page_furniture(t)
         if paywalled:
             hint = set(json.loads(repo.meta_get(t, "paywall_hint") or "[]")) | paywalled
             repo.meta_set(t, "paywall_hint", json.dumps(sorted(hint)))
     q = repo.article_text_counts(c)
-    nf = sum(1 for *_, res in results if res.quality == "F")
+    nf = sum(1 for r, _, res in results if res.quality == "F" and r["id"] not in furniture)
+    if furniture:
+        # not a warning: it is handled, and a site that does this would otherwise mark every run
+        ctx.log(f'<span class="w">{len(furniture)} pages gave page furniture, not the article</span> (same opening as '
+                "another from that feed): kept the feed summary")
     ctx.log(f"text_quality: {q.get('F', 0)} full · {q.get('P', 0)} partial · {q.get('T', 0)} teaser"
             f" · {nf} of {len(results)} pages gave full text · {len(json.loads(repo.meta_get(c, 'paywall_hint') or '[]'))} feeds paywalled")
     ctx.stats.update(fulltext_tried=len(results), fulltext_ok=nf)
@@ -234,7 +241,7 @@ async def stage_cluster(ctx: RunContext) -> None:
     p = cluster.Params.from_settings(ctx.settings)
     c = ctx.db.conn
     ctx.log(f"cluster {'within each folder' if p.per_folder else 'across all folders'} · {p.window_h:.0f} h window · "
-            f"threshold {p.sim:.2f}" + (" · entity/time check on" if p.sanity else ""))
+            f"threshold {p.sim:.3f}" + (" · entity/time check on" if p.sanity else ""))
     ids = [r[0] for r in c.execute(
         "SELECT a.id FROM articles a LEFT JOIN story_articles sa ON sa.article_id=a.id "
         "WHERE a.published_at >= ? OR sa.story_id IS NULL",

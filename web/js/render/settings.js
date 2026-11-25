@@ -4,7 +4,7 @@ import { grain } from "../grain.js";
 import { refresh } from "../live.js";
 import { seg } from "./common.js";
 import { timeline } from "./digest.js";
-import { D, FOLDERS, S, SECRET, articles, cutoffOf, feedsIn, indep, live, rankCmp, secPerArticle, st, stories, toneOf } from "../state.js";
+import { D, FOLDERS, S, SECRET, articles, cutoffOf, feedsIn, indep, live, rankCmp, secPerArticle, st, stories, toneOf, words } from "../state.js";
 import { tip } from "../ui.js";
 import { $, I, durStr, esc, plural, span } from "../util.js";
 
@@ -19,7 +19,7 @@ export function estimate() {
 export const field = (label, ctl, hint = "") => `<div class="field"><span class="lab">${label}</span><div>${ctl}</div>${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
 export const input = (k, type = "text", attrs = "") => `<input type="${type}" data-set="${k}" value="${esc(S[k])}" ${attrs}>`;
 export const select = (k, opts) => `<select data-set="${k}">${opts.map(o => `<option ${String(S[k]) === String(o) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
-export const SHOW = { trunc: v => `${v} tok`, cutoff: v => `${v}+`, cap: v => `${v}/day`, sim: v => (+v).toFixed(2), grain: v => Math.round(v * 100) + "%", glow: v => Math.round(v * 100) + "%" };
+export const SHOW = { trunc: v => `${v} tok`, cutoff: v => `${v}+`, cap: v => `${v}/day`, sim: v => (+v).toFixed(3), grain: v => Math.round(v * 100) + "%", glow: v => Math.round(v * 100) + "%" };
 export const range = (k, min, max, step) => `<div class="range"><input type="range" data-set="${k}" min="${min}" max="${max}" step="${step}" value="${S[k]}"><output data-out="${k}">${SHOW[k](S[k])}</output></div>`;
 export const toggle = k => `<button class="switch" role="switch" aria-checked="${!!S[k]}" data-act="toggle" data-k="${k}"></button>`;
 export const segSet = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-act="set" data-k="${k}" data-val="${v}" aria-pressed="${String(S[k]) === String(v)}">${l}</button>`).join("")}</div>`;
@@ -42,14 +42,14 @@ export function viewSettings() {
       ${FOLDERS.map(fo => { const r = S.folderRules[fo.id] || {}, sel = (k, opts) => `<select data-frule="${fo.id}:${k}" aria-label="${k}">${opts.map(([v, l]) => `<option value="${v}" ${String(r[k] || "") === String(v) ? "selected" : ""}>${l}</option>`).join("")}</select>`;
         return `<div class="folder-row t-${toneOf(fo.id)}"><span class="nm">${I("folder")}${esc(fo.name)}<span class="tag">${plural(feedsIn(fo.id).length, "feed")}</span></span><div class="swatches">${TONES.map(t => `<button data-act="ftone" data-f="${fo.id}" data-t="${t}" aria-pressed="${toneOf(fo.id) === t}" aria-label="${t}" style="--c:var(--c-${t})"><i></i></button>`).join("")}</div>
           <div class="rules"><label><span>Cutoff</span>${sel("cutoff", [["", `Default · ${S.cutoff}+`], ...[2, 3, 4, 5, 6, 8].map(n => [n, n + "+"])])}</label><label><span>Schedule</span>${sel("schedule", [["", "Default"], ["Every 30 min", "30 min"], ["Hourly", "Hourly"], ["Every 3 hours", "3 hours"]])}</label></div></div>`; }).join("")}
-      ${field("Cluster within folders", toggle("perFolder"), "Stories only form inside one folder.")}</section>
+      ${field("Cluster within folders", toggle("perFolder"), "Off: one story can gather articles from every folder.")}</section>
     <section class="panel t-slate"><header><h3>${I("mute")}Mute</h3><span class="pmeta">collapsed, still counted</span></header>
       <div class="mute-box">${S.mute.map(w => `<span class="chip plain">${esc(w)}<button data-act="unmute" data-w="${esc(w)}" aria-label="Unmute ${esc(w)}">${I("x")}</button></span>`).join("")}<input id="muteIn" placeholder="${S.mute.length ? "Add a word" : "Add a word, e.g. GTA"}" aria-label="Mute a word"></div>
       <p class="note">Stories whose headlines contain a muted word fold into one line in each list. Coverage numbers ignore mutes.</p></section>
     </div>
     <div class="set-col">
     <section class="panel t-violet"><header><h3>${I("grid")}Clustering</h3><span class="pmeta">no LLM</span></header>
-      ${field("Rolling window", segSet("window", [[48, "48 h"], [72, "72 h"]]))}${field("Similarity threshold", range("sim", 0.7, 0.9, 0.01), "Cosine similarity needed to join a story.")}
+      ${field("Rolling window", segSet("window", [[48, "48 h"], [72, "72 h"]]))}${field("Similarity threshold", range("sim", 0.85, 0.99, 0.002), "How alike an article and a story must be to join: meaning, plus shared uncommon words.")}
       ${field("Embedder", `<span>${esc(D.llm?.embed_name || "")}</span>`, `Embed server <code>${esc(D.llm?.embed_url || "")}</code>. Changing the model re-embeds every article.`)}${field("Entity / time check", toggle("sanity"), "Refuse merges that share no named entity or are over 36 h apart.")}</section>
     <section class="panel t-teal"><header><h3>${I("rss")}Ingest &amp; notify</h3></header>
       ${field("Reader", `<span>Built-in fetcher</span>`, "Fetches the feeds itself, with conditional requests. Miniflux / FreshRSS sync (read state, stars) comes in phase 8.")}

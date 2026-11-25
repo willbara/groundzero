@@ -1,15 +1,15 @@
 {
  "model": "multilingual-e5-small-spm",
- "note": "regression baseline vs original-build labels, not ground truth",
- "precision": 0.7286,
- "recall": 0.8821,
- "f1": 0.7981,
- "pred_pairs": 339,
+ "note": "regression baseline vs original-build labels, not ground truth; scored within folders, as the labels were made. Was F1 0.798 (cosine only, sim 0.88) before 2026-11-24: lowered when grouping was retuned on real articles",
+ "precision": 0.7509,
+ "recall": 0.775,
+ "f1": 0.7627,
+ "pred_pairs": 289,
  "gold_pairs": 280,
- "tp": 247,
- "sim": 0.88,
+ "tp": 217,
+ "sim": 0.922,
  "window_h": 72,
  "sanity": true,
- "stories": 113,
- "refused": 2
+ "stories": 120,
+ "refused": 0
 }

@@ -1,7 +1,7 @@
 // Digest: story list, wire and reader. Split from demo/app.js in phase 3.
 import { extract } from "../extract.js";
 import { artTip, barcode, bmBtn, changeOf, countPill, fav, ftag, kpi, names, noData, outLink, qBadge, sThumb, secHead, seg, short, srcLine, thumb, wordDiff } from "./common.js";
-import { D, FD, FM, S, SM, STOP, articles, clusterId, copyOf, cutoffOf, editsOf, factStats, feedsIn, inScope, indep, isoMin, live, llmOn, mutedBy, nowMin, orderedFeeds, rankCmp, rankOf, scopeFolders, scopeOf, secPerArticle, showFacts, st, stories, toneOf, typesIn, words } from "../state.js";
+import { D, FD, FM, S, SM, STOP, articles, clusterId, copyOf, cutoffOf, editsOf, factStats, feedsOf, folderNames, inScope, indep, isoMin, live, llmOn, mutedBy, nowMin, orderedFeedsOf, rankCmp, rankOf, scopeFolders, scopeOf, secPerArticle, showFacts, st, stories, toneOf, typesOf, words } from "../state.js";
 import { tip } from "../ui.js";
 import { $, I, durStr, esc, fmt, pad2, pct, plural, span } from "../util.js";
 
@@ -35,7 +35,7 @@ export function mutedRow(list) {
   return `<button class="muted-row" data-act="showmuted">${I("mute")}<span>${plural(m.length, "muted story", "muted stories")} · ${esc([...new Set(m.map(mutedBy))].join(", "))}</span><span class="tag">${st.showMuted ? "hide" : "show"}</span></button>`;
 }
 export function cardHTML(s) {
-  const c = changeOf(s), f = showFacts(s) ? s.facts : null, total = feedsIn(s.folder).length;
+  const c = changeOf(s), f = showFacts(s) ? s.facts : null, total = feedsOf(s).length;
   return `<button class="s-card t-${toneOf(s.folder)}${st.sel === s.id ? " active" : ""}${st.read.has(s.id) ? " read" : ""}" data-act="story" data-id="${s.id}" data-sid="${s.id}">
     <div class="s-top"><span class="rank">${pad2(rankOf(s))}</span><span>${esc(s.topic || FM[s.folder].name)}</span>${f ? "<span>· Facts</span>" : ""}${c ? `<span class="chg ${c.cls}">${esc(c.label)}</span>` : ""}</div>
     <h3>${esc(s.title)}</h3>${sThumb(s)}
@@ -48,7 +48,7 @@ export function wireHTML() {
     const a = w.a, s = SM[a.story], f = FD[a.f];
     if (w.edit) return `<div class="wire-item edit t-pink${w.fresh ? " fresh" : ""}"><div class="w-top">${fav(a.f, "sm")}<span class="o">${esc(f.name)}</span><span>${fmt(w.edit.at)}</span><span style="margin-left:auto">${bmBtn(a)}</span></div><h4 class="diff">${wordDiff(w.edit.was, w.edit.now, w.edit.field === "text")}</h4><div class="w-route">${I("edit")}<span>${w.edit.field === "title" ? "Headline" : "Summary"} changed · same URL, seen in the ${fmt(w.edit.at)} fetch</span></div></div>`;
     const route = indep(s) <= 1 && s.feeds.size <= 1
-      ? `${qBadge(a.q, a.f)}${I("plus")}<span>New story · no ${esc(FM[s.folder].name)} cluster above ${S.sim.toFixed(2)}</span>`
+      ? `${qBadge(a.q, a.f)}${I("plus")}<span>New story · no ${esc(FM[s.folder].name)} cluster above ${S.sim.toFixed(3)}</span>`
       : `${qBadge(a.q, a.f)}${I("chevR")}<button data-act="story" data-id="${s.id}">${esc(s.title)}</button><span>· sim ${w.sim.toFixed(2)}</span>`;
     return `<div class="wire-item t-${toneOf(s.folder)}${w.fresh ? " fresh" : ""}"><div class="w-top">${fav(a.f, "sm")}<span class="o">${esc(f.name)}</span><span>${fmt(a.time)}</span><span style="margin-left:auto">${bmBtn(a)}</span></div><h4>${esc(a.h)}</h4>${thumb(a.img)}<div class="w-route">${route}</div></div>`;
   }).join("") || `<div class="empty">Nothing new here yet.</div>`);
@@ -58,7 +58,7 @@ export function wireHTML() {
 export function readerHTML() {
   const s = SM[st.sel];
   if (!s) return `<div class="empty">Pick a story.</div>`;
-  const tone = toneOf(s.folder), n = s.feeds.size, ind = indep(s), total = feedsIn(s.folder).length, first = s.arts[0];
+  const tone = toneOf(s.folder), n = s.feeds.size, ind = indep(s), total = feedsOf(s).length, first = s.arts[0];
   const eyebrow = `<div class="r-eyebrow">${ftag(s.folder)}${s.topic ? `<span>${esc(s.topic)}</span>` : ""}<span>${ind >= 2 ? `Story #${rankOf(s)}` : "Single source"}</span><span>Tier ${s.extracted && s.tier !== "B" ? "B · expanded" : s.tier}</span><span>${clusterId(s)}</span></div>`;
   const head = `<button class="btn ghost r-back" data-act="back">${I("back")}Stories</button>${eyebrow}
     <div class="r-head"><div><h2 class="r-title">${esc(s.title)}</h2>
@@ -69,7 +69,7 @@ export function readerHTML() {
 
   const f = showFacts(s) ? s.facts : null;
   const glance = `<div class="glance">
-    ${kpi("teal", "users", "Sources", `${n}<small>/${total}</small>`, ind < n ? `${ind} independent` : `${pct(n, total)}% of ${esc(FM[s.folder].name)}`)}
+    ${kpi("teal", "users", "Sources", `${n}<small>/${total}</small>`, ind < n ? `${ind} independent` : `${pct(n, total)}% of ${esc(folderNames(s))}`)}
     ${kpi("indigo", "clock", "Pickup", span(s.last - s.first), `${fmt(s.first)} → ${fmt(s.last)}`)}
     ${f ? kpi("green", "users", "Shared facts", f.shared.length, "reported by 2+") + kpi("amber", "neq", "Figures differ", f.numbers.length, f.numbers.length ? "see Facts" : "none found") + kpi("violet", "user", "Only in one", f.unique.length, "single-outlet facts")
         : kpi("slate", "type", "Headlines", s.arts.length, "verbatim below") + kpi("green", "layers", "Full text", pct(s.arts.filter(a => a.q === "F").length, s.arts.length) + "%", "of these articles")}
@@ -143,12 +143,12 @@ export function factDetail(s, r) {
 
 export function coveragePanel(s) {
   const tabs = [["sources", "Sources"], ["timeline", "Timeline"], ["missing", "Not covered"]];
-  const all = feedsIn(s.folder);
+  const all = feedsOf(s);
   let body;
   if (st.covTab === "timeline") body = timeline(s) + `<div class="legend"><span><i></i>first article from a source</span><span><i class="ring"></i>follow-up from the same source</span></div>`;
   else if (st.covTab === "missing") body = notCovered(s);
   else {
-    const types = typesIn(s.folder);
+    const types = typesOf(s);
     const groups = types.map(t => { const c = all.filter(f => f.type === t).length; return `<span style="flex:${c} 1 ${(c - 1) * 4}px">${esc(t)}</span>`; }).join("");
     const rows = types.map(t => { const list = all.filter(f => f.type === t); return { t, list, on: list.filter(f => s.feeds.has(f.id)).length }; }).sort((a, b) => b.on - a.on || b.list.length - a.list.length);
     body = `<div class="cov-split"><div>${barcode(s)}<div class="cov-groups">${groups}</div>
@@ -158,7 +158,7 @@ export function coveragePanel(s) {
   return `<section class="panel t-teal r-sec"><header><h3>${I("grid")}Coverage</h3><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-act="covtab" data-val="${k}" aria-selected="${st.covTab === k}">${l}</button>`).join("")}</div></header>${body}</section>`;
 }
 export function timeline(s) {
-  const W = 760, L = 108, R = 16, laneH = 24, top = 12, types = typesIn(s.folder);
+  const W = 760, L = 108, R = 16, laneH = 24, top = 12, types = typesOf(s);
   const H = top + types.length * laneH + 26, now = nowMin();
   const t0 = Math.floor((s.first - 20) / 60) * 60, t1 = Math.max(now, s.last) + 12;
   const x = t => L + (t - t0) / (t1 - t0) * (W - L - R);
@@ -180,9 +180,9 @@ export function timeline(s) {
   return `<svg class="tl" viewBox="0 0 ${W} ${H}" role="img" aria-label="When each source published">${g}</svg>`;
 }
 export function notCovered(s) {
-  const miss = orderedFeeds(s.folder).filter(f => !s.feeds.has(f.id));
+  const miss = orderedFeedsOf(s).filter(f => !s.feeds.has(f.id));
   const quiet = miss.filter(f => !noData(f)), nd = miss.filter(noData);
-  if (!miss.length) return `<div class="empty">Every source in ${esc(FM[s.folder].name)} covered this.</div>`;
+  if (!miss.length) return `<div class="empty">Every source in ${esc(folderNames(s))} covered this.</div>`;
   const by = {}; quiet.forEach(f => { (by[f.type] = by[f.type] || []).push(f); });
   return Object.entries(by).map(([t, list]) => `<div class="nc-row"><span class="tag">${esc(t)}</span><div class="chips">${list.map(f => `<span class="chip">${fav(f.id, "sm")}${esc(f.name)}</span>`).join("")}</div></div>`).join("")
     + (nd.length ? `<div class="nc-row"><span class="tag">Unknown</span><div class="chips">${nd.map(f => `<span class="chip nodata" data-tip="${esc(`<b>${esc(f.name)}</b><span class='m'>${esc(f.note)}. Counted as unknown, not as silence.</span>`)}">${fav(f.id, "sm")}${esc(f.name)}</span>`).join("")}</div></div>` : "");

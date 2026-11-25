@@ -175,7 +175,9 @@ def test_fulltext_stage(cfg, empty_db):
     with respx.mock(assert_all_called=False) as mock:
         mock.get(url__regex=r"https://feeds\.example\.test/.*").mock(side_effect=srv.handler)
         mock.get(url__regex=r"https://www\.pbs\.org/.*").mock(return_value=httpx.Response(200, text=WALL))
-        mock.get(url__regex=r"https://.*").mock(return_value=httpx.Response(200, text=PAGE))
+        # every real article page reads differently (identical openings count as page furniture)
+        mock.get(url__regex=r"https://.*").mock(side_effect=lambda req: httpx.Response(
+            200, text=PAGE.replace("<p>", f"<p>Report filed at {req.url}. ", 1)))
         cfg.ingest.fulltext_rate_per_host_s = 0
         app = create_app(cfg, empty_db, resolver=fake_resolver)
         with TestClient(app) as client:

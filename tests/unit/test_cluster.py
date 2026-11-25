@@ -63,7 +63,7 @@ def test_join_new_per_folder_and_stable_ids(db):
     add(db, 3, "a", "Storm hits Alder Falls", 2)
     add(db, 4, "c", "Orvane Quint tech take", 3)        # same vector, other folder
     vec = {1: unit(1, 0.05), 2: unit(1, 0.1), 3: unit(0, 1), 4: unit(1, 0.05)}
-    p = cluster.Params(sim=0.9)
+    p = cluster.Params(sim=0.9, per_folder=True)
     with db.tx() as c:
         r = cluster.cluster_new(c, vec, p)
     a = assigned(db)
@@ -112,3 +112,69 @@ def test_window_and_missing_vector(db):
         r = cluster.cluster_new(c, {1: unit(1), 2: unit(1)}, cluster.Params(sim=0.5, sanity=False))
     assert r.no_vector == [3] and 3 not in assigned(db)
     assert assigned(db)[2] == "s2"
+
+
+# ── real-feed grouping: words as well as embeddings, pages that stand alone, page furniture ──
+
+@pytest.mark.parametrize("title", [
+    "A week in review (March 9 - March 15)", "News Wrap: Floods threaten bus routes", "The Morning Risk Report: Harbor audits",
+    "ThreatsDay: Router Flaws, Image Malware + 17 More Stories", "Vantor Promo Codes: $20 Off March 2026",
+    "30% Kestrel Coupon & Promo Codes | March 2026", "Northfield Evening News Full Broadcast (Mar. 9)",
+    "Mayor Welcomes Orvane CEO's Return; Officials Warn Residents in Northern Alder County",
+])
+def test_roundups_coupons_and_digests_stand_alone(title):
+    assert cluster.stands_alone(title)
+
+
+@pytest.mark.parametrize("title", [
+    "Orvane board reinstates Mara Quint as CEO", "Judge blocks rule; appeal expected", "Lumen blocks AI agents",
+])
+def test_ordinary_headlines_do_not_stand_alone(title):
+    assert not cluster.stands_alone(title)
+
+
+def test_a_page_that_stands_alone_joins_nothing_and_nothing_joins_it(db):
+    add(db, 1, "a", "Pura Promo Codes: $20 Off", 0)
+    add(db, 2, "b", "ABT Promo Codes: Save Now", 1)
+    add(db, 3, "a", "Orvane reinstates Quint", 2)
+    same = {i: unit(1) for i in (1, 2, 3, 4)}
+    with db.tx() as c:
+        cluster.cluster_new(c, same, cluster.Params(sim=0.5, sanity=False))
+    add(db, 4, "b", "Quint returns to Orvane", 3)      # a later run: the coupon stories stay closed
+    with db.tx() as c:
+        cluster.cluster_new(c, same, cluster.Params(sim=0.5, sanity=False))
+    assert assigned(db) == {1: "s1", 2: "s2", 3: "s3", 4: "s3"}
+
+
+def test_rare_shared_words_decide_between_stories_the_embedding_cannot_separate(db):
+    titles = ["Java4Shell flaw under attack", "Drupal installer flaw patched", "Patch Java4Shell flaw now", "Storm floods town",
+              "Court rules on tariffs", "Rates held by central bank"]
+    for n, t in enumerate(titles, 1):
+        add(db, n, "a" if n % 2 else "b", t, n)
+    flaw = unit(1)
+    vec = {1: flaw, 2: flaw, 3: flaw, 4: unit(0, 1), 5: unit(0, 0, 1), 6: unit(0, 0, 0, 1)}  # one topic, one vector
+    with db.tx() as c:
+        cluster.cluster_new(c, vec, cluster.Params(sim=1.01, sanity=False))  # cosine alone can never reach this
+    a = assigned(db)
+    assert a[3] == a[1] != a[2]
+
+
+def test_page_furniture_goes_back_to_the_feed_summary_and_is_remembered(db):
+    junk = "- Another headline entirely " * 20
+    def full(aid, feed, text):
+        add(db, aid, feed, f"t{aid}", aid)
+        with db.tx() as c:
+            repo.update_article(c, aid, text=text, summary=f"summary {aid}", text_quality="F")
+            c.execute("INSERT INTO embeddings(article_id, model, dim, vec) VALUES(?, 'm', 1, x'00000000')", (aid,))
+    full(1, "a", junk + "one")
+    full(2, "a", junk + "two")
+    full(3, "b", junk + "other feed, only copy")
+    full(4, "a", "A real article of its own. " * 20)
+    with db.tx() as c:
+        assert repo.drop_page_furniture(c) == [1, 2]
+    get = lambda i: tuple(db.conn.execute("SELECT text, text_quality FROM articles WHERE id=?", (i,)).fetchone())  # noqa: E731
+    assert get(1) == ("summary 1", "T") and get(3)[1] == get(4)[1] == "F"
+    assert [r[0] for r in db.conn.execute("SELECT article_id FROM embeddings ORDER BY 1")] == [3, 4]
+    full(5, "a", junk + "three")                        # one more copy, alone in a later run
+    with db.tx() as c:
+        assert repo.drop_page_furniture(c) == [5]

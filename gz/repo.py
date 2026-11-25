@@ -1,6 +1,7 @@
 """Repository: every SQL statement lives here. Functions take a sqlite3 connection."""
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from collections.abc import Iterable, Sequence
@@ -172,6 +173,39 @@ def update_article(c: sqlite3.Connection, article_id: int, **cols: Any) -> None:
         raise ValueError(f"bad article columns: {set(cols) - allowed}")
     if cols:
         c.execute(f"UPDATE articles SET {', '.join(f'{k}=?' for k in cols)} WHERE id=?", (*cols.values(), article_id))
+
+
+FURNITURE_HEAD = 300  # characters of an opening that two real articles never share word for word
+
+
+def drop_page_furniture(c: sqlite3.Connection) -> list[int]:
+    """Extraction can return a page's furniture (a list of other headlines) instead of the article. It shows
+    as full text that opens exactly like another article's from the same feed: put those back on the feed's own
+    summary and forget their vectors. The openings are remembered, so one more copy arriving alone is caught.
+    Returns the ids reset."""
+    known: dict[str, list[str]] = json.loads(meta_get(c, "furniture") or "{}")
+    openings: dict[tuple[str, str], list[int]] = {}
+    for r in c.execute("SELECT id, feed_id, substr(text, 1, ?) AS head FROM articles WHERE text_quality='F' "
+                       "AND length(text) >= ?", (FURNITURE_HEAD, FURNITURE_HEAD)):
+        openings.setdefault((r["feed_id"], hashlib.sha1(r["head"].encode()).hexdigest()), []).append(r["id"])
+    reset: list[int] = []
+    for (feed, digest), ids in openings.items():
+        if len(ids) < 2 and digest not in known.get(feed, []):
+            continue
+        if digest not in known.setdefault(feed, []):
+            known[feed].append(digest)
+        reset += ids
+    for i in reset:
+        c.execute("UPDATE articles SET text=summary, text_quality='T', "
+                  "fulltext_note='page furniture, not the article: kept the feed summary' WHERE id=?", (i,))
+        c.execute("DELETE FROM embeddings WHERE article_id=?", (i,))
+    if reset:
+        meta_set(c, "furniture", J(known))
+    return sorted(reset)
+
+
+def forget_vectors(c: sqlite3.Connection, article_id: int) -> None:
+    c.execute("DELETE FROM embeddings WHERE article_id=?", (article_id,))
 
 
 def article_text_counts(c: sqlite3.Connection) -> dict[str, int]:

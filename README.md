@@ -58,7 +58,7 @@ on a schedule (hourly by default) or with **Run now**. Progress streams to every
 | ingest | Conditional GET per feed, per-host limits, backoff, health; edits on known URLs become revisions | no |
 | quality | Full text with trafilatura or a CSS selector; F/P/T text quality; subscribe-wall detection | no |
 | embed | Article vectors from the embed server, cached per model | embed |
-| cluster | Per-folder centroid join within the window, entity/time sanity check; stable story IDs | no |
+| cluster | Join the closest story (embedding plus shared uncommon words), across folders, within the window; entity/time check; roundups stay alone; stable story IDs | no |
 | tally | Independent sources (copy detection), ranking, tiers, lead headline | no |
 | extract | Tier B stories: one article per independent outlet, token-truncated, JSON-schema output | chat |
 | verify | Quote found verbatim, numbers match, attribution kept → verified / moved / dropped | no |
@@ -103,8 +103,9 @@ credited an outlet with something that outlet never reported, and a fact sentenc
 words its source does not have: the support check tests the quote, numbers and attribution, not every word. It
 also finds only a small share of the facts outlets have in common, and a row can hide a different fact merged
 into it. No false "figures differ" card has appeared on the test stories since the fix, at the cost of missing
-most disagreements that outlets word differently. Clustering has not been re-measured on real feeds since a
-broken embedding model file was replaced. `scripts/diff_eval.py` scores the diff against hand labels. The
+most disagreements that outlets word differently. Story grouping was retuned on real articles: on a held-out
+batch, 94% of what it grouped belonged together, while about a third of each story's articles still landed
+elsewhere (`scripts/cluster_gold.py`). `scripts/diff_eval.py` scores the diff against hand labels. The
 accuracy bar this has to meet, the plan and the backlog are in `notes.md`.
 
 Still open from the original plan, because they need the real target machine or more hardware: validation on

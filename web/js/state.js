@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { modelName } from "./render/common.js";
 import { toast } from "./ui.js";
-import { $, fmt, hashStr } from "./util.js";
+import { $, fmt, hashStr, span } from "./util.js";
 
 export let D;
 
@@ -12,7 +12,7 @@ export const DEFAULTS = {
   provider: "local", ollamaUrl: "http://example.lan:11434", model: "qwen3:4b", numCtx: 2048, trunc: 1000,
   apiProvider: "Anthropic", apiBase: "https://api.anthropic.com", apiModel: "claude-haiku-5-5",
   cutoff: 3, cap: 10, v: 2, gate: "normalized", showDropped: true,
-  window: 72, sim: 0.78, embedder: "multilingual-e5-small", sanity: true, perFolder: true,
+  window: 72, sim: 0.922, embedder: "multilingual-e5-small", sanity: true, perFolder: false,
   reader: "Miniflux", readerUrl: "http://miniflux.lan:8080", fulltext: "reader", schedule: "Hourly", ntfy: "gz-digest",
   folderTones: {}, folderRules: {}, mute: [],
   sideCollapsed: false, syncRead: true, syncStars: true, ntfyChanges: true,
@@ -42,6 +42,12 @@ export const toneOf = folder => S.folderTones[folder] || FM[folder]?.tone || "sk
 export const feedsIn = folder => FEEDS.filter(f => f.folder === folder);
 export const typesIn = folder => [...new Set(feedsIn(folder).map(f => f.type))];
 export const orderedFeeds = folder => { const t = typesIn(folder); return feedsIn(folder).sort((a, b) => t.indexOf(a.type) - t.indexOf(b.type) || a.idx - b.idx); };
+/* a story can span folders, so "n of m sources" and "not covered" count every folder it reaches (its own first) */
+export const foldersOf = s => [...new Set([s.folder, ...[...s.feeds].map(id => FD[id].folder)])];
+export const feedsOf = s => foldersOf(s).flatMap(feedsIn);
+export const typesOf = s => [...new Set(feedsOf(s).map(f => f.type))];
+export const orderedFeedsOf = s => { const t = typesOf(s); return feedsOf(s).sort((a, b) => t.indexOf(a.type) - t.indexOf(b.type) || a.idx - b.idx); };
+export const folderNames = s => foldersOf(s).map(f => FM[f].name).join(" + ");
 
 export const stories = [], SM = {}, articles = [];
 export function mkStory(id, folder, topic, facts) {
