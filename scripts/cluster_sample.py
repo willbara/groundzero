@@ -1,7 +1,7 @@
 """Judge grouping precision on a collection too big to label in full: every story of 4+ and a random sample of
 the smaller ones. Labels are made blind: `draw` pools the chosen stories' articles in shuffled order.
 
-    uv run python scripts/cluster_sample.py draw SAMPLE.json PREDICTED.json --db data/X.db --sheet SHEET.txt
+    uv run python scripts/cluster_sample.py draw SAMPLE.json PREDICTED.json --db data/X.db --sheet SHEET.txt --seed N
     uv run python scripts/cluster_sample.py score SAMPLE.json LABELS.json
 
 PREDICTED.json is {story: [article ids]}. `draw` keeps the chosen stories in SAMPLE.json: don't open it before
@@ -53,7 +53,7 @@ def estimate(sample: dict, labels: dict, boots: int = 10_000) -> dict:
 
     big = [totals(m) for m in sample["big"].values()]
     small = [totals(m) for m in sample["sample"].values()]
-    big_sum, big_n = map(sum, zip(*big)) if big else (0.0, 0)
+    big_sum, big_n = map(sum, zip(*big, strict=True)) if big else (0.0, 0)
     # unsure articles shrink the small stratum in proportion
     kept_share = sum(n for _, n in small) / max(1, sum(len(m) for m in sample["sample"].values()))
     small_n = sample["small_articles"] * kept_share
@@ -79,6 +79,7 @@ def main() -> None:
     d.add_argument("predicted")
     d.add_argument("--db", required=True)
     d.add_argument("--sheet", required=True)
+    d.add_argument("--seed", type=int, default=SEED, help="choose and record it before drawing")
     s = sub.add_parser("score")
     s.add_argument("sample")
     s.add_argument("labels")
@@ -94,7 +95,7 @@ def main() -> None:
         return
     if Path(args.sample).exists():
         raise SystemExit(f"{args.sample} exists: a sample is drawn once")
-    out = draw(json.loads(Path(args.predicted).read_text()))
+    out = draw(json.loads(Path(args.predicted).read_text()), args.seed)
     Path(args.sample).write_text(json.dumps(out) + "\n")
     ids = sorted(a for m in {**out["big"], **out["sample"]}.values() for a in m)
     random.Random(out["seed"] + 1).shuffle(ids)
