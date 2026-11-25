@@ -35,7 +35,7 @@ CHOICES = {
     "schedule": {"Every 30 min", "Hourly", "Every 3 hours"},
     "fulltext": {"reader", "own", "feed"},
     "window": {48, 72},
-    "deleteAfter": {0, 14, 30, 90},  # days; 0 keeps everything
+    "deleteAfter": {0, 14, 30, 90},  # days, for articles and run history; 0 keeps everything
     "furnitureDays": {7, 14, 30, 90},  # how far back the check for page furniture saved as article text compares
 }
 RANGES = {"cutoff": (2, 8), "cap": (1, 30), "sim": (0.5, 0.99), "trunc": (100, 8000), "grain": (0, 1), "glow": (0, 2),

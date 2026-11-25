@@ -574,6 +574,28 @@ def run_get(c: sqlite3.Connection, run_id: int) -> dict | None:
     return out
 
 
+# What stays however old it is: the app shows the last 10 runs and each source's last 8 fetches, and estimates
+# extraction time from the last 200 calls.
+KEEP_RUNS, KEEP_FETCHES, KEEP_TIMINGS = 50, 8, 200
+
+
+def trim_history(c: sqlite3.Connection, cutoff: datetime) -> dict[str, int]:
+    """Remove run and fetch history from before `cutoff`, apart from the above. A run's log lines go with it; facts
+    stay and only forget which run made them. Grouping records (story_events) are not touched. Returns rows removed."""
+    at = to_iso(cutoff)
+    sql = {
+        "llm_calls": ("DELETE FROM llm_calls WHERE at < ? AND id NOT IN (SELECT id FROM llm_calls "
+                      "WHERE kind='extract' AND ok=1 ORDER BY id DESC LIMIT ?)", (at, KEEP_TIMINGS)),
+        # old, and its source has at least KEEP_FETCHES newer records (counted through the index, no further)
+        "feed_fetch_log": ("DELETE FROM feed_fetch_log AS o WHERE o.at < ? AND (SELECT COUNT(*) FROM (SELECT 1 FROM "
+                           "feed_fetch_log n WHERE n.feed_id=o.feed_id AND n.id > o.id LIMIT ?)) = ?",
+                           (at, KEEP_FETCHES, KEEP_FETCHES)),
+        "runs": ("DELETE FROM runs WHERE started_at < ? AND id NOT IN (SELECT id FROM runs ORDER BY id DESC LIMIT ?)",
+                 (at, KEEP_RUNS)),
+    }
+    return {table: c.execute(q, args).rowcount for table, (q, args) in sql.items()}
+
+
 def mark_stale_runs(c: sqlite3.Connection) -> None:
     """A run left 'running' by a crash is closed as an error on startup."""
     c.execute("UPDATE runs SET status='err', finished_at=? WHERE status='running'", (to_iso(utc_now()),))

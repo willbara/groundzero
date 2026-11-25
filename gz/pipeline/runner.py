@@ -24,7 +24,7 @@ from ..ingest import fetch as ingest_fetch
 from ..ingest import fulltext
 from ..ingest.ssrf import Guard, Resolver
 from ..llm import embed, prompts
-from ..time import local_day_start, to_iso
+from ..time import local_day_start, to_iso, utc_now
 from . import cluster, extract, facts_job
 from .digest import Settings as DigestSettings
 from .digest import derive
@@ -458,6 +458,12 @@ class Runner:
         finally:
             with self.db.tx() as c:
                 repo.run_finish(c, run_id, ctx.status, ctx.stats)
+            if days := int(s.get("deleteAfter") or 0):  # history follows "Delete old articles": Never keeps it all
+                try:  # its own transaction: failing to tidy up must not lose the run's result
+                    with self.db.tx() as c:
+                        repo.trim_history(c, utc_now() - timedelta(days=days))
+                except Exception:  # noqa: BLE001
+                    log.exception("trimming run history failed")
             self.active = None
             self._lock.release()
             if self.emit:

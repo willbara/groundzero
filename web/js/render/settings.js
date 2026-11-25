@@ -62,7 +62,7 @@ export function viewSettings() {
       ${field("Film grain", range("grain", 0, 0.3, 0.01))}${field("Glow", range("glow", 0, 1.6, 0.1))}
       ${field("", `<button class="btn" data-act="reset">${I("refresh")}Reset settings</button>`)}</section>
     <section class="panel t-indigo"><header><h3>${I("download")}Data</h3></header>
-      ${field("Delete old articles", segSet("deleteAfter", [[0, "Never"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Older articles are deleted for good at the next fetch. Saved articles and the rest of their story are kept, as is each source's latest article.")}
+      ${field("Delete old articles", segSet("deleteAfter", [[0, "Never"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Older articles are deleted for good at the next fetch, and so is run and fetch history that old. Kept: saved articles with the rest of their story, each source's latest article, and the latest run records.")}
       ${field("Import OPML", `<label class="btn">${I("upload")}Choose file<input type="file" id="opmlIn" accept=".opml,.xml,text/xml" hidden></label>`, "Adds feeds and folders from your reader's export. Duplicates are skipped.")}
       ${field("Export", `<button class="btn" data-act="export">${I("download")}Config and bookmarks</button>`, "One JSON file: settings, folders, feeds with your tags, and saved articles.")}</section>
     </div>

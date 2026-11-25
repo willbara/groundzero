@@ -57,7 +57,7 @@ on a schedule (hourly by default) or with **Run now**. Progress streams to every
 
 | Stage | What it does | Model? |
 |---|---|---|
-| ingest | Conditional GET per feed, per-host limits, backoff, health; edits on known URLs become revisions; deletes old articles if set in Settings (off by default) | no |
+| ingest | Conditional GET per feed, per-host limits, backoff, health; edits on known URLs become revisions; deletes old articles, and run history as old, if set in Settings (off by default) | no |
 | quality | Full text with trafilatura or a CSS selector; F/P/T text quality; subscribe-wall detection | no |
 | embed | Article vectors from the embed server, cached per model | embed |
 | cluster | Join the closest story (embedding plus shared uncommon words), across folders, within the window; entity/time check; roundups stay alone; stable story IDs | no |
