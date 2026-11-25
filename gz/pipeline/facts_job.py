@@ -34,6 +34,10 @@ class Job:
         return self.result.story
 
 
+class SourceRemoved(RuntimeError):
+    pass
+
+
 def cluster_label(sid: str) -> str:
     """The UI's short cluster id (demo clusterId: 'c-' + first 4 hex of FNV-1a)."""
     h = 2166136261
@@ -104,17 +108,37 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
     return jobs
 
 
+def _still_there(c, j: Job) -> bool:
+    """Whether every article the model was given is still in the story. It is slow, and a source can be removed
+    meanwhile: saving then would fail (taking every other story's facts with it) or bring back that outlet's quotes."""
+    ids = [a.id for a in j.story.arts]
+    return len(ids) == c.execute("SELECT COUNT(*) FROM story_articles WHERE story_id=? AND article_id IN "
+                                 "(SELECT value FROM json_each(?))", (j.story.id, json.dumps(ids))).fetchone()[0]
+
+
+def _log_removed(log: Log, j: Job) -> None:
+    log(f"not saved {cluster_label(j.story.id)}: a source was removed while it was being extracted")
+
+
 def do_verify(db: Database, jobs: list[Job], run_id: int | None, log: Log) -> dict[str, int]:
+    """Check each job's rows and save them. A job that can no longer be saved is taken out of `jobs`."""
     counts = {"verified": 0, "moved": 0, "dropped": 0}
     reasons: dict[str, int] = {}
+    gone = []
     with db.tx() as c:
         for j in jobs:
+            if not _still_there(c, j):
+                gone.append(j)
+                continue
             diff.verify_rows(j.rows, j.story.arts)
             repo.save_pipeline_rows(c, j.story.id, j.rows, run_id)
             for r in j.rows:
                 counts[r["status"]] += 1
                 if r["status"] == "dropped":
                     reasons[r["info"]["why"]] = reasons.get(r["info"]["why"], 0) + 1
+    for j in gone:  # logged after the transaction: logging opens its own
+        _log_removed(log, j)
+        jobs.remove(j)
     log(f'support check · quote found, numbers match, attribution kept · <span class="ok">{counts["verified"]} quotes '
         f'verified</span> · <span class="k">{counts["moved"]} re-attributed</span> · <span class="e">{counts["dropped"]} '
         f"dropped</span>" + (f" ({', '.join(f'{v} {k}' for k, v in sorted(reasons.items()))})" if reasons else ""))
@@ -131,7 +155,7 @@ async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, m
                   on_demand: bool = False) -> dict[str, int]:
     tot = {"shared": 0, "unique": 0, "differ": 0, "claims": 0}
     embed_ok = True
-    for j in jobs:
+    for j in list(jobs):
         facts = [r for r in j.rows if r["kind"] == "unique" and r["status"] == "verified"]
         figs = [r for r in j.rows if r["kind"] == "figure" and r["status"] == "verified"]
         fv = lv = None
@@ -146,9 +170,14 @@ async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, m
                 fv = lv = None
         shaped = diff.build(j.rows, fv, lv, j.story.arts, j.story.feeds)
         with db.tx() as c:
-            repo.save_story_facts(c, j.story.id, shaped, run_id, model, prompts.active().VERSION, j.sig, on_demand)
-            if on_demand:
-                repo.set_story_extracted(c, j.story.id, j.sig, on_demand=True)
+            if saved := _still_there(c, j):  # again: comparing waits on the embedding server
+                repo.save_story_facts(c, j.story.id, shaped, run_id, model, prompts.active().VERSION, j.sig, on_demand)
+                if on_demand:
+                    repo.set_story_extracted(c, j.story.id, j.sig, on_demand=True)
+        if not saved:
+            _log_removed(log, j)
+            jobs.remove(j)
+            continue
         tot["shared"] += len(shaped["shared"])
         tot["unique"] += len(shaped["unique"])
         tot["differ"] += len(shaped["numbers"])
@@ -164,6 +193,9 @@ async def extract_now(db: Database, llm: LLM, cfg: Config, settings: dict, d: De
     opt = await options(llm, cfg, settings)
     fmap = {f.id: f for f in feeds}
     jobs = await do_extract(db, llm, opt, [d], fmap, None, log)
+    extracted = bool(jobs)
     do_verify(db, jobs, None, log)
     await do_diff(db, llm, jobs, None, opt.model, log, on_demand=True)
+    if extracted and not jobs:
+        raise SourceRemoved("a source was removed while this story was being extracted; nothing was saved")
     return jobs

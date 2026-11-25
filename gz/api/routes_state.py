@@ -71,6 +71,8 @@ async def extract_now(story_id: str, request: Request, asof: str | None = None):
                                            repo.list_feeds(c), lambda html, level="info": lines.append(html))
     except LLMError as e:
         raise HTTPException(503, f"model server unavailable: {e}") from e
+    except facts_job.SourceRemoved as e:
+        raise HTTPException(409, str(e)) from e
     if not jobs:
         raise HTTPException(502, "; ".join(lines) or "extraction failed")
     out = derived_payload(snapshot(c, at))

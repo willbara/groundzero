@@ -202,6 +202,7 @@ async def stage_quality(ctx: RunContext) -> None:
             repo.update_article(t, r["id"], **cols)
         furniture = repo.drop_page_furniture(t, since=ctx.now - timedelta(days=int(ctx.settings["furnitureDays"])),
                                              also=[r["id"] for r, _, _ in results])
+        paywalled &= {f.id for f in repo.list_feeds(t)}  # not one removed while its pages were being fetched
         if paywalled:
             hint = set(json.loads(repo.meta_get(t, "paywall_hint") or "[]")) | paywalled
             repo.meta_set(t, "paywall_hint", json.dumps(sorted(hint)))

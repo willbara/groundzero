@@ -9,8 +9,11 @@ import pytest
 from gz import repo
 from gz.api.state import full_state
 from gz.ingest import fetch as ingest_fetch
+from gz.pipeline import facts_job
 from gz.time import utc_now
 from test_pipeline_cluster import STAGES, pipe, run  # noqa: F401 - pipe is a fixture
+from test_pipeline_extract import ex, lines  # noqa: F401 - ex is a fixture
+from test_pipeline_extract import run as run_facts
 
 
 def counts(c, sql, *args) -> int:
@@ -105,6 +108,106 @@ def test_removing_a_feed_while_it_is_being_embedded_does_not_stop_the_run(pipe):
     left = counts(db.conn, "SELECT COUNT(*) FROM articles")
     assert left > 0 and counts(db.conn, "SELECT COUNT(*) FROM embeddings") == left
     assert counts(db.conn, "SELECT COUNT(*) FROM story_articles") == left
+
+
+def remove_during(mp, db, name: str, whole_story: bool) -> dict:
+    """Wrap facts_job.<name> so that, just after its first call, sources of the story it worked on are removed: one
+    whose article the model was given, or all of them (the story goes too). Returns what was removed."""
+    original, gone = getattr(facts_job, name), {}
+
+    async def then_remove(*a, **kw):
+        out = await original(*a, **kw)
+        if not gone:
+            if name == "extract_story":
+                sid, quoted = a[1].id, a[2][0].feed
+            else:  # _embed is only given texts: take the story whose quotes are saved and still waiting to be compared
+                sid = db.conn.execute("SELECT story_id FROM facts WHERE story_id NOT IN (SELECT story_id FROM story_facts) "
+                                      "ORDER BY id LIMIT 1").fetchone()[0]
+                quoted = db.conn.execute("SELECT feed_id FROM facts WHERE story_id=? AND status='verified' ORDER BY id "
+                                         "LIMIT 1", (sid,)).fetchone()[0]
+            feeds = [r[0] for r in db.conn.execute(
+                "SELECT DISTINCT a.feed_id FROM articles a JOIN story_articles sa ON sa.article_id=a.id "
+                "WHERE sa.story_id=? ORDER BY a.feed_id", (sid,))]
+            with db.tx() as t:
+                for f in feeds if whole_story else [quoted]:
+                    repo.delete_feed(t, f)
+            gone.update(story=sid, feeds=feeds if whole_story else [quoted])
+        return out
+
+    mp.setattr(facts_job, name, then_remove)
+    return gone
+
+
+def assert_nothing_from(c, gone: dict, whole_story: bool):
+    for f in gone["feeds"]:
+        assert counts(c, "SELECT COUNT(*) FROM facts WHERE feed_id=? OR instr(outlets, ?)", f, json.dumps(f)) == 0, f
+        assert counts(c, "SELECT COUNT(*) FROM story_facts WHERE instr(facts, ?)", json.dumps(f)) == 0, f
+    assert counts(c, "SELECT COUNT(*) FROM story_facts WHERE story_id=?", gone["story"]) == 0
+    assert counts(c, "SELECT COUNT(*) FROM stories WHERE id=?", gone["story"]) == (0 if whole_story else 1)
+    assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+@pytest.mark.parametrize("whole_story", [False, True], ids=["story goes on", "story goes"])
+@pytest.mark.parametrize("during", ["extract_story", "_embed"], ids=["during extraction", "during comparison"])
+def test_removing_a_feed_mid_run_loses_only_what_it_touched(ex, during, whole_story):
+    """The model is slow, so a source can be removed while its articles are being worked on. The other stories'
+    facts are still saved, and nothing of the removed source's comes back."""
+    client, _, db = ex
+    with pytest.MonkeyPatch.context() as mp:
+        gone = remove_during(mp, db, during, whole_story)
+        r = run_facts(client)
+    assert gone and r["status"] == "ok", lines(r)
+    assert counts(db.conn, "SELECT COUNT(*) FROM story_facts") > 0
+    assert_nothing_from(db.conn, gone, whole_story)
+    assert any("source was removed" in line for line in lines(r)), lines(r)
+    again = run_facts(client)  # and the next run is clean
+    assert again["status"] == "ok", lines(again)
+    assert not any("source was removed" in line for line in lines(again))
+
+
+@pytest.mark.parametrize("whole_story", [False, True], ids=["story goes on", "story goes"])
+def test_removing_a_feed_during_extract_now(ex, whole_story):
+    client, _, db = ex
+    d = client.get("/api/derived").json()["stories"]
+    sid = next(k for k, v in d.items() if v["indep"] >= 2 and v["tier"] == "A")
+    with pytest.MonkeyPatch.context() as mp:
+        gone = remove_during(mp, db, "extract_story", whole_story)
+        r = client.post(f"/api/stories/{sid}/extract")
+    assert r.status_code == 409 and "source was removed" in r.json()["detail"], r.text
+    assert_nothing_from(db.conn, gone, whole_story)
+
+
+def test_ranking_that_finishes_after_a_removal(seeded_db):
+    """Tally reads, works out the ranking, then writes; the headline article may have gone in between."""
+    c = seeded_db.conn
+    sid, aid = c.execute("SELECT story_id, article_id FROM story_articles LIMIT 1").fetchone()
+    with seeded_db.tx() as t:
+        t.execute("DELETE FROM articles WHERE id=?", (aid,))
+        repo.set_story_derived(t, [(sid, "B", aid), ("no-such-story", "A", aid)])
+    assert tuple(c.execute("SELECT tier, lead_article_id FROM stories WHERE id=?", (sid,)).fetchone()) == ("B", None)
+
+
+def test_removing_a_feed_while_its_pages_are_fetched_leaves_no_note_of_it(pipe, monkeypatch):
+    client, _, db = pipe
+    run(client, ["ingest"])
+    fid = db.conn.execute("SELECT a.feed_id FROM articles a JOIN feeds f ON f.id=a.feed_id "
+                          "WHERE a.fulltext_at IS NULL LIMIT 1").fetchone()[0]
+    with db.tx() as t:
+        feed = repo.get_feed(t, fid)
+        repo.upsert_feed(t, feed.model_copy(update={"cfg": feed.cfg.model_copy(update={"ft": "reader", "paywall": "auto"})}))
+
+    from gz.ingest import fulltext
+
+    async def paywalled_page_of_a_removed_feed(*a, **kw):
+        with db.tx() as t:
+            if repo.get_feed(t, fid):
+                repo.delete_feed(t, fid)
+        return fulltext.FullText(quality="T", text="", note="paywall", paywall=True)
+
+    monkeypatch.setattr(fulltext, "fetch_fulltext", paywalled_page_of_a_removed_feed)
+    r = run(client, ["quality"])
+    assert r["status"] == "ok", [ln["html"] for ln in r["log"]]
+    assert fid not in json.loads(repo.meta_get(db.conn, "paywall_hint") or "[]")
 
 
 @pytest.mark.ui

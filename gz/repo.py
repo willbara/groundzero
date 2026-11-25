@@ -352,8 +352,9 @@ def story_flags(c: sqlite3.Connection, ids: Collection[str]) -> dict[str, sqlite
 
 
 def set_story_derived(c: sqlite3.Connection, rows: Sequence[tuple[str, str, int | None]]) -> None:
-    """(story_id, tier, lead_article_id)"""
-    c.executemany("UPDATE stories SET tier=?, lead_article_id=? WHERE id=?", [(t, lead, sid) for sid, t, lead in rows])
+    """(story_id, tier, lead_article_id). A lead whose source was removed since it was chosen is left empty."""
+    c.executemany("UPDATE stories SET tier=?, lead_article_id=(SELECT id FROM articles WHERE id=?) WHERE id=?",
+                  [(t, lead, sid) for sid, t, lead in rows])
 
 
 def set_story_extracted(c: sqlite3.Connection, story_id: str, sig: str | None, on_demand: bool = False) -> None:
