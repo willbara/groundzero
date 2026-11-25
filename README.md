@@ -17,6 +17,8 @@ scripts/dev.sh --fixture                  # or: the demo's 23 Nov fixture, froze
 ```
 
 Without the fixture, start from an empty DB: add feeds (or import OPML) in **Sources**, then **Run now**.
+To keep a local instance collecting feeds in the background (chat model and notifications off), use
+`scripts/inbox.sh start` (details at the top of the script).
 Production-style: `uv run python -m gz` (honours host/port/auth/JSON logs from config).
 
 ### Model servers (llama.cpp)
