@@ -3,6 +3,7 @@
 Ported from demo/app.js (`norm`, `storedText`, `verify`, `numsIn`, `around`, `speaker`, `supportCheck`).
 Every fact the model proposes must:
   1. quote text that exists in the stored article text   → else dropped, why="missing"
+     (one exception: a split quotation `“A,” X said, “b` copied as one → kept, attributed, shown whole)
   2. carry no number its quote doesn't carry              → else dropped, why="numbers"
   3. keep attribution: a fact stated flatly whose quote sits next to "said"/"according to"
      is moved to attributed claims with the speaker found by a regex → moved
@@ -314,6 +315,91 @@ def check_lines(f: dict, arts: Sequence[Art]) -> dict:
     return f
 
 
+# One sentence quoted in two parts: `“A,” the report says, “b`. A model often copies it as one quotation, "A, b",
+# dropping the speaker words without marking the gap. Only this exact shape is allowed for: one comma beside the
+# first closing mark, speaker words with no other punctuation, a comma, and a second part that carries on in
+# lower case. A full stop, a second comma or a capital there means it may be another sentence or speaker.
+_BREAK = re.compile(r"""(?P<c1>,)?["”](?P<c2>,)?[^\S\n]+(?P<narr>[^.!?;:,"“”\n]{1,80}),[^\S\n]+["“](?=[a-z])""")
+_SAYS = (r"(?:says|said|writes|wrote|adds|added|notes|noted|states|stated|argues|argued|explains|explained|"
+         r"continues|continued)")
+_SPEAKER = re.compile(rf"(?:{_SAYS} (?P<after>.+)|(?P<before>.+?) {_SAYS})")
+_NOT_SAID = re.compile(r"\b(?:not|never|no|nobody|neither|nor|none)\b|n[’']t\b", re.I)
+# The speaker words must be a bare name or description. Anything more can hide a second speaker
+# ("said the aide of what Ruiz called"), change the meaning ("falsely states") or spoil the label ("Ruiz also").
+# Lower case only, so names like Kelly or May pass.
+_MORE = re.compile(r"\b(?:[a-z]+(?:ly|ing|ed)|also|later|then|again|further|once|even|still|just|first|has|have|had|"
+                   r"will|would|could|may|might|can|should|today|yesterday|tonight|on|in|at|to|last|next|ago|about|"
+                   r"when|while|as|who|whom|which|what|how|but|and|or|if|after|before|during)\b")
+_MAX_NAMED_FIRST = 6  # "a person familiar with the matter said"
+_MAX_VERB_FIRST = 4   # "said Mayor Ana Ruiz": after the verb, more words are more often a new clause
+
+
+def _speaker_words(narr: str) -> str | None:
+    """The speaker, copied from `narr`, when it is nothing but "X said" or "said X"; else None."""
+    m = _SPEAKER.fullmatch(" ".join(narr.split()))
+    if not m or _NOT_SAID.search(narr):
+        return None
+    who = m["after"] or m["before"]
+    if len(who.split()) > (_MAX_VERB_FIRST if m["after"] else _MAX_NAMED_FIRST) or _MORE.search(who):
+        return None
+    return None if re.search(rf"\b{_SAYS}\b", who) else who  # two speaking verbs: more than one speaker
+
+
+def split_quote(arts: Sequence[Art], q: dict) -> tuple[str, str] | None:
+    """(the whole source sentence, who is speaking) when the quote is both parts of one split quotation joined
+    up, else None. The speaker is "Unnamed source" unless the speaker words hold a name."""
+    qf = _fold(q["t"])[0]
+    if "..." in qf:  # a marked gap is judged by `_locate`'s own limits
+        return None
+    T = stored_text(arts, q["o"])
+    for m in _BREAK.finditer(T):
+        who = _speaker_words(m["narr"])
+        if who is None or bool(m["c1"]) == bool(m["c2"]):
+            continue
+        comma = m.start("c1") if m["c1"] else m.start("c2")
+        for drop in ((), (comma,)):  # the first part's comma is punctuation: the model may keep it or not
+            keep = [k for k in range(len(T)) if not (m.start("narr") <= k < m.end()) and k not in drop]
+            Tf, idx = _fold("".join(T[k] for k in keep))
+            span = _locate(Tf, qf)
+            if span is None:
+                continue
+            i, j = keep[idx[span[0]]], keep[idx[span[1] - 1]] + 1
+            if not (i < m.start() and j > m.end()):  # it must take words from both sides of the break
+                continue
+            if any(i < e.end() < j and _ends_sentence(T, e) for e in _END.finditer(T)):
+                continue
+            a, b = _sentence_span(T, i, j)
+            sentence = js_trim(T[a:b])
+            if len(sentence) <= _SENT_MAX and "\n" not in sentence:
+                named = any(w[:1].isupper() and w not in _PRONOUN_SUBJECTS for w in who.split())
+                return sentence, who if named else "Unnamed source"
+    return None
+
+
+_PRONOUN_SUBJECTS = frozenset("He She They It I We You".split())
+_PIECES = 3  # most separate parts a rejected quote may be built from and still be called "joined"
+
+
+def joined(arts: Sequence[Art], q: dict) -> bool:
+    """Is a quote that failed made only of words copied from the outlet's article, in order, in a few separate
+    parts? Used to word the reason it was dropped; it changes no verdict."""
+    Tf = _fold(stored_text(arts, q["o"]))[0]
+    words = _fold(q["t"])[0].replace("...", " ").split()
+    pos = parts = i = 0
+    while i < len(words) and parts < _PIECES:
+        for j in range(len(words), i, -1):
+            piece = " ".join(words[i:j]).strip(_EDGE + "[]-")
+            hit = len(piece) >= _MIN_PIECE and re.compile(rf"(?<!\w){re.escape(piece)}(?!\w)").search(Tf, pos)
+            if hit:
+                pos, parts, i = hit.end(), parts + 1, j
+                break
+        else:
+            if words[i].strip(_EDGE + "[]-"):
+                return False
+            i += 1  # a stray dash or mark between parts
+    return i == len(words) and parts > 0
+
+
 _NAME = r"[A-Z][\w.’'-]*"
 _SPK_ACC = re.compile(rf"according to ((?:{_NAME}{JS_S}?){{1,5}})", re.ASCII)
 _SPK_SAID = re.compile(rf"((?:{_NAME}{JS_S}){{1,5}})(?:said|says|told)\b", re.ASCII)
@@ -330,13 +416,21 @@ def check_row(r: dict, kind: str, arts: Sequence[Art]) -> tuple[str, dict]:
     kind: shared | unique | claim | fig. Returns (verdict, info):
       ("ok", {})                                  quote found, numbers match, attribution kept
       ("moved", {"who", "sentence"})              stated flatly but attributed in the source
-      ("dropped", {why: missing})                 quote not in the stored text
+      ("dropped", {why: missing, joined?})        quote not in the stored text as written; `joined`: its words
+                                                  are, in separate parts
       ("dropped", {why: numbers, miss, have})     the fact has numbers its quote does not
     """
     text = r.get("t") or r.get("v")
     ctx = around(arts, r["q"])
+    split = None
     if ctx is None:
-        return "dropped", {"why": "missing", "closest": "", "sim": 0}
+        # A split quotation read as one. Facts and claims only: a figure would lose its attribution.
+        split = split_quote(arts, r["q"]) if kind != "fig" else None
+        if split is None:
+            info = {"why": "missing", "closest": "", "sim": 0}
+            return "dropped", {**info, "joined": True} if joined(arts, r["q"]) else info
+        r["q"] = {**r["q"], "t": split[0]}  # the evidence is the source's own sentence, speaker words and all
+        ctx = {"sentence": split[0], "near": split[0]}
     have = nums_in(r["q"]["t"], kind == "fig")
     have_all = set(have) | set(expanded(r["q"]["t"]).values())
     text_exp = expanded(text)
@@ -352,6 +446,8 @@ def check_row(r: dict, kind: str, arts: Sequence[Art]) -> tuple[str, dict]:
             miss = []
     if miss:
         return "dropped", {"why": "numbers", "miss": miss, "have": have}
+    if split and kind != "claim":  # always attributed, so it can never be matched across outlets as a fact
+        return "moved", {"who": split[1], "sentence": split[0]}
     if (kind in ("shared", "unique") and not CUE_NEAR.search(text) and not CUE_SENT.search(text)
             and (CUE_NEAR.search(ctx["near"]) or CUE_SENT.search(ctx["sentence"]))):
         return "moved", {"who": speaker(ctx["sentence"]), "sentence": ctx["sentence"]}

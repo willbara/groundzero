@@ -38,9 +38,15 @@ def sourced(seeded_db):
             row("unique", "ZZMODEL beta.", pbs, "At least 12 people died in the town"),
             row("unique", "ZZVOICE roads.", npr, "Roads stayed shut"),
             row("figure", "$3 million", npr, "Damage at the port reached $3 million", label="ZZLABEL port damage"),
-            row("figure", "$5 million", pbs, "Damage at the port reached $5 million", label="ZZLABEL port damage")]
+            row("figure", "$5 million", pbs, "Damage at the port reached $5 million", label="ZZLABEL port damage"),
+            row("unique", "ZZDROP count.", npr, "Crews saw 29 boats"),
+            row("unique", "ZZDROP joined.", npr, "The agency listed what happened: Damage at the port reached $3 million"),
+            row("unique", "ZZDROP absent.", pbs, "The paper blamed the weather")]
+    rows[-3]["t"] = "ZZDROP crews saw 31 boats."
     diff.verify_rows(rows, arts)
-    assert [r["status"] for r in rows] == ["verified"] * 5, rows
+    assert [r["status"] for r in rows] == ["verified"] * 5 + ["dropped"] * 3, rows
+    assert [(r["info"]["why"], bool(r["info"].get("joined"))) for r in rows[5:]] == \
+        [("numbers", False), ("missing", True), ("missing", False)]
     shaped = diff.build(rows, np.stack([vec(0), vec(0), vec(1)]), np.stack([vec(2), vec(2)]), arts, [npr.feed, pbs.feed])
     assert len(shaped["shared"]) == 1 and len(shaped["numbers"]) == 1
     with seeded_db.tx() as c:
@@ -99,12 +105,28 @@ def test_screens_compare_in_source_words_only(sourced, live_server):
         marked = page.locator("#modal .article mark.ok").all_text_contents()
         assert any("The storm killed 12 people" in m for m in marked), marked
         page.click('#modal [data-act="close"]')
+        page.click('[data-act="gate"]')
+        reasons = {e.locator(".f-text").text_content(): e.locator(".bad").first.text_content()
+                   for e in page.locator(".checks .dropped.t-rose").all()}
+        assert "numbers don't match" in reasons["ZZDROP crews saw 31 boats."]
+        assert "joins separate parts" in reasons["ZZDROP joined."]
+        assert "no exact copy of this quote" in reasons["ZZDROP absent."]
+        says = {"ZZDROP crews saw 31 boats.": "lacks a number", "ZZDROP joined.": "in separate parts",
+                "ZZDROP absent.": "no exact copy"}
+        for text, expected in says.items():  # the article window opens, and explains each drop truthfully
+            entry = page.locator(".checks .dropped.t-rose").filter(has_text=text)
+            entry.locator('[data-act="article"]').click()
+            page.wait_for_selector("#modal[open]", timeout=3000)
+            assert page.locator("#modal .warnbox").filter(has_text=text).inner_text().count(expected) == 1, text
+            page.click('#modal [data-act="close"]')
+        page.click('[data-act="gate"]')
         voices = page.locator(".fgroup.t-violet")
         assert "ZZVOICE roads." in voices.text_content() and NOTE in voices.text_content()
         assert "model's wording" in voices.text_content().lower()
         seen = page.locator("body").text_content().lower()
         page.click('[data-act="view"][data-v="blind"]')
-        page.wait_for_selector(".bl-sec")
+        page.click('.bl-tabs [data-val="voices"]')
+        page.wait_for_selector(".bv-head")
         blind = page.locator("body").text_content()
         assert "Individual voices" in blind and NOTE in blind
         assert not [w for w in BANNED if w in seen or w in blind.lower()]

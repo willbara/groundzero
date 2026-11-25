@@ -131,7 +131,7 @@ export function setOps(N) {
 export const st = {};
 const initSt = () => Object.assign(st, {
   view: "overview", scope: "all", sel: multi()[0]?.id, tab: "stories", filter: "all", reading: false,
-  read: new Set(), open: new Set(), covTab: "sources", gateOpen: false, allHeads: false, distinct: false,
+  read: new Set(), open: new Set(), covTab: "sources", blindTab: null, gateOpen: false, allHeads: false, distinct: false,
   cgN: 8, ovOpen: new Set(), seenAt: NOW0 - 135, showMuted: false, ftTest: null, hlGroup: "story", hlQ: "", hlQual: "all",
   wire: [], extracting: null, reveal: null, llm: null, llmChecked: false, offline: false,
   run: { active: false, stage: -1, prog: 0 }, log: [], lastRun: { n: 0, at: NOW0, stats: {} }, freshRun: false, conn: null,

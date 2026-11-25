@@ -3,7 +3,9 @@
 A self-hosted news digest for small CPU-only machines. It fetches your feeds, groups articles into
 stories, counts **independent** sources (syndicated copies count once), and for the most-covered
 stories asks a small local model (llama.cpp) for facts. Every fact must quote the article verbatim,
-carry the quote's numbers and keep its attribution; plain code checks that, not another model. The check does
+carry the quote's numbers and keep its attribution; plain code checks that, not another model. (One
+exception: a sentence quoted in two parts around "X said" and copied as one is kept as an attributed claim,
+shown whole.) The check does
 not cover the rest of the model's wording (see Status).
 
 `demo/` is the original UI mock and test fixture (read-only, gitignored). `notes.md` is the current plan and the handoff notes.

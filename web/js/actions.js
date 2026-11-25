@@ -35,7 +35,9 @@ export function bindActions() {
       case "view": setView(el.dataset.v); break;
       case "scope": setScope(el.dataset.scope); break;
       case "fold": { e.stopPropagation(); const fo = FM[el.dataset.f]; fo.open = !fo.open; renderSide(); break; }
-      case "goblind": st.view = "blind"; st.scope = el.dataset.scope; renderAll(); break;
+      case "goblind": st.view = "blind"; st.blindTab = "singles"; st.scope = el.dataset.scope; renderAll(); break;
+      case "blindtab": st.blindTab = val; renderView(true); break;
+      case "blindvoice": { const k = el.dataset.k; st.open.has(k) ? st.open.delete(k) : st.open.add(k); renderView(true); break; }
       case "scope-headlines": st.view = "headlines"; st.scope = el.dataset.scope; renderAll(); break;
       case "story": selectStory(el.dataset.id); break;
       case "markseen": st.seenAt = Math.floor(nowMin()); renderView(true); toast("accent", "eye", "Marked all seen"); break;
