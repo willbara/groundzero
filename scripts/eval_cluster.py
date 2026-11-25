@@ -6,8 +6,8 @@ order, and scores pairwise precision / recall / F1 against the fixture's `s` lab
 Be honest about what this measures: the labels came from the original build, so they are a regression
 baseline, not ground truth; the 90 unlabeled articles count as singletons. The labels were made folder by
 folder (three events appear as one News and one Tech story, and no story spans folders), so this scores
-with grouping kept within folders. The app now groups across folders by default; scripts/cluster_gold.py
-scores that on real articles, which is the measure that decides grouping changes.
+with grouping kept within folders, as the app does. scripts/cluster_gold.py scores grouping on real
+articles, which is the measure that decides grouping changes.
 
     uv run python scripts/eval_cluster.py                      # score at the settings' sim/window
     uv run python scripts/eval_cluster.py --sweep 0.70:0.90:0.02

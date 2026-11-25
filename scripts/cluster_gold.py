@@ -1,7 +1,11 @@
 """Score story grouping on real articles against hand labels (tests/golden/cluster/gold-*.json).
 
 It groups a throwaway copy of the labelled database from scratch with the app's own clustering code
-(gz/pipeline/cluster.py), in publish order, so what is scored is what the app would do.
+(gz/pipeline/cluster.py), in publish order, so what is scored is what the app would do: folders kept apart. The line
+"folders combined" is for reference only. Results recorded before 2026-11-25 were scored combined. Everything is
+printed twice: with true stories as labelled, and with each folder's part of a story as a true story of its own
+(the app never joins across folders; the pass marks use this one, the user, 2026-11-25). Files of sampled labels (gold-added*, gold-fresh) are refused: see
+scripts/cluster_sample.py.
 
     uv run python scripts/cluster_gold.py tests/golden/cluster/gold-corpus.json          # today's defaults
     uv run python scripts/cluster_gold.py LABELS --sim 0.78 0.88 0.9                    # other thresholds
@@ -40,12 +44,21 @@ from gz.pipeline import cluster  # noqa: E402
 
 
 class Gold:
-    def __init__(self, labels: dict, ids: list[int]):
+    def __init__(self, labels: dict, ids: list[int], folders: dict[int, str] | None = None):
+        """With `folders` ({article: folder}), each folder's part of a story, and of an umbrella, is its own."""
         self.unsure = set(labels["unsure"])
         story = {i: k for k, v in labels["stories"].items() for i in v}
-        self.umbrella = {k: u for u, ks in labels["umbrellas"].items() for k in ks}
+        umbrella = {k: u for u, ks in labels["umbrellas"].items() for k in ks}
         # every other article, and every roundup, is a story of its own
-        self.story = {i: story.get(i, f"#{i}") for i in ids if i not in self.unsure}
+        self.story, self.umbrella = {}, {}
+        for i in ids:
+            if i in self.unsure:
+                continue
+            key = story.get(i, f"#{i}")
+            part = f"{folders[i]}/" if folders else ""
+            self.story[i] = part + key
+            if key in umbrella:
+                self.umbrella[part + key] = part + umbrella[key]
         self.size = collections.Counter(self.story.values())
 
     def relation(self, a: int, b: int) -> int | None:
@@ -157,11 +170,11 @@ def group_old(db: Database, vecs: dict) -> dict[int, str]:
 
 
 def group_before_fix(db: Database, vecs: dict) -> dict[int, str]:
-    """The method as committed in 3a33cfb: today's, without the shopping-post and recurring-column rules."""
+    """Today's method without the shopping-post and recurring-column rules (3a33cfb's title rules)."""
     was = cluster._SHOPPING, cluster._RECURRING
     cluster._SHOPPING = cluster._RECURRING = re.compile(r"(?!)")  # matches nothing
     try:
-        return group(db, vecs, cluster.Params())
+        return group(db, vecs, cluster.Params(per_folder=True))
     finally:
         cluster._SHOPPING, cluster._RECURRING = was
 
@@ -218,20 +231,32 @@ def main() -> None:
     if args.review:
         write_review(labels, Path(args.labels))
         return
+    if drawn := labels.get("sample"):  # labels of a sample of one grouping's stories: other groupings can't be compared
+        raise SystemExit(f"{args.labels} labels only a sample of predicted stories, so it says nothing about recall.\n"
+                         f"Its precision: uv run python scripts/cluster_sample.py score tests/golden/cluster/{drawn} "
+                         f"{args.labels}")
     with tempfile.TemporaryDirectory() as d:
         db = copy_of(labels, Path(d) / "eval.db")
         ids, vecs = asyncio.run(embedded(db))
-        gold = Gold(labels, ids)
-        print(f"{len(ids)} articles, {sum(n >= 2 for n in gold.size.values())} true stories of 2+\n{header()}")
+        folders = dict(db.conn.execute("SELECT a.id, f.folder_id FROM articles a JOIN feeds f ON f.id=a.feed_id"))
+        runs: list[tuple[str, dict[int, str]]] = []
         if args.old:
-            print(line(f"old live setting, sim {OLD_SIM}", score(gold, group_old(db, vecs))))
+            runs.append((f"old live setting, sim {OLD_SIM}", group_old(db, vecs)))
         if args.before_fix:
-            print(line("before the fix (3a33cfb)", score(gold, group_before_fix(db, vecs))))
+            runs.append(("before the fix (3a33cfb)", group_before_fix(db, vecs)))
         for sim in args.sim or [cluster.Params().sim]:
-            s = score(gold, group(db, vecs, cluster.Params(sim=sim)))
-            print(line(f"app code, sim {sim:.3f}", s))
-            if args.detail:
-                detail(gold, s, db)
+            runs.append((f"app code, sim {sim:.3f}", group(db, vecs, cluster.Params(sim=sim, per_folder=True))))
+            runs.append(("  folders combined (reference)", group(db, vecs, cluster.Params(sim=sim))))
+        print(f"{len(ids)} articles")
+        for title, gold in (("stories as labelled (one story may span folders)", Gold(labels, ids)),
+                            ("each folder's part of a story counted as its own story (the pass marks use this)",
+                             Gold(labels, ids, folders))):
+            print(f"\n{title}: {sum(n >= 2 for n in gold.size.values())} true stories of 2+\n{header()}")
+            for name, predicted in runs:
+                s = score(gold, predicted)
+                print(line(name, s))
+                if args.detail and name.startswith("app code"):
+                    detail(gold, s, db)
 
 
 if __name__ == "__main__":

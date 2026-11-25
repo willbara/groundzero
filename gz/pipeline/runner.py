@@ -12,7 +12,7 @@ import logging
 import time
 import traceback
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -311,9 +311,10 @@ async def stage_embed(ctx: RunContext) -> None:
 @stage("cluster")
 async def stage_cluster(ctx: RunContext) -> None:
     llm = _llm(ctx)
-    p = cluster.Params.from_settings(ctx.settings)
+    # A story never mixes folders. cluster.py keeps its switch for the scorer's comparisons.
+    p = replace(cluster.Params.from_settings(ctx.settings), per_folder=True)
     c = ctx.db.conn
-    ctx.log(f"cluster {'within each folder' if p.per_folder else 'across all folders'} · {p.window_h:.0f} h window · "
+    ctx.log(f"cluster within each folder · {p.window_h:.0f} h window · "
             f"threshold {p.sim:.3f}" + (" · entity/time check on" if p.sanity else ""))
     ids = repo.article_ids_in_play(c, _window_start(ctx) - timedelta(hours=p.window_h))
     vectors = embed.load(c, llm.embedder.model, ids)

@@ -67,7 +67,7 @@ on a schedule (hourly by default) or with **Run now**. Progress streams to every
 | ingest | Conditional GET per feed, per-host limits, backoff, health; edits on known URLs become revisions; deletes old articles, and run history as old, if set in Settings (off by default) | no |
 | quality | Full text with trafilatura or a CSS selector; F/P/T text quality; subscribe-wall detection | no |
 | embed | Article vectors from the embed server, cached per model | embed |
-| cluster | Join the closest story (embedding plus shared uncommon words), across folders, within the window; entity/time check; roundups stay alone; stable story IDs | no |
+| cluster | Join the closest story (embedding plus shared uncommon words), in the same folder, within the window; entity/time check; roundups stay alone; stable story IDs | no |
 | tally | Independent sources (copy detection), ranking, tiers, lead headline | no |
 | extract | Tier B stories: one article per independent outlet, token-truncated, JSON-schema output | chat |
 | verify | Quote found verbatim, numbers match, attribution kept → verified / moved / dropped | no |

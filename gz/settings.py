@@ -12,8 +12,9 @@ DEFAULTS: dict[str, Any] = {
     "theme": "dark", "clock": "24h", "hue": 32, "sat": 92, "grain": 0.08, "glow": 1,
     "provider": "local", "ollamaUrl": "http://example.lan:11434", "model": "qwen3:4b", "numCtx": 2048, "trunc": 1000,
     "minSources": 5,  # independent outlets before a group of articles is listed as a story
+    "ovTop": 10,  # stories Overview lists in each category
     "cutoff": 5, "cap": 10, "v": 2, "gate": "normalized", "showDropped": True,
-    "window": 72, "keepSaved": True, "deleteAfter": 0, "furnitureDays": 14, "sim": 0.922, "embedder": "multilingual-e5-small", "sanity": True, "perFolder": False,
+    "window": 72, "keepSaved": True, "deleteAfter": 0, "furnitureDays": 14, "sim": 0.922, "embedder": "multilingual-e5-small", "sanity": True,
     "reader": "Built-in", "readerUrl": "", "fulltext": "own", "schedule": "Hourly",
     "ntfy": "",  # off: topics on a public server such as ntfy.sh can be read by anyone who knows the name
     "folderTones": {}, "folderRules": {}, "mute": [],
@@ -27,14 +28,15 @@ CHOICES = {
     "schedule": {"Every 30 min", "Hourly", "Every 3 hours"},
     "fulltext": {"reader", "own", "feed"},
     "window": {48, 72},
+    "ovTop": {5, 10, 15, 20},
     "deleteAfter": {0, 14, 30, 90},  # days, for articles and run history; 0 keeps everything
     "furnitureDays": {7, 14, 30, 90},  # how far back the check for page furniture saved as article text compares
 }
 RANGES = {"minSources": (2, 10), "cutoff": (2, 8), "cap": (1, 30), "sim": (0.5, 0.99), "trunc": (100, 8000), "grain": (0, 1), "glow": (0, 2),
           "hue": (0, 360), "sat": (0, 100)}
-# From the removed API-key option. A page loaded before it went still sends these when it saves, and refusing them
-# would lose that save, so they are ignored. A key itself ("apiKey") is refused: it must not seem to be stored.
-RETIRED = {"apiProvider", "apiBase", "apiModel"}
+# Removed settings: the API-key option, and "perFolder" (folders are now always grouped apart). A page loaded before
+# they went still sends them when it saves, and refusing them would lose that save, so they are ignored. A key itself ("apiKey") is refused: it must not seem to be stored.
+RETIRED = {"apiProvider", "apiBase", "apiModel", "perFolder"}
 
 
 class SettingsError(ValueError):

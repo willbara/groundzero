@@ -1,19 +1,24 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
-import { bmBtn, fav, linkClose, linkOpen, names, qBadge, sThumb, secHead, short, srcLine } from "./common.js";
+import { bmBtn, fav, linkClose, linkOpen, names, qBadge, sThumb, secHead, seg, short, srcLine } from "./common.js";
 import { range } from "./settings.js";
 import { FD, S, SM, articles, copyOf, editsOf, feedsOf, inScope, indep, isStory, live, mutedBy, nowMin, scopeFolders, scopeOf, st, stories, toneOf } from "../state.js";
 import { tip } from "../ui.js";
 import { I, esc, fmt, pad2, plural, span } from "../util.js";
 
 /* ── overview: the landing page. Every story, ranked by a live importance score ── */
-// Score rises with sources (and more with sources added in the last two hours), and decays as a story goes quiet.
+// Score rises with sources, and more when a story is picking up outlets faster than it did before: those that joined
+// in the last SURGE_MIN minutes beyond its usual number for that long. So a story breaking or coming back can pass a
+// bigger, steady one. An outlet counts when it first joins, so follow-ups add nothing. It decays as a story goes quiet.
+const SURGE_MIN = 120, SURGE_WEIGHT = 2;
 export function hotAt(s, t) {
-  const arts = s.arts.filter(a => a.time <= t);
-  const cp = copyOf(s), feeds = new Set(arts.filter(a => !cp[a.f]).map(a => a.f)).size;
-  if (feeds < S.minSources) return null;
-  const recent = new Set(arts.filter(a => a.time > t - 120).map(a => a.f)).size;
-  const last = Math.max(...arts.map(a => a.time));
-  return (feeds + 1.5 * recent) / Math.pow(1 + (t - last) / 240, 1.3);
+  const arts = s.arts.filter(a => a.time <= t), cp = copyOf(s), joined = new Map();
+  arts.forEach(a => { if (!cp[a.f]) joined.set(a.f, Math.min(a.time, joined.get(a.f) ?? Infinity)); });
+  if (joined.size < S.minSources) return null;
+  const first = Math.min(...arts.map(a => a.time)), last = Math.max(...arts.map(a => a.time)), from = t - SURGE_MIN;
+  const before = [...joined.values()].filter(at => at <= from).length;
+  const usual = before / Math.max(1, (from - first) / SURGE_MIN);
+  const surge = Math.max(0, joined.size - before - usual);
+  return (joined.size + SURGE_WEIGHT * surge) / Math.pow(1 + (t - last) / 240, 1.3);
 }
 export const hotRank = (folder, t) => live().filter(s => s.folder === folder).map(s => ({ s, h: hotAt(s, t) })).filter(x => x.h != null).sort((a, b) => b.h - a.h).map(x => x.s);
 export function growth(s, w = 100, h = 26) {
@@ -50,7 +55,9 @@ export function viewOverview() {
     let list = hotRank(fo.id, now), muted = list.filter(mutedBy);
     if (!st.showMuted) list = list.filter(s => !mutedBy(s));
     if (k === "feed") list = list.filter(s => s.feeds.has(id));
-    const head = secHead(tone, "folder", esc(fo.name), `${plural(list.length, "story", "stories")} · ${S.window} h`);
+    const total = list.length;
+    list = list.slice(0, S.ovTop);
+    const head = secHead(tone, "folder", esc(fo.name), `${total > list.length ? `top ${list.length} of ${total} stories` : plural(total, "story", "stories")} · ${S.window} h`);
     if (!list.length) return `<section class="ov-sec">${head}<div class="empty">No stories with ${S.minSources} or more sources yet.</div></section>`;
     const [lead, ...rest] = list, ln = recentN(lead);
     return `<section class="ov-sec t-${tone}">${head}
@@ -75,5 +82,7 @@ export function viewOverview() {
   const sNew = all.filter(s => s.first > st.seenAt).length, sGrew = all.filter(s => s.first <= st.seenAt && sinceN(s)).length;
   const sEd = articles.filter(a => a.edits && inScope(SM[a.story])).reduce((n, a) => n + a.edits.filter(e => e.at > st.seenAt).length, 0);
   const since = !(sNew || sGrew || sEd) ? "" : `<div class="since-bar">${I("eye")}<span>Since you last looked at <b>${fmt(st.seenAt)}</b>: <b>${sNew}</b> new · <b>${sGrew}</b> grew · <b>${sEd}</b> ${sEd === 1 ? "edit" : "edits"}</span><button class="btn sm ghost" data-act="markseen">Mark all seen</button></div>`;
-  return `${since}<div class="ov"><div class="ov-main">${main}</div><aside class="ov-side">${secHead("slate", "radio", "Live log", st.run.active ? "live" : "caught up")}<div class="panel t-slate ov-log"><div class="events">${evs}</div></div></aside></div>`;
+  const cfg = `<div class="ov-tools"><details class="ov-cfg"><summary class="icon-btn" aria-label="Overview settings">${I("settings")}</summary>
+    <div class="ov-pop"><span>Stories per category</span>${seg("ovtop", S.ovTop, [5, 10, 15, 20].map(n => [n, n]))}</div></details></div>`;
+  return `${since}${cfg}<div class="ov"><div class="ov-main">${main}</div><aside class="ov-side">${secHead("slate", "radio", "Live log", st.run.active ? "live" : "caught up")}<div class="panel t-slate ov-log"><div class="events">${evs}</div></div></aside></div>`;
 }

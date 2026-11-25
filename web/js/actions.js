@@ -5,7 +5,7 @@ import { refresh } from "./live.js";
 import { addFeedModal, confirmRemove, confirmRemoveFolder, exportConfig, folderModal, importOPML, modal, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, removeFeed, removeFolder, saveFeed, saveFolder, testFeed } from "./modals.js";
 import { renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView } from "./render/chrome.js";
 import { listHTML, readerHTML, shownStories } from "./render/digest.js";
-import { headlineResults } from "./render/headlines.js";
+import { headlineResults, moreHeadlines } from "./render/headlines.js";
 import { refreshLLM, startRun } from "./render/pipeline.js";
 import { SHOW, applySettings, estimate, input, range, select, toggle } from "./render/settings.js";
 import { DEFAULTS, FD, FM, S, SM, cfgOf, clusterId, hasSide, inScope, isStory, markRead, nowMin, patchFeed, removeSaved, save, setCfg, setDigestShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
@@ -27,7 +27,14 @@ export function selectStory(id) {
 export function rerenderReader() { const rd = $("#dRead"); if (!rd) return; const y = rd.scrollTop; rd.innerHTML = readerHTML(); rd.scrollTop = y; }
 
 export function bindActions() {
+  $("#view").addEventListener("scroll", e => {
+    const v = e.currentTarget;
+    if (st.view === "headlines" && v.scrollHeight - v.scrollTop - v.clientHeight < 1200) moreHeadlines();
+  }, { passive: true });
+  const closeOvCfg = keep => document.querySelectorAll(".ov-cfg[open]").forEach(d => { if (!d.contains(keep)) d.open = false; });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeOvCfg(null); });
   document.addEventListener("click", e => {
+    closeOvCfg(e.target);
     if (e.target === modal) { modal.close(); return; }
     const el = e.target.closest("[data-act]");
     if (!el) return;
@@ -48,6 +55,7 @@ export function bindActions() {
       case "blindvoice": { const k = el.dataset.k; st.open.has(k) ? st.open.delete(k) : st.open.add(k); renderView(true); break; }
       case "scope-headlines": st.view = "headlines"; st.scope = el.dataset.scope; renderAll(); break;
       case "story": selectStory(el.dataset.id); break;
+      case "ovtop": S.ovTop = +val; save(); renderView(true); break;
       case "markseen": st.seenAt = Math.floor(nowMin()); renderView(true); toast("accent", "eye", "Marked all seen"); break;
       case "showmuted": st.showMuted = !st.showMuted; renderView(true); break;
       case "unmute": S.mute = S.mute.filter(w => w !== el.dataset.w); save(); renderView(true); break;

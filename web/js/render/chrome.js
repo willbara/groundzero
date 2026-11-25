@@ -108,6 +108,7 @@ function hold(v, held, frames = 3) {
 }
 export function renderView(keep = false) {
   const v = $("#view");
+  if (!keep) st.hlView = null;  // Headlines opened afresh starts again with its first articles
   const held = keep && st.view === "headlines" ? topGroup(v) : null;
   const y = keep ? v.scrollTop : 0, ly = keep ? $("#dList")?.scrollTop || 0 : 0, ry = keep ? $("#dRead")?.scrollTop || 0 : 0;
   v.className = "view" + (st.view === "digest" ? " digest" + (st.reading ? " reading" : "") : "") + (keep ? "" : " fade-in");

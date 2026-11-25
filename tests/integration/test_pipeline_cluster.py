@@ -23,7 +23,8 @@ def pipe(cfg, empty_db):
         app = create_app(cfg, empty_db, resolver=fake_resolver,
                          llm=build(cfg, chat_transport=chat.transport(), embed_transport=emb.transport()))
         with TestClient(app) as client:
-            client.put("/api/settings", json={"sim": 0.5, "perFolder": True})
+            # perFolder: a page loaded before the setting went still sends it; the save must work and folders stay apart
+            assert client.put("/api/settings", json={"sim": 0.5, "perFolder": False}).status_code == 200
             yield client, emb, empty_db
 
 
@@ -41,7 +42,7 @@ def test_cluster_pipeline_and_cached_embeddings(pipe):
     assert r1["stats"]["embedded"] == n and emb.count("embed") == r1["stats"]["embed_calls"] > 0
     assert db.conn.execute("SELECT COUNT(*) FROM story_articles").fetchone()[0] == n
     assert r1["stats"]["joined"] > 0, "related headlines should cluster at sim 0.5 with the hashed embedder"
-    # with "cluster within folders" on, stories never cross folders (npr/pbs are News, ars is Tech)
+    # stories never cross folders (npr/pbs are News, ars is Tech)
     mixed = db.conn.execute("""SELECT sa.story_id FROM story_articles sa JOIN articles a ON a.id=sa.article_id
         JOIN feeds f ON f.id=a.feed_id GROUP BY sa.story_id HAVING COUNT(DISTINCT f.folder_id) > 1""").fetchall()
     assert mixed == []

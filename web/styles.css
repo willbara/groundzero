@@ -763,6 +763,12 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 
 /* ── overview ── */
 .bl-sec { margin-bottom: 30px; }
+.ov-tools { display: flex; justify-content: flex-end; margin: -8px 0 10px; }
+.ov-cfg { position: relative; }
+.ov-cfg summary { list-style: none; cursor: pointer; }
+.ov-cfg summary::-webkit-details-marker { display: none; }
+.ov-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--surface-hi); border: 1px solid var(--line-2); box-shadow: var(--shadow); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.ov-pop .seg { flex-wrap: nowrap; }
 .ov { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 22px; align-items: start; }
 .ov-sec { margin-bottom: 30px; }
 .ov-lead { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; width: 100%; text-align: left; padding: 14px; margin-bottom: 10px; border-radius: var(--radius); border: 1px solid var(--line); background: radial-gradient(120% 90% at 0% 0%, var(--tone-soft), transparent 60%), var(--surface); transition: border-color .2s, transform .2s; }

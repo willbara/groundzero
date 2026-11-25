@@ -51,3 +51,25 @@ def test_grouping_labels_are_well_formed(name):
     assert {k for ks in g["umbrellas"].values() for k in ks} <= set(g["stories"])
     if "articles" in g:
         assert set(listed) <= set(g["articles"])
+
+
+def test_each_folders_part_of_a_story_can_count_as_its_own_story():
+    folders = {i: "tech" if i == 3 else "news" for i in IDS}  # "iowa" has two news articles and one tech
+    gold = cg.Gold(LABELS, IDS, folders)
+    apart = {i: "x" if i in (1, 2) else f"solo{i}" for i in IDS}
+    s = cg.score(gold, apart)
+    assert (s["precision"], s["recall"]) == (1.0, 1.0)  # the lone tech part is not a story to be found
+    s = cg.score(gold, {**apart, 3: "x"})
+    assert s["precision"] == pytest.approx((2 / 3 + 2 / 3 + 1 / 3) / 3)  # joining across folders is now wrong
+    assert cg.score(cg.Gold(LABELS, IDS), apart)["recall"] == pytest.approx((2 / 3 + 2 / 3 + 1 / 3) / 3)
+    # an umbrella stays an umbrella within a folder, not across folders
+    assert cg.Gold(LABELS, IDS, {i: "news" for i in IDS}).relation(4, 5) is None
+    assert cg.Gold(LABELS, IDS, {i: "tech" if i == 5 else "news" for i in IDS}).relation(4, 5) == 0
+
+
+@pytest.mark.parametrize("name", ["gold-added", "gold-added-lenient", "gold-fresh"])
+def test_sampled_labels_are_not_scored_for_recall(name, monkeypatch):
+    path = ROOT / "tests" / "golden" / "cluster" / f"{name}.json"
+    monkeypatch.setattr("sys.argv", ["cluster_gold.py", str(path), "--old"])
+    with pytest.raises(SystemExit, match="cluster_sample.py score"):
+        cg.main()
