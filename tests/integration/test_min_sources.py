@@ -62,7 +62,7 @@ def test_every_list_of_stories_follows_it(cfg, seeded_db):
             ids = lambda sel: set(page.eval_on_selector_all(sel, "els => els.map(e => e.dataset.id)"))  # noqa: E731
             view = lambda v: page.click(f'[data-act="view"][data-v="{v}"]')  # noqa: E731
 
-            assert ids(".ov-lead, .ov-row") == five
+            assert ids(".ov-lead, .ov-open") == five
             assert "with 5 or more sources" in page.inner_text("body")
             view("digest")
             assert ids(".s-card") == five
@@ -87,7 +87,7 @@ def test_every_list_of_stories_follows_it(cfg, seeded_db):
             view("digest")
             assert ids(".s-card") == three
             view("overview")
-            assert ids(".ov-lead, .ov-row") == three
+            assert ids(".ov-lead, .ov-open") == three
             for other in ("blind", "headlines", "saved", "sources", "pipeline"):
                 view(other)
             browser.close()

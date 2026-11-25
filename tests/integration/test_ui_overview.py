@@ -77,3 +77,66 @@ def test_each_category_lists_its_top_stories_and_the_number_can_be_changed(live_
             assert not page.locator(".ov-pop").is_visible()
         assert not errors, errors
         browser.close()
+
+
+@pytest.mark.ui
+@pytest.mark.parametrize("size", [None, {"width": 390, "height": 800}], ids=["desktop", "phone"])
+def test_a_title_opens_the_digest_and_the_right_side_lists_the_sources(live_server, size):
+    opened = "() => [document.querySelector('.rail-btn[aria-current]').dataset.v, document.querySelector('.s-card.active')?.dataset.sid]"
+    with sync_api.sync_playwright() as p:
+        browser = p.chromium.launch()
+        ctx, page = new_page(browser, (live_server,))
+        if size:
+            page.set_viewport_size(size)
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(live_server)
+        page.wait_for_selector(".ov-sec")
+        row = page.locator(".ov-row").first
+        row_id = row.locator('[data-act="ovexp"]').get_attribute("data-id")
+        lead_id = page.locator(".ov-lead").first.get_attribute("data-id")
+
+        # the top story's source icons and "Who's reporting" are one button, on one line inside the card, at any width
+        for width in ([390, 320] if size else [1440, 1100, 760]):
+            page.set_viewport_size({"width": width, "height": 800})
+            fits = page.locator(".ov-lead .who").first.evaluate("""b => {
+                b.querySelector('.favstack .more').textContent = '+99';  // a big story's count is the widest
+                const box = e => e.getBoundingClientRect(), card = box(b.closest('.ov-lead')), me = box(b);
+                const parts = [b.querySelector('.favstack'), b.querySelector('.lbl'), b.querySelector('.chev')];
+                const mid = parts.map(e => box(e).top + box(e).height / 2);
+                return { inside: me.left >= card.left && me.right <= card.right, oneLine: Math.max(...mid) - Math.min(...mid) < 4,
+                         parts: parts.every(e => box(e).left >= me.left && box(e).right <= me.right) }; }""")
+            assert fits == {"inside": True, "oneLine": True, "parts": True}, (width, fits)
+        if size:
+            page.set_viewport_size(size)
+
+        # the right side lists the sources, in place, and closes them again
+        for sel, wrap in ((f'.ov-row [data-act="ovexp"][data-id="{row_id}"]', ".ov-item"),
+                          (f'.ov-lead [data-act="ovexp"][data-id="{lead_id}"]', ".ov-leadwrap")):
+            toggle = page.locator(sel)
+            assert toggle.get_attribute("aria-expanded") == "false"
+            toggle.click()
+            assert toggle.get_attribute("aria-expanded") == "true"
+            assert page.locator(f"{wrap}.open .ov-entry").count() >= 2
+            assert page.evaluate("() => document.querySelector('.rail-btn[aria-current]').dataset.v") == "overview"
+            toggle.click()
+            assert page.locator(".ov-exp").count() == 0
+        assert page.get_by_text("Open in digest").count() == 0
+
+        # the title side of a row, and the top story's headline or picture, open the story in the digest
+        targets = ((f'.ov-open[data-id="{row_id}"] .h', row_id), (".ov-lead .h >> nth=0", lead_id),
+                   (".ov-lead .thumb >> nth=0", lead_id))
+        for sel, sid in targets:
+            page.click(sel)
+            page.wait_for_selector(".s-card.active", state="attached")
+            assert page.evaluate(opened) == ["digest", sid], sel
+            page.click('.rail-btn[data-v="overview"]')
+        # and from the keyboard
+        for sel, sid in ((".ov-lead button.h >> nth=0", lead_id), (f'.ov-open[data-id="{row_id}"]', row_id)):
+            page.locator(sel).press("Enter")
+            page.wait_for_selector(".s-card.active", state="attached")
+            assert page.evaluate(opened) == ["digest", sid], sel
+            page.click('.rail-btn[data-v="overview"]')
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert not errors, errors
+        browser.close()

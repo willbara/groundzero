@@ -155,7 +155,8 @@ def test_digest_folders_collapse_apart_from_the_feeds_column_and_stay_so(live_se
         page.click('[data-act="view"][data-v="overview"]')
         on_overview = page.locator('#view [data-act="story"]').evaluate_all("els => els.map(e => e.dataset.id)")
         hidden = next(i for i in on_overview if i in theirs)
-        page.click(f'#view [data-act="story"][data-id="{hidden}"] >> nth=0')
+        # near its corner: the middle of the top story's card can be its "Who's reporting" button
+        page.click(f'#view [data-act="story"][data-id="{hidden}"] >> nth=0', position={"x": 24, "y": 24})
         page.wait_for_selector(f'#dList .s-card.active[data-sid="{hidden}"]')
         assert digest_folders(page) == start
         assert page.evaluate("() => localStorage.getItem('gz-digest-shut')") == "[]"
