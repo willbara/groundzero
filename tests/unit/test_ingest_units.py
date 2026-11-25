@@ -132,3 +132,13 @@ def test_opml_parse_nesting():
         opml.parse("<opml><body><outline")
     with pytest.raises(opml.OPMLError):
         opml.parse('<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><opml><body>&e;</body></opml>')
+
+
+def test_feed_content_loses_the_publisher_footer():
+    body = "".join(f"<p>Paragraph {i} of the article, long enough to count as text.</p>" for i in range(5))
+    xml = f"""<?xml version="1.0"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel><title>t</title><item><title>A story</title><link>https://example.com/a</link><description>Short.</description>
+<content:encoded><![CDATA[{body}<p>The post A story appeared first on Example News.</p>]]></content:encoded></item></channel></rss>"""
+    entry = parse_feed(xml)[0]
+    assert entry.content.endswith("Paragraph 4 of the article, long enough to count as text.")
+    assert "appeared first on" not in entry.content

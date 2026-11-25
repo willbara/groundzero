@@ -1,0 +1,84 @@
+# Feeds added after the first 25 (which come from the demo fixture). Add to a running app with
+#   uv run python scripts/add_feeds.py
+# Each gave full article text when checked on 2026-11-25. One feed per publisher:
+# every feed counts as an independent outlet.
+# paywall: auto = the app decides from the pages. no = for the five Future sites: their pages carry an unused
+# "Subscribe to continue" template that would otherwise mark the whole feed paywalled. Their feed text is not used:
+# it opens with the author's biography.
+# folder	name	type	country	full text	selector	paywall	url   (full text: feed = the feed carries it; reader or
+# selector = the article page is fetched)
+News	BBC News	Broadcaster	GB	reader		auto	https://feeds.bbci.co.uk/news/rss.xml
+News	CBS News	Broadcaster	US	reader		auto	https://www.cbsnews.com/latest/rss/main
+News	NBC News	Broadcaster	US	selector	.article-body__content	auto	https://feeds.nbcnews.com/nbcnews/public/news
+News	Fox News	Broadcaster	US	feed		auto	https://moxie.foxnews.com/google-publisher/latest.xml
+News	DW	Broadcaster	DE	reader		auto	https://rss.dw.com/rdf/rss-en-all
+News	New York Post	Newspaper	US	reader		auto	https://nypost.com/feed/
+News	Global News	Broadcaster	CA	reader		auto	https://globalnews.ca/feed/
+News	Euronews	Broadcaster	FR	reader		auto	https://www.euronews.com/rss
+News	CNBC	Broadcaster	US	reader		auto	https://www.cnbc.com/id/100003114/device/rss/rss.html
+News	TIME	Magazine	US	feed		auto	https://time.com/feed/
+News	Vox	Digital	US	feed		auto	https://www.vox.com/rss/index.xml
+News	Business Insider	Digital	US	feed		auto	https://www.businessinsider.com/rss
+News	Washington Examiner	Newspaper	US	feed		auto	https://www.washingtonexaminer.com/feed
+News	Reason	Magazine	US	feed		auto	https://reason.com/feed/
+News	Mother Jones	Magazine	US	feed		auto	https://www.motherjones.com/feed/
+News	The Intercept	Investigative	US	feed		auto	https://theintercept.com/feed/?lang=en
+News	The Federalist	Magazine	US	reader		auto	https://thefederalist.com/feed/
+News	The Daily Wire	Digital	US	feed		auto	https://www.dailywire.com/feeds/rss.xml
+News	The Conversation	Magazine	US	feed		auto	https://theconversation.com/us/articles.atom
+News	CalMatters	Investigative	US	feed		auto	https://calmatters.org/feed/
+News	Stateline	Investigative	US	feed		auto	https://stateline.org/feed/
+Tech	9to5Mac	Digital	US	reader		auto	https://9to5mac.com/feed/
+Tech	9to5Google	Digital	US	reader		auto	https://9to5google.com/feed/
+Tech	Android Authority	Digital	US	reader		auto	https://www.androidauthority.com/feed/
+Tech	Android Police	Digital	US	reader		auto	https://www.androidpolice.com/feed/
+Tech	Gizmodo	Digital	US	reader		auto	https://gizmodo.com/feed
+Tech	Mashable	Digital	US	feed		auto	https://mashable.com/feeds/rss/all
+Tech	ZDNet	Digital	US	reader		auto	https://www.zdnet.com/news/rss.xml
+Tech	Tom's Hardware	Digital	US	reader		no	https://www.tomshardware.com/feeds/all
+Tech	Tom's Guide	Digital	US	reader		no	https://www.tomsguide.com/feeds/all
+Tech	TechRadar	Digital	GB	reader		no	https://www.techradar.com/rss
+Tech	PCWorld	Magazine	US	reader		auto	https://www.pcworld.com/feed
+Tech	The Next Web	Digital	NL	reader		auto	https://thenextweb.com/feed
+Tech	SiliconANGLE	Digital	US	reader		auto	https://siliconangle.com/feed/
+Tech	MIT Technology Review	Magazine	US	feed		auto	https://www.technologyreview.com/feed/
+Tech	IEEE Spectrum	Magazine	US	reader		auto	https://spectrum.ieee.org/feeds/feed.rss
+Tech	Krebs on Security	Security	US	feed		auto	https://krebsonsecurity.com/feed/
+Tech	SecurityWeek	Security	US	reader		auto	https://www.securityweek.com/feed/
+Tech	The Record	Security	US	reader		auto	https://therecord.media/feed
+Tech	CyberScoop	Security	US	feed		auto	https://cyberscoop.com/feed/
+Tech	Digital Trends	Digital	US	reader		auto	https://www.digitaltrends.com/feed/
+Tech	Techdirt	Digital	US	feed		auto	https://www.techdirt.com/feed/
+Tech	GeekWire	Digital	US	feed		auto	https://www.geekwire.com/feed/
+Tech	Electrek	Digital	US	reader		auto	https://electrek.co/feed/
+Tech	Windows Central	Digital	US	reader		no	https://www.windowscentral.com/feeds.xml
+Tech	Help Net Security	Security	HR	reader		auto	https://www.helpnetsecurity.com/feed/
+Media	Variety	Trade	US	reader		auto	https://variety.com/feed/
+Media	TheWrap	Trade	US	feed		auto	https://www.thewrap.com/feed/
+Media	/Film	Film & TV	US	reader		auto	https://www.slashfilm.com/feed/
+Media	Collider	Film & TV	CA	reader		auto	https://collider.com/feed/
+Media	TVLine	Film & TV	US	reader		auto	https://tvline.com/feed/
+Media	The Playlist	Film & TV	US	reader		auto	https://theplaylist.net/feed/
+Media	ComingSoon	Film & TV	US	feed		auto	https://www.comingsoon.net/feed
+Media	Billboard	Music	US	feed		auto	https://www.billboard.com/feed/
+Media	NME	Music	GB	feed		auto	https://www.nme.com/feed
+Media	SPIN	Music	US	feed		auto	https://www.spin.com/feed/
+Media	American Songwriter	Music	US	feed		auto	https://americansongwriter.com/feed/
+Media	Loudwire	Music	US	reader		auto	https://loudwire.com/feed/
+Media	XXL	Music	US	reader		auto	https://www.xxlmag.com/feed/
+Media	The FADER	Music	US	reader		auto	https://www.thefader.com/feed
+Media	IGN	Games	US	feed		auto	https://feeds.feedburner.com/ign/all
+Media	Polygon	Games	US	reader		auto	https://www.polygon.com/rss/index.xml
+Media	Kotaku	Games	US	reader		auto	https://kotaku.com/feed
+Media	Eurogamer	Games	GB	reader		auto	https://www.eurogamer.net/feed
+Media	PC Gamer	Games	US	reader		no	https://www.pcgamer.com/rss/
+Media	Video Games Chronicle	Games	GB	reader		auto	https://www.videogameschronicle.com/feed/
+Media	Dexerto	Games	GB	reader		auto	https://www.dexerto.com/feed/
+Media	The A.V. Club	Culture	US	feed		auto	https://www.avclub.com/rss
+Media	Anime News Network	Comics	US	reader		auto	https://www.animenewsnetwork.com/all/rss.xml?ann-edition=us
+Media	The Beat	Comics	US	reader		auto	https://www.comicsbeat.com/feed/
+Media	Bleeding Cool	Comics	US	reader		auto	https://bleedingcool.com/feed/
+Media	Literary Hub	Books	US	feed		auto	https://lithub.com/feed/
+Media	Reactor	Books	US	feed		auto	https://reactormag.com/feed/
+Media	Nieman Lab	Media industry	US	feed		auto	https://www.niemanlab.org/feed/
+Media	Poynter	Media industry	US	reader		auto	https://www.poynter.org/feed/

@@ -488,6 +488,7 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 }
 .card-top { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .card-top .meta { min-width: 0; flex: 1; }
+.card-top [data-act="askremove"] { margin-left: -7px; }
 .card-top .name { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-strong); }
 .card-top .desc { color: var(--faint); font: 10.5px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .uniq { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; width: 100%; text-align: left; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(127, 127, 127, .03); transition: border-color .15s; }

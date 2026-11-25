@@ -108,8 +108,47 @@ def update_feed_fetch_state(c: sqlite3.Connection, feed_id: str, **cols: Any) ->
         c.execute(f"UPDATE feeds SET {sets} WHERE id=?", (*cols.values(), feed_id))
 
 
-def delete_feed(c: sqlite3.Connection, feed_id: str) -> None:
+def delete_feed(c: sqlite3.Connection, feed_id: str) -> int:
+    """Remove a feed and what came from it; returns how many articles went. The database cascades to the
+    articles and what hangs off them (vectors, edits, bookmarks, story membership). Here: stories left empty go,
+    stories that go on take their time and folder from what is left, and a story whose saved facts quote or
+    credit this outlet loses all of them (a later run extracts them again; none is rewritten)."""
+    arts = c.execute("SELECT COUNT(*) FROM articles WHERE feed_id=?", (feed_id,)).fetchone()[0]
+    ids = lambda sql, *a: {r[0] for r in c.execute(sql, a)}  # noqa: E731
+    hit = ids("SELECT sa.story_id FROM story_articles sa JOIN articles a ON a.id=sa.article_id WHERE a.feed_id=?",
+              feed_id)
+    named = json.dumps(feed_id)  # how an outlet appears inside the saved JSON
+    quoted = ids("SELECT story_id FROM facts WHERE feed_id=? OR instr(outlets, ?)", feed_id, named)
+    quoted |= ids("SELECT story_id FROM story_facts WHERE instr(facts, ?)", named)
     c.execute("DELETE FROM feeds WHERE id=?", (feed_id,))
+    for sid in quoted:
+        c.execute("DELETE FROM facts WHERE story_id=?", (sid,))
+        c.execute("DELETE FROM story_facts WHERE story_id=?", (sid,))
+        c.execute("DELETE FROM fact_groups WHERE story_id=?", (sid,))
+        c.execute("UPDATE stories SET extracted=0, extract_sig=NULL WHERE id=?", (sid,))
+        meta_set(c, f"facts_flags:{sid}", None)
+    for sid in hit:
+        left = c.execute("SELECT a.published_at, f.folder_id FROM story_articles sa JOIN articles a ON a.id=sa.article_id "
+                         "JOIN feeds f ON f.id=a.feed_id WHERE sa.story_id=? ORDER BY a.published_at, a.id",
+                         (sid,)).fetchall()
+        if not left:
+            c.execute("DELETE FROM stories WHERE id=?", (sid,))
+            c.execute("DELETE FROM read_state WHERE story_id=?", (sid,))
+            meta_set(c, f"facts_flags:{sid}", None)
+            continue
+        c.execute("UPDATE stories SET last_at=? WHERE id=?", (left[-1]["published_at"], sid))
+        folder = c.execute("SELECT folder_id FROM stories WHERE id=?", (sid,)).fetchone()[0]
+        if folder not in {r["folder_id"] for r in left}:
+            c.execute("UPDATE stories SET folder_id=? WHERE id=?", (left[0]["folder_id"], sid))
+    for key in ("paywall_hint", "furniture"):  # per-feed notes
+        if raw := meta_get(c, key):
+            v = json.loads(raw)
+            if isinstance(v, list):
+                meta_set(c, key, J([x for x in v if x != feed_id]))
+            else:
+                v.pop(feed_id, None)
+                meta_set(c, key, J(v))
+    return arts
 
 
 def next_feed_sort(c: sqlite3.Connection) -> int:

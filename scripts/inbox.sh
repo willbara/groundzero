@@ -18,8 +18,8 @@ DB="data/inbox.db"
 
 health() { curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$1" || true; }
 wait_for() { for _ in $(seq 1 90); do [[ "$(health "$1")" == 200 ]] && return 0; sleep 1; done; echo "not healthy: $1"; return 1; }
-unit() { local name=$1; shift; systemctl --user is-active --quiet "$name" && { echo "$name already running"; return; }
-         systemd-run --user --quiet --unit="$name" --collect -p Restart=on-failure -p RestartSec=10 -p MemoryMax=1G \
+unit() { local name=$1 mem=$2; shift 2; systemctl --user is-active --quiet "$name" && { echo "$name already running"; return; }
+         systemd-run --user --quiet --unit="$name" --collect -p Restart=on-failure -p RestartSec=10 -p MemoryMax="$mem" \
            -p WorkingDirectory="$ROOT" "$@"; echo "started $name"; }
 
 # A new database: the demo's 25 feeds. No ntfy topic: the default posts to a public ntfy.sh topic after each run.
@@ -46,10 +46,11 @@ PY
 case "${1:-status}" in
   start)
     init_db
-    if [[ "$(health http://127.0.0.1:8082/health)" != 200 ]]; then unit gz-inbox-embed "$ROOT/scripts/llama.sh" run embed; fi
+    if [[ "$(health http://127.0.0.1:8082/health)" != 200 ]]; then unit gz-inbox-embed 1G "$ROOT/scripts/llama.sh" run embed; fi
     wait_for http://127.0.0.1:8082/health
     # the chat URL points at a port nothing uses, so a chat server started for experiments is never picked up
-    unit gz-inbox -E GZ_SERVER__DB_PATH="$DB" -E GZ_CHAT__URL=http://127.0.0.1:8099 \
+    # with about 100 feeds the app peaked at 1.06 GB (a first fetch of 2,700 articles)
+    unit gz-inbox 2G -E GZ_SERVER__DB_PATH="$DB" -E GZ_CHAT__URL=http://127.0.0.1:8099 \
       -E GZ_INGEST__USER_AGENT="Groundzero/0.1 (+personal news digest)" \
       "$ROOT/.venv/bin/python" -m gz --host 127.0.0.1 --port "$PORT"
     wait_for "http://127.0.0.1:$PORT/api/healthz"

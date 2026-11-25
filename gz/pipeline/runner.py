@@ -149,20 +149,17 @@ async def stage_quality(ctx: RunContext) -> None:
     ic = ctx.cfg.ingest
     feeds = {f.id: f for f in repo.list_feeds(c)}
     global_off = ctx.settings.get("fulltext") == "feed"
-    rows = c.execute("SELECT id, feed_id, url, text, summary FROM articles WHERE fulltext_at IS NULL "
-                     "ORDER BY first_seen_at DESC, id DESC LIMIT 500").fetchall()
-    todo, coverage_only = [], 0
-    for r in rows:
-        f = feeds.get(r["feed_id"])
-        if f is None:
-            continue
-        if f.video or f.cfg.paywall == "yes":
-            coverage_only += 1
-            continue
-        if global_off or f.cfg.ft == "feed":
-            continue
-        todo.append((r, f))
-    todo = todo[: ic.fulltext_max_per_run]
+    # Only feeds whose pages get fetched are queried: other articles never get fulltext_at, so a limit over
+    # all untried rows would fill up with them and starve the pages still waiting.
+    blocked = {f.id for f in feeds.values() if f.video or f.cfg.paywall == "yes"}
+    wanted = [] if global_off else [f.id for f in feeds.values() if f.id not in blocked and f.cfg.ft != "feed"]
+    marks = lambda ids: ",".join("?" * len(ids))  # noqa: E731
+    rows = c.execute(f"SELECT id, feed_id, url, text, summary FROM articles WHERE fulltext_at IS NULL "
+                     f"AND feed_id IN ({marks(wanted)}) ORDER BY first_seen_at DESC, id DESC LIMIT ?",
+                     (*wanted, ic.fulltext_max_per_run)).fetchall()
+    coverage_only = c.execute(f"SELECT COUNT(*) FROM articles WHERE fulltext_at IS NULL AND feed_id IN ({marks(blocked)})",
+                              tuple(blocked)).fetchone()[0]
+    todo = [(r, feeds[r["feed_id"]]) for r in rows]
     limiter = fulltext.HostRateLimit(ic.fulltext_rate_per_host_s)
     ctx.log(f"full text: {len(todo)} pages to fetch · {coverage_only} coverage-only (paywalled or video)")
     done = 0

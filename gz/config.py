@@ -53,7 +53,7 @@ class IngestCfg(BaseModel):
     per_host_concurrency: int = 2
     total_concurrency: int = 8
     fulltext_rate_per_host_s: float = 2.0
-    fulltext_max_per_run: int = 60
+    fulltext_max_per_run: int = 600
     allow_private_cidrs: list[str] = Field(default_factory=list)
 
 

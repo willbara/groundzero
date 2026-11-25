@@ -1,6 +1,7 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { selectStory } from "./actions.js";
 import { api } from "./api.js";
+import { reloadHere } from "./live.js";
 import { renderAll, setView } from "./render/chrome.js";
 import { fav, outLink, qBadge, qLabel, seg, short } from "./render/common.js";
 import { markText } from "./render/headlines.js";
@@ -138,6 +139,21 @@ export async function saveFeed() {
     modal.close(); renderAll(true);
     toast(toneOf(f.folder), "rss", `${f.name} added to ${FM[f.folder].name} · first fetch on the next run`);
   } catch (e) { toast("rose", "alert", e.message.replace(/^POST \S+: /, "")); }
+}
+
+export function confirmRemove(fid) {
+  const f = FD[fid];
+  openModal(`<div class="m-head">${fav(fid, "lg")}<h3>Remove ${esc(f.name)}?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+    <div class="m-body"><p style="margin:0">This also deletes all of its articles, including any you saved. It can't be undone.</p><p class="note">To stop fetching and keep the articles, pause the source instead.</p></div>
+    <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-rose" data-act="removefeed" data-f="${fid}">${I("trash")}Remove source</button></div>`);
+}
+export async function removeFeed(fid, button) {
+  const name = FD[fid].name;
+  button.disabled = true;
+  try {
+    const r = await api.del(`/api/feeds/${fid}`);
+    reloadHere(`${name} removed · ${plural(r.articles, "article")} deleted`);
+  } catch (e) { button.disabled = false; toast("rose", "alert", e.message.replace(/^DELETE \S+: /, "")); }
 }
 
 /* ── command palette ── */

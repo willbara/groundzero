@@ -105,7 +105,8 @@ def parse_feed(body: bytes | str, base_url: str = "") -> list[Entry]:
         if not title:
             continue
         summary = clean.strip_boilerplate(clean.html_to_text(e.get("summary") or e.get("description") or "", 4000))
-        content = "\n".join(clean.html_to_text(c.get("value", ""), 60000) for c in e.get("content") or [])
+        content = clean.strip_boilerplate(
+            "\n".join(clean.html_to_text(c.get("value", ""), 60000) for c in e.get("content") or []))
         if content.strip() == summary.strip():
             content = ""
         published = _dt(e.get("published_parsed")) or _dt(e.get("updated_parsed"))
@@ -205,6 +206,8 @@ def store_result(c: sqlite3.Connection, feed: Feed, res: FetchResult, now: datet
     """Write one fetch result: feed state and health, new articles, revisions of known ones."""
     stats = StoreStats()
     row = repo.feed_row(c, feed.id)
+    if row is None:  # removed while it was being fetched
+        return stats
     c.execute("INSERT INTO feed_fetch_log(feed_id,at,status,ms,new_items,error) VALUES(?,?,?,?,?,?)",
               (feed.id, to_iso(now), res.status, round(res.ms, 1), 0, res.error))
     log_id = c.execute("SELECT last_insert_rowid()").fetchone()[0]

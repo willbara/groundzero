@@ -86,10 +86,14 @@ async def edit_feed(feed_id: str, request: Request, body: dict = Body(...)):
 
 
 @router.delete("/feeds/{feed_id}")
-def delete_feed(feed_id: str, db: Database = Depends(deps.db)):
+def delete_feed(feed_id: str, request: Request, db: Database = Depends(deps.db)):
+    """Remove a source and, with it, the articles that came from it."""
     with db.tx() as c:
-        repo.delete_feed(c, feed_id)
-    return {"id": feed_id, "deleted": True}
+        if not repo.get_feed(c, feed_id):
+            raise HTTPException(404, "no such feed")
+        n = repo.delete_feed(c, feed_id)
+    request.app.state.bus.publish_threadsafe("feed.removed", {"id": feed_id})
+    return {"id": feed_id, "deleted": True, "articles": n}
 
 
 @router.post("/feeds/{feed_id}/test")

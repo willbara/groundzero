@@ -1,13 +1,18 @@
 """Phase 4 acceptance: real ingest against recorded feed responses (respx), no network."""
 from __future__ import annotations
 
+from datetime import timedelta
+
 import httpx
 import pytest
 import respx
 from fastapi.testclient import TestClient
 from feedfix import FEED_IDS, FX, fake_resolver, rss, seed_feeds
 
+from gz import repo
+from gz.models import Article
 from gz.server import create_app
+from gz.time import utc_now
 
 
 class FeedServer:
@@ -191,3 +196,26 @@ def test_fulltext_stage(cfg, empty_db):
             # a second run does not refetch pages already tried
             r2 = client.post("/api/runs", json={"stages": ["quality"], "wait": True}).json()
             assert r2["stats"]["fulltext_tried"] == 0
+
+
+def test_fulltext_queue_is_not_blocked_by_articles_that_need_no_page(cfg, empty_db):
+    """Feeds that carry their own text are never marked as tried, so hundreds of their newer articles must not
+    push a page that still needs fetching out of the queue."""
+    seed_feeds(empty_db, ("npr", "ars"))
+    now = utc_now()
+
+    def add(c, feed, n, at):
+        for i in range(n):
+            repo.insert_article(c, Article(id=0, feed=feed, title=f"{feed} {i}", text="Short.", guid=f"{feed}-{i}",
+                                           url=f"https://{feed}.example.test/{i}", quality="T", at=at, first_seen_at=at))
+
+    with empty_db.tx() as c:
+        c.execute("""UPDATE feeds SET cfg=json_set(cfg, '$.ft', 'reader') WHERE id='npr'""")
+        add(c, "npr", 1, now - timedelta(hours=2))   # waiting for its page
+        add(c, "ars", 600, now)                      # newer, carried by the feed itself
+    with respx.mock(assert_all_called=False) as mock:
+        mock.get(url__regex=r"https://.*").mock(return_value=httpx.Response(200, text=PAGE))
+        cfg.ingest.fulltext_rate_per_host_s = 0
+        with TestClient(create_app(cfg, empty_db, resolver=fake_resolver)) as client:
+            r = client.post("/api/runs", json={"stages": ["quality"], "wait": True}).json()
+    assert r["stats"]["fulltext_tried"] == 1, [ln["html"] for ln in r["log"]]

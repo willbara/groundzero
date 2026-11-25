@@ -4,9 +4,9 @@ import { api } from "./api.js";
 import { renderAll } from "./render/chrome.js";
 import { short } from "./render/common.js";
 import { STAGES, paintRun } from "./render/pipeline.js";
-import { FD, SM, addFeeds, applyDerived, articles, copyOf, isoMin, mkStory, place, setOps, st, toneOf } from "./state.js";
+import { FD, FEEDS, SM, addFeeds, applyDerived, articles, copyOf, isoMin, mkStory, place, setOps, st, toneOf } from "./state.js";
 import { toast } from "./ui.js";
-import { plural } from "./util.js";
+import { $, plural } from "./util.js";
 
 let refreshT = 0, refreshing = null;
 export const scheduleRefresh = (ms = 1500) => { clearTimeout(refreshT); refreshT = setTimeout(refresh, ms); };
@@ -28,8 +28,26 @@ export function connect() {
     toast(tone, "bell", `Run #${d.run_id} ${d.status === "ok" ? "finished" : `finished with status ${d.status}`}${d.stats?.new != null ? ` · ${plural(d.stats.new, "new article")}` : ""}`);
   });
   ["article.new", "article.edited", "story.updated"].forEach(ev => on(ev, () => { if (!st.run.active) scheduleRefresh(); }));
+  on("feed.removed", () => scheduleRefresh(100));
   es.onerror = () => { st.offline = true; };
   es.onopen = () => { if (st.offline) { st.offline = false; scheduleRefresh(100); } };
+}
+
+const RELOAD = "gz-reload";
+// Start over from the server, keeping the view and scroll position. `note` is shown after the reload.
+export function reloadHere(note) {
+  try {
+    const was = JSON.parse(sessionStorage.getItem(RELOAD) || "null");
+    sessionStorage.setItem(RELOAD, JSON.stringify({ view: st.view, y: $("#view").scrollTop, note: note || was?.note }));
+  } catch { /* private mode: the page opens on Overview */ }
+  location.reload();
+}
+export function takeReload() {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(RELOAD) || "null");
+    sessionStorage.removeItem(RELOAD);
+    return v;
+  } catch { return null; }
 }
 
 // Merge a fresh snapshot: new articles join the wire, changed ones become edits, derived values are replaced.
@@ -37,6 +55,9 @@ export async function refresh() {
   if (refreshing) return refreshing;
   refreshing = (async () => {
     const N = await api.get("/api/state");
+    // A removed source takes its articles with it. The page only ever adds, so start over from the server.
+    const here = new Set(N.feeds.map(f => f.id));
+    if (FEEDS.some(f => !here.has(f.id))) { reloadHere(); return; }
     addFeeds(N.feeds.filter(f => !FD[f.id]), N.folders);
     N.feeds.forEach(f => { if (FD[f.id]) Object.assign(FD[f.id], { health: f.health, note: f.note, fetch: f.fetch, next_try_at: f.next_try_at, paused: !!f.paused }); });
     N.stories.forEach(r => { if (!SM[r.id]) mkStory(r.id, r.folder, r.topic, null); });

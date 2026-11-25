@@ -95,8 +95,11 @@ class Embedder:
             st.calls += 1
             st.ms += t.wall_ms
             with db.tx() as c:
-                c.executemany("INSERT OR REPLACE INTO embeddings(article_id, model, dim, vec) VALUES(?,?,?,?)",
-                              [(r["id"], self.model, m.shape[1], to_blob(v)) for r, v in zip(batch, m, strict=True)])
+                # EXISTS: an article goes if its source is removed while the server is working
+                c.executemany("INSERT OR REPLACE INTO embeddings(article_id, model, dim, vec) "
+                              "SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM articles WHERE id=?)",
+                              [(r["id"], self.model, m.shape[1], to_blob(v), r["id"])
+                               for r, v in zip(batch, m, strict=True)])
                 repo.llm_call(c, run_id=run_id, kind="embed", model=self.model, prompt_tokens=t.prompt_tokens,
                               prompt_ms=t.wall_ms, ok=1)
             st.embedded += len(batch)

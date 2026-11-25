@@ -2,12 +2,13 @@
 import { bindActions } from "./actions.js";
 import { api } from "./api.js";
 import { grain } from "./grain.js";
-import { connect } from "./live.js";
+import { connect, takeReload } from "./live.js";
 import { renderAll, renderStrip, renderTop } from "./render/chrome.js";
 import { refreshLLM } from "./render/pipeline.js";
 import { applySettings } from "./render/settings.js";
 import { init, st } from "./state.js";
-import { bindUI } from "./ui.js";
+import { bindUI, toast } from "./ui.js";
+import { $ } from "./util.js";
 
 init(await api.get("/api/state"));
 bindUI();
@@ -16,6 +17,9 @@ setInterval(() => { if (!st.run.active) renderTop(); }, 15000);   // the header 
 
 applySettings();
 grain.build(); grain.start();
+const back = takeReload();
+if (back) st.view = back.view;
 renderAll();
+if (back) { $("#view").scrollTop = back.y; if (back.note) toast("slate", "trash", back.note); }
 connect();
 refreshLLM().then(() => { renderTop(); renderStrip(); });   // the model the server reports, for the strip and header
