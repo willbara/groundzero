@@ -83,7 +83,6 @@ export function renderStrip() {
     <span>Articles<b class="${bump ? "bump" : ""}">${t.arts}</b></span>
     <span>Stories<b>${t.stories}</b></span>
     <span>Feeds ok<b>${t.healthy}/${FEEDS.length}</b></span>
-    <span class="opt">Tier B<b>${t.tierB}/${S.cap}</b></span>
     <span class="opt">Quotes verified<b>${t.ok}</b></span>
     <span class="opt">Model<b>${esc(modelName())}</b></span>
     ${r.active ? `<span class="state run"><span class="dot run"></span>Running #${r.id ?? st.lastRun.n + 1} · ${STAGES[r.stage]?.name || ""}</span>` : st.offline ? `<span class="state"><span class="dot err"></span>Live updates offline</span>` : st.lastRun.n ? `<span class="state"><span class="dot ${st.lastRun.stats?.error ? "err" : "ok"}"></span>Digest ready · ${fmt(st.lastRun.at)}</span>` : `<span class="state"><span class="dot off"></span>No runs yet</span>`}`;

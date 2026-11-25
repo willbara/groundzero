@@ -42,7 +42,7 @@ export const logHTML = () => st.log.length ? st.log.map(l => `<div><span class="
 export const historyRows = () => (D.runs || []).map(r => {
   const s = r.stats || {};
   return { n: r.id, at: fmt(isoMin(r.started_at)), status: r.status === "running" ? "run" : r.status, note: s.error || "",
-    newItems: dash(s.new), stories: dash(s.stories), tierB: dash(s.tier_b), facts: dash(s.verified), dropped: dash(s.dropped),
+    newItems: dash(s.new), stories: dash(s.stories), extracted: dash(s.extracted), facts: dash(s.verified), dropped: dash(s.dropped),
     model: r.model || "–", prompt: r.prompt_version || "–", dur: s.took_s != null ? durStr(s.took_s) : "–" };
 });
 
@@ -83,8 +83,8 @@ export function viewPipeline() {
       <section class="panel t-sky s7"><header><h3>${I("pipeline")}Run log</h3><span class="pmeta">${st.run.active ? "live" : st.lastRun.n ? `run #${st.lastRun.n}` : "no runs yet"}</span></header><div class="log" id="log">${logHTML()}</div></section>
       <section class="panel t-indigo s5"><header><h3>${I("server")}Workers</h3></header>${workersPanel()}${timingPanel()}</section>
       <section class="panel t-teal s7"><header><h3>${I("clock")}Run history</h3></header>
-        ${hist.length ? `<div style="overflow:auto"><table class="tbl"><thead><tr><th>Run</th><th>At</th><th class="r">New</th><th class="r">Stories</th><th class="r">Tier B</th><th class="r">Quotes</th><th class="r">Dropped</th><th>Model</th><th>Prompt</th><th class="r">Took</th></tr></thead>
-        <tbody>${hist.map((r, i) => `<tr class="${i === 0 && st.freshRun ? "fresh" : ""}"><td><span class="dot ${r.status}" style="display:inline-block;margin-right:8px;width:6px;height:6px" ${r.note ? `data-tip="${esc(`<b>${esc(r.note)}</b>`)}"` : ""}></span><b>#${r.n}</b></td><td>${r.at}</td><td class="r">${r.newItems}</td><td class="r">${r.stories}</td><td class="r">${r.tierB}</td><td class="r">${r.facts}</td><td class="r">${r.dropped}</td><td>${esc(r.model)}</td><td>${esc(r.prompt)}</td><td class="r">${r.dur}</td></tr>`).join("")}</tbody></table></div>` : `<p class="note" style="margin:0">No runs yet.</p>`}</section>
+        ${hist.length ? `<div style="overflow:auto"><table class="tbl"><thead><tr><th>Run</th><th>At</th><th class="r">New</th><th class="r">Stories</th><th class="r">Extracted</th><th class="r">Quotes</th><th class="r">Dropped</th><th>Model</th><th>Prompt</th><th class="r">Took</th></tr></thead>
+        <tbody>${hist.map((r, i) => `<tr class="${i === 0 && st.freshRun ? "fresh" : ""}"><td><span class="dot ${r.status}" style="display:inline-block;margin-right:8px;width:6px;height:6px" ${r.note ? `data-tip="${esc(`<b>${esc(r.note)}</b>`)}"` : ""}></span><b>#${r.n}</b></td><td>${r.at}</td><td class="r">${r.newItems}</td><td class="r">${r.stories}</td><td class="r">${r.extracted}</td><td class="r">${r.facts}</td><td class="r">${r.dropped}</td><td>${esc(r.model)}</td><td>${esc(r.prompt)}</td><td class="r">${r.dur}</td></tr>`).join("")}</tbody></table></div>` : `<p class="note" style="margin:0">No runs yet.</p>`}</section>
       ${benchPanel()}
     </div>`;
 }

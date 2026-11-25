@@ -385,7 +385,7 @@ async def stage_extract(ctx: RunContext) -> None:
     opt = await facts_job.options(llm, ctx.cfg, s)
     with ctx.db.tx() as t:
         repo.run_set_model(t, ctx.run_id, opt.model, prompts.active().VERSION)
-    ctx.log(f"Tier B today: {len(chosen)} of {dset.cap} · {len(need)} to extract (new or changed article set) · "
+    ctx.log(f"Extraction today: {len(chosen)} of {dset.cap} · {len(need)} to extract (new or changed article set) · "
             f"{esc(opt.model)} · prompt {prompts.active().VERSION} · trunc {opt.trunc} tokens · ctx {opt.slot_ctx} · "
             f"{opt.parallel} {'slot' if opt.parallel == 1 else 'slots'}")
     jobs = await facts_job.do_extract(ctx.db, llm, opt, need, feeds, ctx.run_id, ctx.log, ctx.progress)
