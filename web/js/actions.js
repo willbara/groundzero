@@ -8,7 +8,7 @@ import { listHTML, readerHTML, shownStories } from "./render/digest.js";
 import { headlineResults, moreHeadlines } from "./render/headlines.js";
 import { refreshLLM, startRun } from "./render/pipeline.js";
 import { SHOW, applySettings, estimate, input, range, select, toggle } from "./render/settings.js";
-import { DEFAULTS, FD, FM, S, SM, cfgOf, clusterId, hasSide, inScope, isStory, markRead, nowMin, patchFeed, removeSaved, save, setCfg, setDigestShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
+import { DEFAULTS, FD, FM, S, SM, cfgOf, hasSide, inScope, isStory, markRead, nowMin, patchFeed, removeSaved, save, setCfg, setDigestShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
 import { $ } from "./util.js";
 
@@ -92,7 +92,6 @@ export function bindActions() {
       case "extract": extract(el.dataset.id); break;
       case "article": openArticle(el.dataset.s, el.dataset.o); break;
       case "unread": st.read.delete(el.dataset.id); markRead(el.dataset.id, false); renderRail(); $("#dList").innerHTML = listHTML(); toast("slate", "eye", "Marked unread"); break;
-      case "copylink": { const url = `http://groundzero.lan/story/${clusterId(SM[el.dataset.id])}`; navigator.clipboard?.writeText(url).catch(() => {}); toast("slate", "link", `Copied ${url}`); break; }
       case "run": startRun(); break;
       case "theme": S.theme = document.documentElement.dataset.theme === "light" ? "dark" : "light"; save(); applySettings(); renderRail(); if (st.view === "settings") renderView(true); break;
       case "palette": openPalette(); break;

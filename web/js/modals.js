@@ -28,7 +28,7 @@ export function openArticle(sid, fid) {
     ranges.forEach(([b, e, cls]) => { if (b < pos) return; html += esc(txt.slice(pos, b)) + `<mark class="${cls}">${esc(txt.slice(b, e))}</mark>`; pos = e; });
     return html + esc(txt.slice(pos));
   };
-  openModal(`<div class="m-head">${fav(fid, "lg")}<h3>${esc(f.name)}<div class="tag" style="margin-top:3px">stored text: the feed's own summary · ${plural(arts.length, "article")}</div></h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+  openModal(`<div class="m-head">${fav(fid, "lg")}<h3>${esc(f.name)}<div class="tag" style="margin-top:3px">${plural(arts.length, "article")}</div></h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
     <div class="m-body"><div class="a-legend"><span><i style="background:var(--ok)"></i>source text a kept fact came from</span>${drops.some(d => d.closest) ? '<span><i style="background:var(--err)"></i>closest passage to a quote that wasn\'t there</span>' : ""}</div>
       ${arts.map(a => `${thumb(a.img, "a-hero")}<h2 class="serif" style="font-size:21px;line-height:1.28;margin:0 0 6px">${markUp(a.h)}</h2><div class="tag" style="margin-bottom:12px">${fmt(a.time)} · ${qLabel[a.q]}</div><div class="article">${a.text ? a.text.split(/\n\n+/).map(p => `<p>${markUp(p)}</p>`).join("") : "<p><em>No summary in the feed.</em></p>"}</div>${outLink(a, `${I("ext")}Read the original`, "btn sm")}`).join('<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">')}
       ${drops.map(d => `<div class="warnbox" style="color:var(--err);border-color:color-mix(in oklab,var(--err) 35%,transparent);background:color-mix(in oklab,var(--err) 7%,transparent)">${I("x")}<span>${d.why === "numbers" ? `The quote “${esc(d.q.t)}” lacks a number the fact states` : d.joined ? `The model gave “${esc(d.q.t)}” as one quote. The article has those words in separate parts` : `The model gave “${esc(d.q.t)}” as a quote. The article has no exact copy of it`}, so “${esc(d.t)}” was dropped.</span></div>`).join("")}</div>
@@ -51,21 +51,21 @@ export function openFeed(fid) {
       <div class="ft-res">${t.latest ? qBadge(t.latest.quality) : ""}<span>${t.latest ? t.latest.chars : 0} chars in the feed</span>${I("chevR")}${t.paywall ? `<span class="badge-q t-violet">PAYWALL</span>` : qBadge(t.q)}<span>${t.chars.toLocaleString()} chars with ${esc(t.label)}</span></div>
       ${t.paywall ? `<p class="note" style="margin:6px 0 0">The page stops at a subscribe wall. Items stay teasers and are marked paywalled, not low quality.</p>` : t.preview ? `<p class="ft-prev">${esc(t.preview)}${t.preview.length >= 240 ? " …" : ""}</p>` : ""}
       <p class="note" style="margin:6px 0 0">Live test: HTTP ${esc(t.status ?? "–")} in ${t.ms} ms · ${plural(t.items, "item")} in the feed${t.note ? ` · ${esc(t.note)}` : ""}.</p></div>`;
-  openModal(`<div class="m-head">${fav(fid, "lg")}<h3>${esc(f.name)}<div class="tag" style="margin-top:3px">${f.video ? "YouTube channel · " : ""}${plural(mine.length, "item")} today</div></h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+  openModal(`<div class="m-head">${fav(fid, "lg")}<h3>${esc(f.name)}<div class="tag" style="margin-top:3px">${f.video ? "YouTube channel · " : ""}${plural(mine.length, "item")}</div></h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
     <div class="m-body feedcfg t-${toneOf(f.folder)}">
       ${f.url ? `<div class="furl"><span class="tag">Feed URL</span><code>${esc(f.url)}</code><button class="ext" data-act="copyurl" data-u="${esc(f.url)}" aria-label="Copy feed URL" data-tip="${esc("<b>Copy</b>")}">${I("copy")}</button></div>` : ""}
       <div class="fstatus">${status}</div>
       <h4>Fetching</h4>
-      ${field("User agent", seg2("ua", [["default", "Default"], ["reader", "Feed reader"], ["browser", "Browser"]]), fid.startsWith("guardian") ? "This site refuses browser user agents; the feed-reader profile works." : "Some sites only answer one kind of client.")}
-      ${field("Conditional requests", `<button class="switch" role="switch" aria-checked="${c.cond}" data-act="fcfg" data-f="${fid}" data-k="cond" data-val="${!c.cond}"></button>`, "Sends ETag and If-Modified-Since, so unchanged feeds cost almost nothing.")}
+      ${field("User agent", seg2("ua", [["default", "Default"], ["reader", "Feed reader"], ["browser", "Browser"]]))}
+      ${field("Conditional requests", `<button class="switch" role="switch" aria-checked="${c.cond}" data-act="fcfg" data-f="${fid}" data-k="cond" data-val="${!c.cond}"></button>`)}
       ${field("Interval", `<select data-fcfg="${fid}:interval"><option value="inherit">Folder default</option>${["Every 30 min", "Hourly", "Every 3 hours"].map(o => `<option ${c.interval === o ? "selected" : ""}>${o}</option>`).join("")}</select>`)}
       <h4>Full text</h4>
       ${field("Method", seg2("ft", [["feed", "Feed content"], ["reader", "Readability"], ["selector", "CSS selector"]]))}
       ${c.ft === "selector" ? field("Selector", `<input type="text" data-fcfg="${fid}:sel" value="${esc(c.sel)}" placeholder="article .story-body">`) : ""}
-      ${field("", `<button class="btn" data-act="fttest" data-f="${fid}">${I("zap")}Test on the latest item</button>`)}
+      ${field("", `<button class="btn" data-act="fttest" data-f="${fid}">${I("zap")}Test</button>`)}
       ${test}
       <h4>Paywall</h4>
-      ${field("Treat as paywalled", seg2("paywall", [["auto", "Auto"], ["yes", "Yes"], ["no", "No"]]), c.paywall === "auto" ? (pwAuto ? "Auto: recent pages mostly hit a subscribe wall, so its articles are not used for fact extraction." : "Auto: not marked. Marked when recent pages mostly hit a subscribe wall.") : "")}
+      ${field("Treat as paywalled", seg2("paywall", [["auto", "Auto"], ["yes", "Yes"], ["no", "No"]]), c.paywall === "auto" ? (pwAuto ? "Auto: marked" : "Auto: not marked") : "")}
       <h4>Tags</h4>
       ${field("Folder", `<select data-fmeta="${fid}:folder">${FOLDERS.map(fo => `<option value="${fo.id}" ${fo.id === f.folder ? "selected" : ""}>${esc(fo.name)}</option>`).join("")}</select>`)}
       ${field("Type", `<input type="text" data-fmeta="${fid}:type" value="${esc(f.type)}">`)}
@@ -102,7 +102,7 @@ export function openCompare(sid, fa, fb) {
   const pick = (side, cur) => `<select data-cmp="${sid}:${side}">${fs.map(f => `<option value="${f}" ${f === cur ? "selected" : ""}>${esc(short(FD[f].name))}</option>`).join("")}</select>`;
   openModal(`<div class="m-head"><h3>Compare coverage<div class="tag" style="margin-top:3px">${esc(s.title)}</div></h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
     <div class="m-body"><div class="cmp-head"><div>${fav(fa)}${pick("a", fa)}</div><div>${fav(fb)}${pick("b", fb)}</div></div>
-      <div class="cmp-sum"><span class="t-green"><i></i>${both} shared</span><span class="t-violet"><i></i>${onlyA} only ${esc(short(FD[fa].name))}</span><span class="t-sky"><i></i>${onlyB} only ${esc(short(FD[fb].name))}</span><span class="tag">stored text · word overlap, no LLM</span></div>
+      <div class="cmp-sum"><span class="t-green"><i></i>${both} shared</span><span class="t-violet"><i></i>${onlyA} only ${esc(short(FD[fa].name))}</span><span class="t-sky"><i></i>${onlyB} only ${esc(short(FD[fb].name))}</span></div>
       <div class="cmp">${rows.map(r => `<div class="cmp-row${r.a && r.b ? " both" : ""}"><div class="${r.a ? (r.b ? "t-green" : "t-violet") : "empty"}">${esc(r.a)}</div><div class="${r.b ? (r.a ? "t-green" : "t-sky") : "empty"}">${esc(r.b)}</div></div>`).join("")}</div></div>
     <div class="m-foot"><button class="btn primary" data-act="close">Done</button></div>`, "wide");
 }
@@ -129,7 +129,7 @@ export function addFeedModal() {
       ${field("Feed URL", `<input type="text" name="url" required placeholder="https://example.org/rss">`)}${field("Name", `<input type="text" name="name" required placeholder="As it appears in your reader">`)}
       ${FOLDERS.length ? field("Folder", `<select name="folder">${FOLDERS.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join("")}</select>`)
         : field("Folder", `<input type="text" name="folder_name" required value="News" maxlength="80">`, "Your first folder. Importing OPML makes more.")}
-      ${field("Type", `<input type="text" name="type" placeholder="e.g. Newspaper">`)}${field("Country", `<input type="text" name="country" placeholder="e.g. US" maxlength="3">`, "Tags are yours. They show wherever coverage is broken down.")}
+      ${field("Type", `<input type="text" name="type" placeholder="e.g. Newspaper">`)}${field("Country", `<input type="text" name="country" placeholder="e.g. US" maxlength="3">`)}
     </form></div><div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="savefeed">${I("plus")}Add feed</button></div>`);
   setTimeout(() => $('#feedForm input[name="url"]')?.focus(), 30);
 }
@@ -166,7 +166,7 @@ export async function saveFolder() {
 }
 export function confirmRemoveFolder(id) {
   openModal(`<div class="m-head"><h3>Delete the folder ${esc(FM[id].name)}?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
-    <div class="m-body"><p style="margin:0">It has no sources, so no articles are deleted.</p><p class="note">Stories still listed under it move to the folders their sources are in now.</p></div>
+    <div class="m-body"><p style="margin:0">It has no sources, so no articles are deleted.</p></div>
     <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-rose" data-act="removefolder" data-f="${id}">${I("trash")}Delete folder</button></div>`);
 }
 export async function removeFolder(id, button) {

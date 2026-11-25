@@ -18,8 +18,7 @@ export function viewCoverage() {
           return `<td class="c${on ? " on" : noData(f) ? " nd" : ""}${on && s.arts[0].f === f.id ? " first" : ""}" data-tip="${feedTip(f, s)}"></td>`;
         }).join("")}<td class="tot">${n}/${cols.length}</td></tr>`;
       }).join("")).join("");
-      return `<section class="panel t-${tone}" style="margin-bottom:16px"><header><h3>${I("folder")}${esc(fo.name)}</h3><span class="pmeta" style="margin-left:0">${feedsIn(fo.id).length} sources × ${cols.length} stories</span>
-          <div class="legend" style="margin:0 0 0 auto"><span><i class="ring"></i>first to report</span><span><i></i>covered</span><span><i class="off"></i>not covered</span><span><i class="nd"></i>no data</span></div></header>
+      return `<section class="panel t-${tone}" style="margin-bottom:16px"><header><h3>${I("folder")}${esc(fo.name)}</h3><div class="legend" style="margin:0 0 0 auto"><span><i class="ring"></i>first to report</span><span><i></i>covered</span><span><i class="off"></i>not covered</span><span><i class="nd"></i>no data</span></div></header>
         ${cols.length ? `<div class="cg-wrap"><table class="cg" style="min-width:calc(var(--rh) + 56px + ${cols.length} * 104px)"><colgroup><col class="rh">${cols.map(() => "<col>").join("")}<col class="tt"></colgroup>
           <thead><tr><th></th>${cols.map((s, i) => `<th class="colh" scope="col"><button data-act="story" data-id="${s.id}" data-tip="${esc(`<b>${esc(s.title)}</b><span class='m'>${s.feeds.size} sources · first ${fmt(s.first)}</span>`)}"><b>#${i + 1} · ${s.feeds.size}</b>${esc(s.title)}</button></th>`).join("")}<th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">No multi-source stories yet.</div>`}
       </section>`;

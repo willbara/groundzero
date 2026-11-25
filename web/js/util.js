@@ -2,7 +2,6 @@
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const pad2 = n => String(n).padStart(2, "0");
 export const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 export const safeHref = u => /^https?:\/\//i.test(String(u ?? "").trim()) ? String(u).trim() : null;

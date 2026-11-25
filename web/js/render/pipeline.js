@@ -48,11 +48,11 @@ export const historyRows = () => (D.runs || []).map(r => {
 
 function timingPanel() {
   const t = D.timing || { n: 0 };
-  if (!t.n) return `<div class="bench-metric" style="margin-top:14px"><h5><span style="color:var(--muted)">Where the time goes, per article</span><span>${esc(D.llm?.profile?.toUpperCase() || "CPU")}</span></h5><p class="note" style="margin:0">No extraction calls yet. Prompt processing vs generation is measured from llama-server's own timings once a run extracts facts.</p></div>`;
+  if (!t.n) return `<div class="bench-metric" style="margin-top:14px"><h5><span style="color:var(--muted)">Where the time goes, per article</span><span>${esc(D.llm?.profile?.toUpperCase() || "CPU")}</span></h5><p class="note" style="margin:0">No extractions yet.</p></div>`;
   const tot = t.prompt_ms + t.gen_ms || 1, p = Math.round(t.prompt_ms / tot * 100);
   return `<div class="bench-metric" style="margin-top:14px"><h5><span style="color:var(--muted)">Where the time goes, per article</span><span>${esc(D.llm?.profile?.toUpperCase() || "CPU")}</span></h5>
     <div class="split"><i class="a" style="flex:${p}">prompt processing ${p}%</i><i class="b" style="flex:${100 - p}">gen ${100 - p}%</i></div>
-    <p class="note" style="margin:0">Measured over the last ${plural(t.n, "extraction call")}: ${(t.avg_ms / 1000).toFixed(1)} s per article. Input is cut to ${S.trunc} tokens.</p></div>`;
+    <p class="note" style="margin:0">${(t.avg_ms / 1000).toFixed(1)} s per article over the last ${plural(t.n, "call")}.</p></div>`;
 }
 
 function workersPanel() {
@@ -67,11 +67,11 @@ function workersPanel() {
 
 function benchPanel() {
   const b = D.bench || { rows: [] }, rows = (b.rows || []).filter(r => r.profile === "cpu");
-  if (!rows.length) return `<section class="panel t-orange s5"><header><h3>${I("cpu")}Model benchmark</h3><span class="pmeta">none yet</span></header>
-    <p class="note" style="margin:0">No benchmark has been run. <code>scripts/bench.py</code> runs each candidate in <code>config/models.toml</code> on the CPU profile under the target limits and writes the gate pass rate, facts per article, seconds per article and peak RAM here.</p></section>`;
+  if (!rows.length) return `<section class="panel t-orange s5"><header><h3>${I("cpu")}Model benchmark</h3></header>
+    <p class="note" style="margin:0">No benchmark yet.</p></section>`;
   const cur = modelName();
   const metric = (tone, title, note, key, unit, digits = 0) => { const max = Math.max(...rows.map(r => r[key] || 0)) || 1; return `<div class="bench-metric t-${tone}"><h5><span>${title}</span><span>${note}</span></h5>${rows.map(r => `<div class="bench-row${r.model === cur ? " cur" : ""}"><span>${esc(r.model)}</span><span class="bar"><i style="width:${((r[key] || 0) / max * 100).toFixed(1)}%"></i></span><span class="v">${(r[key] ?? 0).toFixed(digits)}${unit}</span></div>`).join("")}</div>`; };
-  return `<section class="panel t-orange s5"><header><h3>${I("cpu")}Model benchmark</h3><span class="pmeta">scripts/bench.py · ${esc(b.when || "")} · prompt ${esc(b.prompt_version || "")}</span></header>
+  return `<section class="panel t-orange s5"><header><h3>${I("cpu")}Model benchmark</h3><span class="pmeta">${esc(b.when || "")} · prompt ${esc(b.prompt_version || "")}</span></header>
     <div class="bench">${metric("green", "Quotes that pass the gate", "higher is better", "verified_pct", "%")}${metric("orange", "Seconds per article on CPU", "lower is better", "sec_per_article", "s", 1)}${metric("violet", "Facts per article", "", "facts_per_article", "", 1)}${metric("indigo", "Peak RAM", "model server", "peak_rss_gb", " GB", 1)}</div></section>`;
 }
 
@@ -81,7 +81,7 @@ export function viewPipeline() {
   return `<div class="stages" id="stages">${stagesHTML()}</div>
     <div class="p-grid">
       <section class="panel t-sky s7"><header><h3>${I("pipeline")}Run log</h3><span class="pmeta">${st.run.active ? "live" : st.lastRun.n ? `run #${st.lastRun.n}` : "no runs yet"}</span></header><div class="log" id="log">${logHTML()}</div></section>
-      <section class="panel t-indigo s5"><header><h3>${I("server")}Workers</h3><span class="pmeta">LLM job queue</span></header>${workersPanel()}${timingPanel()}</section>
+      <section class="panel t-indigo s5"><header><h3>${I("server")}Workers</h3></header>${workersPanel()}${timingPanel()}</section>
       <section class="panel t-teal s7"><header><h3>${I("clock")}Run history</h3></header>
         ${hist.length ? `<div style="overflow:auto"><table class="tbl"><thead><tr><th>Run</th><th>At</th><th class="r">New</th><th class="r">Stories</th><th class="r">Tier B</th><th class="r">Quotes</th><th class="r">Dropped</th><th>Model</th><th>Prompt</th><th class="r">Took</th></tr></thead>
         <tbody>${hist.map((r, i) => `<tr class="${i === 0 && st.freshRun ? "fresh" : ""}"><td><span class="dot ${r.status}" style="display:inline-block;margin-right:8px;width:6px;height:6px" ${r.note ? `data-tip="${esc(`<b>${esc(r.note)}</b>`)}"` : ""}></span><b>#${r.n}</b></td><td>${r.at}</td><td class="r">${r.newItems}</td><td class="r">${r.stories}</td><td class="r">${r.tierB}</td><td class="r">${r.facts}</td><td class="r">${r.dropped}</td><td>${esc(r.model)}</td><td>${esc(r.prompt)}</td><td class="r">${r.dur}</td></tr>`).join("")}</tbody></table></div>` : `<p class="note" style="margin:0">No runs yet.</p>`}</section>

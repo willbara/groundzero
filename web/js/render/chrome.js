@@ -11,7 +11,7 @@ import { STAGES, viewPipeline } from "./pipeline.js";
 import { viewSaved } from "./saved.js";
 import { select, viewSettings } from "./settings.js";
 import { viewSources } from "./sources.js";
-import { D, FD, FEEDS, FM, FOLDERS, S, SM, VIEWS, articles, feedsIn, hasSide, inScope, isStory, isoMin, live, multi, nowMin, savedInScope, savedShown, scopeOf, st, stories, toneOf, totals } from "../state.js";
+import { D, FD, FEEDS, FM, FOLDERS, S, SM, VIEWS, articles, feedsIn, hasSide, inScope, isoMin, live, multi, nowMin, savedInScope, savedShown, scopeOf, st, toneOf, totals } from "../state.js";
 import { hideTip, tip } from "../ui.js";
 import { $, I, esc, fmt, plural, span } from "../util.js";
 
@@ -19,7 +19,7 @@ import { $, I, esc, fmt, plural, span } from "../util.js";
 export function renderRail() {
   const unread = multi().filter(s => !st.read.has(s.id)).length;
   $("#rail").innerHTML = `
-    <div class="brand-mark" data-tip="${esc("<b>Groundzero</b><span class='m'>Facts, not framing</span>")}">${I("logo")}</div>
+    <div class="brand-mark" data-tip="${esc("<b>Groundzero</b>")}">${I("logo")}</div>
     ${hasSide() && S.sideCollapsed ? `<button class="rail-btn desk-only side-open" data-act="sidetoggle" aria-label="Show feeds" data-tip="${esc("<b>Show feeds</b><span class='m'>[</span>")}">${I("sidebar")}</button>` : ""}
     ${VIEWS.map(v => `<button class="rail-btn" data-act="view" data-v="${v.id}" aria-label="${v.name}" ${st.view === v.id ? 'aria-current="page"' : ""} data-tip="${esc(`<b>${v.name}</b>`)}">${I(v.icon)}${v.id === "digest" && unread ? `<span class="badge">${unread}</span>` : v.id === "saved" && savedShown().length ? `<span class="badge">${savedShown().length}</span>` : ""}</button>`).join("")}
     <div class="grow"></div>
@@ -51,23 +51,22 @@ export function scopeLabel() {
 }
 export function renderTop() {
   const sc = scopeLabel(), side = hasSide();
-  const sStories = live().filter(inScope), multiN = sStories.filter(isStory).length;
   const sArts = articles.filter(a => inScope(SM[a.story])).length;
   const [title, sub] = {
-    overview: ["Overview", `${plural(multiN, "story", "stories")} with ${S.minSources} or more sources, ranked live`],
+    overview: ["Overview"],
     digest: ["Daily digest", `${D.date.replace(/ \d{4}$/, "")} · ${plural(sArts, "article")}`],
-    blind: ["Blindspots", "Single-source stories and individual voices"],
-    coverage: ["Coverage", "Which sources covered which stories"],
-    headlines: ["Headlines", "Every article, verbatim"],
+    blind: ["Blindspots"],
+    coverage: ["Coverage"],
+    headlines: ["Headlines"],
     saved: ["Saved", `${plural(savedInScope().length, "article")} bookmarked`],
-    sources: ["Sources", "Your feeds and tags"],
+    sources: ["Sources"],
     pipeline: ["Pipeline", st.lastRun.n ? `Last run #${st.lastRun.n} at ${fmt(st.lastRun.at)} · ${modelName()}` : `No runs yet · ${modelName()}`],
-    settings: ["Settings", "Model, folders and appearance"],
+    settings: ["Settings"],
   }[st.view];
   const now = nowMin();
   const scopeSel = side ? `<select class="scope-select" data-scope-select aria-label="Folder or feed"><option value="all">All feeds</option>${FOLDERS.map(fo => `<option value="folder:${fo.id}" ${st.scope === "folder:" + fo.id ? "selected" : ""}>${esc(fo.name)}</option>${feedsIn(fo.id).map(f => `<option value="feed:${f.id}" ${st.scope === "feed:" + f.id ? "selected" : ""}>· ${esc(f.name)}</option>`).join("")}`).join("")}</select>` : "";
   $("#top").innerHTML = `
-    <div class="title-block t-${side ? sc.tone : "accent"}"><div class="eyebrow">${side ? esc(sc.name) : "Groundzero"}</div><h1>${title}</h1><p>${esc(sub)}</p></div>
+    <div class="title-block t-${side ? sc.tone : "accent"}"><div class="eyebrow">${side ? esc(sc.name) : "Groundzero"}</div><h1>${title}</h1>${sub ? `<p>${esc(sub)}</p>` : ""}</div>
     <div class="top-right">
       ${scopeSel}
       ${D.demoClock ? `<span class="demo-chip" data-tip="${esc("<b>Fixture data</b><span class='m'>Real RSS items from 23 Nov, with the clock frozen at 17:15 CST. Runs, timings and checks are real.</span>")}">DEMO</span>` : ""}

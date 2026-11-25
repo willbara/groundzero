@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { modelName } from "./render/common.js";
 import { toast } from "./ui.js";
-import { $, CLOCK, hashStr, span } from "./util.js";
+import { $, CLOCK, span } from "./util.js";
 
 export let D;
 
@@ -106,7 +106,6 @@ export const secPerArticle = () => {
   return b ? b.sec_per_article : null;
 };
 export const showFacts = s => !!s.facts && (s.tier === "B" || s.extracted);
-export const clusterId = s => "c-" + hashStr(s.id).toString(16).slice(0, 4);
 
 /* ── facts arrive already checked by the server's support check; each row carries ok (quote found verbatim) ── */
 export const factRows = s => { const f = s.facts; return [...f.shared, ...f.unique, ...f.claims, ...f.numbers.flatMap(n => n.vals)]; };

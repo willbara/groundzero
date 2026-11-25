@@ -59,7 +59,7 @@ export function viewOverview() {
     if (k === "feed") list = list.filter(s => s.feeds.has(id));
     const total = list.length;
     list = list.slice(0, S.ovTop);
-    const head = secHead(tone, "folder", esc(fo.name), `${total > list.length ? `top ${list.length} of ${total} stories` : plural(total, "story", "stories")} · ${S.window} h`);
+    const head = secHead(tone, "folder", esc(fo.name), `${total > list.length ? `${list.length} of ${total}` : plural(total, "story", "stories")}`);
     if (!list.length) return `<section class="ov-sec">${head}<div class="empty">No stories with ${S.minSources} or more sources yet.</div></section>`;
     const [lead, ...rest] = list, ln = recentN(lead);
     return `<section class="ov-sec t-${tone}">${head}
@@ -84,8 +84,8 @@ export function viewOverview() {
   const all = live().filter(s => inScope(s) && isStory(s));
   const sNew = all.filter(s => s.first > st.seenAt).length, sGrew = all.filter(s => s.first <= st.seenAt && sinceN(s)).length;
   const sEd = articles.filter(a => a.edits && inScope(SM[a.story])).reduce((n, a) => n + a.edits.filter(e => e.at > st.seenAt).length, 0);
-  const since = !(sNew || sGrew || sEd) ? "" : `<div class="since-bar">${I("eye")}<span>Since you last looked at <b>${fmt(st.seenAt)}</b>: <b>${sNew}</b> new · <b>${sGrew}</b> grew · <b>${sEd}</b> ${sEd === 1 ? "edit" : "edits"}</span><button class="btn sm ghost" data-act="markseen">Mark all seen</button></div>`;
+  const since = !(sNew || sGrew || sEd) ? "" : `<div class="since-bar">${I("eye")}<span>Since <b>${fmt(st.seenAt)}</b>: <b>${sNew}</b> new · <b>${sGrew}</b> grew · <b>${sEd}</b> ${sEd === 1 ? "edit" : "edits"}</span><button class="btn sm ghost" data-act="markseen">Mark all seen</button></div>`;
   const cfg = `<div class="ov-tools"><details class="ov-cfg"><summary class="icon-btn" aria-label="Overview settings">${I("settings")}</summary>
     <div class="ov-pop"><span>Stories per category</span>${seg("ovtop", S.ovTop, [5, 10, 15, 20].map(n => [n, n]))}</div></details></div>`;
-  return `${since}${cfg}<div class="ov"><div class="ov-main">${main}</div><aside class="ov-side">${secHead("slate", "radio", "Live log", st.run.active ? "live" : "caught up")}<div class="panel t-slate ov-log"><div class="events">${evs}</div></div></aside></div>`;
+  return `${since}${cfg}<div class="ov"><div class="ov-main">${main}</div><aside class="ov-side">${secHead("slate", "radio", "Live log", st.run.active ? "live" : "")}<div class="panel t-slate ov-log"><div class="events">${evs}</div></div></aside></div>`;
 }

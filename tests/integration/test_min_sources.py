@@ -63,7 +63,6 @@ def test_every_list_of_stories_follows_it(cfg, seeded_db):
             view = lambda v: page.click(f'[data-act="view"][data-v="{v}"]')  # noqa: E731
 
             assert ids(".ov-lead, .ov-open") == five
-            assert "with 5 or more sources" in page.inner_text("body")
             view("digest")
             assert ids(".s-card") == five
             view("coverage")
