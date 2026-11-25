@@ -19,7 +19,7 @@ from typing import Any
 from .. import repo
 from .. import settings as user_settings
 from ..config import Config, bench_file
-from ..models import Article, Edit, Feed
+from ..models import Article, Edit, Feed, Story
 from ..pipeline.digest import DigestResult, Settings, derive
 from ..time import fmt_hhmm, local_day_start, long_date, to_iso, tz_abbrev
 
@@ -48,6 +48,7 @@ class Snapshot:
     applied: list[Edit]
     pending: list[Edit]
     result: DigestResult             # derived over articles published <= asof
+    stories: list[Story]             # those the articles belong to, in creation order
     settings: dict
 
 
@@ -56,21 +57,27 @@ def snapshot(c: sqlite3.Connection, asof: datetime | None = None) -> Snapshot:
     asof = asof or now
     s = user_settings.load(c)
     since = None if demo else asof - timedelta(hours=float(s.get("window", 72)))
-    arts, applied, pending = as_of(repo.list_articles(c, since=since), repo.list_revisions(c), asof)
+    # Only what the window shows is read, however much is stored: its articles, their stories and their edits
+    # (and the edits of saved articles, which the page also gets when they are older).
+    arts = repo.list_articles(c, since=since)
+    wanted = [a.id for a in arts] + [r["article_id"] for r in repo.bookmarks(c)]
+    arts, applied, pending = as_of(arts, repo.list_revisions(c, wanted), asof)
     visible = [a for a in arts if a.at <= asof]
     vis_ids = {a.id for a in visible}
-    flags = repo.story_flags(c)
-    result = derive(repo.list_stories(c), visible, repo.list_feeds(c), Settings.from_dict(s),
+    listed = {a.story for a in arts if a.story}
+    stories = repo.list_stories(c, ids=listed)
+    flags = repo.story_flags(c, listed)
+    result = derive(stories, visible, repo.list_feeds(c), Settings.from_dict(s),
                     extracted={sid for sid, r in flags.items() if r["extracted"]},
                     edits_count=sum(1 for e in applied if e.article_id in vis_ids))
     return Snapshot(now=now, demo=demo, asof=asof, articles=arts, applied=applied, pending=pending, result=result,
-                    settings=s)
+                    stories=stories, settings=s)
 
 
 def full_texts(c: sqlite3.Connection, article_ids: list[int]) -> dict[str, str]:
     """The whole text of these articles, at the same instant the snapshot shows them. Unknown ids are left out."""
     arts = [a for i in dict.fromkeys(article_ids) if (a := repo.get_article(c, i))]
-    return {str(a.id): a.text for a in as_of(arts, repo.list_revisions(c), clock(c)[0])[0]}
+    return {str(a.id): a.text for a in as_of(arts, repo.list_revisions(c, [a.id for a in arts]), clock(c)[0])[0]}
 
 
 def derived_payload(snap: Snapshot) -> dict:
@@ -120,7 +127,7 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
         "demoClock": snap.demo,
         "folders": [{"id": f.id, "name": f.name, "tone": f.tone} for f in repo.list_folders(c)],
         "feeds": [feed_out(c, f) for f in repo.list_feeds(c)],
-        "stories": [{"id": s.id, "folder": s.folder, "topic": s.topic} for s in repo.list_stories(c, with_facts=False)],
+        "stories": [{"id": s.id, "folder": s.folder, "topic": s.topic} for s in snap.stories],
         "articles": [art(a) for a in sorted(snap.articles, key=lambda a: a.id)],
         "edits": [{"id": e.article_id, "field": e.field, "now": e.new, "seen": fmt_hhmm(e.seen_at, tz),
                    "seenIso": to_iso(e.seen_at)} for e in snap.pending],
@@ -128,7 +135,7 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
         "settings": snap.settings,
         "api_key_set": user_settings.api_key_set(cfg),
         "bookmarks": [mark(r) for r in repo.bookmarks(c)],
-        "read": repo.read_ids(c),
+        "read": repo.read_ids(c, [s.id for s in snap.stories]),
         "paywallHint": json.loads(repo.meta_get(c, "paywall_hint") or "[]"),
         **ops_state(c, cfg),
     }

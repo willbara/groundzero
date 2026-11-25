@@ -151,25 +151,31 @@ async def stage_ingest(ctx: RunContext) -> None:
 
 # ── quality (full text) ─────────────────────────────────────────────────────
 
+def full_text_queue(c, wanted: list[str], blocked, limit: int, since: datetime):
+    """(articles whose page to fetch, newest first; how many in the window are coverage-only). Only feeds whose pages
+    get fetched are queried: other articles never get fulltext_at, so a limit over all untried rows would fill up with
+    them and starve the pages still waiting."""
+    marks = lambda ids: ",".join("?" * len(ids))  # noqa: E731
+    rows = c.execute(f"SELECT id, feed_id, url, text, summary FROM articles WHERE fulltext_at IS NULL "
+                     f"AND feed_id IN ({marks(wanted)}) ORDER BY first_seen_at DESC, id DESC LIMIT ?",
+                     (*wanted, limit)).fetchall()
+    coverage_only = c.execute(f"SELECT COUNT(*) FROM articles WHERE +fulltext_at IS NULL AND +feed_id IN "
+                              f"({marks(blocked)}) AND published_at >= ?", (*blocked, to_iso(since))).fetchone()[0]
+    return rows, coverage_only
+
+
 @stage("quality")
 async def stage_quality(ctx: RunContext) -> None:
     c = ctx.db.conn
     ic = ctx.cfg.ingest
     feeds = {f.id: f for f in repo.list_feeds(c)}
     global_off = ctx.settings.get("fulltext") == "feed"
-    # Only feeds whose pages get fetched are queried: other articles never get fulltext_at, so a limit over
-    # all untried rows would fill up with them and starve the pages still waiting.
     blocked = {f.id for f in feeds.values() if f.video or f.cfg.paywall == "yes"}
     wanted = [] if global_off else [f.id for f in feeds.values() if f.id not in blocked and f.cfg.ft != "feed"]
-    marks = lambda ids: ",".join("?" * len(ids))  # noqa: E731
-    rows = c.execute(f"SELECT id, feed_id, url, text, summary FROM articles WHERE fulltext_at IS NULL "
-                     f"AND feed_id IN ({marks(wanted)}) ORDER BY first_seen_at DESC, id DESC LIMIT ?",
-                     (*wanted, ic.fulltext_max_per_run)).fetchall()
-    coverage_only = c.execute(f"SELECT COUNT(*) FROM articles WHERE fulltext_at IS NULL AND feed_id IN ({marks(blocked)})",
-                              tuple(blocked)).fetchone()[0]
+    rows, coverage_only = full_text_queue(c, wanted, blocked, ic.fulltext_max_per_run, _window_start(ctx))
     todo = [(r, feeds[r["feed_id"]]) for r in rows]
     limiter = fulltext.HostRateLimit(ic.fulltext_rate_per_host_s)
-    ctx.log(f"full text: {len(todo)} pages to fetch · {coverage_only} coverage-only (paywalled or video)")
+    ctx.log(f"full text: {len(todo)} pages to fetch · {coverage_only} coverage-only in the window (paywalled or video)")
     done = 0
 
     async def one(r, f):
@@ -194,17 +200,18 @@ async def stage_quality(ctx: RunContext) -> None:
             if res.paywall and f.cfg.paywall == "auto":
                 paywalled.add(f.id)
             repo.update_article(t, r["id"], **cols)
-        furniture = repo.drop_page_furniture(t)
+        furniture = repo.drop_page_furniture(t, since=ctx.now - timedelta(days=int(ctx.settings["furnitureDays"])),
+                                             also=[r["id"] for r, _, _ in results])
         if paywalled:
             hint = set(json.loads(repo.meta_get(t, "paywall_hint") or "[]")) | paywalled
             repo.meta_set(t, "paywall_hint", json.dumps(sorted(hint)))
-    q = repo.article_text_counts(c)
+    q = repo.article_text_counts(c, _window_start(ctx))
     nf = sum(1 for r, _, res in results if res.quality == "F" and r["id"] not in furniture)
     if furniture:
         # not a warning: it is handled, and a site that does this would otherwise mark every run
         ctx.log(f'<span class="w">{len(furniture)} pages gave page furniture, not the article</span> (same opening as '
                 "another from that feed): kept the feed summary")
-    ctx.log(f"text_quality: {q.get('F', 0)} full · {q.get('P', 0)} partial · {q.get('T', 0)} teaser"
+    ctx.log(f"text_quality in the window: {q.get('F', 0)} full · {q.get('P', 0)} partial · {q.get('T', 0)} teaser"
             f" · {nf} of {len(results)} pages gave full text · {len(json.loads(repo.meta_get(c, 'paywall_hint') or '[]'))} feeds paywalled")
     ctx.stats.update(fulltext_tried=len(results), fulltext_ok=nf)
 
@@ -273,8 +280,9 @@ async def stage_cluster(ctx: RunContext) -> None:
 async def stage_tally(ctx: RunContext) -> None:
     c = ctx.db.conn
     arts = repo.list_articles(c, since=_window_start(ctx), until=ctx.now)
-    flags = repo.story_flags(c)
-    result = derive(repo.list_stories(c), arts, repo.list_feeds(c), DigestSettings.from_dict(ctx.settings),
+    listed = {a.story for a in arts if a.story}
+    flags = repo.story_flags(c, listed)
+    result = derive(repo.list_stories(c, ids=listed), arts, repo.list_feeds(c), DigestSettings.from_dict(ctx.settings),
                     extracted={sid for sid, r in flags.items() if r["extracted"]})
     with ctx.db.tx() as t:
         repo.set_story_derived(t, [(d.id, d.tier, d.lead.id) for d in result.stories.values()])
@@ -303,7 +311,8 @@ async def stage_extract(ctx: RunContext) -> None:
     c = ctx.db.conn
     result = ctx.services.get("digest")
     if result is None:
-        result = derive(repo.list_stories(c), repo.list_articles(c, since=_window_start(ctx), until=ctx.now), repo.list_feeds(c),
+        arts = repo.list_articles(c, since=_window_start(ctx), until=ctx.now)
+        result = derive(repo.list_stories(c, ids={a.story for a in arts if a.story}), arts, repo.list_feeds(c),
                         DigestSettings.from_dict(s))
     dset = DigestSettings.from_dict(s)
     today = extract.extracted_today(c, local_day_start(ctx.now, ctx.cfg.time.display_tz))

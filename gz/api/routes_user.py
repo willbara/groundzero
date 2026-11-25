@@ -82,14 +82,15 @@ def export(c: sqlite3.Connection = Depends(deps.conn)):
     """Config and bookmarks as one JSON file. No secrets: the API key is never included."""
     s = user_settings.load(c)
     feeds = repo.list_feeds(c)
-    arts = {a.id: a for a in repo.list_articles(c)}
+    saved = repo.bookmarks(c)
+    arts = {r["article_id"]: a for r in saved if (a := repo.get_article(c, r["article_id"]))}
     body = {
         "app": "groundzero", "version": 2, "exported": to_iso(utc_now()), "settings": s,
         "folders": [{"id": f.id, "name": f.name, "tone": s["folderTones"].get(f.id, f.tone)} for f in repo.list_folders(c)],
         "feeds": [{"name": f.name, "domain": f.domain, "url": f.url, "folder": f.folder, "type": f.type,
                    "country": f.country, **f.cfg.model_dump()} for f in feeds],
         "bookmarks": [{"link": a.url, "h": a.title, "f": a.feed, "at": to_iso(a.at), "savedAt": r["saved_at"]}
-                      for r in repo.bookmarks(c) if (a := arts.get(r["article_id"]))],
+                      for r in saved if (a := arts.get(r["article_id"]))],
     }
     return JSONResponse(body, headers={"Content-Disposition": 'attachment; filename="groundzero-config.json"'})
 

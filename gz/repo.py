@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -12,6 +12,9 @@ from .models import Article, Edit, Feed, FeedCfg, Folder, Story
 from .time import parse_iso, to_iso, utc_now
 
 J = json.dumps
+
+
+_THESE = "(SELECT value FROM json_each(?))"  # `col IN _THESE` with a JSON list: any number of ids, one parameter
 
 
 def _j(s: str | None, default: Any = None) -> Any:
@@ -179,14 +182,13 @@ def delete_old(c: sqlite3.Connection, cutoff: datetime) -> list[int]:
     c.executemany("INSERT OR IGNORE INTO deleted_items(key) VALUES(?)",
                   [(k,) for r in rows for k in _item_keys(r["feed_id"], r["url"], r["guid"])])
     stories = J(sorted({r["story_id"] for r in rows if r["story_id"]}))
-    these = "(SELECT value FROM json_each(?))"
     # stories first: the database drops their links and facts with them
-    c.execute(f"DELETE FROM stories WHERE id IN {these}", (stories,))
-    c.execute(f"DELETE FROM read_state WHERE story_id IN {these}", (stories,))
-    c.execute(f"DELETE FROM story_events WHERE story_id IN {these}", (stories,))
+    c.execute(f"DELETE FROM stories WHERE id IN {_THESE}", (stories,))
+    c.execute(f"DELETE FROM read_state WHERE story_id IN {_THESE}", (stories,))
+    c.execute(f"DELETE FROM story_events WHERE story_id IN {_THESE}", (stories,))
     c.execute("DELETE FROM meta WHERE key IN (SELECT 'facts_flags:' || value FROM json_each(?))", (stories,))
     ids = [r["id"] for r in rows]
-    c.execute(f"DELETE FROM articles WHERE id IN {these}", (J(ids),))
+    c.execute(f"DELETE FROM articles WHERE id IN {_THESE}", (J(ids),))
     return ids
 
 
@@ -256,15 +258,21 @@ def update_article(c: sqlite3.Connection, article_id: int, **cols: Any) -> None:
 FURNITURE_HEAD = 300  # characters of an opening that two real articles never share word for word
 
 
-def drop_page_furniture(c: sqlite3.Connection) -> list[int]:
+def drop_page_furniture(c: sqlite3.Connection, since: datetime | None = None, also: Collection[int] = ()) -> list[int]:
     """Extraction can return a page's furniture (a list of other headlines) instead of the article. It shows
     as full text that opens exactly like another article's from the same feed: put those back on the feed's own
     summary and forget their vectors. The openings are remembered, so one more copy arriving alone is caught.
-    Returns the ids reset."""
+    With `since`, only articles published from then on, plus `also` (just fetched), are looked at: the whole
+    archive otherwise. Returns the ids reset."""
     known: dict[str, list[str]] = json.loads(meta_get(c, "furniture") or "{}")
     openings: dict[tuple[str, str], list[int]] = {}
-    for r in c.execute("SELECT id, feed_id, substr(text, 1, ?) AS head FROM articles WHERE text_quality='F' "
-                       "AND length(text) >= ?", (FURNITURE_HEAD, FURNITURE_HEAD)):
+    # +text_quality: not something to search by, or SQLite may read every article to test it
+    q = "SELECT id, feed_id, substr(text, 1, ?) AS head FROM articles WHERE +text_quality='F' AND length(text) >= ?"
+    args = [FURNITURE_HEAD, FURNITURE_HEAD]
+    if since:  # ids from the date index. UNION ALL: a plain UNION sorts both lists, walking every article (IN
+        q += " AND id IN (SELECT id FROM articles WHERE published_at >= ? UNION ALL SELECT value FROM json_each(?))"
+        args += [to_iso(since), J(sorted(also))]  # ignores repeats anyway)
+    for r in c.execute(q + " ORDER BY +id", args):
         openings.setdefault((r["feed_id"], hashlib.sha1(r["head"].encode()).hexdigest()), []).append(r["id"])
     reset: list[int] = []
     for (feed, digest), ids in openings.items():
@@ -286,8 +294,9 @@ def forget_vectors(c: sqlite3.Connection, article_id: int) -> None:
     c.execute("DELETE FROM embeddings WHERE article_id=?", (article_id,))
 
 
-def article_text_counts(c: sqlite3.Connection) -> dict[str, int]:
-    return {r[0]: r[1] for r in c.execute("SELECT text_quality, COUNT(*) FROM articles GROUP BY 1")}
+def article_text_counts(c: sqlite3.Connection, since: datetime) -> dict[str, int]:
+    return {r[0]: r[1] for r in c.execute("SELECT text_quality, COUNT(*) FROM articles WHERE published_at >= ? "
+                                          "GROUP BY +text_quality", (to_iso(since),))}
 
 
 # ── revisions (edits) ────────────────────────────────────────────────────────
@@ -297,10 +306,12 @@ def add_revision(c: sqlite3.Connection, e: Edit) -> None:
               (e.article_id, e.field, e.old, e.new, to_iso(e.seen_at)))
 
 
-def list_revisions(c: sqlite3.Connection) -> list[Edit]:
+def list_revisions(c: sqlite3.Connection, article_ids: Collection[int] | None = None) -> list[Edit]:
     return [Edit(article_id=r["article_id"], field=r["field"], old=r["old"], new=r["new"],
                  seen_at=parse_iso(r["seen_at"]))
-            for r in c.execute("SELECT * FROM article_revisions ORDER BY seen_at, id")]
+            for r in (c.execute("SELECT * FROM article_revisions ORDER BY seen_at, id") if article_ids is None else
+                      c.execute(f"SELECT * FROM article_revisions WHERE article_id IN {_THESE} ORDER BY +seen_at, id",
+                                (J(list(article_ids)),)))]
 
 
 # ── stories ──────────────────────────────────────────────────────────────────
@@ -321,18 +332,23 @@ def add_to_story(c: sqlite3.Connection, story_id: str, article_id: int, at: date
     c.execute("UPDATE stories SET last_at=MAX(last_at, ?) WHERE id=?", (to_iso(at), story_id))
 
 
-def list_stories(c: sqlite3.Connection, with_facts: bool = True) -> list[Story]:
-    rows = c.execute("SELECT * FROM stories ORDER BY seq").fetchall()
-    facts = load_proposals_all(c) if with_facts else {}
-    checked = load_story_facts_all(c) if with_facts else {}
+def list_stories(c: sqlite3.Connection, with_facts: bool = True, ids: Collection[str] | None = None) -> list[Story]:
+    """Stories in creation order: all of them, or those in `ids`."""
+    if ids is None:
+        rows = c.execute("SELECT * FROM stories ORDER BY seq, rowid").fetchall()
+    else:  # +seq: find them by id, then sort, rather than walking every story in order
+        rows = c.execute(f"SELECT * FROM stories WHERE id IN {_THESE} ORDER BY +seq, rowid", (J(list(ids)),)).fetchall()
+    facts = load_proposals_all(c, ids) if with_facts else {}
+    checked = load_story_facts_all(c, ids) if with_facts else {}
     return [Story(id=r["id"], folder=r["folder_id"], topic=r["topic"], created_at=parse_iso(r["created_at"]),
                   last_at=parse_iso(r["last_at"]), tier=r["tier"], lead_article_id=r["lead_article_id"],
                   facts=facts.get(r["id"]) if r["id"] not in checked else None,
                   checked=checked.get(r["id"])) for r in rows]
 
 
-def story_flags(c: sqlite3.Connection) -> dict[str, sqlite3.Row]:
-    return {r["id"]: r for r in c.execute("SELECT id, extracted, extract_sig, tier FROM stories")}
+def story_flags(c: sqlite3.Connection, ids: Collection[str]) -> dict[str, sqlite3.Row]:
+    return {r["id"]: r for r in c.execute(f"SELECT id, extracted, extract_sig, tier FROM stories WHERE id IN {_THESE}",
+                                          (J(list(ids)),))}
 
 
 def set_story_derived(c: sqlite3.Connection, rows: Sequence[tuple[str, str, int | None]]) -> None:
@@ -412,11 +428,17 @@ def _rows_to_facts(rows: Sequence[sqlite3.Row], flags: dict | None) -> dict:
     return f
 
 
-def load_proposals_all(c: sqlite3.Connection) -> dict[str, dict]:
+def load_proposals_all(c: sqlite3.Connection, ids: Collection[str] | None = None) -> dict[str, dict]:
+    """The saved model rows by story: every story, or those in `ids`."""
+    where, flagged, args = "", "key LIKE 'facts_flags:%'", ()
+    if ids is not None:
+        args = (J(list(ids)),)
+        where = f" WHERE story_id IN {_THESE}"
+        flagged = "key IN (SELECT 'facts_flags:' || value FROM json_each(?))"
     by: dict[str, list] = {}
-    for r in c.execute("SELECT * FROM facts ORDER BY story_id, ord, id"):
+    for r in c.execute(f"SELECT * FROM facts{where} ORDER BY story_id, ord, id", args):
         by.setdefault(r["story_id"], []).append(r)
-    flags = {r["key"][12:]: _j(r["value"]) for r in c.execute("SELECT * FROM meta WHERE key LIKE 'facts_flags:%'")}
+    flags = {r["key"][12:]: _j(r["value"]) for r in c.execute(f"SELECT * FROM meta WHERE {flagged}", args)}
     return {sid: _rows_to_facts(rows, flags.get(sid)) for sid, rows in by.items()}
 
 
@@ -466,9 +488,10 @@ def save_story_facts(c: sqlite3.Connection, story_id: str, facts: dict, run_id: 
     c.execute("UPDATE stories SET extract_sig=? WHERE id=?", (sig, story_id))
 
 
-def load_story_facts_all(c: sqlite3.Connection) -> dict[str, dict]:
+def load_story_facts_all(c: sqlite3.Connection, ids: Collection[str] | None = None) -> dict[str, dict]:
     return {r["story_id"]: {**json.loads(r["facts"]), "model": r["model"], "prompt": r["prompt_version"]}
-            for r in c.execute("SELECT * FROM story_facts")}
+            for r in (c.execute("SELECT * FROM story_facts") if ids is None else
+                      c.execute(f"SELECT * FROM story_facts WHERE story_id IN {_THESE}", (J(list(ids)),)))}
 
 
 def story_fact_meta(c: sqlite3.Connection) -> dict[str, sqlite3.Row]:
@@ -488,8 +511,10 @@ def bookmark_set(c: sqlite3.Connection, article_id: int, on: bool) -> None:
         c.execute("DELETE FROM bookmarks WHERE article_id=?", (article_id,))
 
 
-def read_ids(c: sqlite3.Connection) -> list[str]:
-    return [r[0] for r in c.execute("SELECT story_id FROM read_state ORDER BY read_at")]
+def read_ids(c: sqlite3.Connection, story_ids: Collection[str]) -> list[str]:
+    """Which of these stories have been read, oldest read first."""
+    return [r[0] for r in c.execute(f"SELECT story_id FROM read_state WHERE story_id IN {_THESE} ORDER BY +read_at",
+                                    (J(list(story_ids)),))]
 
 
 def read_set(c: sqlite3.Connection, story_id: str, on: bool) -> None:

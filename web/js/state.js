@@ -12,7 +12,7 @@ export const DEFAULTS = {
   provider: "local", ollamaUrl: "http://example.lan:11434", model: "qwen3:4b", numCtx: 2048, trunc: 1000,
   apiProvider: "Anthropic", apiBase: "https://api.anthropic.com", apiModel: "claude-haiku-5-5",
   cutoff: 3, cap: 10, v: 2, gate: "normalized", showDropped: true,
-  window: 72, keepSaved: true, deleteAfter: 0, sim: 0.922, embedder: "multilingual-e5-small", sanity: true, perFolder: false,
+  window: 72, keepSaved: true, deleteAfter: 0, furnitureDays: 14, sim: 0.922, embedder: "multilingual-e5-small", sanity: true, perFolder: false,
   reader: "Built-in", readerUrl: "", fulltext: "own", schedule: "Hourly", ntfy: "",
   folderTones: {}, folderRules: {}, mute: [],
   sideCollapsed: false, syncRead: true, syncStars: true, ntfyChanges: true,
