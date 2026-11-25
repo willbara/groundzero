@@ -1,7 +1,6 @@
-"""Configuration: config/gz.toml + config/models.toml + config/secrets.toml (gitignored) + env.
+"""Configuration: config/gz.toml + config/models.toml + env.
 
-Precedence (highest first): constructor args, env vars (GZ_<SECTION>__<KEY>), .env, secrets.toml,
-gz.toml, models.toml. Secrets (the API key) never appear in any API response.
+Precedence (highest first): constructor args, env vars (GZ_<SECTION>__<KEY>), .env, gz.toml, models.toml.
 """
 from __future__ import annotations
 
@@ -135,13 +134,11 @@ class Config(BaseSettings):
     embed: EmbedCfg = Field(default_factory=EmbedCfg)
     gpu: GpuCfg = Field(default_factory=GpuCfg)
     candidates: list[Candidate] = Field(default_factory=list)
-    api_key: SecretStr | None = None
-    api_base: str = "https://api.anthropic.com"
 
     @classmethod
     def settings_customise_sources(cls, settings_cls: type[BaseSettings], init_settings, env_settings,
                                    dotenv_settings, file_secret_settings) -> tuple[PydanticBaseSettingsSource, ...]:
-        tomls = [CONFIG_DIR / n for n in ("secrets.toml", "gz.toml", "models.toml")]
+        tomls = [CONFIG_DIR / n for n in ("gz.toml", "models.toml")]
         return (init_settings, env_settings, dotenv_settings,
                 *(TomlConfigSettingsSource(settings_cls, toml_file=p) for p in tomls if p.exists()))
 

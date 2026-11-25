@@ -5,22 +5,10 @@ import json
 import subprocess
 from pathlib import Path
 
-import pytest
-
-from gz import settings as user_settings
+from gz import repo
 
 ROOT = Path(__file__).resolve().parents[2]
 GOLDEN = ROOT / "tests" / "golden"
-KEY = "sk-test-DO-NOT-LEAK-1234567890"
-
-
-@pytest.fixture
-def secrets_tmp(tmp_path, monkeypatch):
-    p = tmp_path / "secrets.toml"
-    monkeypatch.setattr(user_settings, "secrets_path", lambda: p)
-    return p
-
-
 def test_no_client_copy_of_server_logic():
     r = subprocess.run(["grep", "-rn", r"supportCheck\|sourcesOf", str(ROOT / "web" / "js")], capture_output=True, text=True)
     assert r.stdout == "", r.stdout
@@ -54,10 +42,10 @@ def test_asof_unapplies_later_revisions(client):
     assert late[15]["h"] == "When You Run the Port They Let You Cut Safety Corners"
 
 
-def test_settings_roundtrip_and_validation(any_client, secrets_tmp):
+def test_settings_roundtrip_and_validation(any_client):
     client = any_client
     s = client.get("/api/settings").json()
-    assert s["cutoff"] == 3 and s["api_key_set"] is False and "apiKey" not in s
+    assert s["cutoff"] == 3
     assert client.put("/api/settings", json={"cutoff": 4, "mute": ["GTA"]}).json()["cutoff"] == 4
     assert client.get("/api/settings").json()["mute"] == ["GTA"]
     assert client.put("/api/settings", json={"cutoff": "x"}).status_code == 422
@@ -66,24 +54,28 @@ def test_settings_roundtrip_and_validation(any_client, secrets_tmp):
     assert client.put("/api/settings", json={"provider": "ollama"}).status_code == 422
 
 
+def test_what_is_left_of_the_removed_api_option(any_client, any_db):
+    """It stored a key it never used. The option and the key handling are gone."""
+    client = any_client
+    assert client.put("/api/settings", json={"provider": "api"}).status_code == 422
+    assert client.put("/api/settings", json={"apiKey": "sk-test-1234567890"}).status_code == 422  # not taken and dropped
+    # a page opened before the change sends the old fields with everything else: the rest is still saved
+    old = {"cutoff": 5, "apiProvider": "Anthropic", "apiBase": "https://api.example.com", "apiModel": "m"}
+    r = client.put("/api/settings", json=old)
+    assert r.status_code == 200 and r.json()["cutoff"] == 5
+    assert not {"apiProvider", "apiBase", "apiModel", "apiKey", "api_key_set"} & set(r.json())
+    assert "api_key_set" not in client.get("/api/state").json()
+    with any_db.tx() as c:  # an install that had chosen it carries on with the local server, which did the work
+        repo.settings_put(c, {"provider": "api"})
+    assert client.get("/api/settings").json()["provider"] == "local"
+    assert client.get("/api/state").json()["settings"]["provider"] == "local"
+
+
 def test_cutoff_change_changes_tiers(client):
     before = client.get("/api/derived").json()["totals"]["tierB"]
     client.put("/api/settings", json={"cutoff": 8})
     after = client.get("/api/derived").json()["totals"]["tierB"]
     assert before == 10 and after < before
-
-
-def test_api_key_never_returned(any_client, secrets_tmp):
-    client = any_client
-    r = client.put("/api/settings", json={"apiKey": KEY})
-    assert r.status_code == 200 and r.json()["api_key_set"] is True
-    assert KEY in secrets_tmp.read_text() and (secrets_tmp.stat().st_mode & 0o777) == 0o600
-    for url in ("/api/settings", "/api/state", "/api/export", "/api/derived", "/api/bookmarks", "/api/state?shape=demo"):
-        body = client.get(url).text
-        assert KEY not in body, url
-    assert client.get("/api/state").json()["api_key_set"] is True
-    client.put("/api/settings", json={"apiKey": ""})
-    assert client.get("/api/settings").json()["api_key_set"] is False
 
 
 def test_bookmarks_and_read_state(client):
@@ -98,10 +90,7 @@ def test_bookmarks_and_read_state(client):
     assert client.get("/api/state").json()["read"] == []
 
 
-def test_export_has_no_secrets_and_has_bookmarks(client, secrets_tmp):
-    client.put("/api/settings", json={"apiKey": KEY})
+def test_export_has_bookmarks_and_feeds(client):
     client.put("/api/bookmarks/2")
-    r = client.get("/api/export")
-    body = r.json()
-    assert KEY not in r.text and "apiKey" not in body["settings"]
+    body = client.get("/api/export").json()
     assert body["bookmarks"][0]["link"].startswith("https://") and len(body["feeds"]) == 25

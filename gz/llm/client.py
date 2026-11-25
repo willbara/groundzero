@@ -93,12 +93,10 @@ class Status:
 
 
 class LlamaClient:
-    def __init__(self, base_url: str, timeout_s: float = 120, transport: httpx.AsyncBaseTransport | None = None,
-                 api_key: str | None = None):
+    def __init__(self, base_url: str, timeout_s: float = 120, transport: httpx.AsyncBaseTransport | None = None):
         self.base = base_url.rstrip("/")
         self.timeout = timeout_s
-        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
-        self.http = httpx.AsyncClient(base_url=self.base, timeout=timeout_s, transport=transport, headers=headers)
+        self.http = httpx.AsyncClient(base_url=self.base, timeout=timeout_s, transport=transport)
 
     async def aclose(self) -> None:
         await self.http.aclose()
@@ -170,12 +168,9 @@ class LlamaClient:
 
     # ── chat ──
     async def chat(self, messages: list[dict], *, schema: dict | None = None, max_tokens: int = 640,
-                   temperature: float = 0.1, seed: int = 42, no_think: bool = True, model: str | None = None,
-                   extra: dict | None = None) -> ChatResult:
+                   temperature: float = 0.1, seed: int = 42, no_think: bool = True) -> ChatResult:
         body: dict[str, Any] = {"messages": messages, "max_tokens": max_tokens, "temperature": temperature,
                                 "seed": seed, "cache_prompt": True, "stream": False}
-        if model:
-            body["model"] = model
         if schema is not None:
             body["response_format"] = {"type": "json_schema", "json_schema": {"name": "facts", "strict": True,
                                                                               "schema": schema}}
@@ -185,8 +180,6 @@ class LlamaClient:
             body["reasoning_format"] = "none"
         if no_think:
             body["chat_template_kwargs"] = {"enable_thinking": False}
-        if extra:
-            body.update(extra)
         t0 = time.perf_counter()
         data = await self._post("/v1/chat/completions", body)
         wall = (time.perf_counter() - t0) * 1000

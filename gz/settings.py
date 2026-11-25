@@ -1,25 +1,16 @@
-"""User-editable, non-secret settings (the demo's `S`). Stored as JSON in the `settings` table.
-
-Secrets never live here: the API key is written to config/secrets.toml (gitignored, mode 600) and the
-API only ever reports `api_key_set: bool`.
-"""
+"""User-editable, non-secret settings (the demo's `S`). Stored as JSON in the `settings` table."""
 from __future__ import annotations
 
-import os
 import sqlite3
-import tomllib
-from pathlib import Path
 from typing import Any
 
 from . import repo
-from .config import CONFIG_DIR
 
-# The demo's DEFAULTS (minus apiKey) unless a real service needs otherwise. web/js/state.js holds the same list,
+# The demo's DEFAULTS (minus its API-key option, which isn't built) unless a real service needs otherwise. web/js/state.js holds the same list,
 # which "Reset settings" saves; a test keeps the two equal.
 DEFAULTS: dict[str, Any] = {
     "theme": "dark", "clock": "24h", "hue": 32, "sat": 92, "grain": 0.08, "glow": 1,
     "provider": "local", "ollamaUrl": "http://example.lan:11434", "model": "qwen3:4b", "numCtx": 2048, "trunc": 1000,
-    "apiProvider": "Anthropic", "apiBase": "https://api.anthropic.com", "apiModel": "claude-haiku-5-5",
     "cutoff": 3, "cap": 10, "v": 2, "gate": "normalized", "showDropped": True,
     "window": 72, "keepSaved": True, "deleteAfter": 0, "furnitureDays": 14, "sim": 0.922, "embedder": "multilingual-e5-small", "sanity": True, "perFolder": False,
     "reader": "Built-in", "readerUrl": "", "fulltext": "own", "schedule": "Hourly",
@@ -30,7 +21,7 @@ DEFAULTS: dict[str, Any] = {
 CHOICES = {
     "theme": {"dark", "light", "system"},
     "clock": {"24h", "12h"},
-    "provider": {"local", "api", "off"},
+    "provider": {"local", "off"},
     "gate": {"normalized", "strict"},
     "schedule": {"Every 30 min", "Hourly", "Every 3 hours"},
     "fulltext": {"reader", "own", "feed"},
@@ -40,7 +31,9 @@ CHOICES = {
 }
 RANGES = {"cutoff": (2, 8), "cap": (1, 30), "sim": (0.5, 0.99), "trunc": (100, 8000), "grain": (0, 1), "glow": (0, 2),
           "hue": (0, 360), "sat": (0, 100)}
-SECRET_KEYS = {"apiKey"}
+# From the removed API-key option. A page loaded before it went still sends these when it saves, and refusing them
+# would lose that save, so they are ignored. A key itself ("apiKey") is refused: it must not seem to be stored.
+RETIRED = {"apiProvider", "apiBase", "apiModel"}
 
 
 class SettingsError(ValueError):
@@ -78,7 +71,7 @@ def _typed(k: str, v: Any) -> Any:
 def validate(values: dict[str, Any]) -> dict[str, Any]:
     out = {}
     for k, v in values.items():
-        if k in SECRET_KEYS or k == "api_key_set":
+        if k in RETIRED:
             continue
         if k not in DEFAULTS:
             raise SettingsError(f"unknown setting: {k}")
@@ -91,52 +84,11 @@ def validate(values: dict[str, Any]) -> dict[str, Any]:
 
 def load(c: sqlite3.Connection) -> dict[str, Any]:
     s = {**DEFAULTS, **{k: v for k, v in repo.settings_get(c).items() if k in DEFAULTS}}
+    if s["provider"] == "api":  # saved by the removed option; the local server did the work then too
+        s["provider"] = "local"
     return s
 
 
 def save(c: sqlite3.Connection, values: dict[str, Any]) -> dict[str, Any]:
     repo.settings_put(c, validate(values))
     return load(c)
-
-
-# ── the one secret ──────────────────────────────────────────────────────────
-
-def secrets_path() -> Path:
-    return CONFIG_DIR / "secrets.toml"
-
-
-def api_key_set(cfg) -> bool:
-    if cfg.api_key and cfg.api_key.get_secret_value():
-        return True
-    p = secrets_path()
-    if p.exists():
-        try:
-            return bool(tomllib.loads(p.read_text()).get("api_key"))
-        except tomllib.TOMLDecodeError:
-            return False
-    return False
-
-
-def write_api_key(key: str) -> None:
-    """Store (or clear, with "") the API key in config/secrets.toml, readable only by this user."""
-    p = secrets_path()
-    data: dict[str, Any] = {}
-    if p.exists():
-        try:
-            data = tomllib.loads(p.read_text())
-        except tomllib.TOMLDecodeError:
-            data = {}
-    if key:
-        data["api_key"] = key
-    else:
-        data.pop("api_key", None)
-    lines = [f"{k} = {_toml_str(v)}" for k, v in data.items() if isinstance(v, str)]
-    p.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        f.write("# Secrets for Groundzero. Gitignored. Never returned by any endpoint.\n" + "\n".join(lines) + "\n")
-    os.chmod(p, 0o600)
-
-
-def _toml_str(s: str) -> str:
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'

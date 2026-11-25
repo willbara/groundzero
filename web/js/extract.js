@@ -12,7 +12,7 @@ export async function extract(id) {
   const s = SM[id];
   if (!s || st.extracting) return;
   const k = Math.min(s.feeds.size, 6);
-  const steps = [`Reading ${k} articles · about ${k * S.trunc} tokens`, `Prompt processing on ${S.provider === "api" ? S.apiProvider : esc(D.workers?.[0]?.name || "the model server")}`, "Generating facts, each with a source quote", "Checking every quote against the article text", "Fact-level embed: shared, unique, differing figures"];
+  const steps = [`Reading ${k} articles · about ${k * S.trunc} tokens`, `Prompt processing on ${esc(D.workers?.[0]?.name || "the model server")}`, "Generating facts, each with a source quote", "Checking every quote against the article text", "Fact-level embed: shared, unique, differing figures"];
   st.extracting = { id, p: 0, msg: steps[0] };
   if (st.view === "digest" && st.sel === id) rerenderReader();
   const req = api.post(`/api/stories/${encodeURIComponent(id)}/extract?asof=${encodeURIComponent(minIso(nowMin()))}`);

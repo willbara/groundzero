@@ -98,7 +98,10 @@ def _click_through(page):
         page.clock.run_for(15000)
         # settings: a few controls
         page.click('[data-act="view"][data-v="settings"]')
-        page.click('[data-act="set"][data-k="provider"][data-val="api"]')
+        choices = page.locator('[data-act="set"][data-k="provider"]')
+        assert choices.evaluate_all("els => els.map(e => e.dataset.val)") == ["local", "off"]
+        assert "API" not in page.inner_text("#view")
+        page.click('[data-act="set"][data-k="provider"][data-val="off"]')
         page.click('[data-act="set"][data-k="provider"][data-val="local"]')
         page.click('[data-act="toggle"][data-k="showDropped"]')
         page.click('[data-act="theme"]')

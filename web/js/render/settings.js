@@ -4,7 +4,7 @@ import { grain } from "../grain.js";
 import { refresh } from "../live.js";
 import { seg } from "./common.js";
 import { timeline } from "./digest.js";
-import { D, FOLDERS, S, SECRET, articles, cutoffOf, feedsIn, indep, live, rankCmp, secPerArticle, st, stories, toneOf, words } from "../state.js";
+import { D, FOLDERS, S, articles, cutoffOf, feedsIn, indep, live, rankCmp, secPerArticle, st, stories, toneOf, words } from "../state.js";
 import { tip } from "../ui.js";
 import { $, I, durStr, esc, plural, span } from "../util.js";
 
@@ -14,7 +14,7 @@ export const TONES = ["sky", "pink", "green", "amber", "violet", "teal", "indigo
 export function estimate() {
   const q = live().filter(s => indep(s) >= cutoffOf(s.folder)).sort(rankCmp), take = q.slice(0, S.cap);
   const arts = take.reduce((n, s) => n + Math.min(s.feeds.size, 6), 0), per = secPerArticle();
-  return `At <b>${S.cutoff}+ sources</b>, <b>${q.length}</b> of today's stories qualify and the cap takes <b>${take.length}</b>. That's about <b>${arts}</b> articles${per ? `, roughly <b>${durStr(arts * per)}</b> of ${S.provider === "api" ? "API" : "CPU"} time per day at the measured ${per.toFixed(1)} s per article` : `. Time per article is measured after the first extraction (or by scripts/bench.py)`}.`;
+  return `At <b>${S.cutoff}+ sources</b>, <b>${q.length}</b> of today's stories qualify and the cap takes <b>${take.length}</b>. That's about <b>${arts}</b> articles${per ? `, roughly <b>${durStr(arts * per)}</b> of CPU time per day at the measured ${per.toFixed(1)} s per article` : `. Time per article is measured after the first extraction (or by scripts/bench.py)`}.`;
 }
 export const field = (label, ctl, hint = "") => `<div class="field"><span class="lab">${label}</span><div>${ctl}</div>${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
 export const input = (k, type = "text", attrs = "") => `<input type="${type}" data-set="${k}" value="${esc(S[k])}" ${attrs}>`;
@@ -28,12 +28,10 @@ export function viewSettings() {
   const chat = st.llm?.chat;
   const model = S.provider === "local"
     ? field("Chat server", `<code>${esc(D.llm?.chat_url || "")}</code>`, "llama.cpp llama-server, started by scripts/llama.sh from config/models.toml.") + field("Model", `<span>${esc(chat?.ok ? chat.model : chat ? `not loaded · chat server ${chat.state}` : "press Test connection")}</span>`, "One model per server process. To change it, edit config/models.toml and restart scripts/llama.sh.") + field("Context", `<span>${chat?.ok ? `n_ctx ${chat.n_ctx ?? "?"} · ${plural(chat.slots ?? 1, "slot")}` : "unknown until the server answers"}</span>`, "Fixed when the server starts (-c, split across -np slots).") + field("Input truncation", range("trunc", 500, 2000, 250), "Most facts live in the opening paragraphs. Cut by tokens with the server's tokenizer.") + field("", `<button class="btn" data-act="testconn">${I("zap")}Test connection</button>${conn}`)
-    : S.provider === "api"
-      ? field("Provider", select("apiProvider", ["Anthropic", "OpenAI-compatible"])) + field("Base URL", input("apiBase")) + field("API key", `<input type="password" data-secret="apiKey" value="" placeholder="${SECRET.apiKeySet ? "Set · paste a new key to replace" : "Not set · paste a key"}" autocomplete="off">${SECRET.apiKeySet ? `<button class="btn sm ghost" data-act="clearkey" style="margin-top:8px">${I("x")}Remove key</button>` : ""}`, `${SECRET.apiKeySet ? "<b>Set.</b> " : ""}Kept on the server; never sent back to the browser.`) + field("Model", input("apiModel", "text", 'placeholder="claude-haiku-5-5"')) + `<div class="warnbox">${I("alert")}<span>With an API, the first ~${S.trunc} tokens of each Tier B article leave your network. Coverage, blindspots and headlines never need a model.</span></div>` + field("", `<button class="btn" data-act="testconn">${I("zap")}Test connection</button>${conn}`)
-      : `<div class="callout t-slate" style="margin-top:6px">${I("info")}<div><h4>Tally-only mode</h4><p>Digest, coverage, timeline, blindspots and headlines all work without a model. Fact extraction is skipped.</p></div></div>`;
+    : `<div class="callout t-slate" style="margin-top:6px">${I("info")}<div><h4>Tally-only mode</h4><p>Digest, coverage, timeline, blindspots and headlines all work without a model. Fact extraction is skipped.</p></div></div>`;
   return `<div class="set-grid">
     <div class="set-col">
-    <section class="panel t-orange"><header><h3>${I("cpu")}Model</h3><span class="pmeta">local model or your own API key</span></header>${field("Provider", segSet("provider", [["local", "Local · llama.cpp"], ["api", "API key"], ["off", "Off"]]))}${model}</section>
+    <section class="panel t-orange"><header><h3>${I("cpu")}Model</h3><span class="pmeta">runs on your own computer</span></header>${field("Provider", segSet("provider", [["local", "Local · llama.cpp"], ["off", "Off"]]))}${model}</section>
     <section class="panel t-green"><header><h3>${I("zap")}Extraction</h3><span class="pmeta">Tier B</span></header>
       ${field("Importance cutoff", range("cutoff", 2, 8, 1), "Independent sources needed before facts are extracted. Folders can override.")}${field("Daily cap", range("cap", 1, 30, 1), "Hard limit on clusters sent to the model each day.")}
       ${field("Quote matching", select("gate", ["normalized", "strict"]), "normalized ignores curly quotes, case and whitespace.")}${field("Show dropped facts", toggle("showDropped"), "Every fact also has to carry its quote's numbers and keep its attribution. Rules only, no model.")}

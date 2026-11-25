@@ -62,7 +62,7 @@ export const countPill = ids => `<span class="count" data-tip="${esc(`<b>${plura
 export const kpi = (tone, icon, label, v, sub = "") => `<div class="kpi t-${tone}"><span>${I(icon)}${label}</span><b>${v}</b>${sub ? `<em>${sub}</em>` : ""}</div>`;
 export const secHead = (tone, icon, title, meta = "", tools = "") => `<div class="sec-head t-${tone}"><span class="sec-ico">${I(icon)}</span><h2>${title}</h2>${meta ? `<span class="sec-meta">${meta}</span>` : ""}${tools}</div>`;
 export const seg = (act, cur, opts, cls = "") => `<div class="seg ${cls}" role="group">${opts.map(([v, l]) => `<button type="button" data-act="${act}" data-val="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join("")}</div>`;
-export const modelName = () => S.provider === "local" ? ((st.llm?.chat?.ok && st.llm.chat.model) || st.lastRun?.model || D.llm?.chat_name || "no model loaded") : S.provider === "api" ? (S.apiModel || "API model") : "LLM off";
+export const modelName = () => S.provider === "local" ? ((st.llm?.chat?.ok && st.llm.chat.model) || st.lastRun?.model || D.llm?.chat_name || "no model loaded") : "LLM off";
 export const ftag = folder => `<span class="ftag t-${toneOf(folder)}">${esc(FM[folder].name)}</span>`;
 export const noData = f => f.health !== "ok";
 export function artTip(a) {

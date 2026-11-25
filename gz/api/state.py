@@ -139,7 +139,6 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
                    "seenIso": to_iso(e.seen_at)} for e in snap.pending],
         "derived": derived_payload(snap),
         "settings": snap.settings,
-        "api_key_set": user_settings.api_key_set(cfg),
         "bookmarks": [mark(r) for r in repo.bookmarks(c)],
         "read": repo.read_ids(c, [s.id for s in snap.stories]),
         "paywallHint": json.loads(repo.meta_get(c, "paywall_hint") or "[]"),

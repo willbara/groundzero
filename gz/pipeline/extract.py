@@ -136,7 +136,6 @@ class ExtractOptions:
     no_think: bool = True
     slot_ctx: int = 4096
     parallel: int = 1
-    api_model: str | None = None   # provider=api: model name; llama-only fields are left out
 
 
 async def extract_story(chat: LlamaClient, d: Derived, picks: Sequence[Article], feed_names: dict[str, str],
@@ -158,10 +157,9 @@ async def extract_story(chat: LlamaClient, d: Derived, picks: Sequence[Article],
                         raise LLMError(f"context {opt.slot_ctx} too small for the prompt and {opt.max_tokens} output tokens")
                     cut, _, _ = await chat.truncate(cut, room)
                 title, _, text = cut.partition("\n\n")
-                extra = None if opt.api_model is None else {}
                 res = await chat.chat(pv.messages(feed_names.get(a.feed, a.feed), title, text), schema=schema.facts_schema(pv.FIELDS, pv.MAX_FACTS),
                                       max_tokens=opt.max_tokens, temperature=opt.temperature, seed=opt.seed,
-                                      no_think=opt.no_think and opt.api_model is None, model=opt.api_model, extra=extra)
+                                      no_think=opt.no_think)
                 ar.items = schema.clean_items(res.data, pv.MAX_FACTS, pv.MAX_QUOTE_CHARS, pv.MAX_TEXT_CHARS)
                 ar.cut_off = res.salvaged
                 t = res.timings

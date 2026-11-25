@@ -8,7 +8,7 @@ import { listHTML, readerHTML, visibleStories } from "./render/digest.js";
 import { headlineResults } from "./render/headlines.js";
 import { refreshLLM, startRun } from "./render/pipeline.js";
 import { SHOW, applySettings, estimate, input, range, select, toggle } from "./render/settings.js";
-import { DEFAULTS, FD, FM, S, SM, cfgOf, clusterId, hasSide, inScope, markRead, nowMin, patchFeed, removeSaved, save, setApiKey, setCfg, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
+import { DEFAULTS, FD, FM, S, SM, cfgOf, clusterId, hasSide, inScope, markRead, nowMin, patchFeed, removeSaved, save, setCfg, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
 import { $ } from "./util.js";
 
@@ -100,7 +100,6 @@ export function bindActions() {
       case "accent": S.hue = +el.dataset.h; S.sat = +el.dataset.s; save(); applySettings(); renderView(true); break;
       case "ftone": S.folderTones[el.dataset.f] = el.dataset.t; save(); renderAll(true); break;
       case "testconn": st.conn = "…"; renderView(true); refreshLLM().then(l => { const c = l.chat || {}, e = l.embed || {}; st.conn = c.ok ? `OK · ${c.model || "model"} loaded · n_ctx ${c.n_ctx ?? "?"} · ${Math.round(c.latency_ms ?? 0)} ms${e.ok ? ` · embed ${e.model || "ok"}` : ` · embed server ${e.state || "down"}`}` : `Chat server ${c.state || "down"}${c.error ? ` · ${c.error}` : ""}`; st.connOk = !!c.ok; if (st.view === "settings") renderView(true); }); break;
-      case "clearkey": setApiKey("").then(() => { renderView(true); toast("slate", "x", "API key removed"); }); break;
       case "ntfytest": api.post("/api/notify/test").then(r => toast("teal", "bell", `Test ping sent to ntfy topic “${r.topic}”`)).catch(err => toast("rose", "alert", err.message.replace(/^POST \S+: /, ""))); break;
       case "reset": Object.keys(S).forEach(k => delete S[k]); Object.assign(S, structuredClone(DEFAULTS)); save(); applySettings(); syncDerived().then(() => renderAll(true)); renderAll(true); toast("slate", "refresh", "Settings reset"); break;
     }
@@ -131,7 +130,7 @@ export function bindActions() {
     save(); applySettings();
     const out = $(`[data-out="${k}"]`); if (out && SHOW[k]) out.textContent = SHOW[k](S[k]);
     const est = $("#est"); if (est) est.innerHTML = estimate();
-    if (["cap", "model", "apiModel"].includes(k)) renderStrip();
+    if (["cap", "model"].includes(k)) renderStrip();
   });
   document.addEventListener("change", e => {
     const el = e.target;
@@ -140,7 +139,6 @@ export function bindActions() {
     else if (el.dataset?.fcfg) { const [fid, k] = el.dataset.fcfg.split(":"); setCfg(fid, k, el.value); }
     else if (el.dataset?.fmeta) { const [fid, k] = el.dataset.fmeta.split(":"); FD[fid][k] = k === "country" ? el.value.toUpperCase() : el.value; patchFeed(fid, { [k]: FD[fid][k] }).then(() => { if (k === "folder") return refresh(); renderSide(); if (st.view === "sources") renderView(true); }).catch(err => toast("rose", "alert", err.message)); renderSide(); if (st.view === "sources") renderView(true); }
     else if (el.dataset?.cmp) { const [sid, side] = el.dataset.cmp.split(":"), other = $(`[data-cmp="${sid}:${side === "a" ? "b" : "a"}"]`).value; side === "a" ? openCompare(sid, el.value, other === el.value ? null : other) : openCompare(sid, other, el.value); }
-    else if (el.dataset?.secret === "apiKey") { const v = el.value.trim(); el.value = ""; if (v) setApiKey(v).then(() => { renderView(true); toast("green", "check", "API key stored on the server"); }).catch(err => toast("rose", "alert", err.message)); }
     else if (el.id === "opmlIn" && el.files[0]) { el.files[0].text().then(importOPML); el.value = ""; }
   });
   document.addEventListener("keydown", e => {

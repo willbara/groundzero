@@ -1,12 +1,10 @@
 # Configuration
 
-Three layers, highest precedence first:
+Two layers, highest precedence first:
 
 1. **Environment**: `GZ_<SECTION>__<KEY>`, e.g. `GZ_SERVER__PORT=8000`, `GZ_CHAT__URL=http://box:8081`.
    A `.env` file in the repo root is read too (gitignored).
-2. **`config/secrets.toml`** (gitignored, mode 600): only `api_key`. The Settings page writes it; no
-   endpoint ever returns it.
-3. **`config/gz.toml`** (app) and **`config/models.toml`** (model servers). No secrets in either.
+2. **`config/gz.toml`** (app) and **`config/models.toml`** (model servers). No secrets in either.
 
 User-facing settings (cutoff, cap, window, mute words, theme, …) are not config: they live in the
 database (`settings` table) and are edited in the UI (`GET/PUT /api/settings`, validated).

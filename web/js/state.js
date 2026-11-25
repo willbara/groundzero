@@ -10,7 +10,6 @@ export let D;
 export const DEFAULTS = {
   theme: "dark", clock: "24h", hue: 32, sat: 92, grain: 0.08, glow: 1,
   provider: "local", ollamaUrl: "http://example.lan:11434", model: "qwen3:4b", numCtx: 2048, trunc: 1000,
-  apiProvider: "Anthropic", apiBase: "https://api.anthropic.com", apiModel: "claude-haiku-5-5",
   cutoff: 3, cap: 10, v: 2, gate: "normalized", showDropped: true,
   window: 72, keepSaved: true, deleteAfter: 0, furnitureDays: 14, sim: 0.922, embedder: "multilingual-e5-small", sanity: true, perFolder: false,
   reader: "Built-in", readerUrl: "", fulltext: "own", schedule: "Hourly", ntfy: "",
@@ -18,15 +17,13 @@ export const DEFAULTS = {
   sideCollapsed: false, syncRead: true, syncStars: true, ntfyChanges: true,
 };
 export const S = structuredClone(DEFAULTS);
-export const SECRET = { apiKeySet: false };   // the key itself never reaches the browser
 let saveT = 0, saving = null;
 const settingsBody = () => Object.fromEntries(Object.keys(DEFAULTS).map(k => [k, S[k]]));
-export const flushSettings = () => { clearTimeout(saveT); saving = api.put("/api/settings", settingsBody()).then(r => { SECRET.apiKeySet = !!r.api_key_set; }).catch(e => console.warn(e)); return saving; };
+export const flushSettings = () => { clearTimeout(saveT); saving = api.put("/api/settings", settingsBody()).catch(e => console.warn(e)); return saving; };
 export const save = () => {
   try { localStorage.setItem("gz-theme", S.theme); } catch { /* private mode */ }
   clearTimeout(saveT); saveT = setTimeout(flushSettings, 300);
 };
-export const setApiKey = key => api.put("/api/settings", { apiKey: key }).then(r => { SECRET.apiKeySet = !!r.api_key_set; });
 
 export let T0, NOW0;
 // Server time (D.nowIso) plus time elapsed in this page. A fixture DB has a frozen clock.
@@ -228,7 +225,6 @@ export function init(data) {
   Object.assign(S, D.settings || {});
   ["folderTones", "folderRules"].forEach(k => { if (!S[k] || typeof S[k] !== "object" || Array.isArray(S[k])) S[k] = {}; });
   if (!Array.isArray(S.mute)) S.mute = [];
-  SECRET.apiKeySet = !!D.api_key_set;
   (D.paywallHint || []).forEach(f => PAYWALL_HINT.add(f));
   T0 = performance.now(); NOW0 = isoMin(D.nowIso);
   Object.assign(CLOCK, { origin: Date.parse(D.day0), tz: D.tzName, now: nowMin, h12: () => S.clock === "12h" });

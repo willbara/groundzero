@@ -9,7 +9,6 @@ from fastapi.responses import JSONResponse
 
 from .. import notify, repo
 from .. import settings as user_settings
-from ..config import Config, get_config
 from ..db import Database
 from ..time import to_iso, utc_now
 from . import deps
@@ -17,29 +16,19 @@ from . import deps
 router = APIRouter(prefix="/api")
 
 
-def _settings_out(c: sqlite3.Connection, cfg: Config) -> dict:
-    return {**user_settings.load(c), "api_key_set": user_settings.api_key_set(cfg)}
-
-
 @router.get("/settings")
-def get_settings(c: sqlite3.Connection = Depends(deps.conn), cfg: Config = Depends(deps.cfg)):
-    return _settings_out(c, cfg)
+def get_settings(c: sqlite3.Connection = Depends(deps.conn)):
+    return user_settings.load(c)
 
 
 @router.put("/settings")
-def put_settings(values: dict = Body(...), db: Database = Depends(deps.db), cfg: Config = Depends(deps.cfg)):
-    key = values.pop("apiKey", None)
+def put_settings(values: dict = Body(...), db: Database = Depends(deps.db)):
     try:
         with db.tx() as c:
             user_settings.save(c, values)
     except user_settings.SettingsError as e:
         raise HTTPException(422, str(e)) from e
-    if key is not None:
-        if not isinstance(key, str) or len(key) > 400:
-            raise HTTPException(422, "apiKey: expected a string")
-        user_settings.write_api_key(key.strip())
-        get_config.cache_clear()
-    return _settings_out(db.conn, cfg)
+    return user_settings.load(db.conn)
 
 
 @router.put("/bookmarks/{article_id}")
@@ -79,7 +68,7 @@ def mark_unread(story_id: str, db: Database = Depends(deps.db)):
 
 @router.get("/export")
 def export(c: sqlite3.Connection = Depends(deps.conn)):
-    """Config and bookmarks as one JSON file. No secrets: the API key is never included."""
+    """Config and bookmarks as one JSON file."""
     s = user_settings.load(c)
     feeds = repo.list_feeds(c)
     saved = repo.bookmarks(c)

@@ -21,7 +21,7 @@ from .verify import annotate_ok, check_lines, fact_stats, support_check
 class Settings:
     cutoff: int = 3
     cap: int = 10
-    provider: str = "local"  # local | api | off
+    provider: str = "local"  # local | off
     gate: str = "normalized"
     folder_rules: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 

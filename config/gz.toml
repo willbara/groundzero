@@ -1,5 +1,4 @@
-# Groundzero app config (non-secret). Env vars GZ_* override; secrets go in .env or
-# config/secrets.toml (gitignored), never here.
+# Groundzero app config (non-secret). Env vars GZ_* override; secrets go in .env (gitignored), never here.
 
 [server]
 host = "127.0.0.1"
