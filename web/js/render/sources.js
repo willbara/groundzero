@@ -9,9 +9,9 @@ export function viewSources() {
   const q = { F: 0, P: 0, T: 0 }; articles.forEach(a => { q[a.q]++; });
   const card = f => {
     const mine = articles.filter(a => a.f === f.id), mq = { F: 0, P: 0, T: 0 }; mine.forEach(a => { mq[a.q]++; });
-    const latest = mine.reduce((m, a) => Math.max(m, a.time), 0);
+    const latest = mine.reduce((m, a) => Math.max(m, a.time), -Infinity);
     const inStories = live().filter(s => indep(s) >= 2 && s.feeds.has(f.id)).length;
-    const status = f.health === "err" ? `<span class="err">${I("alert")}<span>${esc(f.note)}</span></span>` : f.health === "warn" ? `<span class="warn">${I("clock")}<span>${esc(f.note)}</span></span>` : `<span style="flex:1">latest item ${latest ? fmt(latest) : "none today"} · fetched ${fmt(st.lastRun.at)}</span>`;
+    const status = f.health === "err" ? `<span class="err">${I("alert")}<span>${esc(f.note)}</span></span>` : f.health === "warn" ? `<span class="warn">${I("clock")}<span>${esc(f.note)}</span></span>` : `<span style="flex:1">latest item ${mine.length ? fmt(latest) : "none"} · fetched ${fmt(st.lastRun.at)}</span>`;
     return `<div class="card t-${toneOf(f.folder)}" style="${f.paused ? "opacity:.55" : ""}">
       <div class="card-top">${fav(f.id, "lg")}<div class="meta"><div class="name">${esc(f.name)}</div><div class="desc">${f.video ? "YouTube channel" : esc(f.domain)}${paywalled(f.id) ? " · paywalled" : ""}${cfgOf(f.id).tags.length ? " · " + esc(cfgOf(f.id).tags.join(", ")) : ""}</div></div><span class="dot ${f.paused ? "off" : f.health}"></span><button class="icon-btn sm" data-act="feedcfg" data-f="${f.id}" aria-label="Feed settings" data-tip="${esc("<b>Feed settings</b>")}">${I("settings")}</button></div>
       <div class="src-tags"><span class="chip plain"><small>folder</small>${esc(FM[f.folder].name)}</span><span class="chip plain"><small>type</small>${esc(f.type)}</span><span class="chip plain"><small>country</small>${esc(f.country)}</span></div>

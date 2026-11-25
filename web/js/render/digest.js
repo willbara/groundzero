@@ -3,7 +3,7 @@ import { extract } from "../extract.js";
 import { artTip, barcode, bmBtn, changeOf, countPill, fav, ftag, kpi, markExact, names, noData, outLink, qBadge, sThumb, secHead, seg, short, srcLine, thumb, wordDiff } from "./common.js";
 import { D, FD, FM, S, SM, STOP, articles, clusterId, copyOf, cutoffOf, editsOf, factStats, feedsOf, folderNames, inScope, indep, isoMin, live, llmOn, mutedBy, nowMin, orderedFeedsOf, rankCmp, rankOf, scopeFolders, scopeOf, secPerArticle, showFacts, st, stories, toneOf, typesOf, words } from "../state.js";
 import { tip } from "../ui.js";
-import { $, I, durStr, esc, fmt, pad2, pct, plural, span } from "../util.js";
+import { $, I, durStr, esc, fmt, fmtTick, pad2, pct, plural, span } from "../util.js";
 
 /* ── digest ── */
 export const MATCH_NOTE = "Judged to be about the same fact. The accounts can differ.";
@@ -194,10 +194,11 @@ export function timeline(s) {
   const H = top + types.length * laneH + 26, now = nowMin();
   const t0 = Math.floor((s.first - 20) / 60) * 60, t1 = Math.max(now, s.last) + 12;
   const x = t => L + (t - t0) / (t1 - t0) * (W - L - R);
-  const step = (t1 - t0) / 60 > 10 ? 120 : 60;
+  // at most 11 ticks, so a story spanning days stays readable; every step lands on midnight
+  const step = [60, 120, 180, 360, 720].find(v => (t1 - t0) / v <= 11) || 1440;
   let g = "";
   types.forEach((t, i) => { const y = top + i * laneH + laneH / 2; g += `<line class="g" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text class="lane" x="0" y="${y + 3}">${esc(t)}</text>`; });
-  for (let m = Math.ceil(t0 / step) * step; m <= t1; m += step) g += `<line class="g" x1="${x(m)}" x2="${x(m)}" y1="${top}" y2="${H - 22}" stroke-dasharray="2 4"/><text class="xl" x="${x(m)}" y="${H - 6}" text-anchor="middle">${fmt(m)}</text>`;
+  for (let m = Math.ceil(t0 / step) * step; m <= t1; m += step) g += `<line class="g" x1="${x(m)}" x2="${x(m)}" y1="${top}" y2="${H - 22}" stroke-dasharray="2 4"/><text class="xl" x="${x(m)}" y="${H - 6}" text-anchor="middle">${fmtTick(m)}</text>`;
   g += `<line class="now" x1="${x(now)}" x2="${x(now)}" y1="${top - 6}" y2="${H - 22}"/><text class="nowl" x="${x(now) - 5}" y="${top + 1}" text-anchor="end">now</text>`;
   const seen = new Set(), placed = [];
   s.arts.forEach(a => {

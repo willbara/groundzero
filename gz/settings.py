@@ -16,7 +16,7 @@ from .config import CONFIG_DIR
 
 # Same values as the demo's DEFAULTS (minus apiKey), so the UI looks the same on a fresh install.
 DEFAULTS: dict[str, Any] = {
-    "theme": "dark", "hue": 32, "sat": 92, "grain": 0.08, "glow": 1,
+    "theme": "dark", "clock": "24h", "hue": 32, "sat": 92, "grain": 0.08, "glow": 1,
     "provider": "local", "ollamaUrl": "http://example.lan:11434", "model": "qwen3:4b", "numCtx": 2048, "trunc": 1000,
     "apiProvider": "Anthropic", "apiBase": "https://api.anthropic.com", "apiModel": "claude-haiku-5-5",
     "cutoff": 3, "cap": 10, "v": 2, "gate": "normalized", "showDropped": True,
@@ -28,6 +28,7 @@ DEFAULTS: dict[str, Any] = {
 }
 CHOICES = {
     "theme": {"dark", "light", "system"},
+    "clock": {"24h", "12h"},
     "provider": {"local", "api", "off"},
     "gate": {"normalized", "strict"},
     "schedule": {"Every 30 min", "Hourly", "Every 3 hours"},

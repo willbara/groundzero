@@ -51,9 +51,11 @@ def pick_articles(d: Derived, feeds: dict[str, Feed], paywall_hint: set[str]) ->
 
 
 def signature(picks: Sequence[Article]) -> str:
+    """What the model would be sent. Saved with the facts, so it must be the same in every process
+    (never Python's salted hash())."""
     h = hashlib.sha1()
     for a in sorted(picks, key=lambda a: a.id):
-        h.update(f"{a.id}:{len(a.title)}:{len(a.text)}:{hash(a.text) & 0xffff}|".encode())
+        h.update(f"{a.id}:{len(a.title)}:{len(a.text)}:{a.title}{a.text}|".encode())
     return h.hexdigest()[:16]
 
 

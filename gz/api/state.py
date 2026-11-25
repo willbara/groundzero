@@ -95,6 +95,7 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
         "now": fmt_hhmm(now, tz),
         "nowIso": to_iso(now),
         "day0": to_iso(local_day_start(now, tz)),
+        "tzName": tz,
         "tz": tz_abbrev(now, tz),
         "demoClock": snap.demo,
         "folders": [{"id": f.id, "name": f.name, "tone": f.tone} for f in repo.list_folders(c)],

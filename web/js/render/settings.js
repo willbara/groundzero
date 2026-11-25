@@ -57,6 +57,7 @@ export function viewSettings() {
       ${field("ntfy topic", input("ntfy"), `Posted to <code>${esc(D.ntfyBase || "")}</code> when a run finishes.`)}${field("Only changes", toggle("ntfyChanges"), "Ping only for stories that grew or were edited since the last digest.")}${field("", `<button class="btn" data-act="ntfytest">${I("bell")}Send test ping</button>`)}</section>
     <section class="panel t-accent"><header><h3>${I("sun")}Appearance</h3></header>
       ${field("Theme", segSet("theme", [["dark", "Dark"], ["light", "Light"], ["system", "System"]]))}
+      ${field("Time format", segSet("clock", [["24h", "24-hour"], ["12h", "12-hour"]]))}
       ${field("Brand accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`, "Navigation and buttons. Modules keep their own colours.")}
       ${field("Film grain", range("grain", 0, 0.3, 0.01))}${field("Glow", range("glow", 0, 1.6, 0.1))}
       ${field("", `<button class="btn" data-act="reset">${I("refresh")}Reset settings</button>`)}</section>

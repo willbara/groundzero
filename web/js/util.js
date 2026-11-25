@@ -68,6 +68,26 @@ export const srand = key => { let t = hashStr(key) + 0x6D2B79F5; t = Math.imul(t
 
 /* ── time (every displayed value is whole minutes) ── */
 export const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
-export const fmt = m => { m = Math.floor(m); return `${pad2(Math.floor(m / 60) % 24)}:${pad2(m % 60)}`; };
+// state.js fills this in: m is minutes since `origin` (negative before it), shown in the server's time zone.
+export const CLOCK = { origin: 0, tz: "UTC", now: () => 0, h12: () => false };
+let dtf = null, dtfZone = "";
+const wall = m => {
+  if (dtfZone !== CLOCK.tz) { dtfZone = CLOCK.tz; dtf = new Intl.DateTimeFormat("en-US", { timeZone: dtfZone, hourCycle: "h23", weekday: "short", month: "short", year: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }); }
+  const p = Object.fromEntries(dtf.formatToParts(new Date(CLOCK.origin + Math.floor(m) * 60000)).map(x => [x.type, x.value]));
+  return { ...p, h: +p.hour, day0: Date.parse(`${p.month} ${p.day} ${p.year} UTC`) / 864e5 };
+};
+const hm = w => CLOCK.h12() ? `${w.h % 12 || 12}:${w.minute} ${w.h < 12 ? "AM" : "PM"}` : `${pad2(w.h)}:${w.minute}`;
+export const fmtTime = m => hm(wall(m));
+// A time that isn't today says which day: the weekday within a week, else the date.
+export const fmt = m => {
+  const w = wall(m), ago = Math.abs(wall(CLOCK.now()).day0 - w.day0);
+  return ago === 0 ? hm(w) : `${ago < 7 ? w.weekday : `${w.month} ${w.day}`} ${hm(w)}`;
+};
+// Chart axis ticks: the day at midnight, the hour otherwise.
+export const fmtTick = m => {
+  const w = wall(m);
+  if (w.h === 0 && w.minute === "00") return w.weekday;
+  return CLOCK.h12() && w.minute === "00" ? `${w.h % 12 || 12} ${w.h < 12 ? "AM" : "PM"}` : hm(w);
+};
 export const span = m => { m = Math.max(0, Math.round(m)); return m >= 60 ? `${Math.floor(m / 60)}h ${pad2(m % 60)}m` : `${m}m`; };
 export const durStr = sec => { sec = Math.round(sec); return sec >= 60 ? `${Math.floor(sec / 60)}m ${pad2(sec % 60)}s` : `${sec}s`; };

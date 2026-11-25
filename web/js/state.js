@@ -2,13 +2,13 @@
 import { api } from "./api.js";
 import { modelName } from "./render/common.js";
 import { toast } from "./ui.js";
-import { $, fmt, hashStr, span } from "./util.js";
+import { $, CLOCK, hashStr, span } from "./util.js";
 
 export let D;
 
 /* ── settings: stored on the server (GET/PUT /api/settings). Only the theme is cached locally, for no-flash paint. ── */
 export const DEFAULTS = {
-  theme: "dark", hue: 32, sat: 92, grain: 0.08, glow: 1,
+  theme: "dark", clock: "24h", hue: 32, sat: 92, grain: 0.08, glow: 1,
   provider: "local", ollamaUrl: "http://example.lan:11434", model: "qwen3:4b", numCtx: 2048, trunc: 1000,
   apiProvider: "Anthropic", apiBase: "https://api.anthropic.com", apiModel: "claude-haiku-5-5",
   cutoff: 3, cap: 10, v: 2, gate: "normalized", showDropped: true,
@@ -51,14 +51,16 @@ export const folderNames = s => foldersOf(s).map(f => FM[f].name).join(" + ");
 
 export const stories = [], SM = {}, articles = [];
 export function mkStory(id, folder, topic, facts) {
-  const s = { id, folder, topic, facts, arts: [], feeds: new Set(), first: 1e9, last: 0, extracted: false, live: 0, tier: "C", indep: 0, copyOf: {}, leadId: null };
+  const s = { id, folder, topic, facts, arts: [], feeds: new Set(), first: 1e9, last: -1e9, extracted: false, live: 0, tier: "C", indep: 0, copyOf: {}, leadId: null };
   stories.push(s); SM[id] = s; return s;
 }
 export function place(a) {
   let s = a.s && SM[a.s];
   if (!s) s = mkStory(a.s || "x" + a.id, FD[a.f].folder, null, null);
   a.story = s.id;
-  s.arts.push(a); articles.push(a); s.feeds.add(a.f);
+  // oldest first, even when an older article arrives later: arts[0] is "first reported by"
+  const i = s.arts.findIndex(x => x.time > a.time);
+  s.arts.splice(i < 0 ? s.arts.length : i, 0, a); articles.push(a); s.feeds.add(a.f);
   s.first = Math.min(s.first, a.time); s.last = Math.max(s.last, a.time);
   return s;
 }
@@ -124,7 +126,7 @@ export function setOps(N) {
     timing: N.timing || { n: 0 }, nextRun: N.nextRun || null, activeRun: N.activeRun ?? null, nowIso: N.nowIso, demoClock: N.demoClock });
   const r = D.lastRun;
   st.lastRun = r ? { n: r.id, at: isoMin(r.finished_at || r.started_at), stats: r.stats || {}, model: r.model } : { n: 0, at: NOW0, stats: {} };
-  if (!st.run?.active) st.log = r ? r.log.map(l => ({ ts: fmt(isoMin(l.ts)), html: l.html })) : [];
+  if (!st.run?.active) st.log = r ? r.log.map(l => ({ at: isoMin(l.ts), html: l.html })) : [];
 }
 
 /* ── ui state ── */
@@ -159,7 +161,7 @@ export const scopeFolders = () => { const { k, id } = scopeOf(); return k === "a
 
 /* ── bookmarks: individual RSS entries only, never grouped stories. Stored on the server. ── */
 export let SAVED = [];
-const savedItem = (a, savedAtMin) => ({ id: a.id, link: a.link, h: a.h, img: a.img, f: a.f, t: a.t, q: a.q, text: a.text, savedAt: fmt(savedAtMin) });
+const savedItem = (a, savedAtMin) => ({ id: a.id, link: a.link, h: a.h, img: a.img, f: a.f, time: a.time, q: a.q, text: a.text, savedAt: savedAtMin });
 export const removeSaved = link => {
   const x = SAVED.find(y => y.link === link);
   SAVED = SAVED.filter(y => y.link !== link);
@@ -205,6 +207,7 @@ export function init(data) {
   SECRET.apiKeySet = !!D.api_key_set;
   (D.paywallHint || []).forEach(f => PAYWALL_HINT.add(f));
   T0 = performance.now(); NOW0 = isoMin(D.nowIso);
+  Object.assign(CLOCK, { origin: Date.parse(D.day0), tz: D.tzName, now: nowMin, h12: () => S.clock === "12h" });
   FOLDERS = D.folders; FOLDERS.forEach(f => { FM[f.id] = f; f.open = true; });
   FEEDS = D.feeds; FEEDS.forEach((f, i) => { f.idx = i; f.paused = !!f.paused; FD[f.id] = f; });
   D.stories.forEach(r => mkStory(r.id, r.folder, r.topic, null));

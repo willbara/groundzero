@@ -2,7 +2,7 @@
 import { bmBtn, fav, ftag, linkClose, linkOpen, qBadge, seg, thumb } from "./common.js";
 import { input } from "./settings.js";
 import { FD, FM, FOLDERS, SM, articles, mutedBy, rankCmp, scopeOf, st, toneOf } from "../state.js";
-import { I, esc, fmt, plural, span } from "../util.js";
+import { I, esc, fmt, fmtTime, plural, span } from "../util.js";
 
 /* ── headlines ── */
 export function viewHeadlines() {
@@ -34,7 +34,7 @@ export function headlineResults() {
     let head, tone;
     if (st.hlGroup === "story") { const s = SM[kk]; tone = toneOf(s.folder); head = `${ftag(s.folder)}<button data-act="story" data-id="${s.id}"><h3>${esc(s.title)}</h3></button>`; }
     else if (st.hlGroup === "feed") { tone = toneOf(FD[kk].folder); head = `${fav(kk, "lg")}<h3>${esc(FD[kk].name)}</h3>${ftag(FD[kk].folder)}`; }
-    else { tone = "slate"; head = `<h3 style="font-family:var(--mono);font-size:13px">${fmt(kk * 60)}–${fmt(kk * 60 + 60)}</h3>`; }
+    else { tone = "slate"; head = `<h3 style="font-family:var(--mono);font-size:13px">${fmt(kk * 60)}–${fmtTime(kk * 60 + 60)}</h3>`; }
     return `<div class="hl-group t-${tone}"><header>${head}<span class="n">${plural(list.length, "article")}</span></header>${list.map(row).join("")}</div>`;
   }).join("");
 }

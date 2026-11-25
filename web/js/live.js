@@ -6,7 +6,7 @@ import { short } from "./render/common.js";
 import { STAGES, paintRun } from "./render/pipeline.js";
 import { FD, SM, addFeeds, applyDerived, articles, copyOf, isoMin, mkStory, place, setOps, st, toneOf } from "./state.js";
 import { toast } from "./ui.js";
-import { fmt, plural } from "./util.js";
+import { plural } from "./util.js";
 
 let refreshT = 0, refreshing = null;
 export const scheduleRefresh = (ms = 1500) => { clearTimeout(refreshT); refreshT = setTimeout(refresh, ms); };
@@ -18,7 +18,7 @@ export function connect() {
   on("run.stage", d => { st.run = { active: true, stage: d.index, prog: d.progress, id: d.run_id }; paintRun(); });
   on("run.log", d => {
     if (!st.run.active || st.run.id !== d.run_id) { st.run = { active: true, stage: Math.max(0, STAGES.findIndex(s => s.k === d.stage)), prog: 0, id: d.run_id }; st.log = []; }
-    st.log.push({ ts: fmt(isoMin(d.ts)), html: d.html }); if (st.log.length > 300) st.log.shift();
+    st.log.push({ at: isoMin(d.ts), html: d.html }); if (st.log.length > 300) st.log.shift();
     paintRun();
   });
   on("run.done", async d => {

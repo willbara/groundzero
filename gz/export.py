@@ -9,7 +9,7 @@ from . import repo
 from .config import Config
 from .ingest.clean import safe_url
 from .pipeline.text import esc
-from .time import fmt_hhmm, long_date
+from .time import fmt_clock, long_date
 
 CSS = """body{font:16px/1.5 Georgia,serif;max-width:760px;margin:2em auto;padding:0 16px;color:#222;background:#fbfaf7}
 h1{font:600 26px system-ui}h2{font-size:20px;margin:1.6em 0 .2em}.m{font:13px system-ui;color:#666}
@@ -43,18 +43,19 @@ def digest_html(c: sqlite3.Connection, cfg: Config, limit: int = 30) -> str:
     from .api.state import snapshot  # local import: api depends on this module's siblings
     snap = snapshot(c)
     tz = cfg.time.display_tz
+    clock = lambda t: esc(fmt_clock(t, snap.now, tz, snap.settings.get("clock") == "12h"))  # noqa: E731
     feeds = {f.id: f for f in repo.list_feeds(c)}
     folders = {f.id: f.name for f in repo.list_folders(c)}
     name = lambda fid: esc(feeds[fid].name if fid in feeds else fid)  # noqa: E731
     parts = [f"<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
              f"<title>Groundzero digest · {esc(long_date(snap.now, tz))}</title><style>{CSS}</style>"
              f"<h1>Groundzero · {esc(long_date(snap.now, tz))}</h1>"
-             f"<p class='m'>Stories reported by two or more independent outlets, as of {esc(fmt_hhmm(snap.now, tz))}. "
+             f"<p class='m'>Stories reported by two or more independent outlets, as of {clock(snap.now)}. "
              f"Facts passed a rule-based check: the quote is in the article, numbers match, attribution is kept.</p>"]
     for d in snap.result.ranked()[:limit]:
         f = d.facts if d.show_facts else None
         parts.append(f"<h2>{_a(d.lead.url, esc(d.title))}</h2><p class='m'>{esc(folders.get(d.folder, d.folder))} · "
-                     f"{d.indep} independent of {len(d.feeds)} sources · first {esc(fmt_hhmm(d.first, tz))} by {name(d.arts[0].feed)}</p>")
+                     f"{d.indep} independent of {len(d.feeds)} sources · first {clock(d.first)} by {name(d.arts[0].feed)}</p>")
         if f:
             sourced = bool(f.get("sourced"))  # a pipeline result; the demo fixture has no per-outlet quotes
             wording = "model's wording" if sourced else "demo data"

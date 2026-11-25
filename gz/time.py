@@ -42,6 +42,14 @@ def fmt_hhmm(dt: datetime, tz: str = DEFAULT_TZ) -> str:
     return dt.astimezone(ZoneInfo(tz)).strftime("%H:%M")
 
 
+def fmt_clock(dt: datetime, now: datetime, tz: str = DEFAULT_TZ, h12: bool = False) -> str:
+    """A time for a reader, as the web UI writes it: 24- or 12-hour, with the day when it isn't now's day."""
+    loc, today = dt.astimezone(ZoneInfo(tz)), now.astimezone(ZoneInfo(tz)).date()
+    t = f"{loc.hour % 12 or 12}:{loc:%M} {'AM' if loc.hour < 12 else 'PM'}" if h12 else f"{loc:%H:%M}"
+    ago = abs((today - loc.date()).days)
+    return t if ago == 0 else f"{loc:%a} {t}" if ago < 7 else f"{loc:%b} {loc.day} {t}"
+
+
 def local_day_start(dt: datetime, tz: str = DEFAULT_TZ) -> datetime:
     """UTC instant of local midnight on dt's local day."""
     loc = dt.astimezone(ZoneInfo(tz))

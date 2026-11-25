@@ -35,7 +35,7 @@ export function stagesHTML() {
     return `<div class="stage t-${s.tone} ${cls}"><div class="st-top">${I(s.icon)}${s.llm ? '<span class="llm">LLM</span>' : ""}</div><div class="st-name">${s.name}</div><div class="st-v">${val}</div><div class="st-s">${v[s.k][1]}</div>${r.active && i === r.stage ? `<div class="progress"><i style="width:${Math.round(r.prog * 100)}%"></i></div>` : ""}</div>`;
   }).join("");
 }
-export const logHTML = () => st.log.length ? st.log.map(l => `<div><span class="ts">${l.ts}</span>${l.html}</div>`).join("")
+export const logHTML = () => st.log.length ? st.log.map(l => `<div><span class="ts">${fmt(l.at)}</span>${l.html}</div>`).join("")
   : `<div><span class="ts">${fmt(st.lastRun.at ?? 0)}</span>${st.lastRun.n ? `Run #${st.lastRun.n} finished.` : "No runs yet."} Press <span class="k">Run now</span> to start one.</div>`;
 
 // Run history rows from GET /api/runs (stats are written by the runner).
