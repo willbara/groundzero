@@ -34,7 +34,8 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
         app.state.bus.loop = asyncio.get_running_loop()
         app.state.runner = Runner(app.state.db, cfg, resolver=resolver, emit=app.state.bus.publish,
                                   services={"llm": app.state.llm, **(services or {})})
-        app.state.scheduler = Scheduler(app.state.runner, lambda: user_settings.load(app.state.db.conn))
+        app.state.scheduler = Scheduler(app.state.runner, lambda: user_settings.load(app.state.db.conn),
+                                        last_fetch=lambda: repo.last_fetch_started(app.state.db.conn))
         demo = repo.clock(app.state.db.conn)[1]
         if cfg.server.scheduler and not demo:
             app.state.scheduler.start()

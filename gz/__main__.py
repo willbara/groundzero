@@ -10,6 +10,10 @@ from .auth import check_bind
 from .config import ROOT, get_config
 from .logs import setup
 
+# An open page holds its live-updates stream for good, and the server waits for open requests before stopping.
+# After this long they are cut; the page reconnects by itself.
+SHUTDOWN_WAIT_S = 3
+
 
 def main() -> None:
     cfg = get_config()
@@ -20,7 +24,8 @@ def main() -> None:
     token = cfg.server.auth_token.get_secret_value() if cfg.server.auth_token else None
     check_bind(args.host, token)
     setup(cfg.server.log_level, ROOT / "data" / "logs" / "gz.log" if cfg.server.log_json else None)
-    uvicorn.run("gz.server:app", host=args.host, port=args.port, log_config=None, proxy_headers=False)
+    uvicorn.run("gz.server:app", host=args.host, port=args.port, log_config=None, proxy_headers=False,
+                timeout_graceful_shutdown=SHUTDOWN_WAIT_S)
 
 
 if __name__ == "__main__":

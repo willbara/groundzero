@@ -3,6 +3,9 @@
 Folders may override the schedule (settings.folderRules[folder].schedule). The scheduler wakes at the
 shortest interval in use; the ingest stage then fetches only feeds whose own folder/feed interval is
 due, so a 3-hourly folder is not fetched every 30 minutes.
+
+The first run after a start counts from the last fetch, not from the start: if one is overdue it comes at
+once (after STARTUP_DELAY_S), so restarts and short sessions don't leave gaps in what is collected.
 """
 from __future__ import annotations
 
@@ -17,6 +20,7 @@ from .runner import Busy, Runner
 
 log = logging.getLogger("gz.scheduler")
 INTERVALS = {"Every 30 min": 30, "Hourly": 60, "Every 3 hours": 180}
+STARTUP_DELAY_S = 30  # let the network and the model servers come up
 
 
 def interval_min(settings: dict) -> int:
@@ -33,8 +37,9 @@ def next_after(last: datetime, minutes: int, rng: random.Random) -> datetime:
 
 
 class Scheduler:
-    def __init__(self, runner: Runner, load_settings: Callable[[], dict], seed: int | None = None):
-        self.runner, self.load_settings = runner, load_settings
+    def __init__(self, runner: Runner, load_settings: Callable[[], dict], seed: int | None = None,
+                 last_fetch: Callable[[], datetime | None] = lambda: None):
+        self.runner, self.load_settings, self.last_fetch = runner, load_settings, last_fetch
         self.rng = random.Random(seed)
         self.next_at: datetime | None = None
         self.task: asyncio.Task | None = None
@@ -54,6 +59,14 @@ class Scheduler:
         self.next_at = next_after(last or utc_now(), interval_min(self.load_settings()), self.rng)
         return self.next_at
 
+    def plan_first(self) -> datetime:
+        now = utc_now()
+        soon = now + timedelta(seconds=STARTUP_DELAY_S)
+        last = self.last_fetch()
+        overdue = last is None or now - last >= timedelta(minutes=interval_min(self.load_settings()))
+        self.next_at = soon if overdue else max(soon, self.plan(last))
+        return self.next_at
+
     async def tick(self) -> int | None:
         """Start a scheduled run if one is due. Returns the run id, or None."""
         if self.next_at is None:
@@ -69,7 +82,7 @@ class Scheduler:
         return run_id
 
     async def _loop(self) -> None:
-        self.plan()
+        self.plan_first()
         while True:
             try:
                 await self.tick()

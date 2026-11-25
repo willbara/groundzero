@@ -477,6 +477,12 @@ def run_finish(c: sqlite3.Connection, run_id: int, status: str, stats: dict) -> 
     c.execute("UPDATE runs SET finished_at=?, status=?, stats=? WHERE id=?", (to_iso(utc_now()), status, J(stats), run_id))
 
 
+def last_fetch_started(c: sqlite3.Connection) -> datetime | None:
+    """When the latest finished run that fetched at least one feed began."""
+    r = c.execute("SELECT started_at FROM runs WHERE json_extract(stats, '$.fetched') > 0 ORDER BY id DESC LIMIT 1").fetchone()
+    return parse_iso(r["started_at"]) if r else None
+
+
 def run_log(c: sqlite3.Connection, run_id: int, stage: str, html: str, level: str = "info") -> dict:
     ts = to_iso(utc_now())
     c.execute("INSERT INTO run_log(run_id,ts,level,stage,html_safe_text) VALUES(?,?,?,?,?)",

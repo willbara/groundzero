@@ -15,4 +15,4 @@ for arg in "$@"; do
     *) echo "unknown option $arg"; exit 2 ;;
   esac
 done
-exec "$UV" run uvicorn gz.server:app --host 127.0.0.1 --port "${GZ_SERVER__PORT:-8000}" --reload --reload-dir gz
+exec "$UV" run uvicorn gz.server:app --host 127.0.0.1 --port "${GZ_SERVER__PORT:-8000}" --reload --reload-dir gz --timeout-graceful-shutdown 3
