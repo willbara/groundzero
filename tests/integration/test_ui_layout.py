@@ -178,3 +178,40 @@ def test_a_damaged_list_of_collapsed_folders_does_no_harm(live_server, saved):
         assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
         assert not errors, errors
         browser.close()
+
+
+@pytest.mark.ui
+def test_j_and_k_step_through_the_cards_as_they_are_listed(live_server):
+    """They used to follow the overall rank, jumping between folders, and could land on a muted story not on show."""
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, live_server)
+        go_digest = lambda: page.click('[data-act="view"][data-v="digest"]')  # noqa: E731
+        listed = lambda: page.eval_on_selector_all("#dList .s-card", "c => c.map(e => e.dataset.sid)")  # noqa: E731
+        selected = lambda: page.locator("#dList .s-card.active").get_attribute("data-sid")  # noqa: E731
+
+        def walk(key, steps):
+            seen = []
+            for _ in range(steps):
+                page.keyboard.press(key)
+                seen.append(selected())
+            return seen
+
+        def check():
+            cards = listed()
+            page.click(f'#dList .s-card[data-sid="{cards[0]}"]')
+            assert walk("j", len(cards)) == cards[1:] + cards[-1:]          # one card at a time, stopping at the end
+            assert walk("k", len(cards)) == cards[-2::-1] + cards[:1]
+            return cards
+
+        go_digest()
+        every = check()
+        title = page.locator(f'#dList .s-card[data-sid="{every[1]}"] h3').inner_text()
+        assert page.request.put(live_server.rstrip("/") + "/api/settings", data={"mute": [title]}).ok
+        page.reload()
+        page.wait_for_selector(".ov-sec")
+        go_digest()
+        assert check() == [c for c in every if c != every[1]]
+        page.click('#dList [data-act="showmuted"]')
+        assert check() == every
+        assert not errors, errors
+        browser.close()

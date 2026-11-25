@@ -4,7 +4,7 @@ import { extract } from "./extract.js";
 import { refresh } from "./live.js";
 import { addFeedModal, confirmRemove, confirmRemoveFolder, exportConfig, folderModal, importOPML, modal, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, removeFeed, removeFolder, saveFeed, saveFolder, testFeed } from "./modals.js";
 import { renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView } from "./render/chrome.js";
-import { listHTML, openStories, readerHTML, visibleStories } from "./render/digest.js";
+import { listHTML, readerHTML, shownStories } from "./render/digest.js";
 import { headlineResults } from "./render/headlines.js";
 import { refreshLLM, startRun } from "./render/pipeline.js";
 import { SHOW, applySettings, estimate, input, range, select, toggle } from "./render/settings.js";
@@ -124,7 +124,7 @@ export function bindActions() {
     if (e.key === "/") { e.preventDefault(); openPalette(); }
     if (e.key === "[" && hasSide()) { S.sideCollapsed = !S.sideCollapsed; save(); renderRail(); renderSide(); }
     if (st.view === "digest" && (e.key === "j" || e.key === "k")) {
-      const list = openStories(), i = list.findIndex(s => s.id === st.sel);
+      const list = shownStories(), i = list.findIndex(s => s.id === st.sel);
       const nx = list[Math.max(0, Math.min(list.length - 1, i + (e.key === "j" ? 1 : -1)))];
       if (nx) { selectStory(nx.id); $(`.s-card[data-sid="${nx.id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
     }

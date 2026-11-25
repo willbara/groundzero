@@ -16,8 +16,12 @@ export function visibleStories() {
   if (st.filter === "unread") list = list.filter(s => !st.read.has(s.id));
   return list;
 }
-// the same, without those whose folder is collapsed: what the list actually shows
-export const openStories = () => visibleStories().filter(s => !st.digestShut.has(s.folder));
+const onShow = s => st.showMuted || !mutedBy(s);
+// the stories whose cards are on show, in the order listed: folder by folder, then rank
+export const shownStories = () => {
+  const vis = visibleStories();
+  return scopeFolders().filter(fo => !st.digestShut.has(fo.id)).flatMap(fo => vis.filter(s => s.folder === fo.id && onShow(s)));
+};
 // a section heading that collapses its folder, like the arrow in the feeds column
 const foldHead = (folder, shut, tone, title, meta) => `<h2 class="fold-h"><button class="sec-head sec-fold t-${tone}" data-act="dfold" data-f="${folder}" aria-expanded="${!shut}">${I("chevD", "chev" + (shut ? " shut" : ""))}<span class="sec-ico">${I("folder")}</span><span class="sec-name">${title}</span><span class="sec-meta">${meta}</span></button></h2>`;
 export function listHTML() {
@@ -33,7 +37,7 @@ export function listHTML() {
     const head = foldHead(fo.id, shut, tone, k === "feed" ? `${esc(fo.name)} · ${esc(short(FD[id].name))}` : esc(fo.name), plural(list.length, "story", "stories"));
     if (shut) return `<div class="list-sec shut">${head}</div>`;
     return `<div class="list-sec">${head}
-      ${list.filter(s => st.showMuted || !mutedBy(s)).map(cardHTML).join("") || (st.filter !== "all" ? `<div class="empty">No ${st.filter} stories in ${esc(fo.name)}.<br><button class="btn sm" style="margin-top:12px" data-act="filter" data-val="all">Show all</button></div>` : `<div class="empty">No stories with ${S.minSources} or more sources yet.</div>`)}
+      ${list.filter(onShow).map(cardHTML).join("") || (st.filter !== "all" ? `<div class="empty">No ${st.filter} stories in ${esc(fo.name)}.<br><button class="btn sm" style="margin-top:12px" data-act="filter" data-val="all">Show all</button></div>` : `<div class="empty">No stories with ${S.minSources} or more sources yet.</div>`)}
       ${mutedRow(list)}
       ${singles ? `<button class="more-card t-${tone}" data-act="goblind" data-scope="${k === "feed" ? st.scope : "folder:" + fo.id}"><b>${singles}</b><span>single-source ${singles === 1 ? "story" : "stories"} in ${esc(fo.name)}</span>${I("chevR")}</button>` : ""}
     </div>`;
