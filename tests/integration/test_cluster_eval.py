@@ -19,21 +19,21 @@ def _run(*args) -> str:
     return r.stdout
 
 
-def test_harness_offline_smoke():
+def test_harness_offline_smoke(needs_demo):
     out = _run("--fake", "--sim", "0.3")
     assert "84 labelled into 20 stories" in out
     f1 = float(out.strip().splitlines()[-1].split()[3])
     assert 0.3 < f1 <= 1.0
 
 
-def test_harness_refuses_fake_baseline():
+def test_harness_refuses_fake_baseline(needs_demo):
     r = subprocess.run([sys.executable, str(ROOT / "scripts" / "eval_cluster.py"), "--fake", "--write-baseline"],
                        capture_output=True, text=True, timeout=300)
     assert r.returncode != 0 and "refusing" in (r.stderr + r.stdout)
 
 
 @pytest.mark.llm
-def test_no_regression_against_baseline():
+def test_no_regression_against_baseline(needs_demo):
     if not BASELINE.exists():
         pytest.skip("no baseline yet: run scripts/eval_cluster.py --write-baseline with the embed server up")
     base = json.loads(BASELINE.read_text())

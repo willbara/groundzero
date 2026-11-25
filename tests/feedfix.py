@@ -1,6 +1,7 @@
 """Recorded feed responses for ingest tests, built from the fixture's real RSS items (demo/data.js)."""
 from __future__ import annotations
 
+import functools
 from email.utils import format_datetime
 from xml.sax.saxutils import escape
 
@@ -8,7 +9,22 @@ from gz import fixture, repo
 from gz.db import Database
 from gz.models import Feed, FeedCfg, Folder
 
-FX = fixture.load()
+
+class _OnFirstUse:
+    """The demo fixture, read when a test first asks for something in it: importing this module reads nothing,
+    so tests that only borrow a helper from here run without demo/."""
+
+    @functools.cached_property
+    def _loaded(self) -> fixture.Fixture:
+        return fixture.load()
+
+    def __getattr__(self, name: str):
+        if name.startswith("_"):  # pytest looks over every object in a test module: that must not read it
+            raise AttributeError(name)
+        return getattr(self._loaded, name)
+
+
+FX = _OnFirstUse()
 PUBLIC_IP = "93.184.216.34"
 FEED_IDS = ("npr", "pbs", "ars")
 

@@ -44,12 +44,12 @@ def test_snapshot_sends_previews_and_the_rest_on_request(client, seeded_db):
     assert tail in client.get("/api/state?shape=demo").text  # the full export keeps everything
 
 
-def test_answers_are_compressed_but_the_live_stream_is_not(live_server):
+def test_answers_are_compressed_but_the_live_stream_is_not(any_server):
     import httpx
 
-    r = httpx.get(live_server + "api/state", headers={"Accept-Encoding": "gzip"})
+    r = httpx.get(any_server + "api/state", headers={"Accept-Encoding": "gzip"})
     assert r.headers.get("content-encoding") == "gzip"
-    with httpx.stream("GET", live_server + "api/events", headers={"Accept-Encoding": "gzip"}, timeout=10) as s:
+    with httpx.stream("GET", any_server + "api/events", headers={"Accept-Encoding": "gzip"}, timeout=10) as s:
         assert "content-encoding" not in s.headers
         assert next(s.iter_lines()).startswith("retry:")  # arrives at once, not held back by a compressor
 

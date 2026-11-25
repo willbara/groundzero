@@ -10,7 +10,7 @@ not cover the rest of the model's wording (see Status).
 
 `demo/` is the original UI mock and test fixture (read-only, gitignored, so a fresh clone doesn't have it). The app
 runs without it; `scripts/dev.sh --fixture`, creating the database in `scripts/inbox.sh start` (the feed list comes from
-there) and the tests need it. `notes.md` is the current plan and the handoff notes.
+there) need it, and so do some of the tests. `notes.md` is the current plan and the handoff notes.
 
 ## Run it
 
@@ -76,7 +76,9 @@ on a schedule (hourly by default) or with **Run now**. Progress streams to every
 
 ## Tests
 
-They need `demo/data.js`: without it the suite stops while loading and no test runs.
+Without `demo/data.js` the tests that read it are skipped and the rest run (`uv run pytest -rs` lists the skips).
+Skipped ones include feed fetching, grouping and fact extraction through the pipeline, and the screen comparisons, so
+a pass there covers less.
 
 ```sh
 uv run pytest                 # unit + integration + browser (Playwright), no network, no model

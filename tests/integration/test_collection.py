@@ -48,7 +48,7 @@ def test_last_fetch_ignores_runs_that_fetched_nothing(empty_db):
         assert repo.last_fetch_started(c).isoformat() == "2026-01-01T10:00:00+00:00"
 
 
-def test_server_stops_while_a_page_is_listening_for_updates(cfg, seeded_db):
+def test_server_stops_while_a_page_is_listening_for_updates(cfg, any_db):
     port = _free_port()
     env = {**os.environ, "GZ_SERVER__DB_PATH": str(cfg.db_path), "GZ_SERVER__SCHEDULER": "false",
            "GZ_SERVER__LOG_JSON": "false"}

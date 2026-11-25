@@ -54,7 +54,8 @@ def test_asof_unapplies_later_revisions(client):
     assert late[15]["h"] == "When You Run the Port They Let You Cut Safety Corners"
 
 
-def test_settings_roundtrip_and_validation(client, secrets_tmp):
+def test_settings_roundtrip_and_validation(any_client, secrets_tmp):
+    client = any_client
     s = client.get("/api/settings").json()
     assert s["cutoff"] == 3 and s["api_key_set"] is False and "apiKey" not in s
     assert client.put("/api/settings", json={"cutoff": 4, "mute": ["GTA"]}).json()["cutoff"] == 4
@@ -72,7 +73,8 @@ def test_cutoff_change_changes_tiers(client):
     assert before == 10 and after < before
 
 
-def test_api_key_never_returned(client, secrets_tmp):
+def test_api_key_never_returned(any_client, secrets_tmp):
+    client = any_client
     r = client.put("/api/settings", json={"apiKey": KEY})
     assert r.status_code == 200 and r.json()["api_key_set"] is True
     assert KEY in secrets_tmp.read_text() and (secrets_tmp.stat().st_mode & 0o777) == 0o600

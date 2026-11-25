@@ -15,9 +15,24 @@ ROOT = Path(__file__).resolve().parent.parent
 os.environ["GZ_BENCH_FILE"] = str(ROOT / "tests" / "golden" / "bench" / "none.json")  # never exists: no bench data in tests
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from gz import fixture  # noqa: E402
 from gz.config import Config  # noqa: E402
 from gz.db import Database  # noqa: E402
 from gz.seed import seed_fixture  # noqa: E402
+
+# demo/ stays on this computer (gitignored), so another copy of the code lacks it. Whatever reads it is then
+# skipped, saying so, instead of failing; everything else runs.
+NO_DEMO = "needs demo/data.js, which this copy of the code doesn't have"
+if not fixture.DEMO_DATA.is_file():
+    def _no_demo(*args, **kwargs):
+        pytest.skip(NO_DEMO, allow_module_level=True)
+
+    fixture.read_demo_json = _no_demo  # every read goes through this, and before any test module imports it
+
+
+def pytest_terminal_summary(terminalreporter):
+    if not fixture.DEMO_DATA.is_file():
+        terminalreporter.write_line("demo/data.js is not here, so the tests that read it were skipped (pytest -rs lists them).")
 
 
 async def offline_resolver(host: str, port: int) -> list[str]:
@@ -33,6 +48,13 @@ def make_cfg(tmp_path: Path, **over) -> Config:
     for k, v in over.items():
         setattr(cfg, k, v)
     return cfg
+
+
+@pytest.fixture
+def needs_demo():
+    """For a test that reads demo/ in another process, where the skip above would only look like a crash."""
+    if not fixture.DEMO_DATA.is_file():
+        pytest.skip(NO_DEMO)
 
 
 @pytest.fixture
@@ -53,6 +75,30 @@ def empty_db(cfg):
     db = Database(cfg.db_path)
     yield db
     db.close()
+
+
+@pytest.fixture
+def any_db(cfg):
+    """For a test of the app itself, which relies on no particular article: it gets the demo's where this copy
+    has them, and an empty database where it doesn't."""
+    db = Database(cfg.db_path)
+    if fixture.DEMO_DATA.is_file():
+        seed_fixture(db)
+    yield db
+    db.close()
+
+
+@pytest.fixture
+def any_client(cfg, any_db):
+    from gz.server import create_app
+    with TestClient(create_app(cfg, any_db, resolver=offline_resolver)) as c:
+        yield c
+
+
+@pytest.fixture
+def any_server(cfg, any_db):
+    from gz.server import create_app
+    yield from serve_app(create_app(cfg, any_db, resolver=offline_resolver))
 
 
 @pytest.fixture

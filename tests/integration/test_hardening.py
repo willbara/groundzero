@@ -52,9 +52,9 @@ def test_bind_refused_without_token():
     auth.check_bind("0.0.0.0", "s3cret")
 
 
-def test_token_auth(cfg, seeded_db):
+def test_token_auth(cfg, any_db):
     cfg.server.auth_token = SecretStr("s3cret-token")
-    with TestClient(create_app(cfg, seeded_db, resolver=offline_resolver)) as c:
+    with TestClient(create_app(cfg, any_db, resolver=offline_resolver)) as c:
         assert c.get("/api/healthz").status_code == 200
         assert c.get("/api/state").status_code == 401
         assert c.get("/").status_code == 401 and "access token" in c.get("/").text

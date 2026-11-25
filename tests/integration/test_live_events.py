@@ -152,12 +152,12 @@ def test_scheduler_off_on_fixture_db(client):
     assert client.get("/api/state").json()["nextRun"] is None
 
 
-def test_stale_running_row_closed_on_startup(cfg, seeded_db):
-    with seeded_db.tx() as c:
+def test_stale_running_row_closed_on_startup(cfg, any_db):
+    with any_db.tx() as c:
         rid = repo.run_create(c, "manual", None, "v1")
-    with TestClient(create_app(cfg, seeded_db, resolver=offline_resolver)):
+    with TestClient(create_app(cfg, any_db, resolver=offline_resolver)):
         pass
-    assert repo.run_get(seeded_db.conn, rid)["status"] == "err"
+    assert repo.run_get(any_db.conn, rid)["status"] == "err"
 
 
 @pytest.mark.ui

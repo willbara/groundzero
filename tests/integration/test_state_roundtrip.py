@@ -35,7 +35,8 @@ def test_counts(client):
         (25, 2, 174, 20, 5)
 
 
-def test_healthz_and_static(client):
+def test_healthz_and_static(any_client):
+    client = any_client
     assert client.get("/api/healthz").json() == {"ok": True}
     r = client.get("/")
     assert r.status_code == 200 and "Groundzero" in r.text

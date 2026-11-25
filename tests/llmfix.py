@@ -6,14 +6,24 @@ answers each chat call by looking up the article from the prompt's headline.
 """
 from __future__ import annotations
 
+import functools
 import json
 
-from gz import fixture
+from feedfix import FX
 
-FX = fixture.load()
-FEED_BY_NAME = {f.name: f.id for f in FX.feeds}
-# (headline, outlet) — headlines alone collide: syndicated copies repeat them word for word
-BY_TITLE = {(a.title, a.feed): a for a in FX.articles}
+
+@functools.cache
+def _recorded():
+    """What the model is recorded as saying, worked out on first use: importing this module reads nothing."""
+    feed_by_name = {f.name: f.id for f in FX.feeds}
+    # (headline, outlet): headlines alone collide, since syndicated copies repeat them word for word
+    by_title = {(a.title, a.feed): a for a in FX.articles}
+    # The pipeline sends one article per outlet, so the recorded answer is per (story, outlet).
+    by_outlet: dict[tuple[str, str], list[dict]] = {}
+    for aid, items in fixture_outputs().items():
+        a = next(x for x in FX.articles if x.id == aid)
+        by_outlet.setdefault((a.story, a.feed), []).extend(items)
+    return feed_by_name, by_title, by_outlet
 
 
 def _article_for(story_id: str, feed: str, quote: str):
@@ -49,26 +59,18 @@ def fixture_outputs() -> dict[int, list[dict]]:
     return out
 
 
-OUTPUTS = fixture_outputs()
-
-
 def article_of(body: dict):
     lines = body["messages"][-1]["content"].split("\n", 2)
     outlet = lines[0].removeprefix("Outlet: ").strip()
     title = lines[1].removeprefix("Headline: ").strip()
-    return BY_TITLE.get((title, FEED_BY_NAME.get(outlet)))
-
-
-# The pipeline sends one article per outlet, so the recorded answer is per (story, outlet).
-BY_OUTLET: dict[tuple[str, str], list[dict]] = {}
-for _aid, _items in OUTPUTS.items():
-    _a = next(x for x in FX.articles if x.id == _aid)
-    BY_OUTLET.setdefault((_a.story, _a.feed), []).extend(_items)
+    feed_by_name, by_title, _ = _recorded()
+    return by_title.get((title, feed_by_name.get(outlet)))
 
 
 def router(overrides: dict[int, list[dict]] | None = None):
     """Chat reply for a request: the recorded facts for the outlet whose article is in the prompt."""
     over = overrides or {}
+    by_outlet = _recorded()[2]  # read now, so a copy without demo/ skips here, not inside a fake server
 
     def reply(body: dict) -> str:
         a = article_of(body)
@@ -77,6 +79,6 @@ def router(overrides: dict[int, list[dict]] | None = None):
         elif a.id in over:
             items = over[a.id]
         else:
-            items = BY_OUTLET.get((a.story, a.feed), [])
+            items = by_outlet.get((a.story, a.feed), [])
         return json.dumps({"facts": items[:5]})
     return reply

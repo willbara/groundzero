@@ -50,7 +50,7 @@ def run(tmp_path: Path, which: str, salt: int) -> dict:
     return json.loads(p.stdout.splitlines()[-1])
 
 
-def test_restart_extracts_nothing_new(tmp_path):
+def test_restart_extracts_nothing_new(tmp_path, needs_demo):
     first = run(tmp_path, "first", 1)
     assert first["status"] == "ok" and first["calls"] > 0, first
     again = run(tmp_path, "again", 2)
