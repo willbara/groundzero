@@ -178,7 +178,7 @@ def print_table(runs: dict[str, dict]) -> None:
         if len(ts) < 2:
             continue
         print(f"\n{prompt}, over {len(ts)} runs: mean [min-max]. Overlapping ranges are a tie.")
-        share = lambda a, b: [100 * t[a] / t[b] if t[b] else 0.0 for t in ts]  # noqa: E731
+        share = lambda a, b, ts=ts: [100 * t[a] / t[b] if t[b] else 0.0 for t in ts]  # noqa: E731
         for label, vals in [("rows true %", share("rows_true", "rows")), ("false credits %", share("false_credits", "credits")),
                             ("unearned %", share("unearned", "credits")),
                             ("hidden %", share("hidden", "merged_in")), ("found %", share("found", "gold")),
@@ -198,7 +198,7 @@ def print_detail(per_story: dict[str, dict], gold: dict) -> None:
             print(f"  FALSE credit to {outlets}: {text[:110]}")
         for text, outlets in r["unearned_rows"]:
             print(f"  unearned credit to {outlets}: {text[:110]}")
-        for shown, outlet, text in r["hidden_facts"]:
+        for _, outlet, text in r["hidden_facts"]:
             print(f"  hidden ({outlet}): {text[:110]}")
         for card in r["false_cards"]:
             print(f"  false card: {card}")
@@ -268,7 +268,7 @@ def write_review(gold: dict, runs: dict[str, dict]) -> None:
         out += ["", "**Numeric differences:** " + ("none labelled" if not s["differences"] else "")]
         for d in s["differences"]:
             out.append(f"- [ ] {d['says']}: " + ", ".join(f"{o} {v:,}" for o, v in d["values"].items()))
-        rest = sorted((k for k in found.get(s["id"], {}) if k not in used))
+        rest = sorted(k for k in found.get(s["id"], {}) if k not in used)
         out += ["", f"<details><summary>Unlabelled sentences ({len(rest)})</summary>", ""]
         out += [f"- {o} ({'fact' if k == 'unique' else k}): {t}" for o, k, t in rest]
         out += ["", "</details>"]

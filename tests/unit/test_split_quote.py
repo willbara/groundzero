@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import pytest
+from test_diff import A
 
 from gz.pipeline.verify import check_row, joined, split_quote
-from test_diff import A
 
 SENTENCE = ("“At no point,” Virginia’s complaint says, “did Grok ask whether the image was of a real person.”")
 

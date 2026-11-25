@@ -5,11 +5,11 @@ import copy
 from dataclasses import replace
 
 import numpy as np
+from test_diff import A, row, unit
 
 from gz.export import _mark
 from gz.pipeline import diff
 from gz.pipeline.verify import check_lines, source_line
-from test_diff import A, row, unit
 
 ARTS = [A(1, "a", "Storm kills 12 in the valley", "Rain fell all week. The storm killed 12 people on Sunday, "
           "and roads stayed shut. Damage reached $3 million.", 2),

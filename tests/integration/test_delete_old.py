@@ -6,11 +6,11 @@ from datetime import timedelta
 from email.utils import format_datetime
 
 import pytest
+from test_ingest import ingest_client, run_ingest  # noqa: F401 - ingest_client is a fixture
 
 from gz import repo
 from gz.models import Article, Feed, Folder
 from gz.time import to_iso, utc_now
-from test_ingest import ingest_client, run_ingest  # noqa: F401 - ingest_client is a fixture
 
 OLD, RECENT = 60, 1  # days
 
@@ -89,7 +89,7 @@ def keep_days(client, days: int):
     return client.put("/api/settings", json={"deleteAfter": days})
 
 
-def test_off_by_default_and_only_offered_periods(ingest_client):
+def test_off_by_default_and_only_offered_periods(ingest_client):  # noqa: F811 (an imported fixture)
     client, srv, db = ingest_client
     assert client.get("/api/state").json()["settings"]["deleteAfter"] == 0
     srv.set("npr", feed_xml(("fresh", 0.1), ("ancient", 400)))
@@ -98,7 +98,7 @@ def test_off_by_default_and_only_offered_periods(ingest_client):
     assert keep_days(client, 1).status_code == 422 and keep_days(client, 30).status_code == 200
 
 
-def test_a_deleted_item_does_not_come_back(ingest_client):
+def test_a_deleted_item_does_not_come_back(ingest_client):  # noqa: F811 (an imported fixture)
     client, srv, db = ingest_client
     keep_days(client, 30)
     items = [("fresh", 0.1), ("stale", 90), ("undated", None)]
@@ -126,7 +126,7 @@ def test_a_deleted_item_does_not_come_back(ingest_client):
     assert run_ingest(client)["stats"]["new"] == 0
 
 
-def test_a_quiet_source_keeps_its_latest(ingest_client):
+def test_a_quiet_source_keeps_its_latest(ingest_client):  # noqa: F811 (an imported fixture)
     client, srv, db = ingest_client
     keep_days(client, 14)
     srv.set("npr", feed_xml(("older", 200), ("latest", 100)))

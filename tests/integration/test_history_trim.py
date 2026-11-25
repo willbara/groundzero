@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from conftest import offline_resolver
 from fastapi.testclient import TestClient
 
-from conftest import offline_resolver
 from gz import repo
 from gz.api.state import fetch_summary, timing_split
 from gz.models import Feed, Folder

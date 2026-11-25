@@ -11,7 +11,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 from shots import new_page  # noqa: E402
 
-from gz import repo, settings  # noqa: E402
+from gz import settings  # noqa: E402
 from gz.api.state import snapshot  # noqa: E402
 from gz.export import digest_html  # noqa: E402
 from gz.time import fmt_clock, parse_iso, to_iso  # noqa: E402
@@ -39,7 +39,7 @@ def pickup(first, last) -> str:
 
 
 def test_clock_format():
-    at = lambda s: parse_iso(s)
+    at = parse_iso
     now = at("2026-11-23T23:15:00Z")  # Mon 17:15 in Chicago
     assert fmt_clock(now, now, TZ) == "17:15"
     assert fmt_clock(now, now, TZ, True) == "5:15 PM"
@@ -83,7 +83,7 @@ def test_older_story_times(live_server, seeded_db, cfg):
             boxes = sorted((b["x"], b["x"] + b["width"], t) for t, b in
                            ((e.text_content(), e.bounding_box()) for e in page.locator("svg.tl text.xl").all()))
             assert 2 <= len(boxes) <= 12, boxes
-            assert all(a[1] <= b[0] for a, b in zip(boxes, boxes[1:])), f"axis labels overlap: {boxes}"
+            assert all(a[1] <= b[0] for a, b in zip(boxes, boxes[1:], strict=False)), f"axis labels overlap: {boxes}"
             assert {t for *_, t in boxes} & {"Mon", "Sun", "Sat", "Fri"}, boxes  # days are marked
             return [t for *_, t in boxes]
 
