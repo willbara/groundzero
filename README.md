@@ -10,7 +10,7 @@ not cover the rest of the model's wording (see Status).
 
 `demo/` is the original UI mock and test fixture (read-only, gitignored, so a fresh clone doesn't have it). The app
 runs without it; `scripts/dev.sh --fixture`, creating the database in `scripts/inbox.sh start` (the feed list comes from
-there) need it, and so do some of the tests. `notes.md` is the current plan and the handoff notes.
+there) need it, and so do some of the tests. `notes.md` is the current plan and todo list.
 
 ## Run it
 
@@ -107,7 +107,7 @@ Configuration reference: [docs/CONFIG.md](docs/CONFIG.md).
 
 The service itself (phases 0 to 8b of the original plan) is built. The model work is also done: llama.cpp
 is built and pinned, Qwen3.5-4B Q4_K_M is the chat model, extraction prompt v4 is the default, and the support
-check, the benchmark and the scoring tools are in place (`docs/EXTRACTION.md`; the measurements are in `notes.md`).
+check, the benchmark and the scoring tools are in place (`docs/EXTRACTION.md`; the full measurements are in an older `notes.md`: `git show 64d2455:notes.md`).
 The `-m llm` tests pass against running servers. One model call per article, with the output checked by plain
 code, is a design rule.
 
@@ -123,7 +123,7 @@ into it. No false "figures differ" card has appeared on the test stories since t
 most disagreements that outlets word differently. Story grouping was retuned on real articles: on a held-out
 batch, 94% of what it grouped belonged together, while about a third of each story's articles still landed
 elsewhere (`scripts/cluster_gold.py`). `scripts/diff_eval.py` scores the diff against hand labels. The
-accuracy bar this has to meet, the plan and the backlog are in `notes.md`.
+accuracy bar this has to meet, the todo list and the backlog are in `notes.md`.
 
 Still open from the original plan, because they need the real target machine or more hardware: validation on
 the CPU-only target (AVX2 build, real timings, `cap` and `cutoff`), multi-worker hand-off to a desktop GPU,

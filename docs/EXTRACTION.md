@@ -80,7 +80,8 @@ Scores (Qwen3.5 4B Q4_K_M, GPU runs, 58 articles, 18 hand-labelled, mean over se
 | v9 lean + shape lines, 8 facts | 94% | 88% | 87.9% | 3.8% | 418 | no, and 60% more output |
 
 A second check, on how well each prompt's facts match across outlets (`scripts/diff_eval.py`, 10 stories),
-found no prompt that beats v4; the table is in `notes.md` section 6, step 4.
+found no prompt that beats v4; the table is under section 6, "Done", item 4 of an older `notes.md`
+(`git show 64d2455:notes.md`).
 
 Results are from one 18-article labelled set, so a gap smaller than the spread across seeds is a tie. v9's
 extra coverage is real (its seed range does not overlap v4's) but costs 60% more output, which is CPU time.
