@@ -353,6 +353,14 @@ def list_revisions(c: sqlite3.Connection, article_ids: Collection[int] | None = 
 
 # ── stories ──────────────────────────────────────────────────────────────────
 
+def article_ids_in_play(c: sqlite3.Connection, since: datetime) -> list[int]:
+    """Articles published since `since`, and any older one still in no story, oldest first. Reads only those."""
+    return [r[0] for r in c.execute(
+        "SELECT id, published_at FROM articles WHERE published_at >= ?1 UNION ALL "
+        "SELECT id, published_at FROM articles WHERE waiting=1 AND published_at < ?1 ORDER BY published_at, id",
+        (to_iso(since),))]
+
+
 def next_story_seq(c: sqlite3.Connection) -> int:
     return c.execute("SELECT COALESCE(MAX(seq),-1)+1 FROM stories").fetchone()[0]
 

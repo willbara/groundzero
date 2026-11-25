@@ -230,9 +230,7 @@ def _llm(ctx: RunContext):
 async def stage_embed(ctx: RunContext) -> None:
     llm = _llm(ctx)
     c = ctx.db.conn
-    ids = [r[0] for r in c.execute(
-        "SELECT a.id FROM articles a LEFT JOIN story_articles sa ON sa.article_id=a.id "
-        "WHERE a.published_at >= ? OR sa.story_id IS NULL ORDER BY a.published_at", (to_iso(_window_start(ctx)),))]
+    ids = repo.article_ids_in_play(c, _window_start(ctx))
     todo = len(embed.missing(c, llm.embedder.model, ids))
     ctx.log(f"embed {todo} of {len(ids)} articles in the window · {esc(llm.embedder.model)} · "
             f"{esc(llm.embed_client.base)}" + (" · rest cached" if todo < len(ids) else ""))
@@ -251,10 +249,7 @@ async def stage_cluster(ctx: RunContext) -> None:
     c = ctx.db.conn
     ctx.log(f"cluster {'within each folder' if p.per_folder else 'across all folders'} · {p.window_h:.0f} h window · "
             f"threshold {p.sim:.3f}" + (" · entity/time check on" if p.sanity else ""))
-    ids = [r[0] for r in c.execute(
-        "SELECT a.id FROM articles a LEFT JOIN story_articles sa ON sa.article_id=a.id "
-        "WHERE a.published_at >= ? OR sa.story_id IS NULL",
-        (to_iso(_window_start(ctx) - timedelta(hours=p.window_h)),))]
+    ids = repo.article_ids_in_play(c, _window_start(ctx) - timedelta(hours=p.window_h))
     vectors = embed.load(c, llm.embedder.model, ids)
     with ctx.db.tx() as t:
         res = cluster.cluster_new(t, vectors, p)

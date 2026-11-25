@@ -138,6 +138,8 @@ def steps(db) -> dict:
             c, since=now - timedelta(days=settings.DEFAULTS["furnitureDays"])),
         # 10, not the usual 50, so even the small archive has more per source than are read
         "which feeds are paywalled": lambda: repo.walled_feeds(c, FEEDS, recent=10),
+        # what the embed and grouping steps look at: the window's articles and any still waiting for a story
+        "articles to embed and group": lambda: repo.article_ids_in_play(c, now - timedelta(hours=72)),
         "numbering a new story": new_story,
         # one article must be waiting, or grouping returns before it looks for stories
         "stories still open to join": lambda: (add(c, "a", "waiting", now), cluster.cluster_new(c, {}, cluster.Params())),
