@@ -31,7 +31,7 @@ database (`settings` table) and are edited in the UI (`GET/PUT /api/settings`, v
 | `ingest.fulltext_rate_per_host_s` | `2.0` | Minimum gap between article-page fetches to one host. |
 | `ingest.fulltext_max_per_run` | `600` | Article pages fetched per run (one request per host every `fulltext_rate_per_host_s`). |
 | `ingest.allow_private_cidrs` | `[]` | LAN ranges feeds may live on (e.g. `["192.168.1.0/24"]`). Loopback, link-local and cloud metadata are always refused. |
-| `notify.ntfy_base` | `https://ntfy.sh` | ntfy server; the topic is a user setting. |
+| `notify.ntfy_base` | `https://ntfy.sh` | ntfy server. The topic is a user setting, empty by default (nothing is sent). On a public server, anyone who knows the topic can read it. |
 
 ## config/models.toml
 

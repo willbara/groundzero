@@ -22,7 +22,7 @@ unit() { local name=$1 mem=$2; shift 2; systemctl --user is-active --quiet "$nam
          systemd-run --user --quiet --unit="$name" --collect -p Restart=on-failure -p RestartSec=10 -p MemoryMax="$mem" \
            -p WorkingDirectory="$ROOT" "$@"; echo "started $name"; }
 
-# A new database: the demo's 25 feeds. No ntfy topic: the default posts to a public ntfy.sh topic after each run.
+# A new database: the demo's 25 feeds.
 init_db() {
   [[ -f "$DB" ]] && return 0
   [[ -f demo/data.js ]] || { echo "demo/data.js is needed for the feed list"; exit 1; }
@@ -38,7 +38,7 @@ with db.tx() as c:
     for f in fx.feeds:
         repo.upsert_feed(c, f)
     repo.meta_set(c, "paywall_hint", json.dumps(sorted(fixture.PAYWALL_HINT)))
-    repo.settings_put(c, {"provider": "off", "ntfy": "", "schedule": "Hourly"})
+    repo.settings_put(c, {"provider": "off", "schedule": "Hourly"})
 print(f"created {sys.argv[1]} with {len(fx.feeds)} feeds")
 PY
 }

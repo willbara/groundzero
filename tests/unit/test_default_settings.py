@@ -1,0 +1,28 @@
+"""The page keeps its own copy of the default settings, and "Reset settings" saves that copy to the server.
+So the two must match, and neither may send anything anywhere."""
+from __future__ import annotations
+
+import ast
+import re
+from pathlib import Path
+
+from gz.settings import DEFAULTS
+
+STATE_JS = Path(__file__).resolve().parents[2] / "web" / "js" / "state.js"
+
+
+def page_defaults() -> dict:
+    """The page's DEFAULTS object: a plain literal with bare keys, read as Python."""
+    js = STATE_JS.read_text()
+    start = js.index("export const DEFAULTS = {") + len("export const DEFAULTS = ")
+    literal = js[start:js.index("\n};", start) + 2]
+    literal = re.sub(r"([{,]\s*)([A-Za-z_]\w*):", r'\1"\2":', literal)
+    return ast.literal_eval(re.sub(r"\btrue\b", "True", re.sub(r"\bfalse\b", "False", literal)))
+
+
+def test_page_and_server_defaults_match():
+    assert page_defaults() == DEFAULTS
+
+
+def test_notifications_are_off_until_a_topic_is_chosen():
+    assert DEFAULTS["ntfy"] == "" and page_defaults()["ntfy"] == ""

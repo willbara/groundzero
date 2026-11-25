@@ -54,7 +54,7 @@ export function viewSettings() {
     <section class="panel t-teal"><header><h3>${I("rss")}Ingest &amp; notify</h3></header>
       ${field("Reader", `<span>Built-in fetcher</span>`, "Fetches the feeds itself, with conditional requests. Miniflux / FreshRSS sync (read state, stars) comes in phase 8.")}
       ${field("Full text", segSet("fulltext", [["own", "Own extractor"], ["feed", "Feed only"]]), "Per-feed method in Sources → feed settings.")}${field("Schedule", select("schedule", ["Every 30 min", "Hourly", "Every 3 hours"]), "Folders can override. Off on fixture data.")}
-      ${field("ntfy topic", input("ntfy"), `Posted to <code>${esc(D.ntfyBase || "")}</code> when a run finishes.`)}${field("Only changes", toggle("ntfyChanges"), "Ping only for stories that grew or were edited since the last digest.")}${field("", `<button class="btn" data-act="ntfytest">${I("bell")}Send test ping</button>`)}</section>
+      ${field("ntfy topic", input("ntfy", "text", 'placeholder="Off"'), `Posted to <code>${esc(D.ntfyBase || "")}</code> when a run finishes. Empty: nothing is sent. On a public server, anyone who knows the topic can read it.`)}${field("Only changes", toggle("ntfyChanges"), "Ping only for stories that grew or were edited since the last digest.")}${field("", `<button class="btn" data-act="ntfytest">${I("bell")}Send test ping</button>`)}</section>
     <section class="panel t-accent"><header><h3>${I("sun")}Appearance</h3></header>
       ${field("Theme", segSet("theme", [["dark", "Dark"], ["light", "Light"], ["system", "System"]]))}
       ${field("Time format", segSet("clock", [["24h", "24-hour"], ["12h", "12-hour"]]))}

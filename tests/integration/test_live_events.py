@@ -60,6 +60,7 @@ def collect_events(base: str, out: list, ready: threading.Event, stop_on="run.do
 
 def test_two_clients_see_a_run_live(fake_server):
     base, chat, ntfy = fake_server
+    httpx.put(base + "api/settings", json={"ntfy": "gz-test"}).raise_for_status()  # off until a topic is chosen
     a, b, ra, rb = [], [], threading.Event(), threading.Event()
     ts = [threading.Thread(target=collect_events, args=(base, a, ra)), threading.Thread(target=collect_events, args=(base, b, rb))]
     for t in ts:
@@ -81,12 +82,22 @@ def test_two_clients_see_a_run_live(fake_server):
     st = httpx.get(base + "api/state").json()
     assert st["runs"][0]["id"] == run["id"] and st["lastRun"]["log"] and st["timing"]["n"] > 0
     # the digest ping went to the stub ntfy server
-    assert ntfy.posts and ntfy.posts[0][0].endswith("/gz-digest") and ntfy.posts[0][2]["title"].startswith("=?UTF-8?B?")
+    assert ntfy.posts and ntfy.posts[0][0].endswith("/gz-test") and ntfy.posts[0][2]["title"].startswith("=?UTF-8?B?")
+
+
+def test_a_new_install_sends_no_notifications(fake_app):
+    app, _, ntfy = fake_app
+    with TestClient(app) as client:
+        run = client.post("/api/runs", json={"stages": ["render"], "wait": True}).json()
+        assert run["status"] == "ok" and any("no topic set" in ln["html"] for ln in run["log"])
+        assert client.post("/api/notify/test").status_code == 422
+    assert ntfy.posts == []
 
 
 def test_ntfy_only_changes(fake_app):
     app, _, ntfy = fake_app
     with TestClient(app) as client:
+        client.put("/api/settings", json={"ntfy": "gz-test"})
         r1 = client.post("/api/runs", json={"stages": ["render"], "wait": True}).json()
         r2 = client.post("/api/runs", json={"stages": ["render"], "wait": True}).json()
         assert len(ntfy.posts) == 1

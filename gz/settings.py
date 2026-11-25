@@ -14,7 +14,8 @@ from typing import Any
 from . import repo
 from .config import CONFIG_DIR
 
-# Same values as the demo's DEFAULTS (minus apiKey), so the UI looks the same on a fresh install.
+# The demo's DEFAULTS (minus apiKey) unless a real service needs otherwise. web/js/state.js holds the same list,
+# which "Reset settings" saves; a test keeps the two equal.
 DEFAULTS: dict[str, Any] = {
     "theme": "dark", "clock": "24h", "hue": 32, "sat": 92, "grain": 0.08, "glow": 1,
     "provider": "local", "ollamaUrl": "http://example.lan:11434", "model": "qwen3:4b", "numCtx": 2048, "trunc": 1000,
@@ -22,7 +23,7 @@ DEFAULTS: dict[str, Any] = {
     "cutoff": 3, "cap": 10, "v": 2, "gate": "normalized", "showDropped": True,
     "window": 72, "keepSaved": True, "sim": 0.922, "embedder": "multilingual-e5-small", "sanity": True, "perFolder": False,
     "reader": "Built-in", "readerUrl": "", "fulltext": "own", "schedule": "Hourly",
-    "ntfy": "gz-digest",
+    "ntfy": "",  # off: topics on a public server such as ntfy.sh can be read by anyone who knows the name
     "folderTones": {}, "folderRules": {}, "mute": [],
     "sideCollapsed": False, "syncRead": True, "syncStars": True, "ntfyChanges": True,
 }

@@ -13,7 +13,7 @@ export const DEFAULTS = {
   apiProvider: "Anthropic", apiBase: "https://api.anthropic.com", apiModel: "claude-haiku-5-5",
   cutoff: 3, cap: 10, v: 2, gate: "normalized", showDropped: true,
   window: 72, keepSaved: true, sim: 0.922, embedder: "multilingual-e5-small", sanity: true, perFolder: false,
-  reader: "Miniflux", readerUrl: "http://miniflux.lan:8080", fulltext: "reader", schedule: "Hourly", ntfy: "gz-digest",
+  reader: "Built-in", readerUrl: "", fulltext: "own", schedule: "Hourly", ntfy: "",
   folderTones: {}, folderRules: {}, mute: [],
   sideCollapsed: false, syncRead: true, syncStars: true, ntfyChanges: true,
 };

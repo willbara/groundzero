@@ -65,7 +65,7 @@ on a schedule (hourly by default) or with **Run now**. Progress streams to every
 | extract | Tier B stories: one article per independent outlet, token-truncated, JSON-schema output | chat |
 | verify | Quote found verbatim, numbers match, attribution kept → verified / moved / dropped | no |
 | diff | Facts matched across outlets or kept per outlet, differing figures, each with its source sentence | embed |
-| render | ntfy ping if anything changed | no |
+| render | ntfy ping if anything changed, once a topic is set (off by default) | no |
 
 ## Tests
 
