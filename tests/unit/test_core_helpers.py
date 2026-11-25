@@ -264,6 +264,25 @@ def test_gate_still_drops_a_name_with_digits_the_article_never_uses():
     assert f["shared"] == [] and f["dropped"][0]["why"] == "numbers" and f["dropped"][0]["miss"] == ["18"]
 
 
+def test_gate_ignores_a_digit_inside_a_name_the_article_uses():
+    """The ransomware group "n0n" was read as the number 0, which dropped the story's main sentence."""
+    src = "The banks disclosed that a cyberattack exposed customer data. A group called n0n claimed it."
+    f, _ = _gate(src, "The banks disclosed that a cyberattack exposed customer data",
+                 text="The banks disclosed that an n0n cyberattack exposed customer data.")
+    assert f["dropped"] == [] and len(f["shared"]) == 1
+
+
+@pytest.mark.parametrize("src, text, miss", [
+    ("A group called n0n took data.", "The n0n group took 40 files.", ["40"]),            # a real number still counts
+    ("A group took data.", "The n0n group took data.", ["0"]),                              # not the article's name
+    ("A fine was set. It was US5m in all.", "A fine of US5m was set.", ["5"]),             # money, not a name
+])
+def test_gate_still_drops_numbers_around_a_name_with_inner_digits(src, text, miss):
+    quote = src.split(".")[0]
+    f, _ = _gate(src, quote, text=text)
+    assert f["shared"] == [] and f["dropped"][0]["miss"] == miss
+
+
 def test_gate_does_not_treat_a_month_and_day_as_a_name():
     """'November 12' is a date a quote must carry, even though 'November 12' is in the article."""
     src = "Orvane named Quint. The firm said he had resigned on November 12 after the affairs."

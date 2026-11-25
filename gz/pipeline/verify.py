@@ -149,9 +149,14 @@ def expanded(t: str) -> dict[str, str]:
     return out
 
 
+# Digits with letters on both sides are spelling, not a quantity: the group "n0n". Magnitude endings are left
+# out so that money run into its currency ("US5m", "A2bn") still has to be in the quote.
+_IN_WORD = re.compile(r"\b[A-Za-z]+\d+(?!(?:k|m|b|mn|bn|tn)\b)[A-Za-z]+\b", re.ASCII)
+
+
 def name_numbers(text: str, article: str) -> set[str]:
-    """Digits that are part of a name ("Xiaomi 18 Pro Max") which the article itself spells that way."""
-    return {n for m in _NAME_NUM.finditer(text) if m[0] in article for n in nums_in(m[0])}
+    """Digits that are part of a name ("Xiaomi 18 Pro Max", "n0n") which the article itself spells that way."""
+    return {n for rx in (_NAME_NUM, _IN_WORD) for m in rx.finditer(text) if m[0] in article for n in nums_in(m[0])}
 
 
 CUE_NEAR = re.compile(r"\b(said|says|say|claim(?:ed|ing|s)?|told|alleg(?:ed|es))\b", re.I | re.ASCII)
