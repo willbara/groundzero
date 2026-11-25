@@ -23,6 +23,8 @@ scripts/dev.sh --fixture                  # or: the demo's 23 Nov fixture, froze
 Without the fixture, start from an empty DB: add feeds (or import OPML) in **Sources**, then **Run now**. The first
 feed you add by hand also creates the first folder. **New folder** in Sources makes more (so does importing OPML);
 the pencil on a folder renames it, and an empty folder can be deleted.
+Article pictures are fetched by runs and served by the app, so the page contacts no publisher. They are kept beside
+the database (`data/<name>-images/`) while the page can show them; database backups don't include them.
 To keep a local instance collecting feeds in the background (chat model and notifications off), use
 `scripts/inbox.sh start` (details at the top of the script).
 Production-style: `uv run python -m gz` (honours host/port/auth/JSON logs from config).

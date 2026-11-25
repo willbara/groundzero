@@ -37,7 +37,7 @@ def archive(c, n: int, start: int = 0):
     long_ago = utc_now() - timedelta(days=200)
     for i in range(start, start + n):
         at = long_ago + timedelta(minutes=i)
-        aid = add(c, FEEDS[i % 3], f"old{i}", at, f"s-old{i}")
+        aid = add(c, FEEDS[i % 3], f"old{i}", at, f"s-old{i}", img=f"https://x.test/old{i}.jpg")
         if FEEDS[i % 3] != "c":  # "c" stands for a coverage-only source: its pages are never fetched
             c.execute("UPDATE articles SET fulltext_at=? WHERE id=?", (to_iso(at), aid))
         if i % 5 == 0:
@@ -140,6 +140,9 @@ def steps(db) -> dict:
         "which feeds are paywalled": lambda: repo.walled_feeds(c, FEEDS, recent=10),
         # what the embed and grouping steps look at: the window's articles and any still waiting for a story
         "articles to embed and group": lambda: repo.article_ids_in_play(c, now - timedelta(hours=72)),
+        "headline images to fetch": lambda: repo.image_queue(c, now - timedelta(hours=72), 3, 600),
+        "tidying stored images": lambda: (repo.forget_missing_images(c, []),
+                                          repo.drop_old_images(c, now - timedelta(hours=72)), repo.images_in_use(c)),
         "numbering a new story": new_story,
         # one article must be waiting, or grouping returns before it looks for stories
         "stories still open to join": lambda: (add(c, "a", "waiting", now), cluster.cluster_new(c, {}, cluster.Params())),

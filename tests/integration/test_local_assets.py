@@ -1,10 +1,8 @@
-"""Opening the app contacts no font or icon host: the fonts are files the app serves. The only requests that leave
-are the article images, from the publishers."""
+"""Opening the app contacts no other host: fonts, icons and article images all come from the app."""
 from __future__ import annotations
 
 import re
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import pytest
 
@@ -30,11 +28,13 @@ def test_every_font_rule_has_its_file_and_a_licence(client):
 
 
 @pytest.mark.ui
-def test_only_article_images_are_asked_of_other_hosts(live_server, seeded_db):
+def test_the_page_asks_nothing_of_other_hosts(live_server, seeded_db):
     sync_api = pytest.importorskip("playwright.sync_api")
     with seeded_db.tx() as c:  # a source with no bundled icon shows its initials; nobody is asked for one
         repo.upsert_feed(c, Feed(id="plain", folder="news", name="Plain Source", domain="no-icon.example",
                                  url="https://no-icon.example/rss"))
+    # the demo's articles name pictures on publishers' hosts; the page must not load them from there
+    assert seeded_db.conn.execute("SELECT COUNT(*) FROM articles WHERE img LIKE 'http%'").fetchone()[0] > 50
     outside, fonts = [], []
     with sync_api.sync_playwright() as p:
         browser = p.chromium.launch()
@@ -58,7 +58,4 @@ def test_only_article_images_are_asked_of_other_hosts(live_server, seeded_db):
         page.wait_for_function("[...document.querySelectorAll('.fav[data-mono=\"PS\"]')].some(e => e.textContent === 'PS')")
         browser.close()
     assert set(loaded) == set(FAMILIES) and fonts and set(fonts) == {200}, (loaded, fonts)
-    assert {kind for kind, _ in outside} <= {"image"}, sorted({u for kind, u in outside if kind != "image"})
-    # the hosts the page used to name for fonts and icons (a publisher's own image host may be Google's)
-    hosts = {urlsplit(u).hostname for _, u in outside}
-    assert not hosts & {"fonts.googleapis.com", "fonts.gstatic.com", "www.google.com"}, hosts
+    assert not outside, sorted({u for _, u in outside})[:5]

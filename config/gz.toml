@@ -17,6 +17,7 @@ per_host_concurrency = 2
 total_concurrency = 8
 fulltext_rate_per_host_s = 2.0
 fulltext_max_per_run = 600
+images_max_per_run = 600   # headline images the app fetches and serves itself
 # Private LAN ranges allowed for user-supplied feed URLs (homelab feeds). Loopback, link-local
 # and cloud metadata are always blocked.
 allow_private_cidrs = []

@@ -6,6 +6,8 @@ export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const pad2 = n => String(n).padStart(2, "0");
 export const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 export const safeHref = u => /^https?:\/\//i.test(String(u ?? "").trim()) ? String(u).trim() : null;
+// The only article pictures the page loads: the app's own copies.
+export const ownImage = u => /^api\/images\/[0-9a-f]{32}\.jpg$/.test(String(u ?? "")) ? u : null;
 export const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 
 /* ── icons ── */

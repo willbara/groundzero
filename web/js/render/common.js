@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { extract } from "../extract.js";
 import { D, FD, FEEDS, FM, S, copyOf, indep, isSaved, live, orderedFeedsOf, paywalled, st, toneOf, words } from "../state.js";
 import { tip } from "../ui.js";
-import { I, esc, fmt, plural, safeHref, span } from "../util.js";
+import { I, esc, fmt, ownImage, plural, safeHref, span } from "../util.js";
 
 export const bmBtn = a => { const on = isSaved(a); return `<button class="bm-btn${on ? " on" : ""}" data-act="bookmark" data-a="${a.id}" aria-pressed="${on}" aria-label="${on ? "Remove bookmark" : "Bookmark"}" data-tip="${esc(`<b>${on ? "Saved" : "Save for later"}</b>`)}">${I("bookmark")}</button>`; };
 
@@ -29,12 +29,14 @@ export const BADIMG = new Set();
 window.__gzImg = img => {
   BADIMG.add(img.getAttribute("src"));
   const alts = (img.dataset.alts || "").split("|").filter(u => u && !BADIMG.has(u));
-  if (alts.length) { img.dataset.alts = alts.slice(1).join("|"); img.src = alts[0]; }
-  else img.closest(".thumb")?.remove();
+  if (alts.length) { img.dataset.alts = alts.slice(1).join("|"); img.src = alts[0]; return; }
+  img.closest(".thumb")?.classList.add("ph");
+  img.remove();
 };
+// Always the same box: the app's copy of the headline image, or a gradient where there is none.
 export const thumb = (src, cls = "", alts = []) => {
-  const list = [src, ...alts].filter(u => safeHref(u) && !BADIMG.has(u));
-  return list.length ? `<span class="thumb ${cls}"><img src="${esc(list[0])}" data-alts="${esc(list.slice(1).join("|"))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="__gzImg(this)"></span>` : "";
+  const list = [src, ...alts].filter(u => ownImage(u) && !BADIMG.has(u));
+  return list.length ? `<span class="thumb ${cls}"><img src="${esc(list[0])}" data-alts="${esc(list.slice(1).join("|"))}" alt="" loading="lazy" onerror="__gzImg(this)"></span>` : `<span class="thumb ph ${cls}" aria-hidden="true"></span>`;
 };
 export const storyImgs = s => [...new Set([s.lead?.img, ...s.arts.map(a => a.img)].filter(Boolean))];
 export const sThumb = (s, cls = "") => { const l = storyImgs(s); return thumb(l[0], cls, l.slice(1)); };

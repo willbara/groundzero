@@ -69,6 +69,7 @@ export async function refresh() {
     const known = new Map(articles.map(a => [a.id, a])), fresh = [], edited = [];
     N.articles.forEach(a => {
       const old = known.get(a.id);
+      if (old) old.img = a.img;  // the app may have fetched its copy since
       a.time = isoMin(a.at);
       const eds = (a.ed || []).map(e => ({ field: e.field, was: e.was, now: e.now, at: isoMin(e.seen) }));
       if (!old) { a.edits = eds.length ? eds : undefined; place(a); a.arrived = true; fresh.push(a); return; }

@@ -90,6 +90,11 @@ def derived_payload(snap: Snapshot) -> dict:
     }
 
 
+def image_path(a: Article) -> str | None:
+    """Where the page gets an article's headline image: from the app, or not at all (it shows a placeholder)."""
+    return f"api/images/{a.image}" if a.image else None
+
+
 def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None) -> dict:
     tz = cfg.time.display_tz
     snap = snapshot(c, asof)
@@ -110,7 +115,7 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
 
     def art(a: Article) -> dict:
         d = {"id": a.id, "f": a.feed, "t": fmt_hhmm(a.at, tz), "at": to_iso(a.at), "h": a.title, "link": a.url,
-             "img": a.img, "q": a.quality, "text": a.text[:PREVIEW_CHARS], "s": a.story, "sim": a.sim}
+             "img": image_path(a), "q": a.quality, "text": a.text[:PREVIEW_CHARS], "s": a.story, "sim": a.sim}
         if len(a.text) > PREVIEW_CHARS:
             d["cut"] = True
         if a.id in applied_by:

@@ -3,7 +3,7 @@ import { selectStory } from "./actions.js";
 import { api } from "./api.js";
 import { reloadHere } from "./live.js";
 import { renderAll, setView } from "./render/chrome.js";
-import { fav, outLink, qBadge, qLabel, seg, short } from "./render/common.js";
+import { fav, outLink, qBadge, qLabel, seg, short, thumb } from "./render/common.js";
 import { markText } from "./render/headlines.js";
 import { field, input, select } from "./render/settings.js";
 import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SM, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, hasSide, isoMin, loadText, multi, paywalled, savedShown, st, stories, toneOf, words } from "./state.js";
@@ -30,7 +30,7 @@ export function openArticle(sid, fid) {
   };
   openModal(`<div class="m-head">${fav(fid, "lg")}<h3>${esc(f.name)}<div class="tag" style="margin-top:3px">stored text: the feed's own summary · ${plural(arts.length, "article")}</div></h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
     <div class="m-body"><div class="a-legend"><span><i style="background:var(--ok)"></i>source text a kept fact came from</span>${drops.some(d => d.closest) ? '<span><i style="background:var(--err)"></i>closest passage to a quote that wasn\'t there</span>' : ""}</div>
-      ${arts.map(a => `${safeHref(a.img) ? `<img class="a-hero" src="${esc(a.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<h2 class="serif" style="font-size:21px;line-height:1.28;margin:0 0 6px">${markUp(a.h)}</h2><div class="tag" style="margin-bottom:12px">${fmt(a.time)} · ${qLabel[a.q]}</div><div class="article">${a.text ? a.text.split(/\n\n+/).map(p => `<p>${markUp(p)}</p>`).join("") : "<p><em>No summary in the feed.</em></p>"}</div>${outLink(a, `${I("ext")}Read the original`, "btn sm")}`).join('<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">')}
+      ${arts.map(a => `${thumb(a.img, "a-hero")}<h2 class="serif" style="font-size:21px;line-height:1.28;margin:0 0 6px">${markUp(a.h)}</h2><div class="tag" style="margin-bottom:12px">${fmt(a.time)} · ${qLabel[a.q]}</div><div class="article">${a.text ? a.text.split(/\n\n+/).map(p => `<p>${markUp(p)}</p>`).join("") : "<p><em>No summary in the feed.</em></p>"}</div>${outLink(a, `${I("ext")}Read the original`, "btn sm")}`).join('<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">')}
       ${drops.map(d => `<div class="warnbox" style="color:var(--err);border-color:color-mix(in oklab,var(--err) 35%,transparent);background:color-mix(in oklab,var(--err) 7%,transparent)">${I("x")}<span>${d.why === "numbers" ? `The quote “${esc(d.q.t)}” lacks a number the fact states` : d.joined ? `The model gave “${esc(d.q.t)}” as one quote. The article has those words in separate parts` : `The model gave “${esc(d.q.t)}” as a quote. The article has no exact copy of it`}, so “${esc(d.t)}” was dropped.</span></div>`).join("")}</div>
     <div class="m-foot"><button class="btn primary" data-act="close">Done</button></div>`);
 }

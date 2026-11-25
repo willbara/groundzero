@@ -176,6 +176,8 @@ a { color: inherit; text-decoration: none; }
 .row .fav { opacity: .92; }
 .thumb { flex: none; border-radius: 10px; overflow: hidden; background: rgba(127, 127, 127, .12); }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* no headline image: a wash of the folder's colour */
+.thumb.ph { background: linear-gradient(135deg, color-mix(in srgb, var(--tone, var(--accent)) 34%, transparent), color-mix(in srgb, var(--tone, var(--accent)) 6%, transparent) 70%), rgba(127, 127, 127, .09); }
 
 .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
@@ -682,7 +684,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .article mark.near { background: color-mix(in oklab, var(--err) 14%, transparent); color: inherit; border-bottom: 1.5px dashed var(--err); border-radius: 2px; }
 .a-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 14px; font: 10.5px var(--mono); color: var(--faint); }
 .a-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
-.a-hero { width: 100%; max-height: 260px; object-fit: cover; border-radius: 12px; margin-bottom: 14px; display: block; }
+.a-hero { width: 100%; aspect-ratio: 16 / 9; max-height: 260px; border-radius: 12px; margin-bottom: 14px; display: block; }
 .palette { width: min(620px, calc(100vw - 32px)); margin-top: 12vh; }
 .pal-in { display: flex; align-items: center; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--line); color: var(--faint); }
 .pal-in input { flex: 1; background: none; border: 0; outline: 0; font-size: 16px; color: var(--text); }
@@ -1005,8 +1007,6 @@ label.btn { cursor: pointer; }
 
 .furl { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); min-width: 0; }
 .furl code { flex: 1; min-width: 0; font: 11.5px var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-lead:not(:has(> .thumb)) { grid-template-columns: minmax(0, 1fr); }
-.r-head:not(:has(> .thumb)) { grid-template-columns: minmax(0, 1fr); }
 
 /* collapsible feeds column */
 .app { transition: grid-template-columns .25s var(--ease); }

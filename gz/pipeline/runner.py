@@ -21,7 +21,7 @@ from .. import settings as user_settings
 from ..config import Config
 from ..db import Database
 from ..ingest import fetch as ingest_fetch
-from ..ingest import fulltext
+from ..ingest import fulltext, images
 from ..ingest.ssrf import Guard, Resolver
 from ..llm import embed, prompts
 from ..time import local_day_start, to_iso, utc_now
@@ -211,6 +211,38 @@ async def stage_quality(ctx: RunContext) -> None:
     ctx.log(f"text_quality in the window: {q.get('F', 0)} full · {q.get('P', 0)} partial · {q.get('T', 0)} teaser"
             f" · {nf} of {len(results)} pages gave full text · {len(json.loads(repo.meta_get(c, 'paywall_hint') or '[]'))} feeds paywalled")
     ctx.stats.update(fulltext_tried=len(results), fulltext_ok=nf)
+    await _headline_images(ctx, limiter, feeds)
+
+
+async def _headline_images(ctx: RunContext, limiter: fulltext.HostRateLimit, feeds: dict) -> None:
+    """Fetch the app's copy of each new headline image, and let go of those the page no longer shows."""
+    c = ctx.db.conn
+    ic = ctx.cfg.ingest
+    since = _window_start(ctx)
+    folder = images.directory(ctx.db.path)
+    with ctx.db.tx() as t:
+        repo.forget_missing_images(t, images.stored(folder))
+    rows = repo.image_queue(c, since, images.TRIES, ic.images_max_per_run)
+    got: list = []
+    if rows:
+        async with ctx.guard.client() as client:
+            fetcher = images.Fetcher(client, limiter, folder, ic.timeout_s)
+
+            async def one(r):
+                f = feeds.get(r["feed_id"])
+                ua = ingest_fetch.user_agent(f, ic.user_agent) if f else ic.user_agent
+                return r, await fetcher.get(r["img"], ua)
+
+            got = await asyncio.gather(*(one(r) for r in rows))
+    with ctx.db.tx() as t:
+        for r, res in got:
+            repo.set_image(t, r["id"], res.name, res.note, images.TRIES if res.final else r["image_tries"] + 1)
+        repo.drop_old_images(t, since)
+    images.sweep(folder, repo.images_in_use(c))
+    if rows:
+        ok = sum(1 for _, res in got if res.name)
+        ctx.log(f"headline images: {ok} of {len(rows)} fetched")
+        ctx.stats.update(images_tried=len(rows), images_ok=ok)
 
 
 # ── embed ────────────────────────────────────────────────────────────────────

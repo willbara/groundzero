@@ -244,7 +244,9 @@ _ART_SQL = ("SELECT a.*, sa.story_id, sa.sim FROM articles a LEFT JOIN story_art
 
 def _article(r: sqlite3.Row) -> Article:
     return Article(id=r["id"], feed=r["feed_id"], title=r["title"], text=r["text"], url=r["url"], guid=r["guid"],
-                   img=r["img"], quality=r["text_quality"], at=parse_iso(r["published_at"]),
+                   img=r["img"], quality=r["text_quality"],
+                   # frozen test databases are read as they are, without the later columns
+                   image=r["image"] if "image" in r.keys() else None, at=parse_iso(r["published_at"]),
                    first_seen_at=parse_iso(r["first_seen_at"]), story=r["story_id"], sim=r["sim"])
 
 
@@ -325,6 +327,40 @@ def drop_page_furniture(c: sqlite3.Connection, since: datetime | None = None, al
     if reset:
         meta_set(c, "furniture", J(known))
     return sorted(reset)
+
+
+def image_queue(c: sqlite3.Connection, since: datetime, tries: int, limit: int) -> list[sqlite3.Row]:
+    """Headline images still to fetch, newest first: for articles published since `since`, and saved ones."""
+    want = "a.image IS NULL AND a.image_tries < ? AND a.img <> ''"
+    return c.execute(
+        f"SELECT a.id, a.feed_id, a.img, a.image_tries, a.published_at FROM articles a "
+        f"WHERE a.published_at >= ? AND {want} UNION "
+        f"SELECT a.id, a.feed_id, a.img, a.image_tries, a.published_at FROM bookmarks b CROSS JOIN articles a "
+        f"ON a.id=b.article_id WHERE {want} ORDER BY published_at DESC LIMIT ?",  # CROSS: from the saved ones
+        (to_iso(since), tries, tries, limit)).fetchall()
+
+
+def set_image(c: sqlite3.Connection, article_id: int, name: str | None, note: str, tries: int) -> None:
+    c.execute("UPDATE articles SET image=?, image_note=?, image_tries=? WHERE id=?", (name, note, tries, article_id))
+
+
+def drop_old_images(c: sqlite3.Connection, since: datetime) -> int:
+    """Let go of pictures the page no longer shows (older than the window and not saved). The address stays, so a
+    wider window fetches them again. The files go when `images.sweep` finds nothing using them."""
+    return c.execute("UPDATE articles SET image=NULL, image_tries=0 WHERE image IS NOT NULL AND published_at < ? "
+                     "AND id NOT IN (SELECT article_id FROM bookmarks)", (to_iso(since),)).rowcount
+
+
+def forget_missing_images(c: sqlite3.Connection, stored: Collection[str]) -> int:
+    """Pictures the database names but that aren't on disk (a restored backup, a cleared folder): fetch them again."""
+    gone = sorted(images_in_use(c) - set(stored))
+    return sum(c.execute("UPDATE articles SET image=NULL, image_tries=0 WHERE image IS NOT NULL AND published_at >= '' "
+                         f"AND image IN ({','.join('?' * len(part))})", part).rowcount
+               for part in (gone[i:i + 500] for i in range(0, len(gone), 500)))
+
+
+def images_in_use(c: sqlite3.Connection) -> set[str]:
+    return {r[0] for r in c.execute("SELECT image FROM articles WHERE image IS NOT NULL")}
 
 
 def forget_vectors(c: sqlite3.Connection, article_id: int) -> None:

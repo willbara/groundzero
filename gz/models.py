@@ -59,7 +59,8 @@ class Article(BaseModel):
     text: str = ""
     url: str = ""
     guid: str | None = None
-    img: str | None = None
+    img: str | None = None  # the headline image's address, as the feed gave it
+    image: str | None = None  # the app's stored copy of it (a file name), if fetched
     quality: Quality = "T"
     at: datetime  # published_at, aware UTC
     first_seen_at: datetime | None = None

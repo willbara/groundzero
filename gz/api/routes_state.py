@@ -3,11 +3,12 @@ from __future__ import annotations
 import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 
 from .. import repo
 from ..config import Config
 from ..db import Database
+from ..ingest import images
 from ..llm.client import LLMError
 from ..pipeline import facts_job
 from ..time import to_iso
@@ -20,6 +21,16 @@ router = APIRouter(prefix="/api")
 @router.get("/healthz")
 def healthz():
     return {"ok": True}
+
+
+@router.get("/images/{name}")
+def headline_image(name: str, db: Database = Depends(deps.db)):
+    """A stored headline image. A name is made from the file's content, so a browser may keep it."""
+    path = images.directory(db.path) / name
+    if not images.NAME.fullmatch(name) or not path.is_file():
+        raise HTTPException(404, "no such image")
+    return FileResponse(path, media_type="image/jpeg", headers={
+        "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/state")
