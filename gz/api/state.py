@@ -19,6 +19,7 @@ from typing import Any
 from .. import repo
 from .. import settings as user_settings
 from ..config import Config, bench_file
+from ..ingest import icons
 from ..models import Article, Edit, Feed, Story
 from ..pipeline.digest import DigestResult, Settings, derive
 from ..time import fmt_hhmm, local_day_start, long_date, to_iso, tz_abbrev
@@ -131,7 +132,7 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
         "tz": tz_abbrev(now, tz),
         "demoClock": snap.demo,
         "folders": [{"id": f.id, "name": f.name, "tone": f.tone} for f in repo.list_folders(c)],
-        "feeds": [feed_out(c, f) for f in repo.list_feeds(c)],
+        "feeds": [feed_out(c, f, cfg) for f in repo.list_feeds(c)],
         "stories": [{"id": s.id, "folder": s.folder, "topic": s.topic} for s in snap.stories],
         "articles": [art(a) for a in sorted(snap.articles, key=lambda a: a.id)],
         "edits": [{"id": e.article_id, "field": e.field, "now": e.new, "seen": fmt_hhmm(e.seen_at, tz),
@@ -184,11 +185,19 @@ def fetch_summary(c: sqlite3.Connection, feed_id: str, n: int = 8) -> dict[str, 
             "ms": last["ms"], "error": last["error"], "at": last["at"]}
 
 
-def feed_out(c: sqlite3.Connection, f: Feed) -> dict:
+def icon_path(cfg: Config, domain: str, row: sqlite3.Row) -> str | None:
+    """Where the page gets a source's icon: the one shipped with the app, or the app's fetched copy, or nowhere
+    (it shows the source's initials)."""
+    fetched = row["icon"] if "icon" in row.keys() else None
+    return icons.bundled(cfg.web_dir, domain) or (f"api/icons/{fetched}" if fetched else None)
+
+
+def feed_out(c: sqlite3.Connection, f: Feed, cfg: Config) -> dict:
     row = repo.feed_row(c, f.id)
     d = {"id": f.id, "name": f.name, "domain": f.domain, "url": f.url, "folder": f.folder, "type": f.type,
          "country": f.country, "health": f.health, "note": f.note, "paused": f.paused, "cfg": f.cfg.model_dump(),
-         "fetch": fetch_summary(c, f.id), "next_try_at": row["next_try_at"], "last_ok_at": row["last_ok_at"]}
+         "fetch": fetch_summary(c, f.id), "next_try_at": row["next_try_at"], "last_ok_at": row["last_ok_at"],
+         "icon": icon_path(cfg, f.domain, row)}
     if f.video:
         d["video"] = True
     return d

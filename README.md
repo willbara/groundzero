@@ -25,6 +25,7 @@ feed you add by hand also creates the first folder. **New folder** in Sources ma
 the pencil on a folder renames it, and an empty folder can be deleted.
 Article pictures are fetched by runs and served by the app, so the page contacts no publisher. They are kept beside
 the database (`data/<name>-images/`) while the page can show them; database backups don't include them.
+A source without a bundled icon gets its site's favicon the same way (`data/<name>-icons/`).
 To keep a local instance collecting feeds in the background (chat model and notifications off), use
 `scripts/inbox.sh start` (details at the top of the script).
 Production-style: `uv run python -m gz` (honours host/port/auth/JSON logs from config).

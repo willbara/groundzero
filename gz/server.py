@@ -57,7 +57,7 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
     async def no_store_api(request, call_next):
         resp = await call_next(request)
         path = request.url.path
-        if path.startswith("/api/") and not (path.startswith("/api/images/") and resp.status_code == 200):
+        if path.startswith("/api/") and not (path.startswith(("/api/images/", "/api/icons/")) and resp.status_code == 200):
             resp.headers["Cache-Control"] = "no-store"
         return resp
 

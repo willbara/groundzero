@@ -10,11 +10,7 @@ and saved again as a new JPEG, so nothing a publisher sent is ever served as it 
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import io
-import os
-import re
-import secrets
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,6 +18,7 @@ from pathlib import Path
 import httpx
 from PIL import Image, ImageOps
 
+from . import files
 from .fulltext import HostRateLimit
 from .ssrf import UnsafeURL
 
@@ -37,8 +34,7 @@ DECODING = 2                     # pictures decoded at once (each can take well 
 # Decoding stays on these threads: the C allocator keeps freed memory per thread, and spread over the default
 # pool's many threads a first pass over the window left the app holding over 1 GB.
 _DECODERS = ThreadPoolExecutor(max_workers=DECODING, thread_name_prefix="gz-image")
-NAME = re.compile(r"[0-9a-f]{32}\.jpg")
-OURS = re.compile(r"[0-9a-f]{32}\.jpg(\.[0-9a-f]{8}\.part)?")  # a stored picture, or one being written
+NAME = files.name_pattern("jpg")
 
 
 class Unusable(ValueError):
@@ -84,36 +80,8 @@ def shrink(body: bytes) -> bytes:
         raise Unusable(f"not a readable picture ({type(e).__name__})") from e
 
 
-def store(folder: Path, data: bytes) -> str:
-    """Save under a name made from the content: two articles with one picture share one file."""
-    folder.mkdir(parents=True, exist_ok=True)
-    name = hashlib.sha256(data).hexdigest()[:32] + ".jpg"
-    if not (folder / name).exists():
-        part = folder / f"{name}.{secrets.token_hex(4)}.part"  # its own: the same picture may be arriving twice
-        part.write_bytes(data)
-        os.replace(part, folder / name)
-    return name
-
-
-def stored(folder: Path) -> set[str]:
-    """The pictures that are on disk."""
-    return {p.name for p in folder.iterdir() if NAME.fullmatch(p.name)} if folder.is_dir() else set()
-
-
-def sweep(folder: Path, keep: set[str]) -> int:
-    """Delete stored pictures that no article uses any more, and half-written files. Nothing else is touched."""
-    if not folder.is_dir():
-        return 0
-    gone = 0
-    for p in folder.iterdir():
-        if p.name not in keep and OURS.fullmatch(p.name) and p.is_file():
-            p.unlink(missing_ok=True)
-            gone += 1
-    return gone
-
-
 def _keep(folder: Path, body: bytes) -> str:
-    return store(folder, shrink(body))
+    return files.store(folder, shrink(body), "jpg")
 
 
 async def _download(client: httpx.AsyncClient, url: str, user_agent: str, timeout_s: float) -> bytes:

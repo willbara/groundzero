@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { extract } from "../extract.js";
 import { D, FD, FEEDS, FM, S, copyOf, indep, isSaved, live, orderedFeedsOf, paywalled, st, toneOf, words } from "../state.js";
 import { tip } from "../ui.js";
-import { I, esc, fmt, ownImage, plural, safeHref, span } from "../util.js";
+import { I, esc, fmt, ownIcon, ownImage, plural, safeHref, span } from "../util.js";
 
 export const bmBtn = a => { const on = isSaved(a); return `<button class="bm-btn${on ? " on" : ""}" data-act="bookmark" data-a="${a.id}" aria-pressed="${on}" aria-label="${on ? "Remove bookmark" : "Bookmark"}" data-tip="${esc(`<b>${on ? "Saved" : "Save for later"}</b>`)}">${I("bookmark")}</button>`; };
 
@@ -24,7 +24,7 @@ export function wordDiff(a, b, compact) {
 export const initials = n => (n.replace(/^The /, "").match(/[A-Za-z]+/g) || ["?"]).slice(0, 2).map(w => w[0]).join("").toUpperCase();
 // Icons are files next to the app (icons/<domain>.png), never fetched from another host.
 // A source without one shows its initials.
-export const fav = (fid, cls = "") => { const f = FD[fid]; return `<span class="fav ${cls}" data-mono="${initials(f.name)}"><img src="icons/${esc(f.domain)}.png" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.textContent=this.parentNode.dataset.mono"></span>`; };
+export const fav = (fid, cls = "") => { const f = FD[fid]; return `<span class="fav ${cls}" data-mono="${initials(f.name)}">${ownIcon(f.icon) ? `<img src="${esc(f.icon)}" alt="" onerror="this.parentNode.textContent=this.parentNode.dataset.mono">` : initials(f.name)}</span>`; };
 export const BADIMG = new Set();
 window.__gzImg = img => {
   BADIMG.add(img.getAttribute("src"));

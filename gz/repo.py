@@ -181,6 +181,36 @@ def delete_folder(c: sqlite3.Connection, folder_id: str) -> None:
     c.execute("DELETE FROM folders WHERE id=?", (folder_id,))
 
 
+def forget_missing_icons(c: sqlite3.Connection, stored: Collection[str]) -> None:
+    """Icons the database names but that aren't on disk: look for them again."""
+    for r in c.execute("SELECT id, icon FROM feeds WHERE icon IS NOT NULL").fetchall():
+        if r["icon"] not in stored:
+            c.execute("UPDATE feeds SET icon=NULL, icon_checked=NULL WHERE id=?", (r["id"],))
+
+
+def feeds_due_for_icon(c: sqlite3.Connection, missed_before: datetime, found_before: datetime) -> list[str]:
+    """Sources never looked up, those where nothing was found before `missed_before`, and those whose icon was
+    last checked before `found_before`."""
+    return [r[0] for r in c.execute(
+        "SELECT id FROM feeds WHERE icon_checked IS NULL OR icon_checked < CASE WHEN icon IS NULL THEN ? ELSE ? END "
+        "ORDER BY sort, id", (to_iso(missed_before), to_iso(found_before)))]
+
+
+def recent_article_urls(c: sqlite3.Connection, feed_id: str, limit: int = 30) -> list[str]:
+    return [r[0] for r in c.execute("SELECT url FROM articles WHERE feed_id=? ORDER BY published_at DESC LIMIT ?",
+                                    (feed_id, limit))]
+
+
+def set_icon(c: sqlite3.Connection, feed_id: str, name: str | None, note: str, at: datetime) -> None:
+    """Record a lookup. One that found nothing leaves an icon found earlier as it was."""
+    c.execute("UPDATE feeds SET icon_note=CASE WHEN ?1 IS NULL AND icon IS NOT NULL THEN icon_note ELSE ?2 END, "
+              "icon=COALESCE(?1, icon), icon_checked=?3 WHERE id=?4", (name, note, to_iso(at), feed_id))
+
+
+def icons_in_use(c: sqlite3.Connection) -> set[str]:
+    return {r[0] for r in c.execute("SELECT icon FROM feeds WHERE icon IS NOT NULL")}
+
+
 def walled_feeds(c: sqlite3.Connection, feed_ids: Iterable[str], recent: int = 50) -> list[str]:
     """Those whose pages mostly stop at a subscribe wall: among the latest `recent` articles, more pages hit a wall
     than gave the article. Nothing else (a timeout, a block, a short page) says which, so it counts for neither."""

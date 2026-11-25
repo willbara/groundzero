@@ -63,7 +63,7 @@ export async function refresh() {
     if (FOLDERS.some(f => !names.has(f.id))) { reloadHere(); return; }
     addFeeds(N.feeds.filter(f => !FD[f.id]), N.folders);
     FOLDERS.forEach(f => { f.name = names.get(f.id); });
-    N.feeds.forEach(f => { if (FD[f.id]) Object.assign(FD[f.id], { health: f.health, note: f.note, fetch: f.fetch, next_try_at: f.next_try_at, paused: !!f.paused }); });
+    N.feeds.forEach(f => { if (FD[f.id]) Object.assign(FD[f.id], { health: f.health, note: f.note, fetch: f.fetch, next_try_at: f.next_try_at, paused: !!f.paused, icon: f.icon }); });
     // a story moves folder when its sources do
     N.stories.forEach(r => { if (SM[r.id]) SM[r.id].folder = r.folder; else mkStory(r.id, r.folder, r.topic, null); });
     const known = new Map(articles.map(a => [a.id, a])), fresh = [], edited = [];

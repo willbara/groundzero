@@ -47,7 +47,7 @@ async def add_feed(request: Request, body: dict = Body(...)):
                  url=url, type=clean.one_line(str(body.get("type") or ""), 40) or "Other",
                  country=(clean.one_line(str(body.get("country") or ""), 3) or "—").upper(), sort=repo.next_feed_sort(c))
         repo.upsert_feed(c, f)
-        return feed_out(c, f)
+        return feed_out(c, f, request.app.state.cfg)
 
 
 @router.patch("/feeds/{feed_id}")
@@ -87,7 +87,7 @@ async def edit_feed(feed_id: str, request: Request, body: dict = Body(...)):
         repo.upsert_feed(c, f)
         if moved:
             repo.refile_feed_stories(c, f.id)
-        return feed_out(c, f)
+        return feed_out(c, f, request.app.state.cfg)
 
 
 @router.delete("/feeds/{feed_id}")

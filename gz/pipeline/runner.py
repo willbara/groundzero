@@ -21,7 +21,7 @@ from .. import settings as user_settings
 from ..config import Config
 from ..db import Database
 from ..ingest import fetch as ingest_fetch
-from ..ingest import fulltext, images
+from ..ingest import files, fulltext, icons, images
 from ..ingest.ssrf import Guard, Resolver
 from ..llm import embed, prompts
 from ..time import local_day_start, to_iso, utc_now
@@ -212,6 +212,40 @@ async def stage_quality(ctx: RunContext) -> None:
             f" · {nf} of {len(results)} pages gave full text · {len(json.loads(repo.meta_get(c, 'paywall_hint') or '[]'))} feeds paywalled")
     ctx.stats.update(fulltext_tried=len(results), fulltext_ok=nf)
     await _headline_images(ctx, limiter, feeds)
+    await _source_icons(ctx, limiter)
+
+
+async def _source_icons(ctx: RunContext, limiter: fulltext.HostRateLimit) -> None:
+    """Look for an icon for each source that doesn't come with one: until one turns up, then now and again."""
+    c = ctx.db.conn
+    ic = ctx.cfg.ingest
+    folder = icons.directory(ctx.db.path)
+    with ctx.db.tx() as t:
+        repo.forget_missing_icons(t, files.stored(folder, "png"))
+    feeds = {f.id: f for f in repo.list_feeds(c)}  # as they are now
+    due = repo.feeds_due_for_icon(c, ctx.now - timedelta(hours=icons.RETRY_HOURS),
+                                  ctx.now - timedelta(days=icons.REFRESH_DAYS))
+    wanted = [f for i in due
+              if (f := feeds.get(i)) and not icons.bundled(ctx.cfg.web_dir, f.domain)]
+    found: list = []
+    if wanted:
+        sources = [icons.Source(f.id, f.domain, f.url, repo.recent_article_urls(c, f.id),
+                                ingest_fetch.user_agent(f, ic.user_agent)) for f in wanted]
+        async with ctx.guard.client() as client:
+            finder = icons.Finder(client, limiter, folder, ic.timeout_s)
+
+            async def one(s):
+                return s, await finder.find(s)
+
+            found = await asyncio.gather(*(one(s) for s in sources))
+    with ctx.db.tx() as t:
+        for s, res in found:
+            repo.set_icon(t, s.feed_id, res.name, res.note, ctx.now)
+    files.sweep(folder, repo.icons_in_use(c), "png")
+    if wanted:
+        ok = sum(1 for _, res in found if res.name)
+        ctx.log(f"source icons: {ok} of {len(wanted)} found")
+        ctx.stats.update(icons_wanted=len(wanted), icons_found=ok)
 
 
 async def _headline_images(ctx: RunContext, limiter: fulltext.HostRateLimit, feeds: dict) -> None:
@@ -221,7 +255,7 @@ async def _headline_images(ctx: RunContext, limiter: fulltext.HostRateLimit, fee
     since = _window_start(ctx)
     folder = images.directory(ctx.db.path)
     with ctx.db.tx() as t:
-        repo.forget_missing_images(t, images.stored(folder))
+        repo.forget_missing_images(t, files.stored(folder, "jpg"))
     rows = repo.image_queue(c, since, images.TRIES, ic.images_max_per_run)
     got: list = []
     if rows:
@@ -238,7 +272,7 @@ async def _headline_images(ctx: RunContext, limiter: fulltext.HostRateLimit, fee
         for r, res in got:
             repo.set_image(t, r["id"], res.name, res.note, images.TRIES if res.final else r["image_tries"] + 1)
         repo.drop_old_images(t, since)
-    images.sweep(folder, repo.images_in_use(c))
+    files.sweep(folder, repo.images_in_use(c), "jpg")
     if rows:
         ok = sum(1 for _, res in got if res.name)
         ctx.log(f"headline images: {ok} of {len(rows)} fetched")

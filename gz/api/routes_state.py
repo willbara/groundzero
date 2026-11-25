@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import re
 import sqlite3
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
@@ -8,7 +10,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from .. import repo
 from ..config import Config
 from ..db import Database
-from ..ingest import images
+from ..ingest import icons, images
 from ..llm.client import LLMError
 from ..pipeline import facts_job
 from ..time import to_iso
@@ -23,14 +25,23 @@ def healthz():
     return {"ok": True}
 
 
+def _picture(folder: Path, name: str, pattern: re.Pattern, media_type: str) -> FileResponse:
+    """A stored picture. A name is made from the file's content, so a browser may keep it."""
+    path = folder / name
+    if not pattern.fullmatch(name) or not path.is_file():
+        raise HTTPException(404, "no such picture")
+    return FileResponse(path, media_type=media_type, headers={
+        "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"})
+
+
 @router.get("/images/{name}")
 def headline_image(name: str, db: Database = Depends(deps.db)):
-    """A stored headline image. A name is made from the file's content, so a browser may keep it."""
-    path = images.directory(db.path) / name
-    if not images.NAME.fullmatch(name) or not path.is_file():
-        raise HTTPException(404, "no such image")
-    return FileResponse(path, media_type="image/jpeg", headers={
-        "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"})
+    return _picture(images.directory(db.path), name, images.NAME, "image/jpeg")
+
+
+@router.get("/icons/{name}")
+def source_icon(name: str, db: Database = Depends(deps.db)):
+    return _picture(icons.directory(db.path), name, icons.NAME, "image/png")
 
 
 @router.get("/state")
