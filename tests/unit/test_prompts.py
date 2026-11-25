@@ -148,3 +148,22 @@ def test_v8_restores_the_shape_rules_v6_lacked_and_v9_only_loosens_limits():
     assert len(v8.SYSTEM) < len(v4.SYSTEM)
     assert (v9.MAX_FACTS, v9.MAX_QUOTE_CHARS) == (8, 240) and "at most 8, as many as the article warrants" in v9.SYSTEM
     assert v9.FIELDS == v8.FIELDS and v9.EXAMPLE_FACTS == v8.EXAMPLE_FACTS
+
+
+def test_v10_adds_status_and_actor_last_and_changes_nothing_else():
+    v10 = prompts.get("v10")
+    assert v10.FIELDS == (*v4.FIELDS, "status", "actor")  # v4's fields are still written first, in v4's order
+    props = facts_schema(v10.FIELDS)["properties"]["facts"]["items"]["properties"]
+    assert list(props) == list(v10.FIELDS) and props["status"]["enum"] == ["happened", "planned", "denied", "opinion"]
+    # the prompt is v4's with two lines added and the two fields in the example
+    added = set(v10.SYSTEM.splitlines()) - set(v4.SYSTEM.splitlines())
+    assert len(added) == 3 and sum(line.startswith(('- "status"', '- "actor"')) for line in added) == 2
+    for item in v10.EXAMPLE_FACTS:  # the example obeys the rule it teaches
+        assert item["actor"] in v10.EXAMPLE_ARTICLE and item["status"] in props["status"]["enum"]
+
+
+def test_status_and_actor_are_kept_only_when_the_model_was_asked():
+    item = {"kind": "fact", "text": "The pool will close.", "quote": "will close in June", "who": "", "label": "", "value": ""}
+    assert not {"status", "actor"} & set(clean_items({"facts": [item]})[0])  # v4's items are as before
+    got = clean_items({"facts": [{**item, "status": "planned", "actor": " the council " + "x" * 200}]})[0]
+    assert got["status"] == "planned" and got["actor"].startswith("the council") and len(got["actor"]) <= 80

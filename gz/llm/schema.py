@@ -12,7 +12,9 @@ from __future__ import annotations
 
 from .prompts import v1
 
-_FIELD = {"kind": {"type": "string", "enum": ["fact", "claim", "figure"]}}
+STATUSES = ("happened", "planned", "denied", "opinion")
+_FIELD = {"kind": {"type": "string", "enum": ["fact", "claim", "figure"]},
+          "status": {"type": "string", "enum": list(STATUSES)}}  # asked for by v10 only
 
 
 def facts_schema(fields: tuple[str, ...] = v1.FIELDS, max_facts: int = v1.MAX_FACTS) -> dict:
@@ -71,6 +73,9 @@ def clean_items(data: dict, max_facts: int = v1.MAX_FACTS, max_quote: int = v1.M
         item = {"kind": kind, "text": clip(text, max_text), "quote": clip(quote, max_quote),
                 "who": clip(str(f.get("who", "")).strip(), 80), "label": clip(str(f.get("label", "")).strip(), 60),
                 "value": clip(str(f.get("value", "")).strip(), 40)}
+        for extra in ("status", "actor"):  # present only when the prompt asked for them (v10)
+            if extra in f:
+                item[extra] = clip(str(f[extra]).strip(), 80)
         if kind == "figure" and not (item["label"] and item["value"]):
             item["kind"] = "fact"
         if kind == "claim" and not item["who"]:
