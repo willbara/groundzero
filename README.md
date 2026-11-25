@@ -8,7 +8,9 @@ exception: a sentence quoted in two parts around "X said" and copied as one is k
 shown whole.) The check does
 not cover the rest of the model's wording (see Status).
 
-`demo/` is the original UI mock and test fixture (read-only, gitignored). `notes.md` is the current plan and the handoff notes.
+`demo/` is the original UI mock and test fixture (read-only, gitignored, so a fresh clone doesn't have it). The app
+runs without it; `scripts/dev.sh --fixture`, creating the database in `scripts/inbox.sh start` (the feed list comes from
+there) and the tests need it. `notes.md` is the current plan and the handoff notes.
 
 ## Run it
 
@@ -18,7 +20,8 @@ scripts/dev.sh                            # http://127.0.0.1:8000, auto-reload, 
 scripts/dev.sh --fixture                  # or: the demo's 23 Nov fixture, frozen at 17:15 CST
 ```
 
-Without the fixture, start from an empty DB: add feeds (or import OPML) in **Sources**, then **Run now**.
+Without the fixture, start from an empty DB: add feeds (or import OPML) in **Sources**, then **Run now**. The first
+feed you add by hand also creates the first folder; more folders come from importing OPML.
 To keep a local instance collecting feeds in the background (chat model and notifications off), use
 `scripts/inbox.sh start` (details at the top of the script).
 Production-style: `uv run python -m gz` (honours host/port/auth/JSON logs from config).
@@ -68,6 +71,8 @@ on a schedule (hourly by default) or with **Run now**. Progress streams to every
 | render | ntfy ping if anything changed, once a topic is set (off by default) | no |
 
 ## Tests
+
+They need `demo/data.js`: without it the suite stops while loading and no test runs.
 
 ```sh
 uv run pytest                 # unit + integration + browser (Playwright), no network, no model

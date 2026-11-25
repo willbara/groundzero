@@ -70,6 +70,14 @@ class ImportStats:
     new_folders: list[str] = field(default_factory=list)
 
 
+def new_folder(c: sqlite3.Connection, name: str, others: int) -> Folder:
+    """Make a folder by name; `others` is how many there are already (it picks the colour)."""
+    fo = Folder(id=_slug("f", name.lower(), 5), name=clean.one_line(name, 80) or "Imported",
+                tone=TONES[others % len(TONES)], sort=repo.next_folder_sort(c))
+    repo.upsert_folder(c, fo)
+    return fo
+
+
 def import_outlines(c: sqlite3.Connection, outlines: list[Outline]) -> ImportStats:
     st = ImportStats()
     folders = {f.name.lower(): f for f in repo.list_folders(c)}
@@ -88,9 +96,7 @@ def import_outlines(c: sqlite3.Connection, outlines: list[Outline]) -> ImportSta
             continue
         fo = folders.get(o.folder.lower())
         if fo is None:
-            fo = Folder(id=_slug("f", o.folder.lower(), 5), name=clean.one_line(o.folder, 80) or "Imported",
-                        tone=TONES[len(folders) % len(TONES)], sort=repo.next_folder_sort(c))
-            repo.upsert_folder(c, fo)
+            fo = new_folder(c, o.folder, len(folders))
             folders[fo.name.lower()] = fo
             st.new_folders.append(fo.name)
         fid = _slug("u", url)

@@ -127,7 +127,8 @@ export function addFeedModal() {
   openModal(`<div class="m-head"><h3>Add a feed</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
     <div class="m-body"><form id="feedForm">
       ${field("Feed URL", `<input type="text" name="url" required placeholder="https://example.org/rss">`)}${field("Name", `<input type="text" name="name" required placeholder="As it appears in your reader">`)}
-      ${field("Folder", `<select name="folder">${FOLDERS.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join("")}</select>`)}
+      ${FOLDERS.length ? field("Folder", `<select name="folder">${FOLDERS.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join("")}</select>`)
+        : field("Folder", `<input type="text" name="folder_name" required value="News" maxlength="80">`, "Your first folder. Importing OPML makes more.")}
       ${field("Type", `<input type="text" name="type" placeholder="e.g. Newspaper">`)}${field("Country", `<input type="text" name="country" placeholder="e.g. US" maxlength="3">`, "Tags are yours. They show wherever coverage is broken down.")}
     </form></div><div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="savefeed">${I("plus")}Add feed</button></div>`);
   setTimeout(() => $('#feedForm input[name="url"]')?.focus(), 30);
@@ -137,7 +138,7 @@ export async function saveFeed() {
   const d = Object.fromEntries(new FormData(form));
   try {
     const f = await api.post("/api/feeds", d);
-    addFeeds([f]);
+    addFeeds([f], FM[f.folder] ? [] : (await api.get("/api/state")).folders);
     modal.close(); renderAll(true);
     toast(toneOf(f.folder), "rss", `${f.name} added to ${FM[f.folder].name} · first fetch on the next run`);
   } catch (e) { toast("rose", "alert", e.message.replace(/^POST \S+: /, "")); }

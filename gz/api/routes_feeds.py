@@ -38,7 +38,9 @@ async def add_feed(request: Request, body: dict = Body(...)):
         if c.execute("SELECT 1 FROM feeds WHERE url=?", (url,)).fetchone():
             raise HTTPException(409, "that feed is already here")
         folder = body.get("folder")
-        if not c.execute("SELECT 1 FROM folders WHERE id=?", (folder,)).fetchone():
+        if not folder and not repo.list_folders(c):  # a new install has none yet: the first source makes one
+            folder = opml.new_folder(c, clean.one_line(str(body.get("folder_name") or ""), 80) or "News", 0).id
+        elif not c.execute("SELECT 1 FROM folders WHERE id=?", (folder,)).fetchone():
             raise HTTPException(422, "no such folder")
         name = clean.one_line(str(body.get("name") or ""), 200) or opml.domain_of(url) or url
         f = Feed(id="u" + hashlib.sha1(url.encode()).hexdigest()[:6], folder=folder, name=name, domain=opml.domain_of(url),
