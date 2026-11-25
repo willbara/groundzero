@@ -97,7 +97,7 @@ class ChatCfg(BaseModel):
 class EmbedCfg(BaseModel):
     url: str = "http://127.0.0.1:8082"
     model: str = "models/embed.gguf"
-    name: str = "multilingual-e5-small"
+    name: str = "multilingual-e5-small-spm"
     pooling: str = "mean"
     ctx: int = 512
     threads: int = 2

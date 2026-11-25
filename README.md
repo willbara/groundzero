@@ -33,8 +33,11 @@ Everything is repo-local and gitignored: `.local/` (cmake venv + llama.cpp sourc
    PATH=$PWD/.local/tools/bin:$PATH cmake --build .local/llama.cpp/build-cpu -j --target llama-server llama-bench
    ```
    **llama.cpp commit: `12d47ba`** (2026-11-23). Pin it: `git -C .local/llama.cpp checkout 12d47ba` before a rebuild.
-2. Models in `models/`: `chat.gguf` (symlink to the chosen candidate), `embed.gguf` (multilingual-e5-small
-   Q8_0 from `keisuke-miyako/multilingual-e5-small-gguf-q8_0`; the `cstr/…` conversion does not load).
+2. Models in `models/`: `chat.gguf` (symlink to the chosen candidate) and `embed.gguf` (symlink to
+   `multilingual-e5-small-spm-Q8_0.gguf`). **Build the embed file yourself** from the official model with the
+   commands at the top of `scripts/convert_embed.py`. A conversion with the wrong tokenizer loads and answers,
+   but makes every text look alike (both prebuilt files tried failed: one was like this, one did not load).
+   With the embed server up, `uv run pytest -m llm -k reference` checks the file against the official model.
    Benchmark candidates are listed in `config/models.toml`.
 3. `scripts/llama.sh flags`, then `scripts/llama.sh start` and `scripts/llama.sh status`.
 

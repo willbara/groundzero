@@ -42,7 +42,7 @@ cache_ram_mb = 256
 [embed]
 url = "http://127.0.0.1:8082"
 model = "models/embed.gguf"
-name = "multilingual-e5-small"
+name = "multilingual-e5-small-spm"          # keys the vector cache: change it whenever the model file changes
 pooling = "mean"                      # per model: e5 = mean, bge = cls, nomic = mean
 ctx = 512
 threads = 2
