@@ -95,9 +95,10 @@ check, the benchmark and the scoring tools are in place (`docs/EXTRACTION.md`; t
 The `-m llm` tests pass against running servers. One model call per article, with the output checked by plain
 code, is a design rule.
 
-**Not trustworthy yet: the cross-outlet comparison.** Clustering joins unrelated articles into very large
-stories, and the diff stage then produces false "figures differ" cards and finds few shared facts. That is the
-next work, with a plan and success criteria in `notes.md`.
+**Not trustworthy yet: the cross-outlet comparison.** The diff stage can still merge different facts into one
+"shared" row and credit every outlet in it. False "figures differ" cards are fixed on the test stories, at the
+cost of missing most disagreements that outlets word differently. Clustering has not been re-measured on real
+feeds since a broken embedding model file was replaced. The plan and success criteria are in `notes.md`.
 
 Still open from the original plan, because they need the real target machine or more hardware: validation on
 the CPU-only target (AVX2 build, real timings, `cap` and `cutoff`), multi-worker hand-off to a desktop GPU,

@@ -10,13 +10,18 @@ Needs the chat and embed servers up:
     scripts/llama.sh start embed
     uv run python scripts/diff_probe.py                  # prints each story's shared / unique / figures / claims
     uv run python scripts/diff_probe.py --prompt v8      # try another prompt version
+
+To compare two versions of the diff code on identical model output, save the rows once and replay them
+(a replay needs only the embed server):
+    uv run python scripts/diff_probe.py --seed 1 --save-rows tests/golden/diff/rows-v4-s1.json
+    uv run python scripts/diff_probe.py --rows tests/golden/diff/rows-v4-s1.json
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
+import copy
 import json
-import shutil
 import sqlite3
 import sys
 from pathlib import Path
@@ -24,10 +29,28 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from gz import repo  # noqa: E402
 from gz.config import get_config  # noqa: E402
 from gz.db import Database  # noqa: E402
 from gz.llm import prompts, services  # noqa: E402
+from gz.pipeline import diff, tally  # noqa: E402
 from gz.pipeline.runner import Runner  # noqa: E402
+
+
+def read_only(corpus: Path) -> sqlite3.Connection:
+    """The corpus is a frozen snapshot: nothing here may open it for writing."""
+    db = sqlite3.connect(f"file:{corpus.resolve()}?mode=ro", uri=True)
+    db.row_factory = sqlite3.Row
+    return db
+
+
+def check_ids(db: sqlite3.Connection, spec: dict, corpus: Path) -> None:
+    for st in spec["stories"]:
+        for a in st["articles"]:
+            row = db.execute("select title from articles where id=?", (a["id"],)).fetchone()
+            if not row or row[0] != a["title"]:
+                raise SystemExit(f"{corpus} is not the corpus these stories were picked from: article {a['id']} "
+                                 f"is {row[0] if row else 'missing'!r}, expected {a['title']!r}")
 
 
 def build_probe_db(corpus: Path, spec: dict, out: Path, cutoff: int = 2, window_h: int = 240) -> None:
@@ -35,17 +58,11 @@ def build_probe_db(corpus: Path, spec: dict, out: Path, cutoff: int = 2, window_
     ids no longer match the titles in the spec (the ids belong to one frozen snapshot)."""
     for suffix in ("", "-wal", "-shm"):
         Path(f"{out}{suffix}").unlink(missing_ok=True)
-    src = sqlite3.connect(corpus)
-    src.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    src.close()
-    shutil.copy(corpus, out)
+    src = read_only(corpus)
+    check_ids(src, spec, corpus)
     db = sqlite3.connect(out)
-    for st in spec["stories"]:
-        for a in st["articles"]:
-            row = db.execute("select title from articles where id=?", (a["id"],)).fetchone()
-            if not row or row[0] != a["title"]:
-                raise SystemExit(f"{corpus} is not the corpus these stories were picked from: article {a['id']} "
-                                 f"is {row[0] if row else 'missing'!r}, expected {a['title']!r}")
+    src.backup(db)
+    src.close()
     for table in ("story_facts", "story_articles", "story_events", "facts", "stories"):  # explicit: no FK cascade here
         db.execute(f"delete from {table}")
     for n, st in enumerate(spec["stories"], 1):
@@ -60,15 +77,59 @@ def build_probe_db(corpus: Path, spec: dict, out: Path, cutoff: int = 2, window_
     db.close()
 
 
-def show(db_path: Path, spec: dict) -> None:
-    db = sqlite3.connect(db_path)
+async def replay(corpus: Path, spec: dict, rows: dict[str, list[dict]], embedder) -> dict[str, dict]:
+    """Today's support check and diff over saved model rows: {story id: shaped facts}. No chat model."""
+    db = read_only(corpus)
+    check_ids(db, spec, corpus)
+    out = {}
     for st in spec["stories"]:
-        row = db.execute("select facts from story_facts where story_id=?", (st["id"],)).fetchone()
+        if st["id"] not in rows:
+            continue
+        arts = [repo.get_article(db, a["id"]) for a in st["articles"]]
+        checked = diff.verify_rows(copy.deepcopy(rows[st["id"]]), arts)
+        facts = [r["t"] for r in checked if r["kind"] == "unique" and r["status"] == "verified"]
+        labels = [r["label"] for r in checked if r["kind"] == "figure" and r["status"] == "verified"]
+        fv = await embedder.embed_texts(facts) if facts else None
+        lv = await embedder.embed_texts(labels) if labels else None
+        out[st["id"]] = diff.build(checked, fv, lv, arts, tally.sources_of(arts, {}).order)
+    db.close()
+    return out
+
+
+def stored_facts(db_path: Path) -> dict[str, dict]:
+    db = sqlite3.connect(db_path)
+    return {sid: json.loads(facts) for sid, facts in db.execute("select story_id, facts from story_facts")}
+
+
+def record_rows(spec: dict) -> dict[str, list[dict]]:
+    """Keep a copy of each story's raw model rows as they enter the support check. The database drops a
+    figure's sentence, so it can't be rebuilt from there."""
+    story_of = {a["id"]: st["id"] for st in spec["stories"] for a in st["articles"]}
+    saved: dict[str, list[dict]] = {}
+    real = diff.verify_rows
+
+    def spy(rows, arts):
+        saved[story_of[arts[0].id]] = copy.deepcopy(rows)
+        return real(rows, arts)
+
+    diff.verify_rows = spy
+    return saved
+
+
+def write_rows(path: Path, prompt: str, seed: int, rows: dict[str, list[dict]]) -> None:
+    stories = ",\n".join(
+        f'  {json.dumps(sid)}: [\n' + ",\n".join("   " + json.dumps(r, ensure_ascii=False) for r in rows[sid]) + "\n  ]"
+        for sid in sorted(rows))
+    path.write_text(f'{{"prompt": {json.dumps(prompt)}, "seed": {seed},\n "stories": {{\n{stories}\n }}}}\n')
+
+
+def show(shaped: dict[str, dict], spec: dict) -> None:
+    for st in spec["stories"]:
+        sf = shaped.get(st["id"])
         print(f"\n######## {st['id']}  {st['event']}\n  outlets: {', '.join(a['feed'] for a in st['articles'])}")
-        if not row:
+        if sf is None:
             print("  (not extracted)")
             continue
-        sf = json.loads(row[0])
         print(f"  shared {len(sf['shared'])}  unique {len(sf['unique'])}  figures-differ {len(sf['numbers'])}  "
               f"claims {len(sf['claims'])}  dropped {len(sf['dropped'])}")
         for s in sf["shared"]:
@@ -91,12 +152,26 @@ async def main() -> None:
     ap.add_argument("--prompt", help="prompt version (default: [chat] prompt)")
     ap.add_argument("--cutoff", type=int, default=2)
     ap.add_argument("--window", type=int, default=240, help="hours; the product default is 72")
+    ap.add_argument("--seed", type=int, help="sampling seed (default: [chat] seed)")
+    ap.add_argument("--save-rows", help="write the raw model rows to this JSON file")
+    ap.add_argument("--rows", help="replay saved rows through today's check and diff instead of extracting")
     args = ap.parse_args()
     cfg = get_config()
+    if args.seed is not None:
+        cfg.chat.seed = args.seed
     if args.prompt:
         prompts.get(args.prompt)
         cfg.chat.prompt = args.prompt
     spec = json.loads((ROOT / args.stories).read_text())
+    if args.rows:
+        saved = json.loads((ROOT / args.rows).read_text())
+        llm = services.build(cfg)
+        shaped = await replay(ROOT / args.corpus, spec, saved["stories"], llm.embedder)
+        await llm.aclose()
+        print(f"replay of {args.rows} (prompt {saved['prompt']}, seed {saved['seed']})")
+        show(shaped, spec)
+        return
+    rows = record_rows(spec)
     out = ROOT / args.out
     build_probe_db(ROOT / args.corpus, spec, out, args.cutoff, args.window)
     llm = services.build(cfg)
@@ -109,8 +184,10 @@ async def main() -> None:
     for r in db.conn.execute("SELECT level, stage, html_safe_text FROM run_log WHERE run_id=? AND stage != 'extract' ORDER BY id", (run_id,)):
         print(f"[{r[1]:7}] {r[2][:200]}")
     await llm.aclose()
-    print(f"\nprompt {prompts.active().VERSION}")
-    show(out, spec)
+    print(f"\nprompt {prompts.active().VERSION}, seed {cfg.chat.seed}")
+    if args.save_rows:
+        write_rows(ROOT / args.save_rows, prompts.active().VERSION, cfg.chat.seed, rows)
+    show(stored_facts(out), spec)
 
 
 if __name__ == "__main__":

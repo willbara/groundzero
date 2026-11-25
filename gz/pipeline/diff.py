@@ -3,16 +3,16 @@
 Input: per-article rows that passed (or were re-attributed by) the support check.
   facts    rows from different independent outlets whose embeddings are within FACT_SIM are one fact;
            reported by 2+ outlets → "shared", otherwise "unique"
-  figures  rows whose labels embed within LABEL_SIM are the same measure; if their numbers differ the
-           group becomes a "figures differ" card (every value, who reported it, no winner); if they
-           agree it is a shared fact
+  figures  figures.py decides which rows are the same measure (unit and label rules; LABEL_SIM is only a
+           floor); if their numbers differ the group becomes a "figures differ" card (every value, who
+           reported it, no winner); if they agree it is a shared fact. Dates, addresses, identifiers
+           and other non-quantities are left out
   claims   kept per outlet with their speaker, plus facts the gate moved here
 
-Honest limit: figure matching depends on the model writing comparable labels ("Russian vessels hit"
-vs "ships struck"). Embeddings bridge paraphrase, but a small model can label the same quantity very
-differently, or label two different quantities alike. If that proves unreliable in the benchmark, the
-minimum extra step is a fixed label vocabulary in the prompt (e.g. deaths, injured, people affected,
-money, count, date, duration) so grouping keys on the category first and embeddings only break ties.
+Honest limit: a disagreement is shown only when two outlets' labels use the same words, so a free
+paraphrase ("Russian vessels hit" vs "ships struck") is missed, and a small model can still label two
+different quantities alike. The next lever is the prompt (comparable labels, perhaps a fixed vocabulary),
+judged against the diff scorer.
 """
 from __future__ import annotations
 
@@ -20,8 +20,9 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from . import figures
 from .tally import Art, placement_order
-from .verify import annotate_ok, check_row, nums_in
+from .verify import annotate_ok, check_row
 
 FACT_SIM = 0.86
 LABEL_SIM = 0.80
@@ -68,11 +69,6 @@ def _rep(idx: list[int], vecs: np.ndarray) -> int:
     return idx[int(np.argmax(vecs[idx] @ c))]
 
 
-def _value_key(v: str) -> tuple:
-    nums = nums_in(v, True)
-    return tuple(sorted(nums)) if nums else (v.strip().lower(),)
-
-
 def build(rows: list[dict], fact_vecs: np.ndarray | None, label_vecs: np.ndarray | None,
           arts: Sequence[Art], outlet_order: Sequence[str]) -> dict:
     """Group checked rows into the display shape (shared/numbers/unique/claims/dropped), with ok flags."""
@@ -100,15 +96,21 @@ def build(rows: list[dict], fact_vecs: np.ndarray | None, label_vecs: np.ndarray
             row = {"t": rep["t"], "o": by_outlet(outlets[i] for i in g), "q": rep["q"]}
             (out["shared"] if len(row["o"]) >= 2 else out["unique"]).append(row)
 
-    if figs:
+    quantities = [figures.parse(r["label"], r["t"], r["q"]["t"], r.get("text", "")) for r in figs]
+    keep = [i for i, q in enumerate(quantities) if q is not None]
+    if keep:
+        figs, quantities = [figs[i] for i in keep], [quantities[i] for i in keep]
+        if label_vecs is not None:
+            label_vecs = label_vecs[keep]
         outlets = [r["q"]["o"] for r in figs]
-        groups = _groups(label_vecs, outlets, LABEL_SIM) if label_vecs is not None else [[i] for i in range(len(figs))]
+        groups = figures.group(quantities, [r["label"] for r in figs], outlets, label_vecs, LABEL_SIM)
         arts_sorted = placement_order(arts)
         for g in groups:
-            vals: dict[tuple, dict] = {}
+            vals: dict[object, dict] = {}
             for i in g:
-                r = figs[i]
-                v = vals.setdefault(_value_key(r["t"]), {"v": r["t"], "o": [], "q": r["q"]})
+                r, q = figs[i], quantities[i]
+                key = q.number if q.number is not None else r["t"].strip().lower()  # a group has one unit
+                v = vals.setdefault(key, {"v": r["t"], "o": [], "q": r["q"]})
                 v["o"] = by_outlet([*v["o"], r["q"]["o"]])
             label = figs[_rep(g, label_vecs) if label_vecs is not None else g[0]]["label"]
             if len(vals) >= 2:
