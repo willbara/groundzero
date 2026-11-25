@@ -85,7 +85,7 @@ def derived_payload(snap: Snapshot) -> dict:
     return {
         "asof": to_iso(snap.asof),
         "stories": {d.id: {"indep": d.indep, "copyOf": d.copy_of, "tier": d.tier, "lead": d.lead.id,
-                           "extracted": d.extracted, "facts": d.facts}
+                           "extracted": d.extracted, "facts": d.facts, "pics": [a.id for a in d.pictured]}
                     for d in snap.result.stories.values()},
         "totals": snap.result.totals,
     }

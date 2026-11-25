@@ -38,7 +38,8 @@ export const thumb = (src, cls = "", alts = []) => {
   const list = [src, ...alts].filter(u => ownImage(u) && !BADIMG.has(u));
   return list.length ? `<span class="thumb ${cls}"><img src="${esc(list[0])}" data-alts="${esc(list.slice(1).join("|"))}" alt="" loading="lazy" onerror="__gzImg(this)"></span>` : `<span class="thumb ph ${cls}" aria-hidden="true"></span>`;
 };
-export const storyImgs = s => [...new Set([s.lead?.img, ...s.arts.map(a => a.img)].filter(Boolean))];
+// A story's picture: the server lists its pictured articles in the order that picks the title.
+export const storyImgs = s => [...new Set((s.pics || []).map(id => s.arts.find(a => a.id === id)?.img).filter(Boolean))];
 export const sThumb = (s, cls = "") => { const l = storyImgs(s); return thumb(l[0], cls, l.slice(1)); };
 export const names = ids => ids.map(id => FD[id]?.name || id).join(", ");
 // Short display names; feed titles like "World news | The Guardian" name the section first.

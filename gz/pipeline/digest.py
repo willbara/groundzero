@@ -13,7 +13,7 @@ from typing import Any
 
 from ..models import Article, Feed, Story
 from .tally import Ranked, assign_tiers, placement_order, sources_of
-from .text import lead_index
+from .text import lead_index, lead_order
 from .verify import annotate_ok, check_lines, fact_stats, support_check
 
 
@@ -62,8 +62,11 @@ class Derived:
         return self.lead.title
 
     @property
-    def img(self) -> str | None:
-        return self.lead.img or next((a.img for a in self.arts if a.img), None)
+    def pictured(self) -> list[Article]:
+        """The articles with a stored picture, in the order that picks the title: the story shows the first, which
+        is the title's own article where that has one, else the next in line for the title that does."""
+        order = lead_order([a.title for a in self.arts])
+        return [self.arts[i] for i in order if self.arts[i].image]
 
     @property
     def show_facts(self) -> bool:

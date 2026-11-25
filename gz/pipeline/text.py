@@ -68,19 +68,17 @@ class HasHeadline(Protocol):
     h: str
 
 
-def lead_index(heads: Sequence[str]) -> int:
-    """Index of the headline nearest the cluster centroid, approximated by word overlap (demo `setTitle`)."""
+def lead_order(heads: Sequence[str]) -> list[int]:
+    """Indexes of the headlines, nearest the cluster centroid first, approximated by word overlap (demo `setTitle`).
+    The first one titles the story. Ties keep the order given."""
     ws = [words(h) for h in heads]
-    best, best_score = 0, -1.0
-    for i, wi in enumerate(ws):
-        sc = 0
-        for j, wj in enumerate(ws):
-            if j != i:
-                sc += sum(1 for x in wj if x in wi)
-        score = sc / math.sqrt(max(1, len(wi)))
-        if score > best_score:
-            best, best_score = i, score
-    return best
+    scores = [sum(1 for j, wj in enumerate(ws) if j != i for x in wj if x in wi) / math.sqrt(max(1, len(wi)))
+              for i, wi in enumerate(ws)]
+    return sorted(range(len(ws)), key=lambda i: -scores[i])
+
+
+def lead_index(heads: Sequence[str]) -> int:
+    return next(iter(lead_order(heads)), 0)
 
 
 def _esc_re(w: str) -> str:

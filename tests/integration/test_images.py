@@ -18,6 +18,7 @@ from gz import db as gzdb
 from gz import repo
 from gz.ingest import images
 from gz.models import Article, Feed, FeedCfg, Folder
+from gz.pipeline import text
 from gz.server import create_app
 from gz.time import utc_now
 
@@ -225,6 +226,67 @@ def test_pictures_are_kept_only_while_the_page_shows_them(site):
     client.delete("/api/feeds/a").raise_for_status()  # its articles go, then their pictures
     run(client)
     assert files(db) == {"notes.txt"}
+
+
+# Headlines of one story, oldest first. The second titles it; the third is next in line.
+HEADLINES = {"early": "Meeting tonight", "titles": "City council approves harbor bridge budget vote",
+             "next": "Council approves harbor bridge", "after": "Harbor budget gets a vote"}
+
+
+@pytest.mark.ui
+@pytest.mark.parametrize("pictured, shown", [
+    (("early", "titles", "next"), "titles"),   # the title's own article comes first
+    (("early", "next", "after"), "next"),      # without one: the next in line for the title, not the earliest
+    (("early", "after"), "after"),
+    (("early",), "early"),
+    ((), None),                                # none at all: the placeholder
+])
+def test_a_storys_picture_follows_the_choice_of_its_title(cfg, empty_db, pictured, shown):
+    sync_api = pytest.importorskip("playwright.sync_api")
+    names = list(HEADLINES)
+    order = [names[i] for i in text.lead_order(list(HEADLINES.values()))]
+    assert order == ["titles", "next", "after", "early"]  # these headlines rank as described
+    folder = images.directory(empty_db.path)
+    stored = {n: images.files.store(folder, picture(320, 180, color=(40 * i, 90, 120)), "jpg")
+              for i, n in enumerate(names) if n in pictured}
+    with empty_db.tx() as c:
+        repo.upsert_folder(c, Folder(id="news", name="News"))
+        for i, n in enumerate(names):
+            repo.upsert_feed(c, Feed(id=n, folder="news", name=n.title(), url=f"https://x.test/{n}.xml"))
+            at = utc_now() - timedelta(hours=4 - i)
+            aid = repo.insert_article(c, Article(id=0, feed=n, title=HEADLINES[n], text="x", url=f"https://x.test/{n}",
+                                                 guid=n, at=at, first_seen_at=at))
+            if not i:
+                repo.create_story(c, "s", "news", at)
+            repo.add_to_story(c, "s", aid, at)
+            repo.set_image(c, aid, stored.get(n), "", 3)
+    server = serve_app(create_app(cfg, empty_db, resolver=fake_resolver))
+    url = next(server)
+    try:
+        with sync_api.sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            errors: list[str] = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(url)
+            page.wait_for_selector(".ov-lead")
+            assert HEADLINES["titles"] in page.inner_text(".ov-lead")
+
+            def check(box: str):
+                page.wait_for_selector(f"{box} .thumb", state="attached")
+                if shown is None:
+                    assert page.locator(f"{box} .thumb.ph").count() == 1
+                else:
+                    assert page.get_attribute(f"{box} .thumb img", "src") == f"api/images/{stored[shown]}", box
+
+            check(".ov-lead")
+            page.click('[data-act="view"][data-v="digest"]')
+            check(".s-card")
+            check(".r-head")
+            browser.close()
+    finally:
+        next(server, None)
+    assert not errors, errors
 
 
 @pytest.mark.ui

@@ -51,7 +51,7 @@ export const folderNames = s => foldersOf(s).map(f => FM[f].name).join(" + ");
 
 export const stories = [], SM = {}, articles = [];
 export function mkStory(id, folder, topic, facts) {
-  const s = { id, folder, topic, facts, arts: [], feeds: new Set(), first: 1e9, last: -1e9, extracted: false, live: 0, tier: "C", indep: 0, copyOf: {}, leadId: null };
+  const s = { id, folder, topic, facts, arts: [], feeds: new Set(), first: 1e9, last: -1e9, extracted: false, live: 0, tier: "C", indep: 0, copyOf: {}, leadId: null, pics: [] };
   stories.push(s); SM[id] = s; return s;
 }
 export function place(a) {
@@ -72,7 +72,6 @@ export const words = h => new Set((h.toLowerCase().match(/[a-z0-9][a-z0-9'’]+/
 export function setTitle(s) {
   if (!s.arts.length) return;
   s.lead = s.arts.find(a => a.id === s.leadId) || s.arts[0]; s.title = s.lead.h;
-  s.img = s.lead.img || s.arts.find(a => a.img)?.img || null;
 }
 export const live = () => stories.filter(s => s.arts.length);
 
@@ -91,8 +90,8 @@ export const llmOn = () => S.provider !== "off";
 export function applyDerived(d) {
   stories.forEach(s => {
     const x = d.stories[s.id];
-    if (x) Object.assign(s, { indep: x.indep, copyOf: x.copyOf, tier: x.tier, leadId: x.lead, facts: x.facts, extracted: x.extracted });
-    else Object.assign(s, { indep: 0, copyOf: {}, tier: "C" });
+    if (x) Object.assign(s, { indep: x.indep, copyOf: x.copyOf, tier: x.tier, leadId: x.lead, facts: x.facts, extracted: x.extracted, pics: x.pics });
+    else Object.assign(s, { indep: 0, copyOf: {}, tier: "C", pics: [] });
     setTitle(s);
   });
   D.totals = d.totals;

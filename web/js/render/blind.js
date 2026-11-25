@@ -1,5 +1,5 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
-import { fav, ftag, names, noData, qBadge, secHead, short, thumb } from "./common.js";
+import { fav, ftag, names, noData, qBadge, sThumb, secHead, short } from "./common.js";
 import { VOICE_NOTE } from "./digest.js";
 import { FD, FEEDS, inScope, indep, live, scopeFolders, showFacts, st, stories, toneOf } from "../state.js";
 import { I, esc, fmt, plural, span } from "../util.js";
@@ -11,7 +11,7 @@ export function viewBlind() {
   const exclusives = all.filter(showFacts).flatMap(s => s.facts.unique.map(u => ({ s, u })));
   const conc = all.filter(s => indep(s) >= 2 && new Set([...s.feeds].map(id => FD[id].type)).size === 1);
   const unknown = FEEDS.filter(f => noData(f) && folders.some(fo => fo.id === f.folder));
-  const uniqItem = s => { const a = s.arts[0]; return `<button class="uniq" data-act="story" data-id="${s.id}"><span class="h">${esc(s.title)}</span>${thumb(a.img)}<span class="ft"><span>${fmt(a.time)}</span>${qBadge(a.q, a.f)}</span></button>`; };
+  const uniqItem = s => { const a = s.arts[0]; return `<button class="uniq" data-act="story" data-id="${s.id}"><span class="h">${esc(s.title)}</span>${sThumb(s)}<span class="ft"><span>${fmt(a.time)}</span>${qBadge(a.q, a.f)}</span></button>`; };
   const perFolder = folders.map(fo => {
     const tone = toneOf(fo.id), ss = singles.filter(s => s.folder === fo.id), by = {};
     ss.forEach(s => { const o = s.arts[0].f; (by[o] = by[o] || []).push(s); });
