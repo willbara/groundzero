@@ -220,7 +220,8 @@ def test_folders_on_the_page(world):
             page.wait_for_function("document.querySelector('#view section[data-folder=\"tech\"] .empty') !== null")
             page.click('[data-act="view"][data-v="digest"]')
             page.wait_for_function("document.querySelector('#view').textContent.toLowerCase().includes('play')")
-            assert "tech" not in page.locator("#view .sec-head h2").all_inner_texts()
+            sections = [h.lower() for h in page.locator("#view .sec-name").all_inner_texts()]
+            assert sections and "tech" not in sections
             page.click('[data-act="view"][data-v="sources"]')
             tool("Tech", "askremovefolder").click()
             page.click('[data-act="removefolder"]')

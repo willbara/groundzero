@@ -4,7 +4,7 @@ import { palette } from "../modals.js";
 import { viewBlind } from "./blind.js";
 import { fav, modelName } from "./common.js";
 import { viewCoverage } from "./coverage.js";
-import { viewDigest, visibleStories } from "./digest.js";
+import { openStories, viewDigest, visibleStories } from "./digest.js";
 import { viewHeadlines } from "./headlines.js";
 import { viewOverview } from "./overview.js";
 import { STAGES, viewPipeline } from "./pipeline.js";
@@ -122,7 +122,7 @@ export function setView(id) { if (st.view === id) return; st.view = id; st.readi
 export function setScope(scope) {
   st.scope = scope; st.reading = false;
   if (st.view === "digest" && !inScope(SM[st.sel] || { feeds: new Set() })) {
-    const first = visibleStories()[0];
+    const first = openStories()[0] || visibleStories()[0];
     if (first) { st.sel = first.id; st.read.add(first.id); }
   }
   renderSide(); renderTop(); renderView();

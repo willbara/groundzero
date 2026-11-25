@@ -93,3 +93,88 @@ def test_blindspots_fits_a_phone(live_server):
             assert page.evaluate("document.documentElement.scrollWidth") <= 390, tab
         browser.close()
     assert not errors, errors
+
+
+def digest_folders(page) -> dict:
+    """The digest list's sections: folder id -> (is it open, story cards shown)."""
+    return {f: (open_, cards) for f, open_, cards in page.eval_on_selector_all(
+        "#dList .list-sec", "secs => secs.map(s => { const h = s.querySelector('.sec-fold');"
+        " return [h.dataset.f, h.getAttribute('aria-expanded') === 'true', s.querySelectorAll('.s-card').length]; })")}
+
+
+def side_folders(page) -> list:
+    return page.eval_on_selector_all("#side .row.folder", "rows => rows.map(r => r.getAttribute('aria-expanded'))")
+
+
+@pytest.mark.ui
+def test_digest_folders_collapse_apart_from_the_feeds_column_and_stay_so(live_server):
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, live_server)
+        go_digest = lambda: page.click('[data-act="view"][data-v="digest"]')  # noqa: E731
+        go_digest()
+        start = digest_folders(page)
+        first, second = list(start)[:2]
+        theirs = page.locator(f'#dList .list-sec:has(.sec-fold[data-f="{first}"]) .s-card')
+        theirs = theirs.evaluate_all("cards => cards.map(c => c.dataset.sid)")
+        assert all(open_ and cards for open_, cards in start.values())
+        count = lambda f: page.locator(f'.sec-fold[data-f="{f}"] .sec-meta').inner_text()  # noqa: E731
+        stories, column = count(first), side_folders(page)
+
+        # one click on the heading: that folder only, its count still shown, the column untouched
+        page.click(f'.sec-fold[data-f="{first}"] .sec-name')
+        assert digest_folders(page) == start | {first: (False, 0)}
+        assert count(first) == stories and side_folders(page) == column
+        assert page.locator("#dList .list-sec.shut > :not(.fold-h)").count() == 0
+        assert page.evaluate("() => document.activeElement.dataset.f") == first  # keyboard users keep their place
+        page.keyboard.press("Enter")
+        assert digest_folders(page) == start
+        page.keyboard.press("Enter")
+
+        # and the other way round
+        page.click(f'#side [data-act="fold"][data-f="{second}"]')
+        assert digest_folders(page) == start | {first: (False, 0)}
+        page.click(f'#side [data-act="fold"][data-f="{second}"]')
+
+        # kept across a reload, where the story opened for reading is one on show
+        page.reload()
+        page.wait_for_selector(".ov-sec")
+        go_digest()
+        assert digest_folders(page) == start | {first: (False, 0)} and side_folders(page) == column
+        assert page.locator("#dList .s-card.active").count() == 1
+
+        # j and k stay among the cards on show, from one end to the other
+        shown = set(page.eval_on_selector_all("#dList .s-card", "c => c.map(e => e.dataset.sid)"))
+        seen = set()
+        for key in ["j"] * (len(shown) + 2) + ["k"] * (len(shown) + 2):
+            page.keyboard.press(key)
+            seen.add(page.locator("#dList .s-card.active").get_attribute("data-sid"))
+        assert seen == shown
+        assert digest_folders(page)[first] == (False, 0)
+
+        # a listed story opened from somewhere else opens its folder, and stays open next time
+        page.click('[data-act="view"][data-v="overview"]')
+        on_overview = page.locator('#view [data-act="story"]').evaluate_all("els => els.map(e => e.dataset.id)")
+        hidden = next(i for i in on_overview if i in theirs)
+        page.click(f'#view [data-act="story"][data-id="{hidden}"] >> nth=0')
+        page.wait_for_selector(f'#dList .s-card.active[data-sid="{hidden}"]')
+        assert digest_folders(page) == start
+        assert page.evaluate("() => localStorage.getItem('gz-digest-shut')") == "[]"
+        assert not errors, errors
+        browser.close()
+
+
+@pytest.mark.ui
+@pytest.mark.parametrize("saved", ["not json", '{"a":1}', "null", '["gone"]'])
+def test_a_damaged_list_of_collapsed_folders_does_no_harm(live_server, saved):
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, live_server, size={"width": 390, "height": 844})
+        page.evaluate("v => localStorage.setItem('gz-digest-shut', v)", saved)
+        page.reload()
+        page.wait_for_selector(".ov-sec")
+        page.click('[data-act="view"][data-v="digest"]')
+        assert all(open_ for open_, _ in digest_folders(page).values())
+        page.locator(".sec-fold").first.click()
+        assert not next(iter(digest_folders(page).values()))[0]
+        assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
+        assert not errors, errors
+        browser.close()

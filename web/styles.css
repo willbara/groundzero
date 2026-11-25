@@ -236,7 +236,7 @@ button.pill:hover { color: var(--text); border-color: var(--line-2); background:
 /* ── shared blocks ── */
 .sec-head { display: flex; align-items: center; gap: 10px; margin: 0 2px 12px; min-height: 26px; }
 .sec-ico { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-size: 13px; flex: none; color: var(--tone, var(--accent)); background: var(--tone-soft, var(--accent-soft)); box-shadow: 0 0 14px -4px var(--tone-glow, var(--glow-c)); }
-.sec-head h2 { margin: 0; font: 600 11.5px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text); }
+.sec-head h2, .sec-name { margin: 0; font: 600 11.5px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text); }
 .sec-meta { margin-left: auto; font: 10.5px var(--mono); letter-spacing: .06em; color: var(--faint); text-transform: uppercase; white-space: nowrap; }
 
 .panel {
@@ -303,6 +303,12 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .d-read { padding: 0 6px 80px; }
 .list-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 20px; }
 .list-sec { margin-bottom: 26px; }
+.list-sec.shut { margin-bottom: 8px; }
+.list-sec.shut .sec-head { margin-bottom: 0; }
+.fold-h { margin: 0; font: inherit; }
+.sec-fold { width: calc(100% - 4px); text-align: left; border-radius: 8px; }
+.sec-fold:hover .chev { color: var(--text); }
+.sec-fold .chev.shut { transform: rotate(-90deg); }
 
 .s-card {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; width: 100%; text-align: left; margin-bottom: 10px; padding: 14px 15px 13px; border-radius: 14px;

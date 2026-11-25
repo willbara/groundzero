@@ -4,11 +4,11 @@ import { extract } from "./extract.js";
 import { refresh } from "./live.js";
 import { addFeedModal, confirmRemove, confirmRemoveFolder, exportConfig, folderModal, importOPML, modal, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, removeFeed, removeFolder, saveFeed, saveFolder, testFeed } from "./modals.js";
 import { renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView } from "./render/chrome.js";
-import { listHTML, readerHTML, visibleStories } from "./render/digest.js";
+import { listHTML, openStories, readerHTML, visibleStories } from "./render/digest.js";
 import { headlineResults } from "./render/headlines.js";
 import { refreshLLM, startRun } from "./render/pipeline.js";
 import { SHOW, applySettings, estimate, input, range, select, toggle } from "./render/settings.js";
-import { DEFAULTS, FD, FM, S, SM, cfgOf, clusterId, hasSide, inScope, markRead, nowMin, patchFeed, removeSaved, save, setCfg, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
+import { DEFAULTS, FD, FM, S, SM, cfgOf, clusterId, hasSide, inScope, isStory, markRead, nowMin, patchFeed, removeSaved, save, setCfg, setDigestShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
 import { $ } from "./util.js";
 
@@ -17,6 +17,7 @@ export function selectStory(id) {
   const s = SM[id];
   st.sel = id; if (!st.read.has(id)) markRead(id); st.read.add(id); st.reading = true; st.allHeads = false; st.gateOpen = false;
   if (!inScope(s)) st.scope = "folder:" + s.folder;
+  if (isStory(s) && st.digestShut.has(s.folder)) setDigestShut(s.folder, false);  // opened from elsewhere: show its card
   if (st.view !== "digest") { st.view = "digest"; renderAll(); return; }
   renderRail(); renderSide(); renderTop();
   $(".view").classList.add("reading");
@@ -35,6 +36,13 @@ export function bindActions() {
       case "view": setView(el.dataset.v); break;
       case "scope": setScope(el.dataset.scope); break;
       case "fold": { e.stopPropagation(); const fo = FM[el.dataset.f]; fo.open = !fo.open; renderSide(); break; }
+      case "dfold": {
+        const f = el.dataset.f, list = $("#dList"), y = list.scrollTop;
+        setDigestShut(f, !st.digestShut.has(f));
+        list.innerHTML = listHTML(); list.scrollTop = y;
+        $(`.sec-fold[data-f="${f}"]`).focus({ preventScroll: true });  // redrawing dropped it
+        break;
+      }
       case "goblind": st.view = "blind"; st.blindTab = "singles"; st.scope = el.dataset.scope; renderAll(); break;
       case "blindtab": st.blindTab = val; renderView(true); break;
       case "blindvoice": { const k = el.dataset.k; st.open.has(k) ? st.open.delete(k) : st.open.add(k); renderView(true); break; }
@@ -116,7 +124,7 @@ export function bindActions() {
     if (e.key === "/") { e.preventDefault(); openPalette(); }
     if (e.key === "[" && hasSide()) { S.sideCollapsed = !S.sideCollapsed; save(); renderRail(); renderSide(); }
     if (st.view === "digest" && (e.key === "j" || e.key === "k")) {
-      const list = visibleStories(), i = list.findIndex(s => s.id === st.sel);
+      const list = openStories(), i = list.findIndex(s => s.id === st.sel);
       const nx = list[Math.max(0, Math.min(list.length - 1, i + (e.key === "j" ? 1 : -1)))];
       if (nx) { selectStory(nx.id); $(`.s-card[data-sid="${nx.id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
     }

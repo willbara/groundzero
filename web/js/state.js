@@ -129,8 +129,18 @@ export function setOps(N) {
 
 /* ── ui state ── */
 export const st = {};
+/* Folders collapsed in the digest's story list. Kept in this browser only, apart from the feeds column's. */
+const SHUT_KEY = "gz-digest-shut";
+const readShut = () => {
+  try { const ids = JSON.parse(localStorage.getItem(SHUT_KEY)); return new Set(Array.isArray(ids) ? ids : []); }
+  catch { return new Set(); }  // private mode, or a damaged value
+};
+export const setDigestShut = (folder, shut) => {
+  shut ? st.digestShut.add(folder) : st.digestShut.delete(folder);
+  try { localStorage.setItem(SHUT_KEY, JSON.stringify([...st.digestShut])); } catch { /* private mode */ }
+};
 const initSt = () => Object.assign(st, {
-  view: "overview", scope: "all", sel: multi()[0]?.id, tab: "stories", filter: "all", reading: false,
+  view: "overview", scope: "all", tab: "stories", filter: "all", reading: false, digestShut: readShut(),
   read: new Set(), open: new Set(), covTab: "sources", blindTab: null, gateOpen: false, allHeads: false, distinct: false,
   cgN: 8, ovOpen: new Set(), seenAt: NOW0 - 135, showMuted: false, ftTest: null, hlGroup: "story", hlQ: "", hlQual: "all",
   wire: [], extracting: null, reveal: null, llm: null, llmChecked: false, offline: false,
@@ -242,6 +252,7 @@ export function init(data) {
   applyDerived(D.derived);
   if (window.__probe) window.__GZ = { stories, SM, copyOf, indep };
   initSt();
+  st.sel = (multi().find(s => !st.digestShut.has(s.folder)) || multi()[0])?.id;  // one whose card is on show, if any
   setOps(D);
   if (D.activeRun) st.run = { active: true, stage: 0, prog: 0, id: D.activeRun };
   (D.read || []).forEach(id => st.read.add(id));
