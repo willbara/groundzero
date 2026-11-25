@@ -312,3 +312,81 @@ def test_gate_no_one_is_not_a_number():
                  text="Silence does not prove no one is recording.")
     assert f["dropped"] == [] and verify.nums_in("no one knew, one another, someone's") == []
     assert sorted(verify.nums_in("one of the five")) == ["1", "5"]  # a real "one" still counts
+
+
+# ---- the sentence splitter: a full stop that doesn't end a sentence must not cut one
+
+def _sentence(src: str, quote: str) -> str:
+    return verify.around(_story(src), {"o": "x", "t": quote})["sentence"]
+
+
+@pytest.mark.parametrize("sentence,quote", [
+    ("The firm paid $1.5 billion for it.", "billion for it"),                                  # decimal
+    ("Update to version 1.8.7 or later today.", "or later today"),                             # version number
+    ("Clips saved on home.nest.com will be deleted.", "will be deleted"),                      # web address
+    ("The mail came from login.example[.]cz last week.", "last week"),                         # defanged address
+    ("Tehran blamed U.S. violations of its airspace.", "violations of its airspace"),          # U.S.
+    ("The U.S. Senate seat flipped on Tuesday.", "flipped on Tuesday"),                        # U.S. + a name
+    ("Critics faulted Gov. Lena Voss on Monday.", "on Monday"),                             # title
+    ("Turek backs Rep. Dana Whitfield for the job.", "for the job"),                             # title
+    ("Dr. J. D. Smith and Mr. Quint testified.", "testified"),                                 # title, initials
+    ("President BEATRIX J. KWAN signed it.", "signed it"),                                     # initial, all caps
+    ("The court paused it on Nov. 14, a day early.", "a day early"),                           # month before a day
+    ("Tides peak through 4 p.m. Thursday in the city.", "in the city"),                        # p.m. + weekday
+    ("Acme Inc. Chief Executive Jo Park resigned.", "resigned"),                               # Inc. + a name
+    ("He lives on St. Mark's Place now.", "Place now"),                                        # St.
+    ("Vantor folded it in... and Pico OS kept it.", "and Pico OS kept it"),                             # lowercase follows
+    ("“Is it safe?” he asked the board.", "Is it safe"),                                       # quoted question
+    ("The vendor, Yahoo! and others, declined.", "declined"),                                  # lowercase follows
+])
+def test_splitter_keeps_a_sentence_whole(sentence, quote):
+    assert _sentence(f"Earlier text here. {sentence} Later text here.", quote) == sentence
+
+
+@pytest.mark.parametrize("first,second", [
+    ("Talks were held in the U.S.", "The next round is in May."),                # abbreviation ends the sentence
+    ("It was bought by Acme Inc.", "He declined to comment."),
+    ("The office closes at 5 p.m.", "“We will reopen Monday,” a sign reads."),    # ...before a quote
+    ("He said “we won.”", "Then he left the room."),                             # closing quote stays with first
+    ('She called it "a mistake."', "Nobody replied to her."),
+    ("The review is done (see the report.)", "A vote follows next week."),
+    ("Is it over?", "Officials would not say."),
+    ("She used to run a Chick-fil-A.", "Her shop closed last year."),                # not an initial
+    ("They paid in 2025.", "iPhone sales then rose sharply."),                   # a name that starts lowercase
+])
+def test_splitter_still_ends_a_sentence(first, second):
+    src = f"{first} {second}"
+    assert _sentence(src, first.split()[1] + " " + first.split()[2].strip(".?)\"”")) == first
+    assert _sentence(src, " ".join(second.split()[1:3]).strip(".?,”")) == second
+
+
+def test_splitter_ends_a_sentence_at_a_line_break():
+    assert _sentence("A heading with no stop\nthe body starts here.", "body starts here") == "the body starts here."
+
+
+def test_gate_widens_across_a_decimal_to_the_whole_sentence():
+    src = "The fine was levied on a firm with $201.5 billion in sales, up 4% on the year."
+    f, _ = _gate(src, "The fine was levied on a firm", text="The firm's sales rose 4%.")
+    assert f["dropped"] == [] and f["shared"][0]["q"]["t"] == src
+
+
+def test_gate_does_not_widen_into_the_next_sentence_after_an_abbreviation():
+    f, _ = _gate("The firm is based in the U.S. The fine was 40 million dollars.", "The firm is based in the U.S",
+                 text="The U.S. firm was fined 40 million dollars.")
+    assert f["shared"] == [] and f["dropped"][0]["why"] == "numbers"
+
+
+def test_gate_finds_attribution_on_the_far_side_of_an_abbreviation():
+    """"according to" at the start of the sentence was lost when the splitter cut at "Gov."."""
+    src = "According to the office of Gov. Lena Voss, the plant is safe."
+    f, _ = _gate(src, "the plant is safe", text="The plant is safe.")
+    assert f["shared"] == [] and f["moved"] == 1 and f["claims"][0]["sentence"] == src
+
+
+def test_gate_judges_attribution_on_the_whole_sentence_once_a_quote_is_widened_to_it():
+    src = ("The research group said it investigated a 2026 break-in at a U.S. company in which the intruder "
+           "used a staff directory taken from an earlier attack in late 2025.")
+    f, arts = _gate(src, "used a staff directory taken from an earlier attack", text="The 2026 intruder used a staff directory.")
+    assert f["shared"] == [] and f["moved"] == 1 and f["claims"][0]["q"]["t"] == src
+    # and the same row, checked again on the widened quote, gets the same answer
+    assert verify.check_row({"t": "The 2026 intruder used a staff directory.", "q": {"o": "x", "t": src}}, "unique", arts)[0] == "moved"

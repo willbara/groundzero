@@ -161,7 +161,56 @@ def name_numbers(text: str, article: str) -> set[str]:
 
 CUE_NEAR = re.compile(r"\b(said|says|say|claim(?:ed|ing|s)?|told|alleg(?:ed|es))\b", re.I | re.ASCII)
 CUE_SENT = re.compile(r"\baccording to\b", re.I | re.ASCII)
-_BOUND = ".!?\n"
+
+# Where a sentence may end: a line break, or end marks (with any closing quotes or brackets, which stay with
+# the sentence) followed by space or the end. So "$1.5", "nvidia.com" and the first dot of "U.S." never do.
+_END = re.compile(r"\n|[.!?]+[\"'”’)\]]*(?!\S)")
+_NEXT = re.compile(r"[^\S\n]*[\"'“‘(\[]*([\w'’-]*)")  # the next word on the same line, past opening marks
+_BEFORE = re.compile(r"(?<![\w.])(?:[A-Za-z]{1,2}\.)*[A-Za-z]+$")  # the word a full stop is attached to
+# Never the end of a sentence: what follows is the name or thing they introduce. Single capitals are initials.
+_TITLES = frozenset("Mr Mrs Ms Mx Dr Prof Sen Sens Rep Reps Gov Govs Lt Col Sgt Capt Cpl Pvt Maj Gen Adm Cmdr Rev "
+                    "Fr Pres Supt Det Insp Atty Hon Amb Sec Mt Ft vs e.g i.e".split())
+# May or may not end one ("in the U.S. The talks" / "the U.S. Senate"), as may any dotted run like "U.S" or
+# "p.m": an end only before a word that commonly opens a sentence. When unsure the text stays together, which
+# shows more of the source rather than a fragment of it.
+_ABBR = frozenset("Inc Corp Co Ltd Bhd Sdn Pte Jr Sr St Ave Blvd Rd No Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct "
+                  "Nov Dec Ala Ariz Ark Calif Colo Conn Del Fla Ga Ill Ind Kan Ky La Md Mich Minn Mo Mont Neb Nev "
+                  "Okla Pa Tenn Va Wis etc approx".split())
+_DOTTED = re.compile(r"(?:[A-Za-z]{1,2}\.)+[A-Za-z]{1,2}")
+_OPENERS = frozenset("A After Also An And As At Before Both But By Each Earlier For From He Her Here His How However "
+                     "I If In It Its Last Later Many Meanwhile Most My No Not Now On One Or Our She Since So Some "
+                     "Still That The Their Then There These They This Those Today Two We What When Where While Who "
+                     "Why With Yesterday Yet You".split())
+
+
+def _ends_sentence(T: str, m: re.Match) -> bool:
+    if m[0] == "\n":
+        return True
+    nxt = _NEXT.match(T, m.end())[1]
+    if nxt and nxt == nxt.lower() and nxt[0].isalpha():
+        return False  # "...in... and then", "“Is it safe?” he asked"; "iPhone" has a capital and can open one
+    if T[T.find(".", m.start()):m.end()] != ".":
+        return True  # not a bare full stop: "?", "!", "...", or a stop inside closing marks
+    word = _BEFORE.search(T, max(0, m.start() - 20), m.start())
+    w = word[0] if word else ""
+    initial = len(w) == 1 and w.isupper() and T[max(0, word.start() - 1):word.start()] not in ("-", "/")
+    if w in _TITLES or initial:  # "Chick-fil-A." and "CP/M." end like any word
+        return False
+    if w in _ABBR or _DOTTED.fullmatch(w):
+        after = T[m.end():].lstrip(" \t")
+        return not after or after[0] == "\n" or nxt in _OPENERS
+    return True
+
+
+def _sentence_span(T: str, i: int, j: int) -> tuple[int, int]:
+    """Start and end of the sentence (or sentences) holding T[i:j]."""
+    a = 0
+    for m in _END.finditer(T):
+        if (m.end() <= i or m.end() >= j) and _ends_sentence(T, m):
+            if m.end() > i:
+                return a, m.end()
+            a = m.end()
+    return a, len(T)
 
 
 def around(arts: Sequence[Art], q: dict) -> dict | None:
@@ -173,13 +222,8 @@ def around(arts: Sequence[Art], q: dict) -> dict | None:
         return None
     i = idx[span[0]]
     j = idx[span[1] - 1] + 1
-    a = i
-    while a > 0 and T[a - 1] not in _BOUND:
-        a -= 1
-    b = j
-    while b < len(T) and T[b] not in _BOUND:
-        b += 1
-    return {"sentence": js_trim(T[a:b + 1]), "near": T[max(a, i - 60):min(b, j + 40)]}
+    a, b = _sentence_span(T, i, j)
+    return {"sentence": js_trim(T[a:b]), "near": T[max(a, i - 60):min(b, j + 40)]}
 
 
 _NAME = r"[A-Z][\w.’'-]*"
@@ -216,6 +260,7 @@ def check_row(r: dict, kind: str, arts: Sequence[Art]) -> tuple[str, dict]:
         # If the source sentence it sits in carries every missing number, that sentence is the evidence.
         if set(miss) <= set(nums_in(ctx["sentence"], kind == "fig")):
             r["q"] = {**r["q"], "t": ctx["sentence"]}
+            ctx["near"] = ctx["sentence"]  # all of it is the quote now, so a "said" anywhere in it counts
             miss = []
     if miss:
         return "dropped", {"why": "numbers", "miss": miss, "have": have}
