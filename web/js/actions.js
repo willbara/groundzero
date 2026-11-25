@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { extract } from "./extract.js";
 import { refresh } from "./live.js";
-import { addFeedModal, confirmRemove, exportConfig, importOPML, modal, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, removeFeed, saveFeed, testFeed } from "./modals.js";
+import { addFeedModal, confirmRemove, confirmRemoveFolder, exportConfig, folderModal, importOPML, modal, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, removeFeed, removeFolder, saveFeed, saveFolder, testFeed } from "./modals.js";
 import { renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView } from "./render/chrome.js";
 import { listHTML, readerHTML, visibleStories } from "./render/digest.js";
 import { headlineResults } from "./render/headlines.js";
@@ -86,6 +86,11 @@ export function bindActions() {
       case "hlgroup": st.hlGroup = val; renderView(true); break;
       case "hlqual": st.hlQual = val; renderView(true); break;
       case "pause": { const f = FD[el.dataset.o]; f.paused = !f.paused; patchFeed(f.id, { paused: f.paused }).catch(err => toast("rose", "alert", err.message)); renderView(true); renderSide(); toast(toneOf(f.folder), "rss", `${f.name} ${f.paused ? "paused" : "resumed"}`); break; }
+      case "addfolder": folderModal(); break;
+      case "editfolder": hideTip(); folderModal(el.dataset.f); break;
+      case "savefolder": saveFolder(); break;
+      case "askremovefolder": hideTip(); confirmRemoveFolder(el.dataset.f); break;
+      case "removefolder": removeFolder(el.dataset.f, el); break;
       case "addfeed": addFeedModal(); break;
       case "savefeed": saveFeed(); break;
       case "askremove": hideTip(); confirmRemove(el.dataset.f); break;
@@ -133,7 +138,7 @@ export function bindActions() {
     if (el.matches?.("[data-scope-select]")) setScope(el.value);
     else if (el.dataset?.frule) { const [fid, k] = el.dataset.frule.split(":"); S.folderRules[fid] = { ...(S.folderRules[fid] || {}), [k]: el.value }; if (!el.value) delete S.folderRules[fid][k]; save(); syncDerived().then(renderStrip); const est = $("#est"); if (est) est.innerHTML = estimate(); }
     else if (el.dataset?.fcfg) { const [fid, k] = el.dataset.fcfg.split(":"); setCfg(fid, k, el.value); }
-    else if (el.dataset?.fmeta) { const [fid, k] = el.dataset.fmeta.split(":"); FD[fid][k] = k === "country" ? el.value.toUpperCase() : el.value; patchFeed(fid, { [k]: FD[fid][k] }).then(() => { renderSide(); if (st.view === "sources") renderView(true); }).catch(err => toast("rose", "alert", err.message)); renderSide(); if (st.view === "sources") renderView(true); }
+    else if (el.dataset?.fmeta) { const [fid, k] = el.dataset.fmeta.split(":"); FD[fid][k] = k === "country" ? el.value.toUpperCase() : el.value; patchFeed(fid, { [k]: FD[fid][k] }).then(() => { if (k === "folder") return refresh(); renderSide(); if (st.view === "sources") renderView(true); }).catch(err => toast("rose", "alert", err.message)); renderSide(); if (st.view === "sources") renderView(true); }
     else if (el.dataset?.cmp) { const [sid, side] = el.dataset.cmp.split(":"), other = $(`[data-cmp="${sid}:${side === "a" ? "b" : "a"}"]`).value; side === "a" ? openCompare(sid, el.value, other === el.value ? null : other) : openCompare(sid, other, el.value); }
     else if (el.dataset?.secret === "apiKey") { const v = el.value.trim(); el.value = ""; if (v) setApiKey(v).then(() => { renderView(true); toast("green", "check", "API key stored on the server"); }).catch(err => toast("rose", "alert", err.message)); }
     else if (el.id === "opmlIn" && el.files[0]) { el.files[0].text().then(importOPML); el.value = ""; }
@@ -146,6 +151,8 @@ export function bindActions() {
     if (el.id === "muteIn") { if (!S.mute.includes(w)) S.mute.push(w); save(); renderView(true); setTimeout(() => $("#muteIn")?.focus(), 0); toast("slate", "mute", `Muted “${w}” · stories collapse, counts don't change`); }
     else { const fid = el.dataset.tagin, c = cfgOf(fid); if (!c.tags.includes(w)) setCfg(fid, "tags", [...c.tags, w]); openFeed(fid); setTimeout(() => $(`[data-tagin="${fid}"]`)?.focus(), 0); }
   }, true);
+  // Enter in the one-field folder form would otherwise load a new page
+  document.addEventListener("submit", e => { if (e.target.id === "folderForm") { e.preventDefault(); saveFolder(); } });
   modal.addEventListener("close", () => { if (!modal.open) modal.className = "modal"; });   // a modal reopened before this event fires keeps its classes
   matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (S.theme === "system") { applySettings(); renderRail(); } });
 }

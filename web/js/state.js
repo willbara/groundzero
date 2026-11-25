@@ -157,7 +157,13 @@ export function inScope(s) {
   const { k, id } = scopeOf();
   return k === "all" || (k === "folder" && s.folder === id) || (k === "feed" && s.feeds.has(id));
 }
-export const scopeFolders = () => { const { k, id } = scopeOf(); return k === "all" ? FOLDERS : k === "folder" ? [FM[id]] : [FM[FD[id].folder]]; };
+export const scopeFolders = () => {
+  const { k, id } = scopeOf();
+  if (k !== "all") return k === "folder" ? [FM[id]] : [FM[FD[id].folder]];
+  // a folder with nothing in it yet gets no section in the story views
+  const used = FOLDERS.filter(f => feedsIn(f.id).length || stories.some(s => s.folder === f.id));
+  return used.length ? used : FOLDERS;
+};
 
 /* ── article text: the snapshot holds only the start of a long article (`cut`) ── */
 const loading = new Map();

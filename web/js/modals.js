@@ -144,6 +144,40 @@ export async function saveFeed() {
   } catch (e) { toast("rose", "alert", e.message.replace(/^POST \S+: /, "")); }
 }
 
+/* ── folders: create, rename, and delete an empty one ── */
+export function folderModal(id) {
+  const fo = id ? FM[id] : null;
+  openModal(`<div class="m-head"><h3>${fo ? "Rename folder" : "New folder"}</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+    <div class="m-body"><form id="folderForm" data-f="${fo ? fo.id : ""}">${field("Name", `<input type="text" name="name" required maxlength="80" value="${fo ? esc(fo.name) : ""}">`, fo ? "" : "It starts empty. Move sources into it from their Feed settings.")}</form></div>
+    <div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="savefolder">${fo ? "Rename" : "Create folder"}</button></div>`);
+  setTimeout(() => { const el = $("#folderForm input"); el?.focus(); el?.select(); }, 30);
+}
+export async function saveFolder() {
+  const form = $("#folderForm"); if (!form?.reportValidity()) return;
+  const id = form.dataset.f, name = new FormData(form).get("name");
+  try {
+    const fo = id ? await api.patch(`/api/folders/${encodeURIComponent(id)}`, { name }) : await api.post("/api/folders", { name });
+    if (id) FM[id].name = fo.name;
+    else addFeeds([], [fo]);
+    modal.close(); renderAll(true);
+    if (!id) $(`section[data-folder="${fo.id}"]`)?.scrollIntoView({ block: "nearest" });
+    toast(toneOf(fo.id), "folder", id ? `Folder renamed to ${fo.name}` : `Folder ${fo.name} created`);
+  } catch (e) { toast("rose", "alert", e.message.replace(/^(POST|PATCH) \S+: /, "")); }
+}
+export function confirmRemoveFolder(id) {
+  openModal(`<div class="m-head"><h3>Delete the folder ${esc(FM[id].name)}?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+    <div class="m-body"><p style="margin:0">It has no sources, so no articles are deleted.</p><p class="note">Stories still listed under it move to the folders their sources are in now.</p></div>
+    <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-rose" data-act="removefolder" data-f="${id}">${I("trash")}Delete folder</button></div>`);
+}
+export async function removeFolder(id, button) {
+  const name = FM[id].name;
+  button.disabled = true;
+  try {
+    await api.del(`/api/folders/${encodeURIComponent(id)}`);
+    reloadHere(`Folder ${name} deleted`);
+  } catch (e) { button.disabled = false; toast("rose", "alert", e.message.replace(/^DELETE \S+: /, "")); }
+}
+
 export function confirmRemove(fid) {
   const f = FD[fid];
   openModal(`<div class="m-head">${fav(fid, "lg")}<h3>Remove ${esc(f.name)}?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>

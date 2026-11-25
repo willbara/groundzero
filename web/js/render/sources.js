@@ -20,7 +20,14 @@ export function viewSources() {
       <div class="src-status">${status}<button class="switch" role="switch" aria-checked="${!f.paused}" aria-label="Fetch ${esc(f.name)}" data-act="pause" data-o="${f.id}"></button></div>
     </div>`;
   };
-  return `<div class="kpis">${kpi("sky", "rss", "Feeds", FEEDS.length, `${FOLDERS.length} folders`)}${kpi("green", "check", "Healthy", FEEDS.filter(f => f.health === "ok").length, "fetched this hour")}${kpi("rose", "alert", "Failing", FEEDS.filter(f => f.health === "err").length, "HTTP errors")}${kpi("amber", "clock", "Stale", FEEDS.filter(f => f.health === "warn").length, "no new items")}${kpi("indigo", "layers", "Articles today", articles.length, `${q.F} full · ${q.P} part · ${q.T} teaser`)}${kpi("orange", "server", "Fetcher", "Built-in", st.lastRun.n ? `run #${st.lastRun.n} · ${fmt(st.lastRun.at)}` : "no runs yet")}</div>
-    <div class="toolbar"><span class="qlegend"><span><i style="background:var(--c-green)"></i>full text</span><span><i style="background:var(--c-amber)"></i>partial</span><span><i style="background:var(--c-slate)"></i>teaser</span></span><span style="flex:1"></span><button class="btn primary" data-act="addfeed">${I("plus")}Add feed</button></div>
-    ${FOLDERS.map(fo => `<section style="margin-bottom:28px">${secHead(toneOf(fo.id), "folder", esc(fo.name), plural(feedsIn(fo.id).length, "feed"))}<div class="cards">${feedsIn(fo.id).map(card).join("")}</div></section>`).join("")}`;
+  // a folder can be renamed any time, and deleted once it has no sources
+  const tool = (act, fo, icon, label) => `<button class="icon-btn sm" data-act="${act}" data-f="${fo.id}" aria-label="${label} ${esc(fo.name)}" data-tip="${esc(`<b>${label} folder</b>`)}">${I(icon)}</button>`;
+  const section = fo => {
+    const list = feedsIn(fo.id);
+    const tools = tool("editfolder", fo, "edit", "Rename") + (list.length ? "" : tool("askremovefolder", fo, "trash", "Delete"));
+    return `<section style="margin-bottom:28px" data-folder="${fo.id}">${secHead(toneOf(fo.id), "folder", esc(fo.name), plural(list.length, "feed"), tools)}${list.length ? `<div class="cards">${list.map(card).join("")}</div>` : `<div class="empty">Empty. Move a source here from its Feed settings.</div>`}</section>`;
+  };
+  return `<div class="kpis">${kpi("sky", "rss", "Feeds", FEEDS.length, plural(FOLDERS.length, "folder"))}${kpi("green", "check", "Healthy", FEEDS.filter(f => f.health === "ok").length, "fetched this hour")}${kpi("rose", "alert", "Failing", FEEDS.filter(f => f.health === "err").length, "HTTP errors")}${kpi("amber", "clock", "Stale", FEEDS.filter(f => f.health === "warn").length, "no new items")}${kpi("indigo", "layers", "Articles today", articles.length, `${q.F} full · ${q.P} part · ${q.T} teaser`)}${kpi("orange", "server", "Fetcher", "Built-in", st.lastRun.n ? `run #${st.lastRun.n} · ${fmt(st.lastRun.at)}` : "no runs yet")}</div>
+    <div class="toolbar"><span class="qlegend"><span><i style="background:var(--c-green)"></i>full text</span><span><i style="background:var(--c-amber)"></i>partial</span><span><i style="background:var(--c-slate)"></i>teaser</span></span><span style="flex:1"></span><button class="btn" data-act="addfolder">${I("folder")}New folder</button><button class="btn primary" data-act="addfeed">${I("plus")}Add feed</button></div>
+    ${FOLDERS.map(section).join("")}`;
 }

@@ -1,4 +1,4 @@
-"""Feed CRUD, a real test fetch, and server-side OPML import."""
+"""Feed and folder CRUD, a real test fetch, and server-side OPML import."""
 from __future__ import annotations
 
 import hashlib
@@ -6,12 +6,12 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
-from .. import repo
+from .. import repo, settings
 from ..db import Database
 from ..ingest import clean, fulltext, opml
 from ..ingest import fetch as ingest_fetch
 from ..ingest.ssrf import UnsafeURL
-from ..models import Feed, FeedCfg
+from ..models import Feed, FeedCfg, Folder
 from . import deps
 from .state import feed_out
 
@@ -39,7 +39,7 @@ async def add_feed(request: Request, body: dict = Body(...)):
             raise HTTPException(409, "that feed is already here")
         folder = body.get("folder")
         if not folder and not repo.list_folders(c):  # a new install has none yet: the first source makes one
-            folder = opml.new_folder(c, clean.one_line(str(body.get("folder_name") or ""), 80) or "News", 0).id
+            folder = opml.new_folder(c, clean.one_line(str(body.get("folder_name") or ""), 80) or "News").id
         elif not c.execute("SELECT 1 FROM folders WHERE id=?", (folder,)).fetchone():
             raise HTTPException(422, "no such folder")
         name = clean.one_line(str(body.get("name") or ""), 200) or opml.domain_of(url) or url
@@ -82,8 +82,11 @@ async def edit_feed(feed_id: str, request: Request, body: dict = Body(...)):
                     fulltext.css_to_xpath(upd["cfg"].sel)
                 except ValueError as e:
                     raise HTTPException(422, str(e)) from e
+        moved = upd.get("folder", f.folder) != f.folder
         f = f.model_copy(update=upd)
         repo.upsert_feed(c, f)
+        if moved:
+            repo.refile_feed_stories(c, f.id)
         return feed_out(c, f)
 
 
@@ -96,6 +99,57 @@ def delete_feed(feed_id: str, request: Request, db: Database = Depends(deps.db))
         n = repo.delete_feed(c, feed_id)
     request.app.state.bus.publish_threadsafe("feed.removed", {"id": feed_id})
     return {"id": feed_id, "deleted": True, "articles": n}
+
+
+def _folder(c, folder_id: str) -> Folder:
+    if f := next((f for f in repo.list_folders(c) if f.id == folder_id), None):
+        return f
+    raise HTTPException(404, "no such folder")
+
+
+def _folder_name(c, body: dict, folder_id: str | None = None) -> str:
+    """The name asked for, if no other folder has it (OPML import finds folders by name, ignoring case)."""
+    name = clean.one_line(str(body.get("name") or ""), 80)
+    if not name:
+        raise HTTPException(422, "a folder needs a name")
+    if any(f.name.casefold() == name.casefold() and f.id != folder_id for f in repo.list_folders(c)):
+        raise HTTPException(409, "there is already a folder with that name")
+    return name
+
+
+@router.post("/folders")
+def add_folder(request: Request, body: dict = Body(...), db: Database = Depends(deps.db)):
+    with db.tx() as c:
+        fo = opml.new_folder(c, _folder_name(c, body))
+    request.app.state.bus.publish_threadsafe("folders.changed", {"id": fo.id})
+    return fo.model_dump()
+
+
+@router.patch("/folders/{folder_id}")
+def rename_folder(folder_id: str, request: Request, body: dict = Body(...), db: Database = Depends(deps.db)):
+    with db.tx() as c:
+        fo = _folder(c, folder_id)
+        fo = fo.model_copy(update={"name": _folder_name(c, body, folder_id)})
+        repo.upsert_folder(c, fo)
+    request.app.state.bus.publish_threadsafe("folders.changed", {"id": folder_id})
+    return fo.model_dump()
+
+
+@router.delete("/folders/{folder_id}")
+def delete_folder(folder_id: str, request: Request, db: Database = Depends(deps.db)):
+    """Only an empty one: sources are moved out first, one by one."""
+    with db.tx() as c:
+        _folder(c, folder_id)
+        if c.execute("SELECT 1 FROM feeds WHERE folder_id=?", (folder_id,)).fetchone():
+            raise HTTPException(409, "this folder still has sources: move them to another folder first")
+        repo.delete_folder(c, folder_id)
+        # its colour and rules go with it
+        have = settings.load(c)
+        if gone := {k: {i: v for i, v in have[k].items() if i != folder_id}
+                    for k in ("folderTones", "folderRules") if folder_id in (have[k] or {})}:
+            settings.save(c, gone)
+    request.app.state.bus.publish_threadsafe("folders.changed", {"id": folder_id})
+    return {"id": folder_id, "deleted": True}
 
 
 @router.post("/feeds/{feed_id}/test")

@@ -70,10 +70,18 @@ class ImportStats:
     new_folders: list[str] = field(default_factory=list)
 
 
-def new_folder(c: sqlite3.Connection, name: str, others: int) -> Folder:
-    """Make a folder by name; `others` is how many there are already (it picks the colour)."""
-    fo = Folder(id=_slug("f", name.lower(), 5), name=clean.one_line(name, 80) or "Imported",
-                tone=TONES[others % len(TONES)], sort=repo.next_folder_sort(c))
+def new_folder(c: sqlite3.Connection, name: str) -> Folder:
+    """Make a folder by name, in a colour no other folder was made with."""
+    have = repo.list_folders(c)
+    ids, tones = {f.id for f in have}, {f.tone for f in have}
+    key, n = name.lower(), 1
+    # the id comes from the first name and stays: a renamed folder still holds it, and saving over it would lose it
+    while (fid := _slug("f", key, 5)) in ids:
+        n += 1
+        key = f"{name.lower()}\n{n}"
+    fo = Folder(id=fid, name=clean.one_line(name, 80) or "Imported",
+                tone=next((t for t in TONES if t not in tones), TONES[len(have) % len(TONES)]),
+                sort=repo.next_folder_sort(c))
     repo.upsert_folder(c, fo)
     return fo
 
@@ -96,7 +104,7 @@ def import_outlines(c: sqlite3.Connection, outlines: list[Outline]) -> ImportSta
             continue
         fo = folders.get(o.folder.lower())
         if fo is None:
-            fo = new_folder(c, o.folder, len(folders))
+            fo = new_folder(c, o.folder)
             folders[fo.name.lower()] = fo
             st.new_folders.append(fo.name)
         fid = _slug("u", url)

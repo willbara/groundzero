@@ -141,9 +141,7 @@ def delete_feed(c: sqlite3.Connection, feed_id: str) -> int:
             meta_set(c, f"facts_flags:{sid}", None)
             continue
         c.execute("UPDATE stories SET last_at=? WHERE id=?", (left[-1]["published_at"], sid))
-        folder = c.execute("SELECT folder_id FROM stories WHERE id=?", (sid,)).fetchone()[0]
-        if folder not in {r["folder_id"] for r in left}:
-            c.execute("UPDATE stories SET folder_id=? WHERE id=?", (left[0]["folder_id"], sid))
+        refile_story(c, sid)
     for key in ("paywall_hint", "furniture"):  # per-feed notes
         if raw := meta_get(c, key):
             v = json.loads(raw)
@@ -153,6 +151,34 @@ def delete_feed(c: sqlite3.Connection, feed_id: str) -> int:
                 v.pop(feed_id, None)
                 meta_set(c, key, J(v))
     return arts
+
+
+def refile_story(c: sqlite3.Connection, story_id: str) -> None:
+    """A story is filed under a folder that one of its sources is in. If none is any more (a source moved or was
+    removed), it takes its earliest article's."""
+    rows = c.execute("SELECT f.folder_id FROM story_articles sa JOIN articles a ON a.id=sa.article_id JOIN feeds f "
+                     "ON f.id=a.feed_id WHERE sa.story_id=? ORDER BY a.published_at, a.id", (story_id,)).fetchall()
+    have = c.execute("SELECT folder_id FROM stories WHERE id=?", (story_id,)).fetchone()
+    if rows and have and have[0] not in {r[0] for r in rows}:
+        c.execute("UPDATE stories SET folder_id=? WHERE id=?", (rows[0][0], story_id))
+
+
+def refile_feed_stories(c: sqlite3.Connection, feed_id: str) -> None:
+    """After a source moves to another folder."""
+    for r in c.execute("SELECT DISTINCT sa.story_id FROM articles a JOIN story_articles sa ON sa.article_id=a.id "
+                       "WHERE a.feed_id=?", (feed_id,)).fetchall():
+        refile_story(c, r[0])
+
+
+def delete_folder(c: sqlite3.Connection, folder_id: str) -> None:
+    """Remove a folder that has no sources (the database refuses otherwise)."""
+    under = [r[0] for r in c.execute("SELECT id FROM stories WHERE folder_id=?", (folder_id,))]
+    for sid in under:
+        refile_story(c, sid)
+    for r in c.execute("SELECT id FROM stories WHERE folder_id=?", (folder_id,)).fetchall():  # no articles: nothing to keep
+        c.execute("DELETE FROM stories WHERE id=?", (r[0],))
+        c.execute("DELETE FROM read_state WHERE story_id=?", (r[0],))
+    c.execute("DELETE FROM folders WHERE id=?", (folder_id,))
 
 
 def walled_feeds(c: sqlite3.Connection, feed_ids: Iterable[str], recent: int = 50) -> list[str]:
