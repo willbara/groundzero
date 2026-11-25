@@ -178,3 +178,28 @@ def test_page_furniture_goes_back_to_the_feed_summary_and_is_remembered(db):
     full(5, "a", junk + "three")                        # one more copy, alone in a later run
     with db.tx() as c:
         assert repo.drop_page_furniture(c) == [5]
+
+
+@pytest.mark.parametrize("title", [
+    "Black Friday kettle deals are actually good this year", "The best Black Friday puzzle deals: jigsaws and more",
+    "Quill Studio Buds are 47% off, matching their lowest price", "Orvane Lark 4 laptop is $350 off",
+    "Score $1,100 off the 65-inch TV in Marlow Mart's Black Friday sale", "Save up to 58% on garden furniture",
+    "Vantor Wireless Controller plus $50 gift card now $78 at Newegg", "2026 tech gift guide for phone users",
+    "Friday's Android app deals and freebies: Lantern, Tides, more", "Pico X laptop falls to all-time low $599",
+    "Daily Connections hints today: Meanings for each word for Mar. 9, 2026", "Mapdash answer today – here's the answer and hints",
+    "Wordstack hints and answers for Wednesday, March 11", "Harbor Heights Reveals Who Is Leaving or Joining This Week",
+])
+def test_shopping_posts_and_recurring_columns_stand_alone(title):
+    assert cluster.stands_alone(title)
+
+
+@pytest.mark.parametrize("title", [
+    "Marrow Pharma agrees to buy drugmaker in pharma's biggest deal in three years", "Norland and Estmark reach trade deal after talks",
+    "Mossgate signs marketing deal with Vantor", "Chip sell-off wipes $600 billion off tech stocks",
+    "Plan would save $2 billion a year, officials say", "Oil falls to $60 a barrel", "Birth rate drops to a record low",
+    "Black Friday sales hit a record $11 billion online", "Shares trade 30% off their record high",
+    "Norland says answers to nuclear questions are coming", "Kestrel raises $277M to build inference clusters",
+    "Vantor Roadster orders open at $29,990", "Senator seeks answers on China connections",
+])
+def test_news_about_money_and_deals_does_not_stand_alone(title):
+    assert not cluster.stands_alone(title)

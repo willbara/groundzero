@@ -12,7 +12,7 @@ export const DEFAULTS = {
   provider: "local", ollamaUrl: "http://example.lan:11434", model: "qwen3:4b", numCtx: 2048, trunc: 1000,
   apiProvider: "Anthropic", apiBase: "https://api.anthropic.com", apiModel: "claude-haiku-5-5",
   cutoff: 3, cap: 10, v: 2, gate: "normalized", showDropped: true,
-  window: 72, sim: 0.922, embedder: "multilingual-e5-small", sanity: true, perFolder: false,
+  window: 72, keepSaved: true, sim: 0.922, embedder: "multilingual-e5-small", sanity: true, perFolder: false,
   reader: "Miniflux", readerUrl: "http://miniflux.lan:8080", fulltext: "reader", schedule: "Hourly", ntfy: "gz-digest",
   folderTones: {}, folderRules: {}, mute: [],
   sideCollapsed: false, syncRead: true, syncStars: true, ntfyChanges: true,
@@ -177,7 +177,9 @@ export function toggleSave(id) {
   return isSaved(a);
 }
 export const markRead = (id, on = true) => (on ? api.post : api.del)(`/api/read/${encodeURIComponent(id)}`).catch(e => console.warn(e));
-export const savedInScope = () => { const { k, id } = scopeOf(); return SAVED.filter(x => FD[x.f] && (k === "all" || (k === "folder" && FD[x.f].folder === id) || (k === "feed" && x.f === id))); };
+// What the Saved view, its badge and search list. With the setting off, saved articles age out like the rest.
+export const savedShown = () => S.keepSaved ? SAVED : SAVED.filter(x => x.time >= nowMin() - S.window * 60);
+export const savedInScope = () => { const { k, id } = scopeOf(); return savedShown().filter(x => FD[x.f] && (k === "all" || (k === "folder" && FD[x.f].folder === id) || (k === "feed" && x.f === id))); };
 
 export const editsOf = s => s.arts.filter(a => a.edits).flatMap(a => a.edits.map(e => ({ a, e })));
 
@@ -226,5 +228,8 @@ export function init(data) {
   st.read.add(st.sel);
   [...articles].sort((a, b) => b.time - a.time).slice(0, 8).forEach(a => st.wire.push({ a, sim: a.sim ?? 0 }));
   const byId = Object.fromEntries(D.articles.map(a => [a.id, a]));
-  SAVED = (D.bookmarks || []).filter(b => byId[b.id]).map(b => savedItem(byId[b.id], isoMin(b.savedAt)));
+  SAVED = (D.bookmarks || []).map(b => {
+    const a = byId[b.id] || (b.article && { ...b.article, time: isoMin(b.article.at) });  // older than the window
+    return a && savedItem(a, isoMin(b.savedAt));
+  }).filter(Boolean);
 }

@@ -83,6 +83,15 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
         applied_by.setdefault(e.article_id, []).append({"field": e.field, "was": e.old, "now": e.new,
                                                         "seen": to_iso(e.seen_at)})
 
+    sent = {a.id for a in snap.articles}
+
+    def mark(r: sqlite3.Row) -> dict:
+        """A bookmark. One whose article has left the window carries it, for the Saved view only."""
+        d = {"id": r["article_id"], "savedAt": r["saved_at"]}
+        if d["id"] not in sent and (a := repo.get_article(c, d["id"])) and a.at <= snap.asof:
+            d["article"] = art(a)
+        return d
+
     def art(a: Article) -> dict:
         d = {"id": a.id, "f": a.feed, "t": fmt_hhmm(a.at, tz), "at": to_iso(a.at), "h": a.title, "link": a.url,
              "img": a.img, "q": a.quality, "text": a.text, "s": a.story, "sim": a.sim}
@@ -107,7 +116,7 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
         "derived": derived_payload(snap),
         "settings": snap.settings,
         "api_key_set": user_settings.api_key_set(cfg),
-        "bookmarks": [{"id": r["article_id"], "savedAt": r["saved_at"]} for r in repo.bookmarks(c)],
+        "bookmarks": [mark(r) for r in repo.bookmarks(c)],
         "read": repo.read_ids(c),
         "paywallHint": json.loads(repo.meta_get(c, "paywall_hint") or "[]"),
         **ops_state(c, cfg),

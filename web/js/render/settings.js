@@ -49,7 +49,7 @@ export function viewSettings() {
     </div>
     <div class="set-col">
     <section class="panel t-violet"><header><h3>${I("grid")}Clustering</h3><span class="pmeta">no LLM</span></header>
-      ${field("Rolling window", segSet("window", [[48, "48 h"], [72, "72 h"]]))}${field("Similarity threshold", range("sim", 0.85, 0.99, 0.002), "How alike an article and a story must be to join: meaning, plus shared uncommon words.")}
+      ${field("Rolling window", segSet("window", [[48, "48 h"], [72, "72 h"]]))}${field("Keep saved articles", toggle("keepSaved"), "Saved articles stay in Saved after they leave the window. Off: Saved lists only those inside it.")}${field("Similarity threshold", range("sim", 0.85, 0.99, 0.002), "How alike an article and a story must be to join: meaning, plus shared uncommon words.")}
       ${field("Embedder", `<span>${esc(D.llm?.embed_name || "")}</span>`, `Embed server <code>${esc(D.llm?.embed_url || "")}</code>. Changing the model re-embeds every article.`)}${field("Entity / time check", toggle("sanity"), "Refuse merges that share no named entity or are over 36 h apart.")}</section>
     <section class="panel t-teal"><header><h3>${I("rss")}Ingest &amp; notify</h3></header>
       ${field("Reader", `<span>Built-in fetcher</span>`, "Fetches the feeds itself, with conditional requests. Miniflux / FreshRSS sync (read state, stars) comes in phase 8.")}

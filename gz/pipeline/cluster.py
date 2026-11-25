@@ -12,7 +12,7 @@ across runs. Stories are never merged or split silently; a refused join is logge
 
 Why words as well as embeddings: embeddings put articles on one topic close together (every security flaw
 looks like every other). Rare shared words ("Java4Shell", a surname) tell one story from its topic.
-Roundups and coupon pages (`stands_alone`) never join a story and nothing joins theirs.
+Roundups, shopping posts and recurring columns (`stands_alone`) never join a story and nothing joins theirs.
 Measured on hand-labelled real articles with scripts/cluster_gold.py.
 
 "Named entity" without an LLM: capitalized tokens (and acronyms/numbers with letters) from the headline
@@ -55,11 +55,40 @@ _ROUNDUP = re.compile(r"\b(?:weekly (?:recap|roundup|digest)|(?:a )?week in (?:s
                       r"morning (?:briefing|risk report)|evening news|full broadcast|day in photos|in photos:|world news)\b|"
                       r"\+ ?\d+ more stories\b", re.I)
 _COMMERCE = re.compile(r"\b(?:promo codes?|coupons?(?: codes?)?|discount codes?)\b", re.I)
+# Shopping posts read alike whatever they sell. Each branch needs a sign of a price cut, not just "deal" or a sum:
+# trade deals, takeovers and "$600 billion" stay ordinary news.
+_MONEY = r"[$£€] ?\d[\d,]*(?:\.\d+)?(?![\d,.]| ?(?:[bm]\b|bn\b|tn\b|billion|million|trillion))"
+_EVENT = r"\b(?:black friday|cyber monday|prime day)\b"
+_SHOP = r"(?:amazon|best buy|walmart|target|newegg)\b"
+_OFFER = rf"(?:\bdeals\b|\bdeal\b|\bsale\b|\bdiscounts?\b|\blow price\b|{_MONEY})"
+_SHOPPING = re.compile("|".join((
+    rf"{_MONEY} off\b",
+    r"\b\d{1,2}% off\b(?! (?:its|their|his|her)\b)",
+    rf"\bsaves? (?:up to |over |more than )?(?:{_MONEY}|\d{{1,2}}%)",
+    rf"{_EVENT}.*{_OFFER}|{_OFFER}.*{_EVENT}",
+    r"\b(?:best|top)\b[^:;]{0,60}\bdeals\b(?! (?:in|of the) )",
+    rf"\b(?:all-time|record|new)[- ]low (?:price\b|{_MONEY})",
+    r"\blowest(?:[- ]ever)? price\b",
+    rf"\b(?:drops?|falls?|down) to (?:a )?(?:new |record |all-time )?(?:low of )?(?:just |only )?{_MONEY}.*\b{_SHOP}",
+    rf"\b(?:now|just|only) {_MONEY} (?:at|on) {_SHOP}",
+    rf"\bgrab this {_MONEY}",
+    rf"\bnew price low\b|\brecord low on {_SHOP}",
+    r"\bgift guide\b|\bon sale now\b",
+    r"^deals\s*[–—:-]|\bdeals and freebies\b|\bflash (?:sale|deals?)\b|\bdeals? price\b",
+)), re.I)
+# Recurring posts built from one template: the next day's or the next show's reads the same and is a different thing.
+_RECURRING = re.compile("|".join((
+    r"\b(?:wordle|quordle|globle|nyt (?:connections|strands|mini)|crossword)\b.*\b(?:hints?|answers?)\b",
+    r"\bhints?(?: and|,| &) answers?\b|\banswers?(?: and|,| &) hints?\b|\bhints today\b",
+    r"\b(?:puzzle|game|framed) answer today\b|\banswer today\b.*\b(?:solution|hints?)\b",
+    r"\bwho is (?:leaving|joining) or (?:joining|leaving)\b",
+)), re.I)
 
 
 def stands_alone(title: str) -> bool:
-    """A roundup, a coupon page, or two headlines joined by a semicolon (a digest of separate stories)."""
-    if _ROUNDUP.search(title) or _COMMERCE.search(title):
+    """A roundup, a coupon or shopping post, a recurring puzzle or cast column, or two headlines joined by a
+    semicolon (a digest of separate stories). These stay single items in the headline lists."""
+    if any(p.search(title) for p in (_ROUNDUP, _COMMERCE, _SHOPPING, _RECURRING)):
         return True
     return sum(len(part.split()) >= 4 for part in title.split(";")) >= 2
 

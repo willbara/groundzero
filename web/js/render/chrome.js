@@ -11,7 +11,7 @@ import { STAGES, viewPipeline } from "./pipeline.js";
 import { viewSaved } from "./saved.js";
 import { select, viewSettings } from "./settings.js";
 import { viewSources } from "./sources.js";
-import { D, FD, FEEDS, FM, FOLDERS, S, SAVED, SM, VIEWS, articles, feedsIn, hasSide, inScope, indep, isoMin, live, multi, nowMin, savedInScope, scopeOf, st, stories, toneOf, totals } from "../state.js";
+import { D, FD, FEEDS, FM, FOLDERS, S, SM, VIEWS, articles, feedsIn, hasSide, inScope, indep, isoMin, live, multi, nowMin, savedInScope, savedShown, scopeOf, st, stories, toneOf, totals } from "../state.js";
 import { hideTip, tip } from "../ui.js";
 import { $, I, esc, fmt, plural, span } from "../util.js";
 
@@ -21,7 +21,7 @@ export function renderRail() {
   $("#rail").innerHTML = `
     <div class="brand-mark" data-tip="${esc("<b>Groundzero</b><span class='m'>Facts, not framing</span>")}">${I("logo")}</div>
     ${hasSide() && S.sideCollapsed ? `<button class="rail-btn desk-only side-open" data-act="sidetoggle" aria-label="Show feeds" data-tip="${esc("<b>Show feeds</b><span class='m'>[</span>")}">${I("sidebar")}</button>` : ""}
-    ${VIEWS.map(v => `<button class="rail-btn" data-act="view" data-v="${v.id}" aria-label="${v.name}" ${st.view === v.id ? 'aria-current="page"' : ""} data-tip="${esc(`<b>${v.name}</b>`)}">${I(v.icon)}${v.id === "digest" && unread ? `<span class="badge">${unread}</span>` : v.id === "saved" && SAVED.length ? `<span class="badge">${SAVED.length}</span>` : ""}</button>`).join("")}
+    ${VIEWS.map(v => `<button class="rail-btn" data-act="view" data-v="${v.id}" aria-label="${v.name}" ${st.view === v.id ? 'aria-current="page"' : ""} data-tip="${esc(`<b>${v.name}</b>`)}">${I(v.icon)}${v.id === "digest" && unread ? `<span class="badge">${unread}</span>` : v.id === "saved" && savedShown().length ? `<span class="badge">${savedShown().length}</span>` : ""}</button>`).join("")}
     <div class="grow"></div>
     <button class="rail-btn desk-only" data-act="theme" aria-label="Toggle theme" data-tip="${esc("<b>Toggle theme</b>")}">${I(document.documentElement.dataset.theme === "light" ? "moon" : "sun")}</button>
     <button class="rail-btn" data-act="view" data-v="settings" aria-label="Settings" ${st.view === "settings" ? 'aria-current="page"' : ""} data-tip="${esc("<b>Settings</b>")}">${I("settings")}</button>`;

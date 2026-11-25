@@ -6,7 +6,7 @@ import { renderAll, setView } from "./render/chrome.js";
 import { fav, outLink, qBadge, qLabel, seg, short } from "./render/common.js";
 import { markText } from "./render/headlines.js";
 import { field, input, select } from "./render/settings.js";
-import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SAVED, SM, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, hasSide, isoMin, multi, paywalled, st, stories, toneOf, words } from "./state.js";
+import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SM, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, hasSide, isoMin, multi, paywalled, savedShown, st, stories, toneOf, words } from "./state.js";
 import { tip, toast } from "./ui.js";
 import { $, I, esc, fmt, plural, safeHref, span } from "./util.js";
 
@@ -169,7 +169,7 @@ export function palette(q) {
   FOLDERS.forEach(fo => { if (hit(fo.name)) items.push({ k: "Folder", tone: toneOf(fo.id), h: fo.name, s: plural(feedsIn(fo.id).length, "feed"), act: () => { if (!hasSide()) st.view = "digest"; st.scope = "folder:" + fo.id; renderAll(); } }); });
   multi().forEach(s => { if (hit(s.title) || hit(s.topic || "")) items.push({ k: "Story", tone: toneOf(s.folder), h: s.title, s: `${s.feeds.size} sources`, act: () => selectStory(s.id) }); });
   if (q) articles.forEach(a => { if (hit(a.h) && a.h !== SM[a.story].title) items.push({ k: "Headline", tone: toneOf(FD[a.f].folder), h: a.h, s: short(FD[a.f].name), act: () => selectStory(a.story) }); });
-  if (q) SAVED.forEach(x => { if (hit(x.h) && FD[x.f]) items.push({ k: "Saved", tone: "amber", h: x.h, s: short(FD[x.f].name), act: () => { if (safeHref(x.link)) window.open(safeHref(x.link), "_blank", "noopener"); } }); });
+  if (q) savedShown().forEach(x => { if (hit(x.h) && FD[x.f]) items.push({ k: "Saved", tone: "amber", h: x.h, s: short(FD[x.f].name), act: () => { if (safeHref(x.link)) window.open(safeHref(x.link), "_blank", "noopener"); } }); });
   FEEDS.forEach(f => { if (q && hit(f.name)) items.push({ k: "Feed", tone: toneOf(f.folder), h: f.name, s: f.type, act: () => { st.view = "headlines"; st.scope = "feed:" + f.id; renderAll(); } }); });
   palItems = items.slice(0, 40);
   palSel = Math.min(palSel, Math.max(0, palItems.length - 1));

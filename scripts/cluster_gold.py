@@ -5,6 +5,8 @@ It groups a throwaway copy of the labelled database from scratch with the app's 
 
     uv run python scripts/cluster_gold.py tests/golden/cluster/gold-corpus.json          # today's defaults
     uv run python scripts/cluster_gold.py LABELS --sim 0.78 0.88 0.9                    # other thresholds
+    uv run python scripts/cluster_gold.py LABELS --old                                  # also the old live setting
+    uv run python scripts/cluster_gold.py LABELS --before-fix                           # also without the 2026-11-25 rules
     uv run python scripts/cluster_gold.py LABELS --detail                               # mixed and split stories
     uv run python scripts/cluster_gold.py LABELS --review                               # labels as a sheet (no server)
 
@@ -20,12 +22,14 @@ import argparse
 import asyncio
 import collections
 import json
+import re
 import sqlite3
 import sys
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+OLD_SIM = 0.88
 sys.path.insert(0, str(ROOT))
 
 from gz import repo  # noqa: E402
@@ -141,6 +145,27 @@ def group(db: Database, vecs: dict, p: cluster.Params) -> dict[int, str]:
     return dict(db.conn.execute("SELECT article_id, story_id FROM story_articles").fetchall())
 
 
+def group_old(db: Database, vecs: dict) -> dict[int, str]:
+    """The live setting before the retune: within each folder, cosine to the story's average only, join at
+    OLD_SIM, no roundup rule. Entity/time check and window as they are now (they did not change)."""
+    was = cluster.LEX_WEIGHT, cluster.stands_alone
+    cluster.LEX_WEIGHT, cluster.stands_alone = 0.0, lambda title: False
+    try:
+        return group(db, vecs, cluster.Params(sim=OLD_SIM, per_folder=True))
+    finally:
+        cluster.LEX_WEIGHT, cluster.stands_alone = was
+
+
+def group_before_fix(db: Database, vecs: dict) -> dict[int, str]:
+    """The method as committed in 3a33cfb: today's, without the shopping-post and recurring-column rules."""
+    was = cluster._SHOPPING, cluster._RECURRING
+    cluster._SHOPPING = cluster._RECURRING = re.compile(r"(?!)")  # matches nothing
+    try:
+        return group(db, vecs, cluster.Params())
+    finally:
+        cluster._SHOPPING, cluster._RECURRING = was
+
+
 def detail(gold: Gold, s: dict, db: Database) -> None:
     title = dict(db.conn.execute("SELECT id, title FROM articles").fetchall())
     for members in sorted(s["clusters"].values(), key=len, reverse=True):
@@ -185,7 +210,9 @@ def main() -> None:
     ap.add_argument("labels")
     ap.add_argument("--sim", type=float, nargs="*", help="thresholds to score (default: the app's default)")
     ap.add_argument("--detail", action="store_true")
+    ap.add_argument("--old", action="store_true", help="also score the live setting from before the retune")
     ap.add_argument("--review", action="store_true", help="write the labels as a readable sheet")
+    ap.add_argument("--before-fix", action="store_true", help="also score without the 2026-11-25 title rules")
     args = ap.parse_args()
     labels = json.loads(Path(args.labels).read_text())
     if args.review:
@@ -196,6 +223,10 @@ def main() -> None:
         ids, vecs = asyncio.run(embedded(db))
         gold = Gold(labels, ids)
         print(f"{len(ids)} articles, {sum(n >= 2 for n in gold.size.values())} true stories of 2+\n{header()}")
+        if args.old:
+            print(line(f"old live setting, sim {OLD_SIM}", score(gold, group_old(db, vecs))))
+        if args.before_fix:
+            print(line("before the fix (3a33cfb)", score(gold, group_before_fix(db, vecs))))
         for sim in args.sim or [cluster.Params().sim]:
             s = score(gold, group(db, vecs, cluster.Params(sim=sim)))
             print(line(f"app code, sim {sim:.3f}", s))
