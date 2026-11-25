@@ -14,19 +14,20 @@ export const modal = $("#modal");
 export function openModal(html, cls = "") { modal.className = "modal open " + cls; modal.innerHTML = html; if (!modal.open) modal.showModal(); }
 export function openArticle(sid, fid) {
   const s = SM[sid], f = FD[fid], arts = s.arts.filter(a => a.f === fid);
-  const quotes = s.facts ? factRows(s).filter(r => r.q.o === fid && r.ok).map(r => r.q.t) : [];
+  // a pipeline row's source lines, or (demo data) the quote itself
+  const quotes = s.facts ? factRows(s).flatMap(r => r.lines?.length ? r.lines.filter(l => l.o === fid).map(l => l.t) : r.q.o === fid && r.ok ? [r.q.t] : []) : [];
   const drops = s.facts ? s.facts.dropped.filter(d => d.o === fid) : [];
   const markUp = txt => {
     const ranges = [], lo = txt.toLowerCase();
     const add = (q, cls) => { const i = lo.indexOf(q.toLowerCase()); if (i >= 0) ranges.push([i, i + q.length, cls]); };
     quotes.forEach(q => add(q, "ok")); drops.forEach(d => add(d.closest, "near"));
-    ranges.sort((x, y) => x[0] - y[0]);
+    ranges.sort((x, y) => x[0] - y[0] || y[1] - x[1]);
     let html = "", pos = 0;
     ranges.forEach(([b, e, cls]) => { if (b < pos) return; html += esc(txt.slice(pos, b)) + `<mark class="${cls}">${esc(txt.slice(b, e))}</mark>`; pos = e; });
     return html + esc(txt.slice(pos));
   };
   openModal(`<div class="m-head">${fav(fid, "lg")}<h3>${esc(f.name)}<div class="tag" style="margin-top:3px">stored text: the feed's own summary · ${plural(arts.length, "article")}</div></h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
-    <div class="m-body"><div class="a-legend"><span><i style="background:var(--ok)"></i>quote a kept fact came from</span>${drops.length ? '<span><i style="background:var(--err)"></i>closest passage to a quote that wasn\'t there</span>' : ""}</div>
+    <div class="m-body"><div class="a-legend"><span><i style="background:var(--ok)"></i>source text a kept fact came from</span>${drops.length ? '<span><i style="background:var(--err)"></i>closest passage to a quote that wasn\'t there</span>' : ""}</div>
       ${arts.map(a => `${safeHref(a.img) ? `<img class="a-hero" src="${esc(a.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<h2 class="serif" style="font-size:21px;line-height:1.28;margin:0 0 6px">${markUp(a.h)}</h2><div class="tag" style="margin-bottom:12px">${fmt(a.time)} · ${qLabel[a.q]}</div><div class="article">${a.text ? a.text.split(/\n\n+/).map(p => `<p>${markUp(p)}</p>`).join("") : "<p><em>No summary in the feed.</em></p>"}</div>${outLink(a, `${I("ext")}Read the original`, "btn sm")}`).join('<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">')}
       ${drops.map(d => `<div class="warnbox" style="color:var(--err);border-color:color-mix(in oklab,var(--err) 35%,transparent);background:color-mix(in oklab,var(--err) 7%,transparent)">${I("x")}<span>The model said this text contained “${esc(d.q.t)}”. It doesn't, so “${esc(d.t)}” was dropped.</span></div>`).join("")}</div>
     <div class="m-foot"><button class="btn primary" data-act="close">Done</button></div>`);

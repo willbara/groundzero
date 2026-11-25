@@ -62,7 +62,7 @@ on a schedule (hourly by default) or with **Run now**. Progress streams to every
 | tally | Independent sources (copy detection), ranking, tiers, lead headline | no |
 | extract | Tier B stories: one article per independent outlet, token-truncated, JSON-schema output | chat |
 | verify | Quote found verbatim, numbers match, attribution kept → verified / moved / dropped | no |
-| diff | Facts grouped across outlets (shared/unique), differing figures | embed |
+| diff | Facts matched across outlets or kept per outlet, differing figures, each with its source sentence | embed |
 | render | ntfy ping if anything changed | no |
 
 ## Tests
@@ -98,9 +98,13 @@ check, the benchmark and the scoring tools are in place (`docs/EXTRACTION.md`; t
 The `-m llm` tests pass against running servers. One model call per article, with the output checked by plain
 code, is a design rule.
 
+Where outlets are compared (matched rows and figures that differ), the screens and the export show only each
+outlet's own sentences, copied from its article and re-checked before display. One-outlet facts ("Individual
+voices") and claims are still in the model's wording, and are labelled so.
+
 **Not trustworthy yet: the cross-outlet comparison.** On stories it was not built on, a "shared" row has
-credited an outlet with something that outlet never reported, and a fact sentence written by the model can add
-words its source does not have: the support check tests the quote, numbers and attribution, not every word. It
+credited an outlet with something that outlet never reported, and a fact sentence written by the model
+(individual voices, claims) can add words its source does not have: the support check tests the quote, numbers and attribution, not every word. It
 also finds only a small share of the facts outlets have in common, and a row can hide a different fact merged
 into it. No false "figures differ" card has appeared on the test stories since the fix, at the cost of missing
 most disagreements that outlets word differently. Story grouping was retuned on real articles: on a held-out

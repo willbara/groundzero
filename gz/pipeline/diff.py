@@ -25,7 +25,7 @@ import numpy as np
 
 from . import figures
 from .tally import Art, placement_order
-from .verify import annotate_ok, check_row, nums_in
+from .verify import annotate_ok, check_row, nums_in, source_line
 
 FACT_SIM = 0.88  # set on 5 of the probe stories, checked on the other 5
 LABEL_SIM = 0.80
@@ -70,6 +70,18 @@ def _groups(vecs: np.ndarray, texts: list[str], outlets: list[str], thr: float) 
     return sorted((sorted(c) for c in clusters.values()), key=lambda g: g[0])
 
 
+def _lines(held: Sequence[tuple[dict, str]], arts: Sequence[Art]) -> list[dict]:
+    """What each outlet itself wrote, from its own row's quote: one line per (row, the model's wording of it),
+    oldest article first. `said` and `q` are kept so a line left alone can stand as that outlet's own row."""
+    out = []
+    for r, said in held:
+        line = source_line(arts, r["q"])
+        if line is not None:
+            out.append({**line, "o": r["q"]["o"], "q": r["q"]["t"], "said": said})
+    when = {a.id: a.at for a in arts}
+    return sorted(out, key=lambda x: (when[x["a"]], x["a"], x["s"]))
+
+
 def _rep(idx: list[int], vecs: np.ndarray) -> int:
     """The most central member. One or two are equally central by definition, so take the first: otherwise
     rounding noise (vectors shift slightly with the batch) decides which sentence the reader sees."""
@@ -92,11 +104,12 @@ def build(rows: list[dict], fact_vecs: np.ndarray | None, label_vecs: np.ndarray
             out["dropped"].append({"t": r["t"], "o": r["q"]["o"], "q": r["q"], **r["info"]})
         elif r["status"] == "moved":
             out["claims"].append({"who": r["info"]["who"], "t": r["t"], "kind": "attributed", "o": r["o"], "q": r["q"],
-                                  "moved": "unique", "sentence": r["info"]["sentence"]})
+                                  "moved": "unique", "sentence": r["info"]["sentence"], "lines": _lines([(r, r["t"])], arts)})
             out["moved"] += 1
         elif r["kind"] == "claim":
             out["claims"].append({"who": r.get("who") or "Unnamed source", "t": r["t"],
-                                  "kind": r.get("claim_kind") or "attributed", "o": r["o"], "q": r["q"]})
+                                  "kind": r.get("claim_kind") or "attributed", "o": r["o"], "q": r["q"],
+                                  "lines": _lines([(r, r["t"])], arts)})
 
     if facts:
         outlets = [r["q"]["o"] for r in facts]
@@ -104,7 +117,8 @@ def build(rows: list[dict], fact_vecs: np.ndarray | None, label_vecs: np.ndarray
                   else [[i] for i in range(len(facts))])
         for g in groups:
             rep = facts[_rep(g, fact_vecs) if fact_vecs is not None else g[0]]
-            row = {"t": rep["t"], "o": by_outlet(outlets[i] for i in g), "q": rep["q"]}
+            row = {"t": rep["t"], "o": by_outlet(outlets[i] for i in g), "q": rep["q"],
+                   "lines": _lines([(facts[i], facts[i]["t"]) for i in g], arts)}
             if len(g) > 1:  # what the one displayed sentence stands for, so a bad merge can be seen and scored
                 row["members"] = [{"o": outlets[i], "t": facts[i]["t"]} for i in g]
             (out["shared"] if len(row["o"]) >= 2 else out["unique"]).append(row)
@@ -120,17 +134,25 @@ def build(rows: list[dict], fact_vecs: np.ndarray | None, label_vecs: np.ndarray
         arts_sorted = placement_order(arts)
         for g in groups:
             vals: dict[object, dict] = {}
+            held: dict[object, dict[str, dict]] = {}  # value -> outlet -> that outlet's own row
             for i in g:
                 r, q = figs[i], quantities[i]
                 key = q.number if q.number is not None else r["t"].strip().lower()  # a group has one unit
                 v = vals.setdefault(key, {"v": r["t"], "o": [], "q": r["q"]})
                 v["o"] = by_outlet([*v["o"], r["q"]["o"]])
+                held.setdefault(key, {}).setdefault(r["q"]["o"], r)
+            for key, v in vals.items():
+                mine = held[key].values()
+                v["lines"] = _lines([(r, f"{r['label']}: {r['t']}") for r in mine], arts)
+                value = {r["q"]["o"]: r["t"] for r in mine}
+                for line in v["lines"]:
+                    line["v"] = value[line["o"]]  # highlighted only where the line has exactly this text
             label = figs[_rep(g, label_vecs) if label_vecs is not None else g[0]]["label"]
             if len(vals) >= 2:
                 out["numbers"].append({"label": label, "vals": list(vals.values())})
                 continue
             v = next(iter(vals.values()))
-            row = {"t": f"{label}: {v['v']}", "o": v["o"], "q": v["q"]}
+            row = {"t": f"{label}: {v['v']}", "o": v["o"], "q": v["q"], "lines": v["lines"]}
             verdict, info = check_row(row, "unique", arts_sorted)
             if verdict == "dropped":
                 out["dropped"].append({"t": row["t"], "o": row["q"]["o"], "q": row["q"], **info})

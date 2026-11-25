@@ -359,6 +359,7 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .r-head .thumb { width: 168px; height: 112px; margin-top: 6px; border-radius: 12px; border: 1px solid var(--line); }
 .r-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 20px; }
 .glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.glance .kpi span, .glance .kpi em { white-space: normal; }
 .r-sec { margin-bottom: 16px; }
 
 /* facts: four colour-coded groups in a grid */
@@ -384,6 +385,20 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .f-text.direct { font: italic 15px/1.45 var(--serif); }
 .f-row .count { grid-column: 2; grid-row: 1; align-self: start; margin-top: 1px; }
 .f-detail { padding: 0 8px 12px; }
+.fgroup > h4 .gtag { white-space: nowrap; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--line-2); font: 500 9px var(--mono); letter-spacing: .08em; color: var(--faint); }
+/* matched rows: one line per outlet, only its own source text */
+/* each match and each figure card gets its own box, so lines that are not matched never read as matched */
+.match, .fig:has(.fig-group) { margin: 0 0 8px; padding: 4px; border-radius: 12px; border: 1px solid var(--tone-line); }
+.match .fact + .fact, .fig-group .fact + .fact { border-top: 0; }
+.fig:has(.fig-group) + .fig:has(.fig-group) { border-top: 1px solid var(--tone-line); padding-top: 4px; }
+.f-row.f-line { grid-template-columns: minmax(0, 1fr); padding: 6px 8px; }
+.f-line .f-by { display: flex; align-items: center; gap: 7px; }
+.f-line .f-by b { font-weight: 600; color: var(--muted); }
+.f-src { display: block; overflow-wrap: anywhere; }
+.para { margin: 2px 0 0; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); font: 14.5px/1.65 var(--serif); color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+.para mark, .f-src mark.val { background: color-mix(in oklab, var(--ok) 18%, transparent); color: var(--text); border-radius: 2px; }
+.f-src mark.val { font-weight: 700; border-bottom: 1.5px solid var(--tone); }
+.fig-group + .fig-group { border-top: 1px dashed var(--line-2); margin-top: 6px; padding-top: 6px; }
 .quote { position: relative; margin: 2px 0 0; padding: 10px 14px 10px 16px; border-radius: 10px; background: rgba(127, 127, 127, .06); font: italic 14.5px/1.5 var(--serif); color: var(--text); }
 .quote::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: var(--tone); box-shadow: 0 0 8px var(--tone-glow); }
 .q-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 9px; font: 10.5px var(--mono); color: var(--faint); }

@@ -14,7 +14,7 @@ from typing import Any
 from ..models import Article, Feed, Story
 from .tally import Ranked, assign_tiers, placement_order, sources_of
 from .text import lead_index
-from .verify import annotate_ok, fact_stats, support_check
+from .verify import annotate_ok, check_lines, fact_stats, support_check
 
 
 @dataclass
@@ -110,10 +110,13 @@ def derive(stories: Sequence[Story], articles: Iterable[Article], feeds: Sequenc
     for r in ranked:
         out[r.id].tier = r.tier
 
+    by_id = {s.id: s for s in stories}
     tot = {"ok": 0, "bad": 0, "moved": 0}
     for d in out.values():
         if d.facts and check_facts:
             support_check(d.facts, d.arts)
+            if by_id[d.id].checked:  # a pipeline result: its source lines must still match the articles
+                check_lines(d.facts, d.arts)
             annotate_ok(d.facts, d.arts, settings.gate)
         st = fact_stats(d.facts, d.arts, d.show_facts, settings.gate)
         for k in tot:

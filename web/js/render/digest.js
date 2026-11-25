@@ -1,11 +1,14 @@
 // Digest: story list, wire and reader. Split from demo/app.js in phase 3.
 import { extract } from "../extract.js";
-import { artTip, barcode, bmBtn, changeOf, countPill, fav, ftag, kpi, names, noData, outLink, qBadge, sThumb, secHead, seg, short, srcLine, thumb, wordDiff } from "./common.js";
+import { artTip, barcode, bmBtn, changeOf, countPill, fav, ftag, kpi, markExact, names, noData, outLink, qBadge, sThumb, secHead, seg, short, srcLine, thumb, wordDiff } from "./common.js";
 import { D, FD, FM, S, SM, STOP, articles, clusterId, copyOf, cutoffOf, editsOf, factStats, feedsOf, folderNames, inScope, indep, isoMin, live, llmOn, mutedBy, nowMin, orderedFeedsOf, rankCmp, rankOf, scopeFolders, scopeOf, secPerArticle, showFacts, st, stories, toneOf, typesOf, words } from "../state.js";
 import { tip } from "../ui.js";
 import { $, I, durStr, esc, fmt, pad2, pct, plural, span } from "../util.js";
 
 /* ── digest ── */
+export const MATCH_NOTE = "Judged to be about the same fact. The accounts can differ.";
+export const VOICE_NOTE = "Each line is from one outlet. Others may report the same thing.";
+const SINGLE_NOTE = "Other outlets may cover this in a story not grouped with it.";
 export const viewDigest = () => `<div class="d-list" id="dList">${listHTML()}</div><div class="d-read" id="dRead">${readerHTML()}</div>`;
 export function visibleStories() {
   let list = live().filter(s => indep(s) >= 2 && inScope(s)).sort(rankCmp);
@@ -71,7 +74,7 @@ export function readerHTML() {
   const glance = `<div class="glance">
     ${kpi("teal", "users", "Sources", `${n}<small>/${total}</small>`, ind < n ? `${ind} independent` : `${pct(n, total)}% of ${esc(folderNames(s))}`)}
     ${kpi("indigo", "clock", "Pickup", span(s.last - s.first), `${fmt(s.first)} → ${fmt(s.last)}`)}
-    ${f ? kpi("green", "users", "Shared facts", f.shared.length, "reported by 2+") + kpi("amber", "neq", "Figures differ", f.numbers.length, f.numbers.length ? "see Facts" : "none found") + kpi("violet", "user", "Only in one", f.unique.length, "single-outlet facts")
+    ${f ? kpi("green", "users", "Matched", f.shared.length, "across outlets") + kpi("amber", "neq", "Figures differ", f.numbers.length, f.numbers.length ? "see Facts" : "none found") + kpi("violet", "user", "Individual voices", f.unique.length, "one outlet per line")
         : kpi("slate", "type", "Headlines", s.arts.length, "verbatim below") + kpi("green", "layers", "Full text", pct(s.arts.filter(a => a.q === "F").length, s.arts.length) + "%", "of these articles")}
   </div>`;
   let factsPart;
@@ -91,7 +94,8 @@ export function editsPanel(s) {
 }
 export function singleBody(s) {
   const a = s.arts[0];
-  return `<section class="panel t-violet r-sec"><header><h3>${I("user")}Only covered by ${esc(FD[a.f].name)}</h3><span class="pmeta">Tier C · no model needed</span></header>
+  return `<section class="panel t-violet r-sec"><header><h3>${I("user")}One source here: ${esc(FD[a.f].name)}</h3><span class="pmeta">Tier C · no model needed</span></header>
+      <p class="note" style="margin:0 0 14px">${SINGLE_NOTE}</p>
       ${a.text ? `<p class="serif" style="font-size:17px;line-height:1.6;margin:0 0 10px">${esc(a.text)}</p><p class="note" style="margin:0 0 14px">The feed's own summary, as published.</p>` : `<p class="note" style="margin:0 0 14px">The feed gave a headline only.</p>`}
       <div class="chips">${qBadge(a.q, a.f)}<span class="tag">${fmt(a.time)}</span>${outLink(a, `${I("ext")}Read at ${esc(short(FD[a.f].name))}`, "btn sm")}</div>
     </section>${coveragePanel(s)}`;
@@ -103,11 +107,18 @@ export function factsPanel(s) {
   const anim = () => rev ? ` style="animation-delay:${(i++) * 60}ms"` : "";
   const open = k => st.open.has(k);
   const row = (k, r, inner) => `<div class="fact${open(k) ? " open" : ""}${rev ? " reveal" : ""}"${anim()}><button class="f-row" data-act="fact" data-k="${k}" aria-expanded="${open(k)}">${inner}</button>${open(k) ? factDetail(s, r) : ""}</div>`;
-  const group = (tone, icon, title, why, list, html) => list.length ? `<div class="fgroup t-${tone}"><h4 data-tip="${esc(`<b>${title}</b><span class='m'>${why}</span>`)}">${I(icon)}${title}<span class="count">${list.length}</span></h4>${html}</div>` : "";
-  const shared = f.shared.map((r, k) => row(`${s.id}s${k}`, r, `<span class="f-text">${esc(r.t)}</span>${countPill(r.o)}`)).join("");
+  const group = (tone, icon, title, why, list, html, { tag = "", note = "", wide = false } = {}) => list.length ? `<div class="fgroup t-${tone}${wide ? " wide" : ""}"><h4 data-tip="${esc(`<b>${title}</b><span class='m'>${why}</span>`)}">${I(icon)}${title}${tag ? `<span class="gtag">${tag}</span>` : ""}<span class="count">${list.length}</span></h4>${note ? `<p class="why">${note}</p>` : ""}${html}</div>` : "";
+  // A pipeline result shows each outlet's own source text wherever outlets are compared. The demo fixture
+  // has no per-outlet quotes, so it keeps one sentence per row and says that it is demo data.
+  const src = !!f.sourced, demoTag = src ? "" : "demo data", wording = src ? "model's wording" : "demo data";
+  const lineRow = (k, l, value) => `<div class="fact${open(k) ? " open" : ""}"><button class="f-row f-line" data-act="fact" data-k="${k}" aria-expanded="${open(k)}">${lineBy(l)}<span class="quote f-src">${markExact(l.t, value)}</span></button>${open(k) ? lineDetail(s, l) : ""}</div>`;
+  const shared = f.shared.map((r, k) => src
+    ? `<div class="match${rev ? " reveal" : ""}"${anim()}>${r.lines.map((l, j) => lineRow(`${s.id}s${k}l${j}`, l)).join("")}</div>`
+    : row(`${s.id}s${k}`, r, `<span class="f-text">${esc(r.t)}</span>${countPill(r.o)}`)).join("");
   const unique = f.unique.map((r, k) => row(`${s.id}u${k}`, r, `<span class="f-text">${esc(r.t)}</span><span class="f-by">${esc(FD[r.o[0]].name)}</span>`)).join("");
   const claims = f.claims.map((r, k) => row(`${s.id}c${k}`, r, `<span class="f-who">${esc(r.who)}<span class="k">${r.kind === "direct" ? "direct quote" : "attributed"}</span>${r.moved ? `<span class="moved" data-tip="${esc("<b>Re-attributed by the support check</b><span class='m'>The model stated this as fact, but the source attributes it. Moved here so attribution is kept.</span>")}">moved</span>` : ""}</span><span class="f-text${r.kind === "direct" ? " direct" : ""}">${esc(r.t)}</span>${countPill(r.o)}`)).join("");
   const figs = f.numbers.map((nm, k) => {
+    if (src) return `<div class="fig${rev ? " reveal" : ""}"${anim()}>${nm.vals.map((v, j) => `<div class="fig-group">${v.lines.map((l, m) => lineRow(`${s.id}n${k}v${j}l${m}`, l, l.v)).join("")}</div>`).join("")}</div>`;
     const vals = nm.vals.map(v => ({ ...v, t: Math.min(...v.o.map(o => s.arts.find(a => a.f === o)?.time ?? 1e9)) })).sort((a, b) => a.t - b.t);
     const key = `${s.id}n${k}v`, openV = vals.findIndex((v, j) => open(key + j));
     return `<div class="fig${rev ? " reveal" : ""}"${anim()}><div class="fig-label">${esc(nm.label)}</div><div class="fig-vals">${vals.map((v, j) => `<button class="fig-val" data-act="fact" data-k="${key}${j}" aria-expanded="${open(key + j)}"><b>${esc(v.v)}</b><span>${esc(v.o.map(o => short(FD[o].name)).join(", "))}</span><em>first ${fmt(v.t)}</em></button>`).join("")}</div>${openV >= 0 ? `<div style="margin-top:8px">${factDetail(s, vals[openV])}</div>` : ""}</div>`;
@@ -117,7 +128,7 @@ export function factsPanel(s) {
   const movedList = f.claims.filter(c => c.moved);
   const checks = st.gateOpen ? `<div class="checks">
       <div class="check-legend"><span class="ok">${I("check")}quote found</span><span class="ok">${I("check")}numbers match</span><span class="ok">${I("check")}attribution kept</span><span class="tag">rules, no model</span></div>
-      ${movedList.map(c => `<div class="dropped t-sky"><div class="f-row" style="cursor:default"><span class="f-text">${esc(c.t)}</span><span class="f-by">was in “${c.moved === "shared" ? "Shared" : "Only in one outlet"}”</span></div><div class="f-detail"><blockquote class="quote">${esc(c.sentence)}</blockquote><div class="q-meta"><span class="mv-n">${I("msg")}moved to Attributed claims: ${esc(c.who)}</span><button data-act="article" data-s="${s.id}" data-o="${c.q.o}">Show in article</button></div></div></div>`).join("")}
+      ${movedList.map(c => `<div class="dropped t-sky"><div class="f-row" style="cursor:default"><span class="f-text">${esc(c.t)}</span><span class="f-by">was in “${c.moved === "shared" ? "Matched across outlets" : "Individual voices"}”</span></div><div class="f-detail"><blockquote class="quote">${esc(c.sentence)}</blockquote><div class="q-meta"><span class="mv-n">${I("msg")}moved to Attributed claims: ${esc(c.who)}</span><button data-act="article" data-s="${s.id}" data-o="${c.q.o}">Show in article</button></div></div></div>`).join("")}
       ${S.showDropped ? f.dropped.map(d => `<div class="dropped t-rose"><div class="f-row" style="cursor:default"><span class="f-text">${esc(d.t)}</span><span class="f-by">model output for ${esc(FD[d.o].name)}</span></div>
       <div class="f-detail"><blockquote class="quote">“${esc(d.q.t)}”</blockquote><div class="q-meta">${why(d)}<button data-act="article" data-s="${s.id}" data-o="${d.o}">Show in article</button></div></div></div>`).join("") : ""}
       ${!movedList.length && !f.dropped.length ? `<p class="note">Every fact passed all three checks.</p>` : ""}</div>` : "";
@@ -126,13 +137,34 @@ export function factsPanel(s) {
   return `<section class="panel t-green r-sec"><header><h3>${I("shield")}Facts</h3>${gate}</header>
     ${empty ? `<p class="note" style="margin:0">Nothing to extract: these feeds only carry headlines and a line of text. A full-text method for these feeds would help (Sources → feed settings).</p>` : ""}
     <div class="facts-grid">
-      ${group("green", "users", "Shared", "Reported by two or more outlets", f.shared, shared)}
-      ${group("amber", "neq", "Figures that differ", "Each figure, who reported it and when. No winner is picked.", f.numbers, figs)}
-      ${group("violet", "user", "Only in one outlet", "Reported by a single outlet", f.unique, unique)}
-      ${group("sky", "msg", "Attributed claims", "Attribution kept: “X said Y” never becomes “Y”", f.claims, claims)}
+      ${group("green", "users", "Matched across outlets", MATCH_NOTE, f.shared, shared, { tag: demoTag, note: MATCH_NOTE, wide: src })}
+      ${group("amber", "neq", "Figures that differ", "Each outlet's figure. No winner is picked.", f.numbers, figs, { tag: demoTag, wide: src })}
+      ${group("violet", "user", "Individual voices", VOICE_NOTE, f.unique, unique, { tag: wording, note: VOICE_NOTE })}
+      ${group("sky", "msg", "Attributed claims", "Attribution kept: “X said Y” never becomes “Y”", f.claims, claims, { tag: wording })}
     </div>${dropped}</section>`;
 }
+const lineBy = l => `<span class="f-by">${fav(l.o, "sm")}<b>${esc(FD[l.o].name)}</b>${l.f === "title" ? `<span class="tag">headline</span>` : ""}</span>`;
+/* the paragraph around a source line, with the lead-in or list it belongs to, so a cut-out sentence can be read in place */
+function context(a, l) {
+  const text = l.f === "title" ? a.h : a.text, at = text.indexOf(l.t);
+  if (at < 0) return "";
+  const rows = text.split("\n"), rowOf = i => text.slice(0, i).split("\n").length - 1;
+  const item = i => /^\s*[-•*] /.test(rows[i] || ""), prev = i => { let j = i - 1; while (j >= 0 && !rows[j].trim()) j--; return j; };
+  let from = rowOf(at), to = rowOf(at + l.t.length);
+  while (item(from) && prev(from) >= 0) from = prev(from);
+  if (prev(from) >= 0 && /:\s*$/.test(rows[prev(from)])) from = prev(from);
+  if (item(to) || /(:|\s[-–—])\s*$/.test(rows[to])) while (item(to + 1)) to++;
+  const start = rows.slice(0, from).reduce((n, x) => n + x.length + 1, 0), block = rows.slice(from, to + 1).join("\n"), i = at - start;
+  return esc(block.slice(0, i)) + `<mark>${esc(l.t)}</mark>` + esc(block.slice(i + l.t.length));
+}
+export function lineDetail(s, l) {
+  const a = s.arts.find(x => x.id === l.a), near = a ? context(a, l) : "";
+  return `<div class="f-detail">${near ? `<div class="para">${near}</div>` : ""}
+    <div class="q-meta"><span class="src">${fav(l.o, "sm")}${esc(FD[l.o].name)}</span><span class="ok">${I("check")}found verbatim</span>
+      <button data-act="article" data-s="${s.id}" data-o="${l.o}">Show in article</button>${a ? outLink(a, `Original ${I("ext")}`) : ""}</div></div>`;
+}
 export function factDetail(s, r) {
+  if (r.lines?.length === 1) return lineDetail(s, r.lines[0]);
   const q = r.q, ok = !!r.ok, others = r.o.filter(o => o !== q.o), a = s.arts.find(x => x.f === q.o);
   return `<div class="f-detail"><blockquote class="quote">“${esc(q.t)}”</blockquote>
     <div class="q-meta"><span class="src">${fav(q.o, "sm")}${esc(FD[q.o].name)}</span>

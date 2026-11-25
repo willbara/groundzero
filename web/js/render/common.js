@@ -50,6 +50,13 @@ export const outLink = (a, label, cls = "") => `${linkOpen(a.link, cls)}${label}
 export const qLabel = { F: "full text", P: "partial", T: "teaser" };
 export const qTone = { F: "green", P: "amber", T: "slate" };
 export const qBadge = (q, fid) => fid && q !== "F" && paywalled(fid) ? `<span class="badge-q t-violet" data-tip="${esc("<b>Paywalled</b><span class='m'>Only a teaser is reachable. Not counted as low-quality text.</span>")}">PAYWALL</span>` : `<span class="badge-q t-${qTone[q]}" data-tip="${esc(`<b>text_quality: ${qLabel[q]}</b><span class='m'>${q === "F" ? "Enough article text to extract facts" : q === "P" ? "A summary paragraph from the feed" : "Headline and a line or two only"}</span>`)}">${q === "F" ? "FULL" : q === "P" ? "PART" : "TEASE"}</span>`;
+/* mark a figure's value only where the source text has exactly it, never inside a longer word or number */
+export function markExact(text, value) {
+  if (!value) return esc(text);
+  const rx = new RegExp(`(?<![\\p{L}\\p{N}]|\\p{N}[.,])${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}]|[.,]\\p{N})`, "u");
+  const m = rx.exec(text);
+  return m ? esc(text.slice(0, m.index)) + `<mark class="val">${esc(m[0])}</mark>` + esc(text.slice(m.index + m[0].length)) : esc(text);
+}
 export const countPill = ids => `<span class="count" data-tip="${esc(`<b>${plural(ids.length, "source")}</b><span class='m'>${esc(names(ids))}</span>`)}">${I("users")}${ids.length}</span>`;
 export const kpi = (tone, icon, label, v, sub = "") => `<div class="kpi t-${tone}"><span>${I(icon)}${label}</span><b>${v}</b>${sub ? `<em>${sub}</em>` : ""}</div>`;
 export const secHead = (tone, icon, title, meta = "") => `<div class="sec-head t-${tone}"><span class="sec-ico">${I(icon)}</span><h2>${title}</h2>${meta ? `<span class="sec-meta">${meta}</span>` : ""}</div>`;

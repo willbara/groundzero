@@ -226,6 +226,94 @@ def around(arts: Sequence[Art], q: dict) -> dict | None:
     return {"sentence": js_trim(T[a:b]), "near": T[max(a, i - 60):min(b, j + 40)]}
 
 
+def source_line(arts: Sequence[Art], q: dict) -> dict | None:
+    """The whole sentence(s) holding a quote, as an exact slice of one headline or body from that outlet:
+    {a: article id, f: "title" | "text", s, e, t}. Searched in the order the support check reads them. None
+    when no single headline or body holds the quote: the display never joins two pieces of text."""
+    qf = _fold(q["t"])[0]
+    for art in placement_order(arts):
+        if art.feed != q["o"]:
+            continue
+        for part in ("title", "text"):
+            T = getattr(art, part) or ""
+            Tf, idx = _fold(T)
+            span = _locate(Tf, qf)
+            if span is None:
+                continue
+            a, b = _sentence_span(T, idx[span[0]], idx[span[1] - 1] + 1)
+            line = js_trim(T[a:b])
+            s = a + T[a:b].find(line)
+            return {"a": art.id, "f": part, "s": s, "e": s + len(line), "t": line}
+    return None
+
+
+def line_ok(arts: Sequence[Art], line: dict) -> bool:
+    """Is this stored line still, word for word, whole sentence(s) of an article from the outlet it names, and
+    does it hold its quote? The stored offsets are tried first. An edit elsewhere in the article moves an
+    unchanged sentence, so they are then updated; a sentence that was changed or extended fails."""
+    art = next((x for x in arts if x.id == line["a"] and x.feed == line["o"]), None)
+    if art is None or line["f"] not in ("title", "text") or not line["t"]:
+        return False
+    T, t = getattr(art, line["f"]) or "", line["t"]
+    for s in (line["s"], *(m.start() for m in re.finditer(re.escape(t), T))):
+        e = s + len(t)
+        if s >= 0 and T[s:e] == t and js_trim(T[slice(*_sentence_span(T, s, e))]) == t:
+            line["s"], line["e"] = s, e
+            return _locate(_fold(t)[0], _fold(line["q"])[0]) is not None
+    return False
+
+
+def check_lines(f: dict, arts: Sequence[Art]) -> dict:
+    """Re-check a pipeline result's source lines before it is shown. It only removes: a line that fails is
+    cut; a match left with one outlet becomes that outlet's individual voice (its own model sentence and
+    quote); a figures-differ card left with one value goes the same way. Mutates and returns `f`."""
+    f["sourced"] = True
+    voices: list[dict] = []
+
+    def good(row: dict) -> list[dict]:
+        return [x for x in row.get("lines", []) if line_ok(arts, x)]
+
+    def voice(row: dict) -> None:
+        if check_row(row, "unique", placement_order(arts))[0] == "ok":
+            voices.append(row)
+
+    def alone(x: dict) -> dict:
+        return {"t": x["said"], "o": [x["o"]], "q": {"o": x["o"], "t": x["q"]}, "lines": [x]}
+
+    for key in ("unique", "claims"):
+        for row in f.get(key, []):
+            if "lines" in row:
+                row["lines"] = good(row)
+    shared = []
+    for row in f.get("shared", []):
+        lines = good(row)
+        outlets = {x["o"] for x in lines}
+        if len(outlets) >= 2:
+            shared.append({**row, "o": [o for o in row["o"] if o in outlets], "lines": lines})
+        elif lines:
+            voice(alone(lines[0]))
+        else:  # nothing to show as source text: at most the quoted outlet's own sentence
+            voice({"t": row["t"], "o": [row["q"]["o"]], "q": row["q"], "lines": []})
+    cards = []
+    for card in f.get("numbers", []):
+        vals = []
+        for v in card["vals"]:
+            lines = good(v)
+            outlets = {x["o"] for x in lines}
+            if lines:
+                vals.append({**v, "o": [o for o in v["o"] if o in outlets], "lines": lines})
+        if len(vals) >= 2:
+            cards.append({**card, "vals": vals})
+        else:
+            for x in (x for v in vals for x in v["lines"]):
+                voice(alone(x))
+    f["shared"], f["numbers"] = shared, cards
+    f["unique"] = [*f.get("unique", []), *voices]
+    for row in f["unique"]:
+        row["ok"] = verify_quote(arts, row["q"])
+    return f
+
+
 _NAME = r"[A-Z][\w.’'-]*"
 _SPK_ACC = re.compile(rf"according to ((?:{_NAME}{JS_S}?){{1,5}})", re.ASCII)
 _SPK_SAID = re.compile(rf"((?:{_NAME}{JS_S}){{1,5}})(?:said|says|told)\b", re.ASCII)

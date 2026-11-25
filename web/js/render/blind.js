@@ -1,5 +1,6 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { fav, ftag, kpi, names, noData, qBadge, secHead, short, thumb } from "./common.js";
+import { VOICE_NOTE } from "./digest.js";
 import { FD, FEEDS, inScope, indep, live, scopeFolders, showFacts, stories, toneOf } from "../state.js";
 import { esc, fmt, plural, span } from "../util.js";
 
@@ -16,13 +17,14 @@ export function viewBlind() {
     ss.forEach(s => { const o = s.arts[0].f; (by[o] = by[o] || []).push(s); });
     const cards = Object.entries(by).sort((a, b) => b[1].length - a[1].length || FD[a[0]].idx - FD[b[0]].idx).map(([fid, list]) => {
       const f = FD[fid];
-      return `<div class="card t-${tone}"><div class="card-top">${fav(fid, "lg")}<div class="meta"><div class="name">${esc(f.name)}</div><div class="desc">${plural(list.length, "exclusive")}</div></div></div>${list.slice(0, 3).map(uniqItem).join("")}${list.length > 3 ? `<button class="btn sm ghost" data-act="scope-headlines" data-scope="feed:${fid}">+${list.length - 3} more</button>` : ""}</div>`;
+      return `<div class="card t-${tone}"><div class="card-top">${fav(fid, "lg")}<div class="meta"><div class="name">${esc(f.name)}</div><div class="desc">${plural(list.length, "single-source story", "single-source stories")}</div></div></div>${list.slice(0, 3).map(uniqItem).join("")}${list.length > 3 ? `<button class="btn sm ghost" data-act="scope-headlines" data-scope="feed:${fid}">+${list.length - 3} more</button>` : ""}</div>`;
     }).join("");
     return `<section class="bl-sec">${secHead(tone, "folder", esc(fo.name), `${plural(ss.length, "story", "stories")} from one source`)}<div class="cards">${cards || `<div class="empty">None.</div>`}</div></section>`;
   }).join("");
   return `
-    <div class="kpis">${kpi("violet", "user", "Single-source", singles.length, "stories")}${kpi("pink", "shield", "Exclusive facts", exclusives.length, "in shared stories")}${kpi("amber", "layers", "One source type", conc.length, "stories")}${kpi("rose", "alert", "Unknown feeds", unknown.length, "failing or stale")}</div>
-    ${exclusives.length ? `<section class="bl-sec">${secHead("pink", "shield", "Facts only one outlet reported", plural(exclusives.length, "fact"))}
+    <div class="kpis">${kpi("violet", "user", "Single-source", singles.length, "stories")}${kpi("pink", "shield", "Individual voices", exclusives.length, "in stories with facts")}${kpi("amber", "layers", "One source type", conc.length, "stories")}${kpi("rose", "alert", "Unknown feeds", unknown.length, "failing or stale")}</div>
+    ${exclusives.length ? `<section class="bl-sec">${secHead("pink", "shield", "Individual voices", plural(exclusives.length, "line"))}
+      <p class="note" style="margin:0 0 10px">${VOICE_NOTE} <span class="tag">${exclusives.some(x => x.s.facts.sourced) ? "model's wording" : "demo data"}</span></p>
       <div class="panel t-pink list-panel">${exclusives.map(({ s, u }) => `<div class="lrow"><button class="h" data-act="story" data-id="${s.id}">${esc(u.t)}</button><span class="chip">${fav(u.o[0], "sm")}${esc(short(FD[u.o[0]].name))}</span><div class="why">${ftag(s.folder)} ${esc(s.title)}</div></div>`).join("")}</div></section>` : ""}
     ${perFolder}
     ${conc.length ? `<section class="bl-sec">${secHead("amber", "layers", "Only one type of source", plural(conc.length, "story", "stories"))}<div class="panel t-amber list-panel">${conc.map(s => `<div class="lrow"><button class="h" data-act="story" data-id="${s.id}">${esc(s.title)}</button><span class="count">${esc(FD[[...s.feeds][0]].type)}</span><div class="why">${esc(names([...s.feeds]))}</div></div>`).join("")}</div></section>` : ""}

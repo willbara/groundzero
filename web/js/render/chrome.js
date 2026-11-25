@@ -56,7 +56,7 @@ export function renderTop() {
   const [title, sub] = {
     overview: ["Overview", `${plural(multiN, "story", "stories")} with two or more sources, ranked live`],
     digest: ["Daily digest", `${D.date.replace(/ \d{4}$/, "")} · ${plural(sArts, "article")}`],
-    blind: ["Blindspots", "What only one outlet carried"],
+    blind: ["Blindspots", "Single-source stories and individual voices"],
     coverage: ["Coverage", "Which sources covered which stories"],
     headlines: ["Headlines", "Every article, verbatim"],
     saved: ["Saved", `${plural(savedInScope().length, "article")} bookmarked`],
