@@ -3,7 +3,8 @@
 A self-hosted news digest for small CPU-only machines. It fetches your feeds, groups articles into
 stories, counts **independent** sources (syndicated copies count once), and for the most-covered
 stories asks a small local model (llama.cpp) for facts. Every fact must quote the article verbatim,
-carry the quote's numbers and keep its attribution; plain code checks that, not another model.
+carry the quote's numbers and keep its attribution; plain code checks that, not another model. The check does
+not cover the rest of the model's wording (see Status).
 
 `demo/` is the original UI mock and test fixture (read-only, gitignored). `notes.md` is the current plan and the handoff notes.
 
@@ -95,10 +96,14 @@ check, the benchmark and the scoring tools are in place (`docs/EXTRACTION.md`; t
 The `-m llm` tests pass against running servers. One model call per article, with the output checked by plain
 code, is a design rule.
 
-**Not trustworthy yet: the cross-outlet comparison.** The diff stage can still merge different facts into one
-"shared" row and credit every outlet in it. False "figures differ" cards are fixed on the test stories, at the
-cost of missing most disagreements that outlets word differently. Clustering has not been re-measured on real
-feeds since a broken embedding model file was replaced. The plan and success criteria are in `notes.md`.
+**Not trustworthy yet: the cross-outlet comparison.** On stories it was not built on, a "shared" row has
+credited an outlet with something that outlet never reported, and a fact sentence written by the model can add
+words its source does not have: the support check tests the quote, numbers and attribution, not every word. It
+also finds only a small share of the facts outlets have in common, and a row can hide a different fact merged
+into it. No false "figures differ" card has appeared on the test stories since the fix, at the cost of missing
+most disagreements that outlets word differently. Clustering has not been re-measured on real feeds since a
+broken embedding model file was replaced. `scripts/diff_eval.py` scores the diff against hand labels. The
+accuracy bar this has to meet, the plan and the backlog are in `notes.md`.
 
 Still open from the original plan, because they need the real target machine or more hardware: validation on
 the CPU-only target (AVX2 build, real timings, `cap` and `cutoff`), multi-worker hand-off to a desktop GPU,

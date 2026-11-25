@@ -58,3 +58,45 @@ def test_agreeing_figures_become_a_shared_fact_and_no_vectors_means_no_grouping(
     assert out["numbers"] == [] and out["shared"][0]["t"] == "Storm damage: $3 million" and out["shared"][0]["o"] == ["a", "c"]
     out = diff.build(rows, None, None, ARTS, ["a", "b", "c"])
     assert len(out["unique"]) == 2
+
+
+def sentences(*rows, vecs):
+    """Run build over (outlet, sentence) facts that all pass the gate."""
+    arts = [A(n, f, "t", " ".join(t for o, t in rows if o == f), n) for n, f in enumerate("abc", 1)]
+    made = [row("unique", t, o, t) for o, t in rows]
+    diff.verify_rows(made, arts)
+    assert all(r["status"] == "verified" for r in made), made
+    return diff.build(made, np.stack(vecs), None, arts, list("abc"))
+
+
+def angle(deg):
+    return unit(np.cos(np.radians(deg)), np.sin(np.radians(deg)))
+
+
+def test_a_chain_of_similar_pairs_does_not_merge_unlike_sentences():
+    """0-1 and 1-2 are close, 0-2 is not. Union-find put all three on one row and showed one of them."""
+    out = sentences(("a", "He will resign."), ("b", "He is resigning."), ("c", "He lost the primary."),
+                    vecs=[angle(0), angle(20), angle(40)])  # cos 20 deg = .94, cos 40 deg = .77
+    assert [r["o"] for r in out["shared"]] == [["a", "b"]] and [r["o"] for r in out["unique"]] == [["c"]]
+
+
+def test_each_outlet_gives_a_row_only_its_closest_sentence():
+    out = sentences(("a", "He will resign."), ("b", "He is in his fifth term."), ("b", "He is resigning."),
+                    vecs=[angle(0), angle(20), angle(5)])
+    (shared,) = out["shared"]
+    assert sorted(m["t"] for m in shared["members"]) == ["He is resigning.", "He will resign."]
+    assert [r["t"] for r in out["unique"]] == ["He is in his fifth term."]
+
+
+def test_sentences_whose_numbers_clash_are_never_one_fact():
+    same = [angle(0), angle(0)]
+    out = sentences(("a", "The flaw dates to December 5."), ("b", "The flaw was fixed on November 20."), vecs=same)
+    assert out["shared"] == [] and len(out["unique"]) == 2
+    out = sentences(("a", "They will detonate 68 barrels."), ("b", "A court let them detonate the barrels."), vecs=same)
+    assert len(out["shared"]) == 1  # only one side has a number: nothing clashes
+
+
+def test_a_pair_always_shows_its_first_sentence():
+    """Two vectors are equally close to their midpoint; float noise used to pick which sentence was shown."""
+    v = np.stack([angle(3), angle(0)])
+    assert diff._rep([0, 1], v) == 0 and diff._rep([0, 1], v[::-1]) == 0

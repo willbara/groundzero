@@ -77,8 +77,10 @@ def build_probe_db(corpus: Path, spec: dict, out: Path, cutoff: int = 2, window_
     db.close()
 
 
-async def replay(corpus: Path, spec: dict, rows: dict[str, list[dict]], embedder) -> dict[str, dict]:
-    """Today's support check and diff over saved model rows: {story id: shaped facts}. No chat model."""
+async def replay(corpus: Path, spec: dict, rows: dict[str, list[dict]], embedder,
+                 checked_rows: dict[str, list[dict]] | None = None) -> dict[str, dict]:
+    """Today's support check and diff over saved model rows: {story id: shaped facts}. No chat model.
+    `checked_rows`, if given, receives each story's rows with the check's verdicts."""
     db = read_only(corpus)
     check_ids(db, spec, corpus)
     out = {}
@@ -87,6 +89,8 @@ async def replay(corpus: Path, spec: dict, rows: dict[str, list[dict]], embedder
             continue
         arts = [repo.get_article(db, a["id"]) for a in st["articles"]]
         checked = diff.verify_rows(copy.deepcopy(rows[st["id"]]), arts)
+        if checked_rows is not None:
+            checked_rows[st["id"]] = checked
         facts = [r["t"] for r in checked if r["kind"] == "unique" and r["status"] == "verified"]
         labels = [r["label"] for r in checked if r["kind"] == "figure" and r["status"] == "verified"]
         fv = await embedder.embed_texts(facts) if facts else None

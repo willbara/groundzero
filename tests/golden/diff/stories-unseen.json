@@ -1,0 +1,165 @@
+{
+ "about": "Same-event stories picked from headlines on 2026-11-24, after every diff rule was set, to check them on unseen text. No article is in stories.json, and the Huang and Iowa events were left out. No labels: lines are judged by hand.",
+ "stories": [
+  {
+   "id": "n01",
+   "articles": [
+    {
+     "id": 263,
+     "feed": "epoch",
+     "title_hash": "10966c0ca98999c7"
+    },
+    {
+     "id": 348,
+     "feed": "ars",
+     "title_hash": "c64d69f425e10095"
+    },
+    {
+     "id": 368,
+     "feed": "cnet",
+     "title_hash": "bf270e9cc0ca7bfa"
+    },
+    {
+     "id": 636,
+     "feed": "wired",
+     "title_hash": "81ade52002655f91"
+    }
+   ]
+  },
+  {
+   "id": "n02",
+   "articles": [
+    {
+     "id": 469,
+     "feed": "malwarebytes",
+     "title_hash": "d915f025f4ba8156"
+    },
+    {
+     "id": 520,
+     "feed": "thn",
+     "title_hash": "b03565a95e3f9d93"
+    }
+   ]
+  },
+  {
+   "id": "n03",
+   "articles": [
+    {
+     "id": 433,
+     "feed": "bleeping",
+     "title_hash": "44434c856545e038"
+    },
+    {
+     "id": 487,
+     "feed": "thn",
+     "title_hash": "6c5896f07868b47b"
+    }
+   ]
+  },
+  {
+   "id": "n04",
+   "articles": [
+    {
+     "id": 198,
+     "feed": "pbs",
+     "title_hash": "668e3994eaa87f35"
+    },
+    {
+     "id": 280,
+     "feed": "epoch",
+     "title_hash": "1b56464fa07e2b32"
+    }
+   ]
+  },
+  {
+   "id": "n05",
+   "articles": [
+    {
+     "id": 400,
+     "feed": "engadget",
+     "title_hash": "be723fbfc64c71a6"
+    },
+    {
+     "id": 588,
+     "feed": "techspot",
+     "title_hash": "8c0957d259c76b18"
+    }
+   ]
+  },
+  {
+   "id": "n06",
+   "articles": [
+    {
+     "id": 441,
+     "feed": "bleeping",
+     "title_hash": "112077acd8ff8209"
+    },
+    {
+     "id": 499,
+     "feed": "thn",
+     "title_hash": "6ddcf7515045b087"
+    }
+   ]
+  },
+  {
+   "id": "n07",
+   "articles": [
+    {
+     "id": 367,
+     "feed": "cnet",
+     "title_hash": "8ba4c466b09153a4"
+    },
+    {
+     "id": 408,
+     "feed": "engadget",
+     "title_hash": "3b9f3f813f5168b9"
+    }
+   ]
+  },
+  {
+   "id": "n08",
+   "articles": [
+    {
+     "id": 353,
+     "feed": "ars",
+     "title_hash": "a05542e19d3f6185"
+    },
+    {
+     "id": 382,
+     "feed": "cnet",
+     "title_hash": "94ca7559891fd075"
+    }
+   ]
+  },
+  {
+   "id": "n09",
+   "articles": [
+    {
+     "id": 473,
+     "feed": "malwarebytes",
+     "title_hash": "4a46d16b7b72b182"
+    },
+    {
+     "id": 659,
+     "feed": "guardianprivacy",
+     "title_hash": "6aa7cb7164149a9e"
+    }
+   ]
+  },
+  {
+   "id": "n10",
+   "articles": [
+    {
+     "id": 206,
+     "feed": "tac",
+     "title_hash": "b617011959607beb"
+    },
+    {
+     "id": 292,
+     "feed": "epoch",
+     "title_hash": "ce4186de1a6c823b"
+    }
+   ]
+  }
+ ]
+}

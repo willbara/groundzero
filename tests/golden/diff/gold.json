@@ -1,0 +1,2535 @@
+{
+ "version": 2,
+ "status": "labelled by Claude from the visible text (headline + body cut to 1000 tokens), then audited with a quote per outlet; the user checked version 1 at a glance, not every item",
+ "how_scored": "An extracted sentence states a fact if every regex in 'needs' matches it and none in 'not' does (lowercased, curly quotes folded). 'in': outlets whose text states the fact; 'also': crediting them is accepted, not required. 'claim': in the articles it is something a party says. See scripts/diff_eval.py.",
+ "stories": [
+  {
+   "id": "t01",
+   "facts": [
+    {
+     "key": "deal",
+     "says": "CrowdStrike agreed to buy Zscaler in an all-stock deal of $43.9 billion",
+     "in": [
+      "techcrunch",
+      "epoch"
+     ],
+     "core": true,
+     "needs": [
+      "crowdstrike",
+      "(agree[ds]?|plans?) to (buy|acquire)|to (buy|acquire) zscaler|all-stock"
+     ],
+     "evidence": {
+      "techcrunch": {
+       "sha": "6eada103a82cdca0"
+      },
+      "epoch": {
+       "sha": "d010a7686efd6374"
+      }
+     }
+    },
+    {
+     "key": "closing",
+     "says": "Both say when the deal should close (next year / second half of fiscal 2028)",
+     "in": [
+      "techcrunch",
+      "epoch"
+     ],
+     "needs": [
+      "clos|completion",
+      "year"
+     ],
+     "evidence": {
+      "techcrunch": {
+       "sha": "9828834b251c79e3"
+      },
+      "epoch": {
+       "sha": "3a30a584465f0e90"
+      }
+     }
+    },
+    {
+     "key": "approval",
+     "says": "The deal needs regulatory approval",
+     "in": [
+      "techcrunch",
+      "epoch"
+     ],
+     "needs": [
+      "regulatory (approval|clearance)"
+     ],
+     "evidence": {
+      "techcrunch": {
+       "sha": "e07ee013ae13a1d3"
+      },
+      "epoch": {
+       "sha": "1cd6ab5040ef4545"
+      }
+     }
+    },
+    {
+     "key": "customers",
+     "says": "Zscaler brings about 8,000 customers (judgment call: Epoch says 8,000 that are not yet CrowdStrike's)",
+     "in": [
+      "techcrunch",
+      "epoch"
+     ],
+     "needs": [
+      "8,000",
+      "customer|compan|enterprise"
+     ],
+     "evidence": {
+      "techcrunch": {
+       "sha": "0a51a11d1e0e6ff2"
+      },
+      "epoch": {
+       "sha": "4a9bb176935f51ab"
+      }
+     }
+    },
+    {
+     "key": "platform",
+     "says": "The companies say the deal unites their products into one platform that protects customers better",
+     "in": [
+      "techcrunch",
+      "epoch"
+     ],
+     "claim": true,
+     "needs": [
+      "platform|combin|unite|superior protection|bring together",
+      "protect|defend|superior|unified|single control|superior protection|bring together"
+     ],
+     "not": [
+      "recurring revenue",
+      "addressable market"
+     ],
+     "evidence": {
+      "techcrunch": {
+       "sha": "a4975136a79cd7b1"
+      },
+      "epoch": {
+       "sha": "97300bc2e42dac4a"
+      }
+     }
+    },
+    {
+     "key": "ai_pitch",
+     "says": "The companies pitch the deal as helping customers adopt AI safely",
+     "in": [
+      "techcrunch",
+      "epoch"
+     ],
+     "claim": true,
+     "needs": [
+      "\\bai\\b|artificial intelligence|agent",
+      "deal|merger|acquisition|combin|platform",
+      "safe|adopt|secur"
+     ],
+     "not": [
+      "weakest link",
+      "operating system"
+     ],
+     "evidence": {
+      "techcrunch": {
+       "sha": "1746737af5f2b072"
+      },
+      "epoch": {
+       "sha": "398759293391142a"
+      }
+     }
+    }
+   ],
+   "differences": []
+  },
+  {
+   "id": "t02",
+   "facts": [
+    {
+     "key": "rethink",
+     "says": "Meta is re-evaluating its 2030 net-zero goal",
+     "in": [
+      "ars",
+      "techcrunch"
+     ],
+     "core": true,
+     "needs": [
+      "re-?evaluat|re-?think|reconsider|miss|throws? out|abandon|drop",
+      "net[- ]zero|2030|timelines, sequencing"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "4ba253962b4af6e2"
+      },
+      "techcrunch": {
+       "sha": "a321827562ddfa9d"
+      }
+     }
+    },
+    {
+     "key": "demand",
+     "says": "Meta's authors say AI infrastructure demand grew faster than almost anyone projected",
+     "in": [
+      "ars",
+      "techcrunch"
+     ],
+     "claim": true,
+     "needs": [
+      "demand for ai|ai (infrastructure )?demand|demand for ai infrastructure",
+      "faster"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "daaca9a16f83a937"
+      },
+      "techcrunch": {
+       "sha": "aee2cbdebea5e0be"
+      }
+     }
+    },
+    {
+     "key": "emissions_up",
+     "says": "Meta's greenhouse gas emissions rose sharply",
+     "in": [
+      "ars",
+      "techcrunch"
+     ],
+     "needs": [
+      "emission|carbon footprint",
+      "surg|rose|increase|doubled|record"
+     ],
+     "not": [
+      "attribut",
+      "idaho",
+      "improving"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "8ef902d69005cf52"
+      },
+      "techcrunch": {
+       "sha": "0ca698383ae6339c"
+      }
+     }
+    },
+    {
+     "key": "gas",
+     "says": "Meta relies on natural gas to power its AI data centers",
+     "in": [
+      "ars",
+      "techcrunch"
+     ],
+     "needs": [
+      "natural gas",
+      "meta|its rivals"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "5ddaf3e35a302d1c"
+      },
+      "techcrunch": {
+       "sha": "a91d162b317ed41f"
+      }
+     },
+     "not": [
+      "alternatives"
+     ]
+    },
+    {
+     "key": "committed",
+     "says": "Meta says it remains committed to its long-term goal",
+     "in": [
+      "ars",
+      "techcrunch"
+     ],
+     "claim": true,
+     "needs": [
+      "meta|company",
+      "(long-term )?(ambitions?|commit)",
+      "not changed|haven't changed|remains? committed|unchanged"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "bb4a286e530e59b5"
+      },
+      "techcrunch": {
+       "sha": "bf04251f2fc785a2"
+      }
+     }
+    }
+   ],
+   "differences": []
+  },
+  {
+   "id": "t03",
+   "facts": [
+    {
+     "key": "zeroday",
+     "says": "The FastUnlock zero-day lets someone at a locked Windows PC run programs or get past BitLocker",
+     "in": [
+      "thn",
+      "techspot"
+     ],
+     "core": true,
+     "needs": [
+      "fastunlock|zero-day|exploit|technique",
+      "locked|lock screen|bitlocker|without signing in",
+      "allow|let|bypass|get[s ]+past|beat|run|execut"
+     ],
+     "not": [
+      "no (fix|patch)",
+      "minutes",
+      "does not|doesn't",
+      "limited account|administrator",
+      "encrypt(ion)? or|recover the key"
+     ],
+     "evidence": {
+      "thn": {
+       "sha": "0f562180d040e049"
+      },
+      "techspot": {
+       "sha": "52260194403da49d"
+      }
+     }
+    },
+    {
+     "key": "nofix",
+     "says": "Microsoft has no fix yet",
+     "in": [
+      "thn",
+      "techspot"
+     ],
+     "needs": [
+      "no (official )?(fix|patch)|not yet (fixed|patched)|until .*patch|not (yet )?released a fix"
+     ],
+     "evidence": {
+      "thn": {
+       "sha": "85c2b46fe3daf12d"
+      },
+      "techspot": {
+       "sha": "a9785eaf3d16aab9"
+      }
+     }
+    },
+    {
+     "key": "physical",
+     "says": "It needs physical access to the machine",
+     "in": [
+      "thn",
+      "techspot"
+     ],
+     "needs": [
+      "(requires?|needs?) physical access|attacker must be physically"
+     ],
+     "evidence": {
+      "thn": {
+       "sha": "e9110bc63beef2ba"
+      },
+      "techspot": {
+       "sha": "37a014778c581ec7"
+      }
+     }
+    },
+    {
+     "key": "msaccount",
+     "says": "It needs an online Microsoft account reachable from the lock screen",
+     "in": [
+      "thn",
+      "techspot"
+     ],
+     "needs": [
+      "microsoft account",
+      "requires?|needs?|must|depends|targets|linked"
+     ],
+     "evidence": {
+      "thn": {
+       "sha": "9874afd4a055696b"
+      },
+      "techspot": {
+       "sha": "7cc79a69967bb26d"
+      }
+     }
+    },
+    {
+     "key": "published",
+     "says": "A researcher publicly posted the technique",
+     "in": [
+      "thn",
+      "techspot"
+     ],
+     "needs": [
+      "fastunlock|exploit|technique|method",
+      "\\b(posted|published)\\b|\\bdisclosed\\b"
+     ],
+     "not": [
+      "tested",
+      "official list"
+     ],
+     "evidence": {
+      "thn": {
+       "sha": "9df872d93b375325"
+      },
+      "techspot": {
+       "sha": "a01518e583f62fa1"
+      }
+     }
+    },
+    {
+     "key": "narrator",
+     "says": "It abuses the Narrator screen reader",
+     "in": [
+      "thn",
+      "techspot"
+     ],
+     "needs": [
+      "narrator"
+     ],
+     "evidence": {
+      "thn": {
+       "sha": "bf1883ead0423d1e"
+      },
+      "techspot": {
+       "sha": "3f1cd9f03acad0b0"
+      }
+     }
+    },
+    {
+     "key": "wsiaccount",
+     "says": "It runs in the limited lock-screen account WsiAccount, not an administrator account",
+     "in": [
+      "thn",
+      "techspot"
+     ],
+     "needs": [
+      "wsiaccount|limited account|not (an )?administrator"
+     ],
+     "evidence": {
+      "thn": {
+       "sha": "2722e8ef86074e38"
+      },
+      "techspot": {
+       "sha": "bff23462fd7c5529"
+      }
+     }
+    },
+    {
+     "key": "tpm",
+     "says": "It does not break BitLocker encryption: it works on a drive already unlocked at boot",
+     "in": [
+      "thn",
+      "techspot"
+     ],
+     "needs": [
+      "does not (break|crack)|already unlocked|encryption layer|intact|unlocks automatically"
+     ],
+     "evidence": {
+      "thn": {
+       "sha": "616a7e12d0a07435"
+      },
+      "techspot": {
+       "sha": "45464a91b9677aca"
+      }
+     }
+    },
+    {
+     "key": "pin",
+     "says": "A BitLocker startup PIN protects against it",
+     "in": [
+      "thn",
+      "techspot"
+     ],
+     "needs": [
+      "startup pin"
+     ],
+     "evidence": {
+      "thn": {
+       "sha": "111236b4af927114"
+      },
+      "techspot": {
+       "sha": "c260c420f2f23bce"
+      }
+     }
+    }
+   ],
+   "differences": []
+  },
+  {
+   "id": "t04",
+   "facts": [
+    {
+     "key": "leak",
+     "says": "Customer data linked to Visa, Mastercard and JPMorgan leaked after attacks on third-party providers",
+     "in": [
+      "malwarebytes",
+      "techspot"
+     ],
+     "core": true,
+     "needs": [
+      "visa",
+      "mastercard",
+      "jp ?morgan",
+      "leak|expos|appear|breach|disclos|cyberattack"
+     ],
+     "not": [
+      "not (expos|affect)",
+      "ransom (demand|deadline)"
+     ],
+     "evidence": {
+      "malwarebytes": {
+       "sha": "e6306cf9e4975197"
+      },
+      "techspot": {
+       "sha": "6fc99c38bae37420"
+      }
+     }
+    },
+    {
+     "key": "n0n",
+     "says": "The n0n ransomware group claimed the attack and published data",
+     "in": [
+      "malwarebytes",
+      "techspot"
+     ],
+     "needs": [
+      "n0n",
+      "claim|publish|leak|responsib"
+     ],
+     "not": [
+      "\\b93\\b|283|8%|170",
+      "jpmorgan chase, visa, and mastercard disclosed"
+     ],
+     "evidence": {
+      "malwarebytes": {
+       "sha": "361acd86227e0eaf"
+      },
+      "techspot": {
+       "sha": "ccd78a03e6051b56"
+      }
+     }
+    },
+    {
+     "key": "nopayment",
+     "says": "The companies say payment data and payment networks were not affected",
+     "in": [
+      "malwarebytes",
+      "techspot"
+     ],
+     "needs": [
+      "payment|card number|financial data",
+      "\\bno\\b|not"
+     ],
+     "evidence": {
+      "malwarebytes": {
+       "sha": "a3575f0ebffa803c"
+      },
+      "techspot": {
+       "sha": "26100748c764b4a1"
+      }
+     }
+    },
+    {
+     "key": "names_emails",
+     "says": "Customers' names and email addresses were among the exposed data",
+     "in": [
+      "malwarebytes",
+      "techspot"
+     ],
+     "needs": [
+      "names?,? (and )?e-?mail"
+     ],
+     "not": [
+      "employee"
+     ],
+     "evidence": {
+      "malwarebytes": {
+       "sha": "c991885ca54e3d8d"
+      },
+      "techspot": {
+       "sha": "6b6f649411143fad"
+      }
+     }
+    },
+    {
+     "key": "jpm_support",
+     "says": "JPMorgan will contact affected customers and offer credit monitoring",
+     "in": [
+      "malwarebytes",
+      "techspot"
+     ],
+     "needs": [
+      "credit monitoring|contact affected"
+     ],
+     "evidence": {
+      "malwarebytes": {
+       "sha": "6c95767beb48bd8d"
+      },
+      "techspot": {
+       "sha": "64d1298d5b4410f1"
+      }
+     }
+    },
+    {
+     "key": "n16000",
+     "says": "About 16,000 customers' email addresses were in the leak",
+     "in": [
+      "malwarebytes",
+      "techspot"
+     ],
+     "needs": [
+      "16,000"
+     ],
+     "evidence": {
+      "malwarebytes": {
+       "sha": "7155ccb03e43e9ee"
+      },
+      "techspot": {
+       "sha": "73ab61d4250c0430"
+      }
+     }
+    },
+    {
+     "key": "mc",
+     "says": "Mastercard says a limited number of email addresses of a small subset of cardholders was exposed",
+     "in": [
+      "malwarebytes",
+      "techspot"
+     ],
+     "needs": [
+      "mastercard",
+      "limited (number|amount)|small subset"
+     ],
+     "evidence": {
+      "malwarebytes": {
+       "sha": "15763f52ef4c10dc"
+      },
+      "techspot": {
+       "sha": "49effbf6df79c9e7"
+      }
+     }
+    },
+    {
+     "key": "visa_vendor",
+     "says": "Visa says the incident was at a vendor and its own systems were not affected",
+     "in": [
+      "malwarebytes",
+      "techspot"
+     ],
+     "needs": [
+      "visa",
+      "vendor|third-party|own systems",
+      "says|said|stat|confirm"
+     ],
+     "not": [
+      "mastercard",
+      "jp ?morgan"
+     ],
+     "evidence": {
+      "malwarebytes": {
+       "sha": "bf495ce7208e3ad8"
+      },
+      "techspot": {
+       "sha": "5b845f3b765ba144"
+      }
+     }
+    },
+    {
+     "key": "mc_regions",
+     "says": "Mastercard's affected customers are in North America, the Middle East and Africa",
+     "in": [
+      "malwarebytes",
+      "techspot"
+     ],
+     "needs": [
+      "north america",
+      "middle east"
+     ],
+     "evidence": {
+      "malwarebytes": {
+       "sha": "32d4598bed7b48a1"
+      },
+      "techspot": {
+       "sha": "4568d33141da441f"
+      }
+     }
+    },
+    {
+     "key": "employees",
+     "says": "Bank employees' email addresses or records were exposed too",
+     "in": [
+      "malwarebytes",
+      "techspot"
+     ],
+     "needs": [
+      "employee",
+      "e-?mail|record|expos|leak"
+     ],
+     "evidence": {
+      "malwarebytes": {
+       "sha": "b5d7d32ebf2936fa"
+      },
+      "techspot": {
+       "sha": "d2c938ee2dec693c"
+      }
+     }
+    },
+    {
+     "key": "phones",
+     "says": "Some phone numbers were exposed",
+     "in": [
+      "malwarebytes",
+      "techspot"
+     ],
+     "needs": [
+      "phone numbers"
+     ],
+     "evidence": {
+      "malwarebytes": {
+       "sha": "60cf63ae386d13a4"
+      },
+      "techspot": {
+       "sha": "c5e63fc2b3d4d9e4"
+      }
+     }
+    }
+   ],
+   "differences": []
+  },
+  {
+   "id": "t05",
+   "facts": [
+    {
+     "key": "exploit",
+     "says": "Hackers exploited a flaw in GL.iNet's cloud service to put malware on routers and KVM devices",
+     "in": [
+      "bleeping",
+      "thn"
+     ],
+     "core": true,
+     "needs": [
+      "hackers?|attackers?|unauthorized|gl\\.inet",
+      "exploit",
+      "cloud|goodcloud"
+     ],
+     "not": [
+      "fixed|blocked",
+      "not (disclosed|said)"
+     ],
+     "evidence": {
+      "bleeping": {
+       "sha": "68381711cc13246f"
+      },
+      "thn": {
+       "sha": "7e2d148c866f395b"
+      }
+     }
+    },
+    {
+     "key": "fixed",
+     "says": "The cloud flaw is fixed; devices can no longer be infected this way",
+     "in": [
+      "bleeping",
+      "thn"
+     ],
+     "needs": [
+      "fixed|blocked|no longer be (newly )?infected",
+      "flaw|vulnerab|attack path|infect|access|no longer be"
+     ],
+     "evidence": {
+      "bleeping": {
+       "sha": "dec32236d3fade60"
+      },
+      "thn": {
+       "sha": "1c441eb21fde83e8"
+      }
+     }
+    },
+    {
+     "key": "stillinfected",
+     "says": "The cloud fix does not clean devices already infected",
+     "in": [
+      "bleeping",
+      "thn"
+     ],
+     "needs": [
+      "(does|do) not remove|already infected"
+     ],
+     "evidence": {
+      "bleeping": {
+       "sha": "7b5e2bd75f20a0a1"
+      },
+      "thn": {
+       "sha": "b0ad02557724652b"
+      }
+     }
+    },
+    {
+     "key": "undisclosed",
+     "says": "GL.iNet has not said how many devices were hit or how it was breached",
+     "in": [
+      "bleeping",
+      "thn"
+     ],
+     "needs": [
+      "not (disclosed|said)",
+      "how|number"
+     ],
+     "evidence": {
+      "bleeping": {
+       "sha": "76ffbdce9cf85ad8"
+      },
+      "thn": {
+       "sha": "5dfcaba8bcec5745"
+      }
+     }
+    },
+    {
+     "key": "kvmpcs",
+     "says": "GL.iNet is investigating whether computers attached to KVMs were affected",
+     "in": [
+      "bleeping",
+      "thn"
+     ],
+     "needs": [
+      "investigat",
+      "computer",
+      "kvm"
+     ],
+     "evidence": {
+      "bleeping": {
+       "sha": "ee8fc317758cbc0e"
+      },
+      "thn": {
+       "sha": "629e8812e8784087"
+      }
+     }
+    },
+    {
+     "key": "ip",
+     "says": "Reverse shells connected routers to 170.39.226.219",
+     "in": [
+      "bleeping",
+      "thn"
+     ],
+     "needs": [
+      "170\\.39"
+     ],
+     "evidence": {
+      "bleeping": {
+       "sha": "c0a2b0f520ec55bc"
+      },
+      "thn": {
+       "sha": "02ec8a104103758f"
+      }
+     }
+    },
+    {
+     "key": "firmware",
+     "says": "Owners should install the security firmware",
+     "in": [
+      "bleeping",
+      "thn"
+     ],
+     "needs": [
+      "install",
+      "firmware"
+     ],
+     "evidence": {
+      "bleeping": {
+       "sha": "4b806cd71729574d"
+      },
+      "thn": {
+       "sha": "8d3da01a3ac8228c"
+      }
+     }
+    },
+    {
+     "key": "handler",
+     "says": "A GoodCloud client handler runs cloud-supplied values as root without checks (unconfirmed by GL.iNet)",
+     "in": [
+      "bleeping",
+      "thn"
+     ],
+     "needs": [
+      "handler|command injection",
+      "root|inject|valid"
+     ],
+     "evidence": {
+      "bleeping": {
+       "sha": "715c0223db49ed1f"
+      },
+      "thn": {
+       "sha": "b089b7c6044ea7c7"
+      }
+     }
+    },
+    {
+     "key": "shell_verified",
+     "says": "RemoteToHome found root-level reverse shells on routers",
+     "in": [
+      "bleeping",
+      "thn"
+     ],
+     "needs": [
+      "remotetohome",
+      "reverse shell"
+     ],
+     "not": [
+      "older|analyzed 183"
+     ],
+     "evidence": {
+      "bleeping": {
+       "sha": "63171ae380956d47"
+      },
+      "thn": {
+       "sha": "f6b30e85703d556b"
+      }
+     }
+    },
+    {
+     "key": "olderbackdoor",
+     "says": "RemoteToHome also found an older backdoor not linked to this attack",
+     "in": [
+      "bleeping",
+      "thn"
+     ],
+     "needs": [
+      "older|unrelated",
+      "backdoor"
+     ],
+     "evidence": {
+      "bleeping": {
+       "sha": "0f57a18d6f3509f1"
+      },
+      "thn": {
+       "sha": "bbf1cc7bc1b2d963"
+      }
+     }
+    },
+    {
+     "key": "marker",
+     "says": "GL.iNet's check looks for the process crond -i /tmp/.log",
+     "in": [
+      "bleeping",
+      "thn"
+     ],
+     "needs": [
+      "crond|tmp/\\.log"
+     ],
+     "evidence": {
+      "bleeping": {
+       "sha": "6764cae04410b020"
+      },
+      "thn": {
+       "sha": "dd564efb14c1a020"
+      }
+     }
+    },
+    {
+     "key": "check",
+     "says": "Owners should check their devices for signs of compromise",
+     "in": [
+      "bleeping",
+      "thn"
+     ],
+     "needs": [
+      "check",
+      "device|router|hardware|computer",
+      "should|recommend|advis|need"
+     ],
+     "not": [
+      "marker|crond"
+     ],
+     "evidence": {
+      "bleeping": {
+       "sha": "0b94ad6f1c3bca0b"
+      },
+      "thn": {
+       "sha": "9518ee2a5f19a788"
+      }
+     }
+    },
+    {
+     "key": "kvmowner",
+     "says": "An owner of a GL-RM1 KVM reported it downloading malicious files",
+     "in": [
+      "bleeping",
+      "thn"
+     ],
+     "needs": [
+      "gl-rm1",
+      "download|script|log"
+     ],
+     "evidence": {
+      "bleeping": {
+       "sha": "027d341a383bebb1"
+      },
+      "thn": {
+       "sha": "61c49313d86fe6be"
+      }
+     }
+    }
+   ],
+   "differences": [
+    {
+     "says": "Routers with the older persistent backdoor",
+     "values": {
+      "bleeping": 47,
+      "thn": 49
+     }
+    }
+   ]
+  },
+  {
+   "id": "t06",
+   "facts": [
+    {
+     "key": "block",
+     "says": "Signal will block screenshots so AI assistants can't read chats on iOS and Android",
+     "in": [
+      "thn",
+      "bleeping"
+     ],
+     "core": true,
+     "needs": [
+      "signal|screenshot restriction",
+      "block|restrict|new protections?|prevent|designed to stop",
+      "screenshot|screen|ai"
+     ],
+     "not": [
+      "incomplete",
+      "recall",
+      "macos",
+      "disabling",
+      "expose",
+      "does not address",
+      "prevents? users",
+      "upgrade",
+      "enable block"
+     ],
+     "evidence": {
+      "thn": {
+       "sha": "3e7ceacb15994485"
+      },
+      "bleeping": {
+       "sha": "a0172d41eec32bae"
+      }
+     }
+    },
+    {
+     "key": "recall",
+     "says": "Signal added a similar block against Windows 11 Recall last year",
+     "in": [
+      "thn",
+      "bleeping"
+     ],
+     "needs": [
+      "recall|windows 11"
+     ],
+     "evidence": {
+      "thn": {
+       "sha": "48b0f60de330aaae"
+      },
+      "bleeping": {
+       "sha": "3eb564ae79b37db6"
+      }
+     }
+    },
+    {
+     "key": "incomplete",
+     "says": "Signal says the protection is incomplete: agents can reach data other ways",
+     "in": [
+      "thn",
+      "bleeping"
+     ],
+     "claim": true,
+     "needs": [
+      "incomplete|other (methods|ways)"
+     ],
+     "evidence": {
+      "thn": {
+       "sha": "baf78cf84c6a9d29"
+      },
+      "bleeping": {
+       "sha": "0e7afffc23b03e2e"
+      }
+     }
+    },
+    {
+     "key": "threat",
+     "says": "Whittaker calls agentic AI integration an existential threat",
+     "in": [
+      "thn",
+      "bleeping"
+     ],
+     "claim": true,
+     "needs": [
+      "existential threat"
+     ],
+     "evidence": {
+      "thn": {
+       "sha": "d5d578ab3e7178ff"
+      },
+      "bleeping": {
+       "sha": "f96f0fd42af03d48"
+      }
+     }
+    },
+    {
+     "key": "optout",
+     "says": "Signal urges Apple, Google and Microsoft to document access and let apps opt out",
+     "in": [
+      "thn",
+      "bleeping"
+     ],
+     "claim": true,
+     "needs": [
+      "apple|tech giants|compan",
+      "opt[- ]?out|document|remed"
+     ],
+     "evidence": {
+      "thn": {
+       "sha": "d01c310da23ad697"
+      },
+      "bleeping": {
+       "sha": "8039af78fffeb1d7"
+      }
+     }
+    },
+    {
+     "key": "scan",
+     "says": "Signal's side says AI features in the operating system capture what is on screen",
+     "in": [
+      "thn",
+      "bleeping"
+     ],
+     "claim": true,
+     "needs": [
+      "whittaker|signal",
+      "captur|scan",
+      "chat|screen content|data|content",
+      "\\bsays?\\b|\\bsaid\\b|\\bstate"
+     ],
+     "not": [
+      "existential"
+     ],
+     "evidence": {
+      "thn": {
+       "sha": "ba2a070fea8f78df"
+      },
+      "bleeping": {
+       "sha": "8a83ba4b419cbeff"
+      }
+     }
+    },
+    {
+     "key": "setting",
+     "says": "The setting is under Settings > App Security",
+     "in": [
+      "thn",
+      "bleeping"
+     ],
+     "needs": [
+      "app security"
+     ],
+     "evidence": {
+      "thn": {
+       "sha": "3fef5901ced6e5ec"
+      },
+      "bleeping": {
+       "sha": "55e5d7c55324ad1c"
+      }
+     }
+    }
+   ],
+   "differences": []
+  },
+  {
+   "id": "t07",
+   "facts": [
+    {
+     "key": "stickers",
+     "says": "Amazon is putting stickers on packages warning NYC could add up to $5 per order",
+     "in": [
+      "techspot",
+      "ars"
+     ],
+     "core": true,
+     "needs": [
+      "sticker",
+      "\\$5|oppos|warn|add"
+     ],
+     "not": [
+      "qr code"
+     ],
+     "evidence": {
+      "techspot": {
+       "sha": "00ea2ea3e7edf17a"
+      },
+      "ars": {
+       "sha": "2fe9e4945de67c49"
+      }
+     }
+    },
+    {
+     "key": "oppose",
+     "says": "Amazon is campaigning against the bill",
+     "in": [
+      "techspot",
+      "ars"
+     ],
+     "needs": [
+      "amazon",
+      "oppos|fight|against",
+      "bill|\\bact\\b|introduction|\\blaw\\b"
+     ],
+     "not": [
+      "sticker",
+      "menin",
+      "deceptive"
+     ],
+     "evidence": {
+      "techspot": {
+       "sha": "55467e18872b7fc7"
+      },
+      "ars": {
+       "sha": "bc8405f76d0296dc"
+      }
+     }
+    },
+    {
+     "key": "qr",
+     "says": "The sticker has a QR code for contacting a council member",
+     "in": [
+      "techspot",
+      "ars"
+     ],
+     "needs": [
+      "qr code|scan to tell|tell their council member|contact their council"
+     ],
+     "evidence": {
+      "techspot": {
+       "sha": "c63cba0b006bfe60"
+      },
+      "ars": {
+       "sha": "40615f49ccfbd0b5"
+      }
+     }
+    },
+    {
+     "key": "bill",
+     "says": "The Delivery Protection Act would make Amazon employ delivery drivers directly",
+     "in": [
+      "techspot",
+      "ars"
+     ],
+     "needs": [
+      "delivery protection act|bill|intro|law|would need to hire",
+      "\\b(to )?(directly )?(employ|hire)\\b|\\bemploy third"
+     ],
+     "evidence": {
+      "techspot": {
+       "sha": "ce1fccf252fce2bf"
+      },
+      "ars": {
+       "sha": "245e175df4ae7d6d"
+      }
+     }
+    },
+    {
+     "key": "online",
+     "says": "Amazon already warned shoppers on its website and app",
+     "in": [
+      "techspot",
+      "ars"
+     ],
+     "needs": [
+      "website|banner|homepage|pop-up|online warning",
+      "app|pop-up|online warning"
+     ],
+     "evidence": {
+      "techspot": {
+       "sha": "46a1822946125fa0"
+      },
+      "ars": {
+       "sha": "aa1432993ca8b44a"
+      }
+     }
+    },
+    {
+     "key": "relocate",
+     "says": "Amazon says the bill could push operations out of NYC, with slower, pricier delivery",
+     "in": [
+      "techspot",
+      "ars"
+     ],
+     "claim": true,
+     "needs": [
+      "amazon (says|claims)|according to amazon",
+      "outside|move|relocat|slower"
+     ],
+     "evidence": {
+      "techspot": {
+       "sha": "02bec8d4ce8107bd"
+      },
+      "ars": {
+       "sha": "f926fe27cc866121"
+      }
+     }
+    },
+    {
+     "key": "mayor",
+     "says": "Mayor Mamdani supports the bill",
+     "in": [
+      "techspot",
+      "ars"
+     ],
+     "needs": [
+      "mamdani",
+      "back|support"
+     ],
+     "evidence": {
+      "techspot": {
+       "sha": "eae51643c99d2291"
+      },
+      "ars": {
+       "sha": "84004fe0887ee321"
+      }
+     }
+    },
+    {
+     "key": "partners_threat",
+     "says": "Amazon says the bill threatens small delivery businesses and their thousands of employees",
+     "in": [
+      "techspot",
+      "ars"
+     ],
+     "claim": true,
+     "needs": [
+      "amazon (says|claims)|according to amazon",
+      "delivery partners|small business|livelihoods",
+      "threat|affect"
+     ],
+     "evidence": {
+      "techspot": {
+       "sha": "b3aece6e87c63a8e"
+      },
+      "ars": {
+       "sha": "31c940d64697e96c"
+      }
+     }
+    }
+   ],
+   "differences": []
+  },
+  {
+   "id": "t08",
+   "facts": [
+    {
+     "key": "resign",
+     "says": "Rep. Jimmy Gomez will resign from the House",
+     "in": [
+      "pbs",
+      "guardianworld",
+      "epoch",
+      "npr"
+     ],
+     "core": true,
+     "needs": [
+      "gomez",
+      "resign|step(ping)? down"
+     ],
+     "not": [
+      "leaders (say|said)",
+      "swalwell|gonzales, a texas"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "21784576d8333970"
+      },
+      "guardianworld": {
+       "sha": "6231847775012343"
+      },
+      "epoch": {
+       "sha": "cf517d8f7ca2bd25"
+      },
+      "npr": {
+       "sha": "9bd06dc86ae86648"
+      }
+     }
+    },
+    {
+     "key": "finding",
+     "says": "The House Ethics report found he engaged in sexual misconduct / made unwelcome advances",
+     "in": [
+      "pbs",
+      "guardianworld",
+      "epoch",
+      "npr"
+     ],
+     "core": true,
+     "needs": [
+      "misconduct|unwelcome|unwanted|violated",
+      "found|find|conclud|determin|evidence|stated|violated house rules"
+     ],
+     "not": [
+      "broader environment",
+      "attorney"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "bb30c2e1554d02d7"
+      },
+      "guardianworld": {
+       "sha": "7adc69c1b56ff61d"
+      },
+      "epoch": {
+       "sha": "0f247635ab4fe2f1"
+      },
+      "npr": {
+       "sha": "d49f7c914b8f64fa"
+      }
+     }
+    },
+    {
+     "key": "date",
+     "says": "He leaves on December 1",
+     "in": [
+      "pbs",
+      "guardianworld",
+      "epoch"
+     ],
+     "needs": [
+      "(dec(ember|\\.)? 1\\b)|\\b1 december"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "6703954132cb25ce"
+      },
+      "guardianworld": {
+       "sha": "5e2fd2bdd4a6b722"
+      },
+      "epoch": {
+       "sha": "70e991d466f316d5"
+      }
+     }
+    },
+    {
+     "key": "lost",
+     "says": "He lost his re-election bid to Angela Gonzales-Torres",
+     "in": [
+      "pbs",
+      "guardianworld",
+      "epoch"
+     ],
+     "needs": [
+      "lost|defeat|losing",
+      "re-?election|primary|gonzales-torres"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "997cd7cf4320592d"
+      },
+      "guardianworld": {
+       "sha": "5ffd6d37e1b3fc8c"
+      },
+      "epoch": {
+       "sha": "d19fff4583917dd8"
+      }
+     }
+    },
+    {
+     "key": "disagree",
+     "says": "Gomez says he strongly disagrees with the report",
+     "in": [
+      "pbs",
+      "guardianworld"
+     ],
+     "claim": true,
+     "needs": [
+      "disagree"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "7b5c6f7dfaf4d086"
+      },
+      "guardianworld": {
+       "sha": "80a6e754f4814a1d"
+      }
+     }
+    },
+    {
+     "key": "responsibility",
+     "says": "Gomez takes full responsibility for personal mistakes outside his marriage",
+     "in": [
+      "pbs",
+      "guardianworld"
+     ],
+     "claim": true,
+     "needs": [
+      "responsibility",
+      "gomez|mistake"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "d2da498c9ff42c78"
+      },
+      "guardianworld": {
+       "sha": "c86c8102287dcaa2"
+      }
+     }
+    },
+    {
+     "key": "cooperated",
+     "says": "Gomez says he cooperated with the investigation",
+     "in": [
+      "pbs",
+      "guardianworld"
+     ],
+     "claim": true,
+     "needs": [
+      "cooperat"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "379d24f7b91c3916"
+      },
+      "guardianworld": {
+       "sha": "7109d60fb43ca92f"
+      }
+     }
+    },
+    {
+     "key": "consensual",
+     "says": "Gomez has said the contact was consensual",
+     "in": [
+      "pbs",
+      "epoch"
+     ],
+     "claim": true,
+     "needs": [
+      "consensual"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "97c32ac410321d3c"
+      },
+      "epoch": {
+       "sha": "1382c1f1044ec742"
+      }
+     }
+    },
+    {
+     "key": "environment",
+     "says": "The report cites a broader environment of misconduct on Capitol Hill",
+     "in": [
+      "pbs",
+      "guardianworld"
+     ],
+     "claim": true,
+     "needs": [
+      "broader environment"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "7f3e4d524246e15f"
+      },
+      "guardianworld": {
+       "sha": "7f3e4d524246e15f"
+      }
+     }
+    },
+    {
+     "key": "nosanction",
+     "says": "The committee recommended no specific sanction",
+     "in": [
+      "pbs",
+      "guardianworld"
+     ],
+     "also": [
+      "epoch"
+     ],
+     "needs": [
+      "(not|no) (make |recommend)\\w*.*(sanction|recommendation)|did not recommend"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "4aea3cb21a6328e9"
+      },
+      "guardianworld": {
+       "sha": "4914338d6cde10a1"
+      }
+     }
+    },
+    {
+     "key": "twice",
+     "says": "The advances were on two occasions",
+     "in": [
+      "guardianworld",
+      "epoch"
+     ],
+     "needs": [
+      "two occasions|twice|two incidents|incidents: 2\\b"
+     ],
+     "evidence": {
+      "guardianworld": {
+       "sha": "a3ccaae0cd916a05"
+      },
+      "epoch": {
+       "sha": "db9986281ee24a26"
+      }
+     }
+    },
+    {
+     "key": "house_action",
+     "says": "The committee left any further action to the House",
+     "in": [
+      "pbs",
+      "guardianworld"
+     ],
+     "claim": true,
+     "needs": [
+      "house should take|whatever action|policing the behavio"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "81aea56760524050"
+      },
+      "guardianworld": {
+       "sha": "9c04424d6f70e288"
+      }
+     }
+    },
+    {
+     "key": "others_resigned",
+     "says": "Other lawmakers resigned this year over misconduct allegations (background)",
+     "in": [
+      "pbs",
+      "guardianworld"
+     ],
+     "needs": [
+      "(other|two) (lawmakers|representatives).*(resign|stepped down)|swalwell.*(resign|stepped down)|gonzales, a texas.*stepped down"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "84f1d8ecfddfb621"
+      },
+      "guardianworld": {
+       "sha": "5ef967a6f644e70b"
+      }
+     }
+    }
+   ],
+   "differences": []
+  },
+  {
+   "id": "t09",
+   "facts": [
+    {
+     "key": "court",
+     "says": "A federal appeals court ruled the Army can go ahead with the detonation",
+     "in": [
+      "epoch",
+      "guardianworld"
+     ],
+     "core": true,
+     "needs": [
+      "court",
+      "(can|may) (proceed|detonate|go)|approv|clear|allow|ruled"
+     ],
+     "not": [
+      "stay|hold on|put a hold",
+      "until|if |unless|defer|subject to|agree|without|will not"
+     ],
+     "evidence": {
+      "epoch": {
+       "sha": "3bea2b73ff6e84f9"
+      },
+      "guardianworld": {
+       "sha": "4c4c2f3d0e23d4e9"
+      }
+     }
+    },
+    {
+     "key": "trump_halt",
+     "says": "Trump says the Army will not detonate without the court's and governor-elect Sand's agreement",
+     "in": [
+      "ars",
+      "pbs",
+      "guardianworld"
+     ],
+     "also": [
+      "epoch"
+     ],
+     "core": true,
+     "needs": [
+      "trump",
+      "halt|not (to |proceed|detonate)|without|in the hands of|stop|defer|subject to|until|must agree|agreement|ordered|wait for"
+     ],
+     "not": [
+      "hold .*responsible|blame|safe(r|st)"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "a38047b38a905984"
+      },
+      "pbs": {
+       "sha": "1933c701a426e8d9"
+      },
+      "guardianworld": {
+       "sha": "61ffdaf3ddedb070"
+      }
+     }
+    },
+    {
+     "key": "blame",
+     "says": "Trump says he will hold Sand responsible if it goes wrong without approval",
+     "in": [
+      "ars",
+      "pbs",
+      "guardianworld"
+     ],
+     "claim": true,
+     "needs": [
+      "trump",
+      "responsib|blame",
+      "sand|governor"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "3acd628b083d5552"
+      },
+      "pbs": {
+       "sha": "8c1ace481e8559b2"
+      },
+      "guardianworld": {
+       "sha": "ac45b51dece72942"
+      }
+     }
+    },
+    {
+     "key": "barrels",
+     "says": "The plan covers 68 barrels of lead azide",
+     "in": [
+      "ars",
+      "pbs",
+      "epoch",
+      "guardianworld"
+     ],
+     "needs": [
+      "\\b68\\b",
+      "barrel|drum|lead"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "f78d0be76853e1b3"
+      },
+      "pbs": {
+       "sha": "28d2645a51c82870"
+      },
+      "epoch": {
+       "sha": "985c9775048407ef"
+      },
+      "guardianworld": {
+       "sha": "4bfcdea9654162de"
+      }
+     }
+    },
+    {
+     "key": "weight",
+     "says": "About 9,700 pounds of lead azide (Guardian says nearly 9,500)",
+     "in": [
+      "ars",
+      "epoch",
+      "guardianworld"
+     ],
+     "needs": [
+      "9,[57]00"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "8446899c0eb4c1d7"
+      },
+      "epoch": {
+       "sha": "99e0b587542f1493"
+      },
+      "guardianworld": {
+       "sha": "8f128f00cb2c659d"
+      }
+     }
+    },
+    {
+     "key": "plume",
+     "says": "The blast could spread toxic lead dust up to 100 miles",
+     "in": [
+      "ars",
+      "epoch",
+      "guardianworld"
+     ],
+     "needs": [
+      "100 miles|plume.*: 100"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "a92c1c5cdcc98fc6"
+      },
+      "epoch": {
+       "sha": "49f650436ba4ef89"
+      },
+      "guardianworld": {
+       "sha": "d7098d54c0d26fde"
+      }
+     }
+    },
+    {
+     "key": "planned",
+     "says": "The detonation was first planned for November 20",
+     "in": [
+      "ars",
+      "pbs",
+      "guardianworld"
+     ],
+     "needs": [
+      "(initially|originally|first)? ?(had )?(planned|scheduled)",
+      "november 20|20 november|friday|nov\\. 20"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "fe0d176edbd14cb8"
+      },
+      "pbs": {
+       "sha": "9718121e3061ebf5"
+      },
+      "guardianworld": {
+       "sha": "024311464ae4b342"
+      }
+     }
+    },
+    {
+     "key": "threetimes",
+     "says": "The Army has changed the date three times",
+     "in": [
+      "pbs",
+      "guardianworld"
+     ],
+     "needs": [
+      "three times"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "cbec7fc3af61f3e5"
+      },
+      "guardianworld": {
+       "sha": "cbec7fc3af61f3e5"
+      }
+     }
+    },
+    {
+     "key": "stay",
+     "says": "Environmental groups sued and won a temporary stay of the permit",
+     "in": [
+      "ars",
+      "pbs",
+      "guardianworld"
+     ],
+     "also": [
+      "epoch"
+     ],
+     "needs": [
+      "environment|earthjustice|sierra|appeals court",
+      "stay|hold on|sued|lawsuit|filing|challenge"
+     ],
+     "not": [
+      "not (fully )?consider"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "222a01fae795a60c"
+      },
+      "pbs": {
+       "sha": "9fcae0d7b83fb38a"
+      },
+      "guardianworld": {
+       "sha": "9fcae0d7b83fb38a"
+      }
+     }
+    },
+    {
+     "key": "safest",
+     "says": "The Army and Trump say controlled detonation is the safest option",
+     "in": [
+      "pbs",
+      "epoch",
+      "guardianworld"
+     ],
+     "claim": true,
+     "needs": [
+      "controlled (detonation|removal)",
+      "safe"
+     ],
+     "not": [
+      "grassley"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "f4f79f3a1e1cf7f5"
+      },
+      "epoch": {
+       "sha": "de20886c5600a46f"
+      },
+      "guardianworld": {
+       "sha": "f4f79f3a1e1cf7f5"
+      }
+     }
+    },
+    {
+     "key": "transparency",
+     "says": "Sand calls for the federal government to share information with the public",
+     "in": [
+      "epoch",
+      "guardianworld"
+     ],
+     "claim": true,
+     "needs": [
+      "sand",
+      "transparen|entitled to know|share .*(information|public)"
+     ],
+     "evidence": {
+      "epoch": {
+       "sha": "29374fc3049ff6a6"
+      },
+      "guardianworld": {
+       "sha": "3c2ba24cf310a8b2"
+      }
+     }
+    },
+    {
+     "key": "grassley",
+     "says": "Sen. Grassley backs a controlled removal and wants clear communication",
+     "in": [
+      "epoch",
+      "guardianworld"
+     ],
+     "claim": true,
+     "needs": [
+      "grassley"
+     ],
+     "evidence": {
+      "epoch": {
+       "sha": "a5bab257ff802c87"
+      },
+      "guardianworld": {
+       "sha": "aebef166a2f47077"
+      }
+     }
+    },
+    {
+     "key": "cold",
+     "says": "Officials warn the chemicals may explode as temperatures drop below 30 degrees",
+     "in": [
+      "pbs",
+      "guardianworld"
+     ],
+     "needs": [
+      "temperature|freez|\\b30 degrees",
+      "explo|immediate risk|temperature[ a-z]*: 30 degrees"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "f0a2d72346918973"
+      },
+      "guardianworld": {
+       "sha": "77db93c3c0e77b11"
+      }
+     }
+    },
+    {
+     "key": "indoors",
+     "says": "Residents are advised to stay indoors",
+     "in": [
+      "pbs",
+      "guardianworld",
+      "epoch"
+     ],
+     "needs": [
+      "indoors"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "93a1e7a9698873b5"
+      },
+      "guardianworld": {
+       "sha": "93a1e7a9698873b5"
+      },
+      "epoch": {
+       "sha": "61ee3ae45e9bafa6"
+      }
+     }
+    },
+    {
+     "key": "march",
+     "says": "The Army found in March that the lead azide had degraded",
+     "in": [
+      "ars",
+      "pbs"
+     ],
+     "needs": [
+      "march",
+      "degrad|crystal"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "d91faafb81504352"
+      },
+      "pbs": {
+       "sha": "6ed33f8aa2d116ae"
+      }
+     }
+    },
+    {
+     "key": "alternatives",
+     "says": "The groups that sued say safer alternatives were not properly considered",
+     "in": [
+      "ars",
+      "pbs",
+      "epoch"
+     ],
+     "claim": true,
+     "needs": [
+      "alternative|safer options",
+      "not (been )?(fully |adequately )?consider"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "0d301efaca01c4be"
+      },
+      "pbs": {
+       "sha": "a90e05ae37cfd234"
+      },
+      "epoch": {
+       "sha": "3579e7c3ce268967"
+      }
+     }
+    },
+    {
+     "key": "reynolds",
+     "says": "Governor Kim Reynolds's state government is preparing for the detonation",
+     "in": [
+      "epoch",
+      "guardianworld"
+     ],
+     "needs": [
+      "reynolds|state (emergency|was working)",
+      "prepar|emergency|protect"
+     ],
+     "evidence": {
+      "epoch": {
+       "sha": "21f58e58408c4314"
+      },
+      "guardianworld": {
+       "sha": "7a58c1b54ee36cbe"
+      }
+     }
+    },
+    {
+     "key": "sand_january",
+     "says": "Governor-elect Sand does not take office until January (background)",
+     "in": [
+      "ars",
+      "guardianworld"
+     ],
+     "needs": [
+      "sand",
+      "january"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "6dbbcd2665def5b2"
+      },
+      "guardianworld": {
+       "sha": "f654fa78d57bc858"
+      }
+     }
+    },
+    {
+     "key": "wednesday",
+     "says": "A detonation had been planned for Wednesday",
+     "in": [
+      "pbs",
+      "epoch"
+     ],
+     "needs": [
+      "detonat",
+      "wednesday"
+     ],
+     "evidence": {
+      "pbs": {
+       "sha": "a33d1b715121bdf3"
+      },
+      "epoch": {
+       "sha": "9046fd31605e6d42"
+      }
+     }
+    }
+   ],
+   "differences": [
+    {
+     "says": "Weight of the lead azide in pounds",
+     "values": {
+      "ars": 9700,
+      "epoch": 9700,
+      "guardianworld": 9500
+     }
+    }
+   ]
+  },
+  {
+   "id": "t10",
+   "facts": [
+    {
+     "key": "reinstate",
+     "says": "Nvidia's board reinstated Jensen Huang as CEO",
+     "in": [
+      "ars",
+      "techspot",
+      "wired",
+      "guardianworld"
+     ],
+     "core": true,
+     "needs": [
+      "huang|reinstatement",
+      "reinstat|restor|return|resum|rehire|back",
+      "board|nvidia|effective immediately|monday",
+      "reinstated|has restored|is back|voted to reinstate|stepping back|restored|return(ing|ed) (to his role|as)|returned to his|resumed|reinstatement .*(effective|announced)"
+     ],
+     "not": [
+      "hope|if the board|would|signatures|convinced|intervened.*to"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "36b9c18f1b863ba6"
+      },
+      "techspot": {
+       "sha": "ce86f5468d7dd37b"
+      },
+      "wired": {
+       "sha": "c8fa2989d0eb1c95"
+      },
+      "guardianworld": {
+       "sha": "996adaf149a5d284"
+      }
+     }
+    },
+    {
+     "key": "elevendays",
+     "says": "This came 11 days after he resigned",
+     "in": [
+      "ars",
+      "techspot",
+      "wired"
+     ],
+     "also": [
+      "guardianworld"
+     ],
+     "needs": [
+      "11 days|days since resignation: 11"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "6eadd88b0e8ca4b4"
+      },
+      "techspot": {
+       "sha": "d5db3db2d0da6609"
+      },
+      "wired": {
+       "sha": "d5db3db2d0da6609"
+      }
+     }
+    },
+    {
+     "key": "spy",
+     "says": "US intelligence suspected Alice Huang of spying for China",
+     "in": [
+      "ars",
+      "techspot",
+      "wired",
+      "guardianworld"
+     ],
+     "needs": [
+      "spy|spying|asset of the chinese"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "70aa9a115d3e0821"
+      },
+      "techspot": {
+       "sha": "18c098fea548ba81"
+      },
+      "wired": {
+       "sha": "6952882ca0fc70f6"
+      },
+      "guardianworld": {
+       "sha": "7d84f3f8da599ee2"
+      }
+     }
+    },
+    {
+     "key": "govinput",
+     "says": "The board had input from senior US officials that his return poses no national security risk",
+     "in": [
+      "ars",
+      "techspot",
+      "wired",
+      "guardianworld"
+     ],
+     "needs": [
+      "senior|\\bus\\b|u\\.s\\.|government|board",
+      "input|assur|national security risk"
+     ],
+     "not": [
+      "spy",
+      "trump"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "54526759d37b4142"
+      },
+      "techspot": {
+       "sha": "eb1d97ca19283060"
+      },
+      "wired": {
+       "sha": "fde864c7b5e97e05"
+      },
+      "guardianworld": {
+       "sha": "3ed03f9edc269c5a"
+      }
+     }
+    },
+    {
+     "key": "trump_push",
+     "says": "Trump had pushed for Huang's return",
+     "in": [
+      "ars",
+      "techspot",
+      "wired",
+      "guardianworld"
+     ],
+     "needs": [
+      "trump",
+      "(called for|backed|backer|push|hope[sd]?|support|intervened|convinc|urged|would not mind)|best thing"
+     ],
+     "not": [
+      "correct and proper",
+      "no (reason|evidence)",
+      "did nothing wrong"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "38410b6c815d859c"
+      },
+      "techspot": {
+       "sha": "2781f29e9a912744"
+      },
+      "wired": {
+       "sha": "aa787b193fadda60"
+      },
+      "guardianworld": {
+       "sha": "c4bb287e95d234f9"
+      }
+     }
+    },
+    {
+     "key": "trump_proper",
+     "says": "Trump called the reinstatement the correct and proper decision",
+     "in": [
+      "ars",
+      "wired"
+     ],
+     "claim": true,
+     "needs": [
+      "correct (and proper )?decision"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "559aa4febf151760"
+      },
+      "wired": {
+       "sha": "9b4e47dbb3b3269c"
+      }
+     }
+    },
+    {
+     "key": "trump_spoke",
+     "says": "Trump says he spoke to the board and convinced them",
+     "in": [
+      "ars",
+      "guardianworld"
+     ],
+     "claim": true,
+     "needs": [
+      "trump|us president",
+      "convinced|spoke|spoken|directly and indirectly|made the deal"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "b1f00b300bda5584"
+      },
+      "guardianworld": {
+       "sha": "da1df91e3d7fab17"
+      }
+     }
+    },
+    {
+     "key": "bestinterest",
+     "says": "The board endorses him: the right person to lead, and his return is in stockholders' best interests",
+     "in": [
+      "techspot",
+      "wired",
+      "guardianworld"
+     ],
+     "claim": true,
+     "needs": [
+      "best interests?|right person to lead|ability to lead",
+      "board|nvidia"
+     ],
+     "not": [
+      "if the board"
+     ],
+     "evidence": {
+      "techspot": {
+       "sha": "6fcd23e1f2866057"
+      },
+      "wired": {
+       "sha": "51990cb3389169da"
+      },
+      "guardianworld": {
+       "sha": "51990cb3389169da"
+      }
+     }
+    },
+    {
+     "key": "honored",
+     "says": "Huang says he is honored to return",
+     "in": [
+      "techspot",
+      "wired",
+      "guardianworld"
+     ],
+     "claim": true,
+     "needs": [
+      "huang",
+      "honou?red|humility"
+     ],
+     "not": [
+      "would be|if the board"
+     ],
+     "evidence": {
+      "techspot": {
+       "sha": "2b90a44fb27099ca"
+      },
+      "wired": {
+       "sha": "19355d46dca4a5c3"
+      },
+      "guardianworld": {
+       "sha": "b58f7728293a6ad9"
+      }
+     }
+    },
+    {
+     "key": "ruledout",
+     "says": "The board had earlier said it would not bring him back",
+     "in": [
+      "techspot",
+      "wired",
+      "guardianworld"
+     ],
+     "needs": [
+      "board|nvidia|chair",
+      "no (intention|plans)|not intend|rule[d]? out"
+     ],
+     "evidence": {
+      "techspot": {
+       "sha": "dd1afdcbbc2980bf"
+      },
+      "wired": {
+       "sha": "c1d1d5257df3c591"
+      },
+      "guardianworld": {
+       "sha": "604dc70262a88f40"
+      }
+     }
+    },
+    {
+     "key": "nov12",
+     "says": "Huang resigned on November 12",
+     "in": [
+      "wired",
+      "guardianworld"
+     ],
+     "needs": [
+      "resign",
+      "november 12|12 november|nov\\. 12"
+     ],
+     "evidence": {
+      "wired": {
+       "sha": "fa0e03edba9b248b"
+      },
+      "guardianworld": {
+       "sha": "f3b3b005ef720b7a"
+      }
+     }
+    },
+    {
+     "key": "shares_up",
+     "says": "Nvidia shares surged on the news",
+     "in": [
+      "techspot",
+      "guardianworld"
+     ],
+     "needs": [
+      "share|stock",
+      "surge|jump|gain|rose|: 29%|: 32%"
+     ],
+     "not": [
+      "nasdaq|s&p",
+      "slump|fallen|decline"
+     ],
+     "evidence": {
+      "techspot": {
+       "sha": "cd0f6c0c1a6089e6"
+      },
+      "guardianworld": {
+       "sha": "336f923ca66398d8"
+      }
+     }
+    },
+    {
+     "key": "investigations",
+     "says": "Investigations into the matter continue",
+     "in": [
+      "techspot",
+      "guardianworld"
+     ],
+     "also": [
+      "ars"
+     ],
+     "needs": [
+      "investigation",
+      "continu|ongoing|proceed"
+     ],
+     "evidence": {
+      "techspot": {
+       "sha": "7055d469f00dd94c"
+      },
+      "guardianworld": {
+       "sha": "e18ce8e96c9f403e"
+      }
+     }
+    },
+    {
+     "key": "affairs",
+     "says": "Huang had resigned over extramarital affairs and related scandals",
+     "in": [
+      "ars",
+      "techspot",
+      "wired",
+      "guardianworld"
+     ],
+     "needs": [
+      "huang",
+      "affair|scandal",
+      "resign"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "b14cca20057ccbdf"
+      },
+      "techspot": {
+       "sha": "b205f6b3f82bf4a1"
+      },
+      "wired": {
+       "sha": "bdbcbe91b4a47add"
+      },
+      "guardianworld": {
+       "sha": "8191a8e45027e2a5"
+      }
+     }
+    },
+    {
+     "key": "exportcontrols",
+     "says": "Nvidia chips allegedly reached China around export controls (Megaspeed)",
+     "in": [
+      "ars",
+      "wired",
+      "guardianworld"
+     ],
+     "needs": [
+      "export (control|restriction)|megaspeed|smuggl|diver"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "ebc9583c894d282b"
+      },
+      "wired": {
+       "sha": "09af7c4cdec5b66e"
+      },
+      "guardianworld": {
+       "sha": "d9ac1c9c308f6b66"
+      }
+     }
+    },
+    {
+     "key": "offered",
+     "says": "Last week Huang said he would be honored to return if the board wanted him",
+     "in": [
+      "ars",
+      "techspot",
+      "wired"
+     ],
+     "needs": [
+      "huang",
+      "would be honou?red|open to (return|resum)|if the board"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "0a08c9666d7002a0"
+      },
+      "techspot": {
+       "sha": "efc863ac7c10e22a"
+      },
+      "wired": {
+       "sha": "85f6d9e2f2d51568"
+      }
+     }
+    },
+    {
+     "key": "trump_cleared",
+     "says": "Trump says Huang did nothing wrong",
+     "in": [
+      "ars",
+      "guardianworld"
+     ],
+     "claim": true,
+     "needs": [
+      "trump",
+      "nothing wrong|no evidence|exonerat|unlawful|no reason to believe"
+     ],
+     "evidence": {
+      "ars": {
+       "sha": "845c74e5a808ca53"
+      },
+      "guardianworld": {
+       "sha": "9055100005850bd0"
+      }
+     }
+    }
+   ],
+   "differences": [
+    {
+     "says": "Nvidia's share price jump, percent (may be two moments of one trading day)",
+     "values": {
+      "techspot": 29,
+      "guardianworld": 32
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,13 +1,15 @@
 """Fact-level diff across outlets. Embeddings and thresholds, no chat model.
 
 Input: per-article rows that passed (or were re-attributed by) the support check.
-  facts    rows from different independent outlets whose embeddings are within FACT_SIM are one fact;
-           reported by 2+ outlets → "shared", otherwise "unique"
+  facts    sentences from different independent outlets are one fact when their embeddings are within
+           FACT_SIM and their numbers don't clash; reported by 2+ outlets → "shared", otherwise "unique".
+           A row holds one sentence per outlet and every pair in it matches (see _groups)
   figures  figures.py decides which rows are the same measure (unit and label rules; LABEL_SIM is only a
            floor); if their numbers differ the group becomes a "figures differ" card (every value, who
            reported it, no winner); if they agree it is a shared fact. Dates, addresses, identifiers
            and other non-quantities are left out
-  claims   kept per outlet with their speaker, plus facts the gate moved here
+  claims   kept per outlet with their speaker, plus facts the gate moved here. Not matched across outlets:
+           tried with FACT_SIM and a same-speaker rule, it merged one person's different statements
 
 Honest limit: a disagreement is shown only when two outlets' labels use the same words, so a free
 paraphrase ("Russian vessels hit" vs "ships struck") is missed, and a small model can still label two
@@ -17,14 +19,15 @@ judged against the diff scorer.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from itertools import combinations
 
 import numpy as np
 
 from . import figures
 from .tally import Art, placement_order
-from .verify import annotate_ok, check_row
+from .verify import annotate_ok, check_row, nums_in
 
-FACT_SIM = 0.86
+FACT_SIM = 0.88  # set on 5 of the probe stories, checked on the other 5
 LABEL_SIM = 0.80
 _KIND = {"unique": "unique", "claim": "claim", "figure": "fig"}
 
@@ -39,31 +42,38 @@ def verify_rows(rows: list[dict], arts: Sequence[Art]) -> list[dict]:
     return rows
 
 
-def _groups(vecs: np.ndarray, outlets: list[str], thr: float) -> list[list[int]]:
-    """Union-find over pairs from different outlets with cosine >= thr."""
+def _groups(vecs: np.ndarray, texts: list[str], outlets: list[str], thr: float) -> list[list[int]]:
+    """Which sentences state the same fact. Pairs from different outlets with cosine >= thr are joined best
+    first, so each sentence goes with its closest match. A join needs every pair in the new row to match,
+    keeps one sentence per outlet, and never puts together two sentences whose numbers have none in common.
+
+    Not union-find: within one story most sentences are alike, so one loose pair chained a story's facts
+    into a single row that showed one sentence and hid the rest."""
     n = len(outlets)
-    parent = list(range(n))
-
-    def find(i: int) -> int:
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
+    clusters = {i: [i] for i in range(n)}
     if n > 1:
         sims = vecs @ vecs.T
-        for i in range(n):
-            for j in range(i + 1, n):
-                if outlets[i] != outlets[j] and sims[i, j] >= thr:
-                    parent[find(i)] = find(j)
-    out: dict[int, list[int]] = {}
-    for i in range(n):
-        out.setdefault(find(i), []).append(i)
-    return sorted(out.values(), key=lambda g: g[0])
+        nums = [set(nums_in(t)) for t in texts]
+
+        def fits(x: int, y: int) -> bool:
+            clash = bool(nums[x] and nums[y] and not nums[x] & nums[y])
+            return outlets[x] != outlets[y] and sims[x, y] >= thr and not clash
+
+        where = list(range(n))  # sentence -> its cluster's key
+        pairs = sorted((p for p in combinations(range(n), 2) if fits(*p)), key=lambda p: -float(sims[p]))
+        for i, j in pairs:
+            a, b = where[i], where[j]
+            if a != b and all(fits(x, y) for x in clusters[a] for y in clusters[b]):
+                for k in clusters[b]:
+                    where[k] = a
+                clusters[a] += clusters.pop(b)
+    return sorted((sorted(c) for c in clusters.values()), key=lambda g: g[0])
 
 
 def _rep(idx: list[int], vecs: np.ndarray) -> int:
-    if len(idx) == 1:
+    """The most central member. One or two are equally central by definition, so take the first: otherwise
+    rounding noise (vectors shift slightly with the batch) decides which sentence the reader sees."""
+    if len(idx) <= 2:
         return idx[0]
     c = vecs[idx].mean(axis=0)
     return idx[int(np.argmax(vecs[idx] @ c))]
@@ -90,10 +100,13 @@ def build(rows: list[dict], fact_vecs: np.ndarray | None, label_vecs: np.ndarray
 
     if facts:
         outlets = [r["q"]["o"] for r in facts]
-        groups = _groups(fact_vecs, outlets, FACT_SIM) if fact_vecs is not None else [[i] for i in range(len(facts))]
+        groups = (_groups(fact_vecs, [r["t"] for r in facts], outlets, FACT_SIM) if fact_vecs is not None
+                  else [[i] for i in range(len(facts))])
         for g in groups:
             rep = facts[_rep(g, fact_vecs) if fact_vecs is not None else g[0]]
             row = {"t": rep["t"], "o": by_outlet(outlets[i] for i in g), "q": rep["q"]}
+            if len(g) > 1:  # what the one displayed sentence stands for, so a bad merge can be seen and scored
+                row["members"] = [{"o": outlets[i], "t": facts[i]["t"]} for i in g]
             (out["shared"] if len(row["o"]) >= 2 else out["unique"]).append(row)
 
     quantities = [figures.parse(r["label"], r["t"], r["q"]["t"], r.get("text", "")) for r in figs]
