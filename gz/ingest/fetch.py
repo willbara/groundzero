@@ -225,6 +225,8 @@ def store_result(c: sqlite3.Connection, feed: Feed, res: FetchResult, now: datet
             if existing["feed_id"] == feed.id and revisions.record(c, existing, e.title, e.summary, now):
                 stats.revised.append(existing["id"])
             continue
+        if repo.was_deleted(c, feed.id, e.url, e.guid):
+            continue
         text = e.summary
         full = False
         if feed.cfg.ft == "feed" and len(e.content) > len(e.summary):

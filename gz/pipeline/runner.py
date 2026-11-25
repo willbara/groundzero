@@ -123,6 +123,12 @@ async def stage_ingest(ctx: RunContext) -> None:
                 n_err += 1
             elif res.not_modified:
                 n304 += 1
+    deleted: set[int] = set()
+    if days := int(ctx.settings.get("deleteAfter") or 0):  # off unless chosen in Settings
+        with ctx.db.tx() as t:
+            deleted = set(repo.delete_old(t, ctx.now - timedelta(days=days)))
+        ctx.new_articles = [a for a in ctx.new_articles if a not in deleted]  # some arrive already too old
+        ctx.revised = [a for a in ctx.revised if a not in deleted]
     for res in results:
         if res.error:
             ctx.log(f'<span class="e">error</span> {esc(by_id[res.feed_id].name)}: {esc(res.error)}', "warn")
@@ -132,8 +138,10 @@ async def stage_ingest(ctx: RunContext) -> None:
     ctx.log(f"conditional GET: {n304} of {len(results)} feeds answered 304 Not Modified")
     ctx.log(f'<span class="ok">{len(ctx.new_articles)} new {"article" if len(ctx.new_articles) == 1 else "articles"}</span>'
             + (f" · {len(ctx.revised)} edited" if ctx.revised else ""))
+    if deleted:
+        ctx.log(f"deleted {len(deleted)} {'article' if len(deleted) == 1 else 'articles'} over {days} days old")
     ctx.stats.update(fetched=len(results), not_modified=n304, errors=n_err, new=len(ctx.new_articles),
-                     revised=len(ctx.revised))
+                     revised=len(ctx.revised), deleted=len(deleted))
     if ctx.emit:
         for aid in ctx.new_articles:
             ctx.emit("article.new", {"id": aid})

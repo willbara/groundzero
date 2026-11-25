@@ -151,6 +151,45 @@ def delete_feed(c: sqlite3.Connection, feed_id: str) -> int:
     return arts
 
 
+def _item_keys(feed_id: str, url: str, guid: str | None) -> list[str]:
+    """How an article is recognised after it is deleted: by its address, and by its ID within its feed."""
+    names = [url] + ([f"{feed_id}\n{guid}"] if guid else [])
+    return [hashlib.sha1(n.encode()).hexdigest()[:24] for n in names]
+
+
+def was_deleted(c: sqlite3.Connection, feed_id: str, url: str, guid: str | None) -> bool:
+    keys = _item_keys(feed_id, url, guid)
+    return c.execute(f"SELECT 1 FROM deleted_items WHERE key IN ({','.join('?' * len(keys))})", keys).fetchone() is not None
+
+
+def delete_old(c: sqlite3.Connection, cutoff: datetime) -> list[int]:
+    """Delete articles published before `cutoff`, a whole story at a time, so no story is left in part and no saved
+    fact loses its source. A story stays while any of its articles is newer, is saved, or is the latest its source
+    has (so a quiet source still shows when it last published). Returns the ids deleted."""
+    rows = c.execute(
+        "WITH latest AS (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY feed_id ORDER BY published_at DESC, "
+        "id DESC) AS n FROM articles) WHERE n=1), "
+        "a AS (SELECT x.id, x.feed_id, x.url, x.guid, sa.story_id, COALESCE(sa.story_id, '#' || x.id) AS grp, "
+        "x.published_at >= ? OR x.id IN (SELECT article_id FROM bookmarks) OR x.id IN (SELECT id FROM latest) AS stays "
+        "FROM articles x LEFT JOIN story_articles sa ON sa.article_id=x.id) "
+        "SELECT id, feed_id, url, guid, story_id FROM a WHERE grp NOT IN (SELECT grp FROM a WHERE stays)",
+        (to_iso(cutoff),)).fetchall()
+    if not rows:
+        return []
+    c.executemany("INSERT OR IGNORE INTO deleted_items(key) VALUES(?)",
+                  [(k,) for r in rows for k in _item_keys(r["feed_id"], r["url"], r["guid"])])
+    stories = J(sorted({r["story_id"] for r in rows if r["story_id"]}))
+    these = "(SELECT value FROM json_each(?))"
+    # stories first: the database drops their links and facts with them
+    c.execute(f"DELETE FROM stories WHERE id IN {these}", (stories,))
+    c.execute(f"DELETE FROM read_state WHERE story_id IN {these}", (stories,))
+    c.execute(f"DELETE FROM story_events WHERE story_id IN {these}", (stories,))
+    c.execute("DELETE FROM meta WHERE key IN (SELECT 'facts_flags:' || value FROM json_each(?))", (stories,))
+    ids = [r["id"] for r in rows]
+    c.execute(f"DELETE FROM articles WHERE id IN {these}", (J(ids),))
+    return ids
+
+
 def next_feed_sort(c: sqlite3.Connection) -> int:
     return c.execute("SELECT COALESCE(MAX(sort),-1)+1 FROM feeds").fetchone()[0]
 

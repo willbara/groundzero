@@ -21,7 +21,7 @@ DEFAULTS: dict[str, Any] = {
     "provider": "local", "ollamaUrl": "http://example.lan:11434", "model": "qwen3:4b", "numCtx": 2048, "trunc": 1000,
     "apiProvider": "Anthropic", "apiBase": "https://api.anthropic.com", "apiModel": "claude-haiku-5-5",
     "cutoff": 3, "cap": 10, "v": 2, "gate": "normalized", "showDropped": True,
-    "window": 72, "keepSaved": True, "sim": 0.922, "embedder": "multilingual-e5-small", "sanity": True, "perFolder": False,
+    "window": 72, "keepSaved": True, "deleteAfter": 0, "sim": 0.922, "embedder": "multilingual-e5-small", "sanity": True, "perFolder": False,
     "reader": "Built-in", "readerUrl": "", "fulltext": "own", "schedule": "Hourly",
     "ntfy": "",  # off: topics on a public server such as ntfy.sh can be read by anyone who knows the name
     "folderTones": {}, "folderRules": {}, "mute": [],
@@ -35,6 +35,7 @@ CHOICES = {
     "schedule": {"Every 30 min", "Hourly", "Every 3 hours"},
     "fulltext": {"reader", "own", "feed"},
     "window": {48, 72},
+    "deleteAfter": {0, 14, 30, 90},  # days; 0 keeps everything
 }
 RANGES = {"cutoff": (2, 8), "cap": (1, 30), "sim": (0.5, 0.99), "trunc": (100, 8000), "grain": (0, 1), "glow": (0, 2),
           "hue": (0, 360), "sat": (0, 100)}
