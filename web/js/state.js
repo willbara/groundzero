@@ -10,7 +10,7 @@ export let D;
 export const DEFAULTS = {
   theme: "dark", clock: "24h", hue: 32, sat: 92, grain: 0.08, glow: 1,
   provider: "local", ollamaUrl: "http://example.lan:11434", model: "qwen3:4b", numCtx: 2048, trunc: 1000,
-  cutoff: 3, cap: 10, v: 2, gate: "normalized", showDropped: true,
+  minSources: 5, cutoff: 3, cap: 10, v: 2, gate: "normalized", showDropped: true,
   window: 72, keepSaved: true, deleteAfter: 0, furnitureDays: 14, sim: 0.922, embedder: "multilingual-e5-small", sanity: true, perFolder: false,
   reader: "Built-in", readerUrl: "", fulltext: "own", schedule: "Hourly", ntfy: "",
   folderTones: {}, folderRules: {}, mute: [],
@@ -81,7 +81,9 @@ export const cutoffOf = folder => +ruleOf(folder, "cutoff") || S.cutoff;
 export const modelFor = () => modelName();
 
 export const rankCmp = (a, b) => indep(b) - indep(a) || b.feeds.size - a.feeds.size || a.first - b.first;
-export const multi = folder => live().filter(s => indep(s) >= 2 && (!folder || s.folder === folder)).sort(rankCmp);
+// A group of articles is listed as a story once enough independent outlets report it (a setting).
+export const isStory = s => indep(s) >= S.minSources;
+export const multi = folder => live().filter(s => isStory(s) && (!folder || s.folder === folder)).sort(rankCmp);
 export const rankOf = s => multi(s.folder).indexOf(s) + 1;
 export const llmOn = () => S.provider !== "off";
 export function applyDerived(d) {

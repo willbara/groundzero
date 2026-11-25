@@ -1,16 +1,16 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { bmBtn, fav, linkClose, linkOpen, names, qBadge, sThumb, secHead, short, srcLine } from "./common.js";
 import { range } from "./settings.js";
-import { FD, S, SM, articles, copyOf, editsOf, feedsOf, inScope, indep, live, mutedBy, nowMin, scopeFolders, scopeOf, st, stories, toneOf } from "../state.js";
+import { FD, S, SM, articles, copyOf, editsOf, feedsOf, inScope, indep, isStory, live, mutedBy, nowMin, scopeFolders, scopeOf, st, stories, toneOf } from "../state.js";
 import { tip } from "../ui.js";
 import { I, esc, fmt, pad2, plural, span } from "../util.js";
 
-/* ── overview: the landing page. Every story with 2+ sources, ranked by a live importance score ── */
+/* ── overview: the landing page. Every story, ranked by a live importance score ── */
 // Score rises with sources (and more with sources added in the last two hours), and decays as a story goes quiet.
 export function hotAt(s, t) {
   const arts = s.arts.filter(a => a.time <= t);
   const cp = copyOf(s), feeds = new Set(arts.filter(a => !cp[a.f]).map(a => a.f)).size;
-  if (feeds < 2) return null;
+  if (feeds < S.minSources) return null;
   const recent = new Set(arts.filter(a => a.time > t - 120).map(a => a.f)).size;
   const last = Math.max(...arts.map(a => a.time));
   return (feeds + 1.5 * recent) / Math.pow(1 + (t - last) / 240, 1.3);
@@ -51,7 +51,7 @@ export function viewOverview() {
     if (!st.showMuted) list = list.filter(s => !mutedBy(s));
     if (k === "feed") list = list.filter(s => s.feeds.has(id));
     const head = secHead(tone, "folder", esc(fo.name), `${plural(list.length, "story", "stories")} · ${S.window} h`);
-    if (!list.length) return `<section class="ov-sec">${head}<div class="empty">No stories with two or more sources yet.</div></section>`;
+    if (!list.length) return `<section class="ov-sec">${head}<div class="empty">No stories with ${S.minSources} or more sources yet.</div></section>`;
     const [lead, ...rest] = list, ln = recentN(lead);
     return `<section class="ov-sec t-${tone}">${head}
       <div class="ov-leadwrap${st.ovOpen.has(lead.id) ? " open" : ""}"><button class="ov-lead t-${tone}" data-act="ovexp" data-id="${lead.id}" aria-expanded="${st.ovOpen.has(lead.id)}">${sThumb(lead)}
@@ -67,11 +67,11 @@ export function viewOverview() {
   const artEvs = articles.filter(a => inScope(SM[a.story])).sort((a, b) => b.time - a.time || b.id - a.id).slice(0, 40).map(a => {
     const s = SM[a.story], before = s.arts.filter(x => x.time < a.time || (x.time === a.time && x.id < a.id));
     const n = new Set([...before.map(x => x.f), a.f]).size;
-    const verb = !before.length ? (s.feeds.size > 1 ? "started a story" : "new story") : before.some(x => x.f === a.f) ? "follow-up" : `joined · <span class="k">${n} sources</span>`;
+    const verb = !before.length ? (isStory(s) ? "started a story" : "new story") : before.some(x => x.f === a.f) ? "follow-up" : `joined · <span class="k">${n} sources</span>`;
     return { t: a.time, html: `<button class="ev t-${toneOf(s.folder)}${a.id === st.freshArt && !a.edits ? " fresh" : ""}" data-act="story" data-id="${s.id}"><span class="t">${fmt(a.time)}</span>${fav(a.f, "sm")}<span class="what"><b>${esc(short(FD[a.f].name))}</b> ${verb}</span><span class="h">${esc(before.length ? s.title : a.h)}</span></button>` };
   });
   const evs = [...editEvs, ...artEvs].sort((a, b) => b.t - a.t).slice(0, 40).map(x => x.html).join("");
-  const all = live().filter(s => inScope(s) && indep(s) >= 2);
+  const all = live().filter(s => inScope(s) && isStory(s));
   const sNew = all.filter(s => s.first > st.seenAt).length, sGrew = all.filter(s => s.first <= st.seenAt && sinceN(s)).length;
   const sEd = articles.filter(a => a.edits && inScope(SM[a.story])).reduce((n, a) => n + a.edits.filter(e => e.at > st.seenAt).length, 0);
   const since = !(sNew || sGrew || sEd) ? "" : `<div class="since-bar">${I("eye")}<span>Since you last looked at <b>${fmt(st.seenAt)}</b>: <b>${sNew}</b> new · <b>${sGrew}</b> grew · <b>${sEd}</b> ${sEd === 1 ? "edit" : "edits"}</span><button class="btn sm ghost" data-act="markseen">Mark all seen</button></div>`;

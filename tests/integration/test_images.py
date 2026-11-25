@@ -260,6 +260,7 @@ def test_a_storys_picture_follows_the_choice_of_its_title(cfg, empty_db, picture
                 repo.create_story(c, "s", "news", at)
             repo.add_to_story(c, "s", aid, at)
             repo.set_image(c, aid, stored.get(n), "", 3)
+        repo.settings_put(c, {"minSources": 2})  # four sources, under the default
     server = serve_app(create_app(cfg, empty_db, resolver=fake_resolver))
     url = next(server)
     try:

@@ -349,7 +349,8 @@ async def stage_tally(ctx: RunContext) -> None:
     folders = {f.id: f.name for f in repo.list_folders(c)}
     for fid, name in folders.items():
         n = sum(1 for d in result.stories.values() if d.folder == fid)
-        ctx.log(f"{esc(name)}: {n} {'story' if n == 1 else 'stories'}, {len(result.ranked(fid))} with 2+ sources")
+        ctx.log(f"{esc(name)}: {n} {'story' if n == 1 else 'stories'}, "
+                f"{len(result.ranked(fid))} with {result.min_sources}+ sources")
     cp = result.totals["copies"]
     ctx.log(f"syndication: {cp} {'copy' if cp == 1 else 'copies'} grouped, counted once · tally · coverage and "
             f"“not covered by” for {len(multi)} {'story' if len(multi) == 1 else 'stories'}")
@@ -427,7 +428,7 @@ async def stage_diff(ctx: RunContext) -> None:
 @stage("render")
 async def stage_render(ctx: RunContext) -> None:
     # The web app is the digest in v1; a static HTML export is deferred (phase 8).
-    ctx.log(f"digest ready · {ctx.stats.get('multi', '–')} stories with 2+ sources")
+    ctx.log(f"digest ready · {ctx.stats.get('multi', '–')} stories with {ctx.settings.get('minSources')}+ sources")
     msg = await notify.after_run(ctx.db.conn, ctx.cfg.notify.ntfy_base, ctx.settings, ctx.run_id,
                                  transport=ctx.services.get("ntfy_transport"))
     ctx.log(esc(msg))

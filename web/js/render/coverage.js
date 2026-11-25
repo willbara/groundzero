@@ -1,13 +1,13 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { fav, feedTip, noData, seg, short } from "./common.js";
-import { FD, feedsIn, multi, scopeFolders, scopeOf, st, stories, toneOf, typesIn } from "../state.js";
+import { FD, S, feedsIn, multi, scopeFolders, scopeOf, st, stories, toneOf, typesIn } from "../state.js";
 import { tip } from "../ui.js";
 import { I, esc, fmt, span } from "../util.js";
 
 /* ── coverage grid ── */
 export function viewCoverage() {
   const { k, id } = scopeOf();
-  return `<div class="toolbar">${seg("cgn", st.cgN, [[8, "Top 8"], [12, "Top 12"], ["all", "All 2+"]])}${k === "feed" ? `<span class="tag">Highlighting ${esc(FD[id].name)}</span>` : ""}</div>`
+  return `<div class="toolbar">${seg("cgn", st.cgN, [[8, "Top 8"], [12, "Top 12"], ["all", `All ${S.minSources}+`]])}${k === "feed" ? `<span class="tag">Highlighting ${esc(FD[id].name)}</span>` : ""}</div>`
     + scopeFolders().map(fo => {
       let cols = multi(fo.id); if (st.cgN !== "all") cols = cols.slice(0, st.cgN);
       const tone = toneOf(fo.id);

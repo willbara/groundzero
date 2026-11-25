@@ -4,7 +4,7 @@ import { api } from "./api.js";
 import { renderAll } from "./render/chrome.js";
 import { short } from "./render/common.js";
 import { STAGES, paintRun } from "./render/pipeline.js";
-import { FD, FEEDS, FOLDERS, SM, addFeeds, applyDerived, articles, copyOf, isoMin, mkStory, place, setOps, st, toneOf } from "./state.js";
+import { FD, FEEDS, FOLDERS, SM, addFeeds, applyDerived, articles, copyOf, isStory, isoMin, mkStory, place, setOps, st, toneOf } from "./state.js";
 import { toast } from "./ui.js";
 import { $, plural } from "./util.js";
 
@@ -92,7 +92,7 @@ export async function refresh() {
     st.wire.forEach(w => { w.fresh = false; });
     if (fresh.length === 1 && !edited.length) {
       const a = fresh[0], s = SM[a.story], cpf = copyOf(s)[a.f];
-      if (s.feeds.size > 1) toast(toneOf(s.folder), cpf ? "copy" : "radio", cpf ? `${short(FD[a.f].name)} ran ${short(FD[cpf].name)}'s copy · counted once` : `${short(FD[a.f].name)} joined “${s.title.slice(0, 52)}${s.title.length > 52 ? "…" : ""}”`);
+      if (isStory(s)) toast(toneOf(s.folder), cpf ? "copy" : "radio", cpf ? `${short(FD[a.f].name)} ran ${short(FD[cpf].name)}'s copy · counted once` : `${short(FD[a.f].name)} joined “${s.title.slice(0, 52)}${s.title.length > 52 ? "…" : ""}”`);
     } else if (fresh.length || edited.length) {
       toast("teal", "radio", [fresh.length && plural(fresh.length, "new article"), edited.length && plural(edited.length, "edit")].filter(Boolean).join(" · "));
     }

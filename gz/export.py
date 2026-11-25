@@ -50,7 +50,7 @@ def digest_html(c: sqlite3.Connection, cfg: Config, limit: int = 30) -> str:
     parts = [f"<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
              f"<title>Groundzero digest · {esc(long_date(snap.now, tz))}</title><style>{CSS}</style>"
              f"<h1>Groundzero · {esc(long_date(snap.now, tz))}</h1>"
-             f"<p class='m'>Stories reported by two or more independent outlets, as of {clock(snap.now)}. "
+             f"<p class='m'>Stories reported by {snap.result.min_sources} or more independent outlets, as of {clock(snap.now)}. "
              f"Facts passed a rule-based check: the quote is in the article, numbers match, attribution is kept.</p>"]
     for d in snap.result.ranked()[:limit]:
         f = d.facts if d.show_facts else None

@@ -24,6 +24,7 @@ class Settings:
     provider: str = "local"  # local | off
     gate: str = "normalized"
     folder_rules: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    min_sources: int = 2  # the demo's rule; the app passes the user's setting (default 5)
 
     @property
     def llm_on(self) -> bool:
@@ -39,7 +40,8 @@ class Settings:
     @classmethod
     def from_dict(cls, s: Mapping[str, Any]) -> Settings:
         return cls(cutoff=int(s.get("cutoff", 3)), cap=int(s.get("cap", 10)), provider=s.get("provider", "local"),
-                   gate=s.get("gate", "normalized"), folder_rules=s.get("folderRules", {}) or {})
+                   gate=s.get("gate", "normalized"), folder_rules=s.get("folderRules", {}) or {},
+                   min_sources=int(s.get("minSources", 2)))
 
 
 @dataclass
@@ -78,9 +80,12 @@ class DigestResult:
     stories: dict[str, Derived]          # live stories only, in story order
     order: list[str]
     totals: dict[str, int]
+    min_sources: int = 2
 
     def ranked(self, folder: str | None = None) -> list[Derived]:
-        return sorted((s for s in self.stories.values() if s.indep >= 2 and (folder is None or s.folder == folder)),
+        """The groups listed as stories: enough independent sources, best first."""
+        return sorted((s for s in self.stories.values()
+                       if s.indep >= self.min_sources and (folder is None or s.folder == folder)),
                       key=lambda s: (-s.indep, -len(s.feeds), s.first))
 
 
@@ -135,4 +140,4 @@ def derive(stories: Sequence[Story], articles: Iterable[Article], feeds: Sequenc
         "tierB": sum(1 for d in out.values() if d.tier == "B"),
         "differ": sum(len(d.facts["numbers"]) for d in out.values() if d.show_facts),
     }
-    return DigestResult(stories=out, order=list(out), totals=totals)
+    return DigestResult(stories=out, order=list(out), totals=totals, min_sources=settings.min_sources)

@@ -1,6 +1,6 @@
 // Sources view. Split from demo/app.js in phase 3.
 import { fav, kpi, secHead } from "./common.js";
-import { FEEDS, FM, FOLDERS, articles, cfgOf, feedsIn, indep, live, paywalled, st, stories, toneOf } from "../state.js";
+import { FEEDS, FM, FOLDERS, articles, cfgOf, feedsIn, isStory, live, paywalled, st, stories, toneOf } from "../state.js";
 import { tip } from "../ui.js";
 import { I, esc, fmt, pct, plural, span } from "../util.js";
 
@@ -10,7 +10,7 @@ export function viewSources() {
   const card = f => {
     const mine = articles.filter(a => a.f === f.id), mq = { F: 0, P: 0, T: 0 }; mine.forEach(a => { mq[a.q]++; });
     const latest = mine.reduce((m, a) => Math.max(m, a.time), -Infinity);
-    const inStories = live().filter(s => indep(s) >= 2 && s.feeds.has(f.id)).length;
+    const inStories = live().filter(s => isStory(s) && s.feeds.has(f.id)).length;
     const status = f.health === "err" ? `<span class="err">${I("alert")}<span>${esc(f.note)}</span></span>` : f.health === "warn" ? `<span class="warn">${I("clock")}<span>${esc(f.note)}</span></span>` : `<span style="flex:1">latest item ${mine.length ? fmt(latest) : "none"} · fetched ${fmt(st.lastRun.at)}</span>`;
     return `<div class="card t-${toneOf(f.folder)}" style="${f.paused ? "opacity:.55" : ""}">
       <div class="card-top">${fav(f.id, "lg")}<div class="meta"><div class="name">${esc(f.name)}</div><div class="desc">${f.video ? "YouTube channel" : esc(f.domain)}${paywalled(f.id) ? " · paywalled" : ""}${cfgOf(f.id).tags.length ? " · " + esc(cfgOf(f.id).tags.join(", ")) : ""}</div></div><span class="dot ${f.paused ? "off" : f.health}"></span><button class="icon-btn sm" data-act="feedcfg" data-f="${f.id}" aria-label="Feed settings" data-tip="${esc("<b>Feed settings</b>")}">${I("settings")}</button><button class="icon-btn sm" data-act="askremove" data-f="${f.id}" aria-label="Remove ${esc(f.name)}" data-tip="${esc("<b>Remove source</b>")}">${I("trash")}</button></div>

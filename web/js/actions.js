@@ -131,6 +131,7 @@ export function bindActions() {
     const out = $(`[data-out="${k}"]`); if (out && SHOW[k]) out.textContent = SHOW[k](S[k]);
     const est = $("#est"); if (est) est.innerHTML = estimate();
     if (["cap", "model"].includes(k)) renderStrip();
+    if (k === "minSources") renderRail();  // its unread count
   });
   document.addEventListener("change", e => {
     const el = e.target;

@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from llmfix import router
 
 from gz import notify, repo
+from gz.api.state import snapshot
 from gz.llm.services import build
 from gz.pipeline import scheduler
 from gz.server import create_app
@@ -110,9 +111,12 @@ def test_ntfy_only_changes(fake_app):
 
 def test_changes_since(seeded_db):
     c = seeded_db.conn
-    ch = notify.changes_since(c, "1970-01-01T00:00:00Z")
-    assert ch.new == 20 and ch.edits == 5 and ch.any
-    late = notify.changes_since(c, "2030-01-01T00:00:00Z")
+    listed = {d.id for d in snapshot(c).result.ranked()}
+    ch = notify.changes_since(c, "1970-01-01T00:00:00Z", listed)
+    # 18 of the demo's 20 stories have two sources by the demo clock; the others' second article is still to come
+    assert ch.new == len(listed) == 18 and ch.edits == 5 and ch.any
+    assert notify.changes_since(c, "1970-01-01T00:00:00Z", set(sorted(listed)[:3])).new == 3  # only listed stories
+    late = notify.changes_since(c, "2030-01-01T00:00:00Z", listed)
     assert not late.any
 
 

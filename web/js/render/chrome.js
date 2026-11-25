@@ -11,7 +11,7 @@ import { STAGES, viewPipeline } from "./pipeline.js";
 import { viewSaved } from "./saved.js";
 import { select, viewSettings } from "./settings.js";
 import { viewSources } from "./sources.js";
-import { D, FD, FEEDS, FM, FOLDERS, S, SM, VIEWS, articles, feedsIn, hasSide, inScope, indep, isoMin, live, multi, nowMin, savedInScope, savedShown, scopeOf, st, stories, toneOf, totals } from "../state.js";
+import { D, FD, FEEDS, FM, FOLDERS, S, SM, VIEWS, articles, feedsIn, hasSide, inScope, isStory, isoMin, live, multi, nowMin, savedInScope, savedShown, scopeOf, st, stories, toneOf, totals } from "../state.js";
 import { hideTip, tip } from "../ui.js";
 import { $, I, esc, fmt, plural, span } from "../util.js";
 
@@ -51,10 +51,10 @@ export function scopeLabel() {
 }
 export function renderTop() {
   const sc = scopeLabel(), side = hasSide();
-  const sStories = live().filter(inScope), multiN = sStories.filter(s => indep(s) >= 2).length;
+  const sStories = live().filter(inScope), multiN = sStories.filter(isStory).length;
   const sArts = articles.filter(a => inScope(SM[a.story])).length;
   const [title, sub] = {
-    overview: ["Overview", `${plural(multiN, "story", "stories")} with two or more sources, ranked live`],
+    overview: ["Overview", `${plural(multiN, "story", "stories")} with ${S.minSources} or more sources, ranked live`],
     digest: ["Daily digest", `${D.date.replace(/ \d{4}$/, "")} · ${plural(sArts, "article")}`],
     blind: ["Blindspots", "Single-source stories and individual voices"],
     coverage: ["Coverage", "Which sources covered which stories"],

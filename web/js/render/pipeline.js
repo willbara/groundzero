@@ -23,7 +23,7 @@ export function stageValues() {
     ingest: [dash(rs.new), rs.fetched != null ? `new · ${rs.not_modified ?? 0} of ${rs.fetched} unchanged (304)` : `new · ${t.healthy} feeds ok`],
     quality: [`${q.F}·${q.P}·${q.T}`, "full · part · tease"],
     embed: [dash(rs.embedded), esc(D.llm?.embed_name || "")], cluster: [t.stories, `${t.copies} ${t.copies === 1 ? "copy" : "copies"} grouped`],
-    tally: [multi().length, "2+ sources · no LLM"], extract: [llmOn() ? t.tierB : "off", llmOn() ? esc(modelName()) : "tally-only"],
+    tally: [multi().length, `${S.minSources}+ sources · no LLM`], extract: [llmOn() ? t.tierB : "off", llmOn() ? esc(modelName()) : "tally-only"],
     verify: [t.ok, `${t.moved} moved · ${t.bad} dropped`], diff: [t.differ, "figures differ"], render: [I("check"), `ntfy → ${esc(S.ntfy || "off")}`],
   };
 }

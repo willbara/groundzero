@@ -31,13 +31,13 @@ class Changes:
         return f"{self.new} new · {self.grew} grew · {self.edits} {'edit' if self.edits == 1 else 'edits'}"
 
 
-def changes_since(c: sqlite3.Connection, since: str) -> Changes:
-    new = c.execute("SELECT COUNT(*) FROM stories s WHERE s.created_at > ? AND (SELECT COUNT(*) FROM story_articles "
-                    "x WHERE x.story_id=s.id) >= 2", (since,)).fetchone()[0]
-    grew = c.execute("SELECT COUNT(DISTINCT sa.story_id) FROM story_articles sa JOIN stories s ON s.id=sa.story_id "
-                     "WHERE sa.joined_at > ? AND s.created_at <= ?", (since, since)).fetchone()[0]
+def changes_since(c: sqlite3.Connection, since: str, listed: set[str]) -> Changes:
+    """`listed`: the stories the app shows, so that smaller groups don't send pings."""
+    new = {r[0] for r in c.execute("SELECT id FROM stories WHERE created_at > ?", (since,))}
+    grew = {r[0] for r in c.execute("SELECT DISTINCT sa.story_id FROM story_articles sa JOIN stories s "
+                                    "ON s.id=sa.story_id WHERE sa.joined_at > ? AND s.created_at <= ?", (since, since))}
     edits = c.execute("SELECT COUNT(*) FROM article_revisions WHERE seen_at > ?", (since,)).fetchone()[0]
-    return Changes(new, grew, edits)
+    return Changes(len(new & listed), len(grew & listed), edits)
 
 
 async def send(base: str, topic: str, title: str, message: str, timeout_s: float = 10,
@@ -58,7 +58,8 @@ async def after_run(c: sqlite3.Connection, base: str, settings: dict, run_id: in
     if not topic:
         return "ntfy: no topic set · skipped"
     since = repo.meta_get(c, LAST_KEY) or "1970-01-01T00:00:00Z"
-    ch = changes_since(c, since)
+    from .api.state import snapshot  # local import: api depends on this module's siblings
+    ch = changes_since(c, since, {d.id for d in snapshot(c).result.ranked()})
     if settings.get("ntfyChanges", True) and not ch.any:
         return f"ntfy → {topic} · nothing changed since the last digest · skipped"
     await send(base, topic, f"Digest ready · run #{run_id}", ch.text(), transport=transport)

@@ -11,6 +11,7 @@ from . import repo
 DEFAULTS: dict[str, Any] = {
     "theme": "dark", "clock": "24h", "hue": 32, "sat": 92, "grain": 0.08, "glow": 1,
     "provider": "local", "ollamaUrl": "http://example.lan:11434", "model": "qwen3:4b", "numCtx": 2048, "trunc": 1000,
+    "minSources": 5,  # independent outlets before a group of articles is listed as a story
     "cutoff": 3, "cap": 10, "v": 2, "gate": "normalized", "showDropped": True,
     "window": 72, "keepSaved": True, "deleteAfter": 0, "furnitureDays": 14, "sim": 0.922, "embedder": "multilingual-e5-small", "sanity": True, "perFolder": False,
     "reader": "Built-in", "readerUrl": "", "fulltext": "own", "schedule": "Hourly",
@@ -29,7 +30,7 @@ CHOICES = {
     "deleteAfter": {0, 14, 30, 90},  # days, for articles and run history; 0 keeps everything
     "furnitureDays": {7, 14, 30, 90},  # how far back the check for page furniture saved as article text compares
 }
-RANGES = {"cutoff": (2, 8), "cap": (1, 30), "sim": (0.5, 0.99), "trunc": (100, 8000), "grain": (0, 1), "glow": (0, 2),
+RANGES = {"minSources": (2, 10), "cutoff": (2, 8), "cap": (1, 30), "sim": (0.5, 0.99), "trunc": (100, 8000), "grain": (0, 1), "glow": (0, 2),
           "hue": (0, 360), "sat": (0, 100)}
 # From the removed API-key option. A page loaded before it went still sends these when it saves, and refusing them
 # would lose that save, so they are ignored. A key itself ("apiKey") is refused: it must not seem to be stored.

@@ -1,7 +1,7 @@
 // Digest: story list, wire and reader. Split from demo/app.js in phase 3.
 import { extract } from "../extract.js";
 import { artTip, barcode, bmBtn, changeOf, countPill, fav, ftag, kpi, markExact, names, noData, outLink, qBadge, sThumb, secHead, seg, short, srcLine, thumb, wordDiff } from "./common.js";
-import { D, FD, FM, S, SM, STOP, articles, clusterId, copyOf, cutoffOf, editsOf, factStats, feedsOf, folderNames, inScope, indep, isoMin, live, llmOn, loadText, mutedBy, nowMin, orderedFeedsOf, rankCmp, rankOf, scopeFolders, scopeOf, secPerArticle, showFacts, st, stories, toneOf, typesOf, words } from "../state.js";
+import { D, FD, FM, S, SM, STOP, articles, clusterId, copyOf, cutoffOf, editsOf, factStats, feedsOf, folderNames, inScope, indep, isStory, isoMin, live, llmOn, loadText, mutedBy, nowMin, orderedFeedsOf, rankCmp, rankOf, scopeFolders, scopeOf, secPerArticle, showFacts, st, stories, toneOf, typesOf, words } from "../state.js";
 import { tip } from "../ui.js";
 import { $, I, durStr, esc, fmt, fmtTick, pad2, pct, plural, span } from "../util.js";
 
@@ -11,13 +11,13 @@ export const VOICE_NOTE = "Each line is from one outlet. Others may report the s
 const SINGLE_NOTE = "Other outlets may cover this in a story not grouped with it.";
 export const viewDigest = () => `<div class="d-list" id="dList">${listHTML()}</div><div class="d-read" id="dRead">${readerHTML()}</div>`;
 export function visibleStories() {
-  let list = live().filter(s => indep(s) >= 2 && inScope(s)).sort(rankCmp);
+  let list = live().filter(s => isStory(s) && inScope(s)).sort(rankCmp);
   if (st.filter === "new") list = list.filter(changeOf);
   if (st.filter === "unread") list = list.filter(s => !st.read.has(s.id));
   return list;
 }
 export function listHTML() {
-  const base = live().filter(s => indep(s) >= 2 && inScope(s));
+  const base = live().filter(s => isStory(s) && inScope(s));
   const n = x => `<span class="n">${x}</span>`;
   const tools = `<div class="list-tools">${seg("tab", st.tab, [["stories", "Stories"], ["wire", `Wire ${n(st.wire.filter(w => inScope(SM[w.a.story])).length)}`]], "round")}${st.tab === "stories" ? seg("filter", st.filter, [["all", `All ${n(base.length)}`], ["new", `New ${n(base.filter(changeOf).length)}`], ["unread", `Unread ${n(base.filter(s => !st.read.has(s.id)).length)}`]]) : ""}</div>`;
   if (st.tab === "wire") return tools + wireHTML();
@@ -26,7 +26,7 @@ export function listHTML() {
     const list = vis.filter(s => s.folder === fo.id), tone = toneOf(fo.id);
     const singles = live().filter(s => s.folder === fo.id && indep(s) === 1 && inScope(s)).length;
     return `<div class="list-sec">${secHead(tone, "folder", k === "feed" ? `${esc(fo.name)} · ${esc(short(FD[id].name))}` : esc(fo.name), plural(list.length, "story", "stories"))}
-      ${list.filter(s => st.showMuted || !mutedBy(s)).map(cardHTML).join("") || (st.filter !== "all" ? `<div class="empty">No ${st.filter} stories in ${esc(fo.name)}.<br><button class="btn sm" style="margin-top:12px" data-act="filter" data-val="all">Show all</button></div>` : `<div class="empty">No stories with two or more sources yet.</div>`)}
+      ${list.filter(s => st.showMuted || !mutedBy(s)).map(cardHTML).join("") || (st.filter !== "all" ? `<div class="empty">No ${st.filter} stories in ${esc(fo.name)}.<br><button class="btn sm" style="margin-top:12px" data-act="filter" data-val="all">Show all</button></div>` : `<div class="empty">No stories with ${S.minSources} or more sources yet.</div>`)}
       ${mutedRow(list)}
       ${singles ? `<button class="more-card t-${tone}" data-act="goblind" data-scope="${k === "feed" ? st.scope : "folder:" + fo.id}"><b>${singles}</b><span>single-source ${singles === 1 ? "story" : "stories"} in ${esc(fo.name)}</span>${I("chevR")}</button>` : ""}
     </div>`;
@@ -67,7 +67,7 @@ export function readerHTML() {
     if (ok && rd && st.view === "digest" && st.sel === s.id) { const y = rd.scrollTop; rd.innerHTML = readerHTML(); rd.scrollTop = y; }
   });
   const tone = toneOf(s.folder), n = s.feeds.size, ind = indep(s), total = feedsOf(s).length, first = s.arts[0];
-  const eyebrow = `<div class="r-eyebrow">${ftag(s.folder)}${s.topic ? `<span>${esc(s.topic)}</span>` : ""}<span>${ind >= 2 ? `Story #${rankOf(s)}` : "Single source"}</span><span>Tier ${s.extracted && s.tier !== "B" ? "B · expanded" : s.tier}</span><span>${clusterId(s)}</span></div>`;
+  const eyebrow = `<div class="r-eyebrow">${ftag(s.folder)}${s.topic ? `<span>${esc(s.topic)}</span>` : ""}<span>${isStory(s) ? `Story #${rankOf(s)}` : ind >= 2 ? `Under ${S.minSources} sources` : "Single source"}</span><span>Tier ${s.extracted && s.tier !== "B" ? "B · expanded" : s.tier}</span><span>${clusterId(s)}</span></div>`;
   const head = `<button class="btn ghost r-back" data-act="back">${I("back")}Stories</button>${eyebrow}
     <div class="r-head"><div><h2 class="r-title">${esc(s.title)}</h2>
       <div class="r-meta"><span>${srcLine(s, total)}</span><span>First at <b>${fmt(s.first)}</b> by ${esc(short(FD[first.f].name))}</span><span><b>${s.arts.length}</b> article${s.arts.length > 1 ? "s" : ""}</span></div></div>
