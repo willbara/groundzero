@@ -62,7 +62,7 @@ function workersPanel() {
     const what = chat?.ok ? `${esc(chat.model || "model")} · n_ctx ${chat.n_ctx ?? "?"} · ${plural(chat.slots ?? 1, "slot")}` : state === "unknown" ? "checking…" : `chat server ${esc(state)}${chat?.error ? ` · ${esc(chat.error)}` : ""}`;
     return `<div class="worker t-green">${I(w.kind === "gpu" ? "monitor" : "server")}<div class="meta"><div class="name">${esc(w.name)}</div><div class="desc">${esc(w.info?.desc || w.url)} · ${what}</div></div><span class="dot ${dot}"></span></div>`;
   }).join("");
-  return rows + `<p class="note" style="margin:10px 0 0">One worker in v1. Handing jobs to a second machine (desktop-gpu) comes in phase 8.</p>`;
+  return rows;
 }
 
 function benchPanel() {
