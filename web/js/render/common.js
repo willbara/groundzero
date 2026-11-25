@@ -22,11 +22,9 @@ export function wordDiff(a, b, compact) {
 
 /* ── small renderers ── */
 export const initials = n => (n.replace(/^The /, "").match(/[A-Za-z]+/g) || ["?"]).slice(0, 2).map(w => w[0]).join("").toUpperCase();
-// Favicons are cached next to the app (icons/<domain>.png), like the dashboard caches icons on disk.
-// A feed added at runtime falls back to the favicon service, then to its initials.
-let CACHED = null;
-export const favSrc = f => (CACHED ??= new Set(D.feeds.map(x => x.domain))).has(f.domain) ? `icons/${f.domain}.png` : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(f.domain)}&amp;sz=64`;
-export const fav = (fid, cls = "") => { const f = FD[fid]; return `<span class="fav ${cls}" data-mono="${initials(f.name)}"><img src="${favSrc(f)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.textContent=this.parentNode.dataset.mono"></span>`; };
+// Icons are files next to the app (icons/<domain>.png), never fetched from another host.
+// A source without one shows its initials.
+export const fav = (fid, cls = "") => { const f = FD[fid]; return `<span class="fav ${cls}" data-mono="${initials(f.name)}"><img src="icons/${esc(f.domain)}.png" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.textContent=this.parentNode.dataset.mono"></span>`; };
 export const BADIMG = new Set();
 window.__gzImg = img => {
   BADIMG.add(img.getAttribute("src"));

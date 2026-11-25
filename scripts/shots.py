@@ -1,7 +1,8 @@
 """Shared Playwright helpers: deterministic screenshots of every view.
 
-Determinism: external requests (fonts, thumbnails, favicons service) are blocked, the film-grain
-canvas is hidden, animations are disabled and the page clock is frozen at load. The same
+Determinism: external requests (thumbnails) and the app's web fonts are blocked (the golden screens
+were made with system fonts), the film-grain canvas is hidden, animations are disabled and the page
+clock is frozen at load. The same
 settings are used for the golden set and for later comparisons, so diffs mean behaviour changed.
 """
 from __future__ import annotations
@@ -21,7 +22,7 @@ FREEZE_CSS = """
 def route_local_only(page, allowed_prefixes: tuple[str, ...]):
     def handler(route):
         url = route.request.url
-        if url.startswith(allowed_prefixes):
+        if url.startswith(allowed_prefixes) and "/fonts/" not in url:
             return route.continue_()
         return route.abort()
 
