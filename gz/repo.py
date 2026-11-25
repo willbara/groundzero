@@ -8,6 +8,7 @@ from collections.abc import Collection, Iterable, Sequence
 from datetime import datetime
 from typing import Any
 
+from .ingest.quality import WALL_NOTES
 from .models import Article, Edit, Feed, FeedCfg, Folder, Story
 from .time import parse_iso, to_iso, utc_now
 
@@ -152,6 +153,16 @@ def delete_feed(c: sqlite3.Connection, feed_id: str) -> int:
                 v.pop(feed_id, None)
                 meta_set(c, key, J(v))
     return arts
+
+
+def walled_feeds(c: sqlite3.Connection, feed_ids: Iterable[str], recent: int = 50) -> list[str]:
+    """Those whose pages mostly stop at a subscribe wall: among the latest `recent` articles, more pages hit a wall
+    than gave the article. Nothing else (a timeout, a block, a short page) says which, so it counts for neither."""
+    walls = ",".join("?" * len(WALL_NOTES))
+    return sorted(f for f in feed_ids if c.execute(
+        f"SELECT TOTAL(fulltext_note IN ({walls})) > TOTAL(fulltext_at IS NOT NULL AND text_quality='F') FROM "
+        "(SELECT fulltext_at, fulltext_note, text_quality FROM articles WHERE feed_id=? "
+        "ORDER BY published_at DESC LIMIT ?)", (*WALL_NOTES, f, recent)).fetchone()[0])
 
 
 def _item_keys(feed_id: str, url: str, guid: str | None) -> list[str]:

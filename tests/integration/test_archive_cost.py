@@ -6,9 +6,9 @@ import asyncio
 from datetime import timedelta
 
 import pytest
+from conftest import offline_resolver
 from fastapi.testclient import TestClient
 
-from conftest import offline_resolver
 from gz import repo, settings
 from gz.api.routes_user import export
 from gz.api.state import full_state, full_texts
@@ -136,6 +136,8 @@ def steps(db) -> dict:
         "counting text quality": lambda: repo.article_text_counts(c, now - timedelta(hours=72)),
         "page furniture": lambda: repo.drop_page_furniture(
             c, since=now - timedelta(days=settings.DEFAULTS["furnitureDays"])),
+        # 10, not the usual 50, so even the small archive has more per source than are read
+        "which feeds are paywalled": lambda: repo.walled_feeds(c, FEEDS, recent=10),
         "numbering a new story": new_story,
         # one article must be waiting, or grouping returns before it looks for stories
         "stories still open to join": lambda: (add(c, "a", "waiting", now), cluster.cluster_new(c, {}, cluster.Params())),

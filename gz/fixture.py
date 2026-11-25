@@ -20,7 +20,7 @@ FIXTURE_DAY = date(2026, 11, 23)
 FIXTURE_TZ = "America/Chicago"
 # demo FEED_DEFAULTS
 FEED_DEFAULTS = {"guardianworld": {"ua": "reader"}, "guardianprivacy": {"ua": "reader"}}
-# demo PAYWALL_HINT: a test fetch hit a subscribe wall. Stored as cfg.paywall="yes" on seed.
+# demo PAYWALL_HINT: outlets the demo shows as paywalled. Only the fixture gets this list; real databases work it out.
 PAYWALL_HINT = {"nyt", "wsj", "wapo", "atlantic"}
 
 

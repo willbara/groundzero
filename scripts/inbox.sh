@@ -27,7 +27,7 @@ init_db() {
   [[ -f "$DB" ]] && return 0
   [[ -f demo/data.js ]] || { echo "demo/data.js is needed for the feed list"; exit 1; }
   .venv/bin/python - "$DB" <<'PY'
-import json, sys
+import sys
 sys.path.insert(0, ".")
 from gz import fixture, repo
 from gz.db import Database
@@ -37,7 +37,6 @@ with db.tx() as c:
         repo.upsert_folder(c, f)
     for f in fx.feeds:
         repo.upsert_feed(c, f)
-    repo.meta_set(c, "paywall_hint", json.dumps(sorted(fixture.PAYWALL_HINT)))
     repo.settings_put(c, {"provider": "off", "schedule": "Hourly"})
 print(f"created {sys.argv[1]} with {len(fx.feeds)} feeds")
 PY

@@ -65,7 +65,7 @@ export function openFeed(fid) {
       ${field("", `<button class="btn" data-act="fttest" data-f="${fid}">${I("zap")}Test on the latest item</button>`)}
       ${test}
       <h4>Paywall</h4>
-      ${field("Treat as paywalled", seg2("paywall", [["auto", "Auto"], ["yes", "Yes"], ["no", "No"]]), c.paywall === "auto" ? (pwAuto ? "Auto: a fetch hit a subscribe wall, so items stay teasers." : "Auto: no subscribe wall found.") : "")}
+      ${field("Treat as paywalled", seg2("paywall", [["auto", "Auto"], ["yes", "Yes"], ["no", "No"]]), c.paywall === "auto" ? (pwAuto ? "Auto: recent pages mostly hit a subscribe wall, so its articles are not used for fact extraction." : "Auto: not marked. Marked when recent pages mostly hit a subscribe wall.") : "")}
       <h4>Tags</h4>
       ${field("Folder", `<select data-fmeta="${fid}:folder">${FOLDERS.map(fo => `<option value="${fo.id}" ${fo.id === f.folder ? "selected" : ""}>${esc(fo.name)}</option>`).join("")}</select>`)}
       ${field("Type", `<input type="text" data-fmeta="${fid}:type" value="${esc(f.type)}">`)}

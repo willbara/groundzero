@@ -5,15 +5,15 @@ from __future__ import annotations
 import json
 
 import pytest
+from test_pipeline_cluster import STAGES, pipe, run  # noqa: F401 - pipe is a fixture
+from test_pipeline_extract import ex, lines  # noqa: F401 - ex is a fixture
+from test_pipeline_extract import run as run_facts
 
 from gz import repo
 from gz.api.state import full_state
 from gz.ingest import fetch as ingest_fetch
 from gz.pipeline import facts_job
 from gz.time import utc_now
-from test_pipeline_cluster import STAGES, pipe, run  # noqa: F401 - pipe is a fixture
-from test_pipeline_extract import ex, lines  # noqa: F401 - ex is a fixture
-from test_pipeline_extract import run as run_facts
 
 
 def counts(c, sql, *args) -> int:
@@ -86,7 +86,7 @@ def test_a_fetch_that_finishes_after_its_feed_was_removed_is_dropped(seeded_db, 
     assert counts(seeded_db.conn, "SELECT COUNT(*) FROM feed_fetch_log WHERE feed_id=?", feed.id) == 0
 
 
-def test_removing_a_feed_while_it_is_being_embedded_does_not_stop_the_run(pipe):
+def test_removing_a_feed_while_it_is_being_embedded_does_not_stop_the_run(pipe):  # noqa: F811 (an imported fixture)
     client, emb, db = pipe
     run(client, ["ingest"])
     fid = db.conn.execute("SELECT feed_id FROM articles LIMIT 1").fetchone()[0]
@@ -149,7 +149,7 @@ def assert_nothing_from(c, gone: dict, whole_story: bool):
 
 @pytest.mark.parametrize("whole_story", [False, True], ids=["story goes on", "story goes"])
 @pytest.mark.parametrize("during", ["extract_story", "_embed"], ids=["during extraction", "during comparison"])
-def test_removing_a_feed_mid_run_loses_only_what_it_touched(ex, during, whole_story):
+def test_removing_a_feed_mid_run_loses_only_what_it_touched(ex, during, whole_story):  # noqa: F811 (an imported fixture)
     """The model is slow, so a source can be removed while its articles are being worked on. The other stories'
     facts are still saved, and nothing of the removed source's comes back."""
     client, _, db = ex
@@ -166,7 +166,7 @@ def test_removing_a_feed_mid_run_loses_only_what_it_touched(ex, during, whole_st
 
 
 @pytest.mark.parametrize("whole_story", [False, True], ids=["story goes on", "story goes"])
-def test_removing_a_feed_during_extract_now(ex, whole_story):
+def test_removing_a_feed_during_extract_now(ex, whole_story):  # noqa: F811 (an imported fixture)
     client, _, db = ex
     d = client.get("/api/derived").json()["stories"]
     sid = next(k for k, v in d.items() if v["indep"] >= 2 and v["tier"] == "A")
@@ -187,7 +187,7 @@ def test_ranking_that_finishes_after_a_removal(seeded_db):
     assert tuple(c.execute("SELECT tier, lead_article_id FROM stories WHERE id=?", (sid,)).fetchone()) == ("B", None)
 
 
-def test_removing_a_feed_while_its_pages_are_fetched_leaves_no_note_of_it(pipe, monkeypatch):
+def test_removing_a_feed_while_its_pages_are_fetched_leaves_no_note_of_it(pipe, monkeypatch):  # noqa: F811 (an imported fixture)
     client, _, db = pipe
     run(client, ["ingest"])
     fid = db.conn.execute("SELECT a.feed_id FROM articles a JOIN feeds f ON f.id=a.feed_id "
@@ -202,7 +202,7 @@ def test_removing_a_feed_while_its_pages_are_fetched_leaves_no_note_of_it(pipe, 
         with db.tx() as t:
             if repo.get_feed(t, fid):
                 repo.delete_feed(t, fid)
-        return fulltext.FullText(quality="T", text="", note="paywall", paywall=True)
+        return fulltext.FullText(quality="T", text="", note="subscribe wall", paywall=True)
 
     monkeypatch.setattr(fulltext, "fetch_fulltext", paywalled_page_of_a_removed_feed)
     r = run(client, ["quality"])

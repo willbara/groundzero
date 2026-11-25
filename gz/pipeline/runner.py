@@ -189,23 +189,19 @@ async def stage_quality(ctx: RunContext) -> None:
 
     async with ctx.guard.client() as client:
         results = await asyncio.gather(*(one(r, f) for r, f in todo))
-    paywalled: set[str] = set()
     with ctx.db.tx() as t:
-        for r, f, res in results:
+        for r, _, res in results:
             cols: dict[str, Any] = {"fulltext_at": ctx.now.strftime("%Y-%m-%dT%H:%M:%SZ"), "fulltext_note": res.note}
             if res.quality == "F":
                 cols.update(text=res.text, text_quality="F")
                 if res.text != r["text"]:
                     repo.forget_vectors(t, r["id"])  # made from the old text; the embed stage redoes it
-            if res.paywall and f.cfg.paywall == "auto":
-                paywalled.add(f.id)
             repo.update_article(t, r["id"], **cols)
         furniture = repo.drop_page_furniture(t, since=ctx.now - timedelta(days=int(ctx.settings["furnitureDays"])),
                                              also=[r["id"] for r, _, _ in results])
-        paywalled &= {f.id for f in repo.list_feeds(t)}  # not one removed while its pages were being fetched
-        if paywalled:
-            hint = set(json.loads(repo.meta_get(t, "paywall_hint") or "[]")) | paywalled
-            repo.meta_set(t, "paywall_hint", json.dumps(sorted(hint)))
+        # Worked out afresh each time, from the feeds as they are now (one may have been removed during the fetch)
+        auto = [f.id for f in repo.list_feeds(t) if f.cfg.paywall == "auto" and f.cfg.ft != "feed" and not f.video]
+        repo.meta_set(t, "paywall_hint", json.dumps(repo.walled_feeds(t, auto)))
     q = repo.article_text_counts(c, _window_start(ctx))
     nf = sum(1 for r, _, res in results if res.quality == "F" and r["id"] not in furniture)
     if furniture:

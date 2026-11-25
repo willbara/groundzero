@@ -201,7 +201,7 @@ export const savedInScope = () => { const { k, id } = scopeOf(); return savedSho
 export const editsOf = s => s.arts.filter(a => a.edits).flatMap(a => a.edits.map(e => ({ a, e })));
 
 /* ── per-feed settings ── */
-export const PAYWALL_HINT = new Set();   // demo stand-in for a test fetch that hits a subscribe wall (from the server)
+export const PAYWALL_HINT = new Set();   // sources whose recent pages mostly hit a subscribe wall (from the server)
 // Per-feed fetch profile, stored on the feed (PATCH /api/feeds/{id}).
 export const cfgOf = fid => ({ ua: "default", cond: true, interval: "inherit", ft: "reader", sel: "", paywall: "auto", tags: [], ...(FD[fid]?.cfg || {}) });
 export const patchFeed = (fid, body) => api.patch(`/api/feeds/${encodeURIComponent(fid)}`, body).then(f => { Object.assign(FD[fid], { ...f, idx: FD[fid].idx }); return FD[fid]; });

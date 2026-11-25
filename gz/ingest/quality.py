@@ -14,6 +14,7 @@ import re
 
 FULL_MIN = 1200
 PART_MIN = 160
+WALL_NOTES = ("subscribe wall", "HTTP 401", "HTTP 402")  # fulltext_note of a page that stopped at a paywall
 _WS = re.compile(r"\s+")
 
 
