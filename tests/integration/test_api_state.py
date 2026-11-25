@@ -45,7 +45,7 @@ def test_asof_unapplies_later_revisions(client):
 def test_settings_roundtrip_and_validation(any_client):
     client = any_client
     s = client.get("/api/settings").json()
-    assert s["cutoff"] == 3
+    assert s["cutoff"] != 4
     assert client.put("/api/settings", json={"cutoff": 4, "mute": ["GTA"]}).json()["cutoff"] == 4
     assert client.get("/api/settings").json()["mute"] == ["GTA"]
     assert client.put("/api/settings", json={"cutoff": "x"}).status_code == 422

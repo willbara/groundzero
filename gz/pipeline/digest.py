@@ -19,7 +19,7 @@ from .verify import annotate_ok, check_lines, fact_stats, support_check
 
 @dataclass
 class Settings:
-    cutoff: int = 3
+    cutoff: int = 3  # the demo's rule; the app passes the user's setting (default 5)
     cap: int = 10
     provider: str = "local"  # local | off
     gate: str = "normalized"

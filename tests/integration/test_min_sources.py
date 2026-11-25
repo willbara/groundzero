@@ -18,7 +18,8 @@ def listed(db, minimum: int) -> set[str]:
 
 
 def test_five_unless_changed(cfg, empty_db: Database):
-    assert settings.load(empty_db.conn)["minSources"] == 5
+    new = settings.load(empty_db.conn)
+    assert new["minSources"] == 5 and new["cutoff"] == 5  # facts too are extracted from five sources up
     with TestClient(create_app(cfg, empty_db, resolver=offline_resolver)) as client:
         assert client.get("/api/state").json()["settings"]["minSources"] == 5
         for bad in (1, 11, "5", True):

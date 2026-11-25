@@ -39,7 +39,8 @@ def seed_fixture(db: Database, demo_clock: bool = True) -> fixture.Fixture:
         if demo_clock:
             repo.meta_set(c, "demo_now", to_iso(fx.now))
         repo.meta_set(c, "source", "fixture")
-        repo.settings_put(c, {"minSources": 2})  # the demo's rule: at the app's default of 5 it has only 3 stories
+        # the demo's rules: a story from 2 sources, facts from 3 (at the app's defaults of 5 it has only 3 stories)
+        repo.settings_put(c, {"minSources": 2, "cutoff": 3})
         repo.upsert_worker(c, "homelab-cpu", "homelab-cpu", "http://127.0.0.1:8081", "cpu",
                            info={"desc": "i5-8500T · 32 GB DDR4 · CPU only"})
     return fx
