@@ -47,8 +47,8 @@ const sideName = (folder, ids, rest, side) => rest ? "Everyone else" : ids.lengt
 const meta = s => `${s.feeds.size} of ${feedsIn(s.folder).length} sources ran it · first ${fmt(s.first)}`;
 const readFrom = (s, ids) => {
   const list = [...new Map(s.arts.filter(a => !ids || ids.includes(a.f)).map(a => [a.f, a])).keys()];
-  return list.slice(0, 8).map(f => `<button class="chip" data-act="article" data-s="${s.id}" data-o="${f}">${fav(f, "sm")}${esc(nm(f))}</button>`).join("")
-    + (list.length > 8 ? `<button class="chip plain" data-act="gocoverage" data-id="${s.id}">+${list.length - 8} more</button>` : "");
+  return list.slice(0, 5).map(f => `<button class="chip" data-act="article" data-s="${s.id}" data-o="${f}">${fav(f, "sm")}${esc(nm(f))}</button>`).join("")
+    + (list.length > 5 ? `<button class="chip plain" data-act="gocoverage" data-id="${s.id}">+${list.length - 5} more</button>` : "");
 };
 export const closestKey = (sid, ids) => `${sid}|${ids.join(",")}`;
 /* The nearest article a source has that isn't in the story. It may well be about something else, so it is shown
