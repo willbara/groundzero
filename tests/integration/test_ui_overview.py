@@ -59,7 +59,10 @@ def test_each_category_lists_its_top_stories_and_the_number_can_be_changed(live_
         page.wait_for_selector(".ov-sec")
         assert max(page.evaluate(shown)) <= 10
         assert not page.locator(".ov-pop").is_visible()
+        assert page.locator("#top .title-row .ov-cfg").count() == 1 and page.locator("#view .ov-cfg").count() == 0
         page.click(".ov-cfg summary")
+        page.clock.run_for(16_000)  # the header redraws for its clock: the menu stays open
+        assert page.locator(".ov-pop").is_visible()
         assert page.locator('.ov-pop [aria-pressed="true"]').text_content() == "10"
         with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
             page.click('.ov-pop [data-val="5"]')

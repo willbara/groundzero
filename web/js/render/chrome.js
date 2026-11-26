@@ -6,7 +6,7 @@ import { fav, modelName } from "./common.js";
 import { viewCoverage } from "./coverage.js";
 import { shownStories, viewDigest, visibleStories } from "./digest.js";
 import { viewHeadlines } from "./headlines.js";
-import { viewOverview } from "./overview.js";
+import { overviewTools, viewOverview } from "./overview.js";
 import { STAGES, viewPipeline } from "./pipeline.js";
 import { viewSaved } from "./saved.js";
 import { select, viewSettings } from "./settings.js";
@@ -63,8 +63,11 @@ export function renderTop() {
   }[st.view];
   const now = nowMin();
   const scopeSel = side ? `<select class="scope-select" data-scope-select aria-label="Folder or feed"><option value="all">All feeds</option>${FOLDERS.map(fo => `<option value="folder:${fo.id}" ${st.scope === "folder:" + fo.id ? "selected" : ""}>${esc(fo.name)}</option>${feedsIn(fo.id).map(f => `<option value="feed:${f.id}" ${st.scope === "feed:" + f.id ? "selected" : ""}>· ${esc(f.name)}</option>`).join("")}`).join("")}</select>` : "";
+  // buttons that act on this page only go beside its title; those on the right work everywhere
+  const tools = { overview: overviewTools }[st.view]?.() || "";
+  const menuOpen = !!$("#top .page-tools details[open]"), hadFocus = !!document.activeElement?.closest?.("#top .page-tools summary");
   $("#top").innerHTML = `
-    <div class="title-block t-${side ? sc.tone : "accent"}"><div class="eyebrow">${side ? esc(sc.name) : "Groundzero"}</div><h1>${title}</h1>${sub ? `<p>${esc(sub)}</p>` : ""}</div>
+    <div class="title-block t-${side ? sc.tone : "accent"}"><div class="eyebrow">${side ? esc(sc.name) : "Groundzero"}</div><div class="title-row"><h1>${title}</h1>${tools ? `<div class="page-tools">${tools}</div>` : ""}</div>${sub ? `<p>${esc(sub)}</p>` : ""}</div>
     <div class="top-right">
       ${scopeSel}
       ${D.demoClock ? `<span class="demo-chip" data-tip="${esc("<b>Fixture data</b><span class='m'>Real RSS items from 23 Nov, with the clock frozen at 17:15 CST. Runs, timings and checks are real.</span>")}">DEMO</span>` : ""}
@@ -72,6 +75,9 @@ export function renderTop() {
       <div class="pill clock-pill" data-tip="${esc(`<b>${D.demoClock ? "Fixture clock" : "Server clock"} · ${esc(D.tz)}</b><span class='m'>${D.nextRun ? `Runs ${esc(S.schedule.toLowerCase())}` : D.demoClock ? "No scheduled runs on fixture data" : "Scheduler off"}</span>`)}"><span class="val">${fmt(now)}</span><span class="lbl">${D.nextRun ? `next run ${fmt(isoMin(D.nextRun))}` : "manual runs"}</span></div>
       <button class="btn primary lg run-btn ${st.run.active ? "running" : ""}" data-act="run" ${st.run.active ? "disabled" : ""}>${I(st.run.active ? "refresh" : "play")}<span class="t">${st.run.active ? "Running" : "Run now"}</span></button>
     </div>`;
+  const menu = $("#top .page-tools details");
+  if (menu && menuOpen) menu.open = true;
+  if (hadFocus) menu?.querySelector("summary").focus({ preventScroll: true });
 }
 let lastArtCount = null;
 export function renderStrip() {

@@ -92,7 +92,7 @@ export function bindActions() {
       case "scope-headlines": st.view = "headlines"; st.scope = el.dataset.scope; renderAll(); break;
       case "story": selectStory(el.dataset.id); break;
       case "gocoverage": showInCoverage(el.dataset.id); break;
-      case "ovtop": S.ovTop = +val; save(); renderView(true); break;
+      case "ovtop": S.ovTop = +val; save(); el.closest("details").open = false; renderTop(); renderView(true); break;
       case "markseen": st.seenAt = Math.floor(nowMin()); renderView(true); toast("accent", "eye", "Marked all seen"); break;
       case "showmuted": st.showMuted = !st.showMuted; renderView(true); break;
       case "unmute": S.mute = S.mute.filter(w => w !== el.dataset.w); save(); renderView(true); break;

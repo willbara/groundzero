@@ -5,6 +5,10 @@ import { FD, S, SM, articles, copyOf, editsOf, feedsOf, inScope, indep, isStory,
 import { tip } from "../ui.js";
 import { I, esc, fmt, pad2, plural, span } from "../util.js";
 
+// Overview's own buttons, shown beside the page title
+export const overviewTools = () => `<details class="ov-cfg"><summary class="icon-btn sm" aria-label="Overview settings">${I("settings")}</summary>
+  <div class="ov-pop"><span>Stories per category</span>${seg("ovtop", S.ovTop, [5, 10, 15, 20].map(n => [n, n]))}</div></details>`;
+
 /* ── overview: the landing page. Every story, ranked by a live importance score ── */
 // Score rises with sources, and more when a story is picking up outlets faster than it did before: those that joined
 // in the last SURGE_MIN minutes beyond its usual number for that long. So a story breaking or coming back can pass a
@@ -84,7 +88,5 @@ export function viewOverview() {
   const sNew = all.filter(s => s.first > st.seenAt).length, sGrew = all.filter(s => s.first <= st.seenAt && sinceN(s)).length;
   const sEd = articles.filter(a => a.edits && inScope(SM[a.story])).reduce((n, a) => n + a.edits.filter(e => e.at > st.seenAt).length, 0);
   const since = !(sNew || sGrew || sEd) ? "" : `<div class="since-bar">${I("eye")}<span>Since <b>${fmt(st.seenAt)}</b>: <b>${sNew}</b> new · <b>${sGrew}</b> grew · <b>${sEd}</b> ${sEd === 1 ? "edit" : "edits"}</span><button class="btn sm ghost" data-act="markseen">Mark all seen</button></div>`;
-  const cfg = `<div class="ov-tools"><details class="ov-cfg"><summary class="icon-btn" aria-label="Overview settings">${I("settings")}</summary>
-    <div class="ov-pop"><span>Stories per category</span>${seg("ovtop", S.ovTop, [5, 10, 15, 20].map(n => [n, n]))}</div></details></div>`;
-  return `${since}${cfg}<div class="ov"><div class="ov-main">${main}</div><aside class="ov-side">${secHead("slate", "radio", "Live log", st.run.active ? "live" : "")}<div class="panel t-slate ov-log"><div class="events">${evs}</div></div></aside></div>`;
+  return `${since}<div class="ov"><div class="ov-main">${main}</div><aside class="ov-side">${secHead("slate", "radio", "Live log", st.run.active ? "live" : "")}<div class="panel t-slate ov-log"><div class="events">${evs}</div></div></aside></div>`;
 }
