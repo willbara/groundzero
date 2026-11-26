@@ -49,10 +49,9 @@ export function scopeLabel() {
 }
 export function renderTop() {
   const sc = scopeLabel(), side = hasSide();
-  const sArts = articles.filter(a => inScope(SM[a.story])).length;
   const [title, sub] = {
     overview: ["Overview"],
-    digest: ["Daily digest", `${D.date.replace(/ \d{4}$/, "")} · ${plural(sArts, "article")}`],
+    digest: ["Daily digest"],
     blind: ["Blindspots"],
     coverage: ["Coverage"],
     headlines: ["Headlines"],
