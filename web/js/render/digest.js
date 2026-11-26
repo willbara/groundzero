@@ -1,6 +1,6 @@
 // Digest: story list, wire and reader. Split from demo/app.js in phase 3.
 import { extract } from "../extract.js";
-import { artTip, barcode, bmBtn, changeOf, countPill, fav, ftag, kpi, markExact, names, noData, outLink, qBadge, sThumb, secHead, seg, short, srcLine, thumb, wordDiff } from "./common.js";
+import { artTip, bmBtn, changeOf, countPill, fav, ftag, kpi, markExact, names, noData, outLink, qBadge, sThumb, secHead, seg, short, squares, srcLine, thumb, wordDiff } from "./common.js";
 import { D, FD, FM, S, SM, STOP, copyOf, cutoffOf, editsOf, factStats, feedsOf, folderNames, inScope, indep, isStory, isoMin, live, llmOn, loadText, mutedBy, nowMin, orderedFeedsOf, rankCmp, rankOf, scopeFolders, scopeOf, secPerArticle, showFacts, st, stories, toneOf, typesOf, words } from "../state.js";
 import { tip } from "../ui.js";
 import { $, I, durStr, esc, fmt, fmtTick, pad2, pct, plural, span } from "../util.js";
@@ -200,11 +200,10 @@ export function coveragePanel(s) {
   else if (st.covTab === "missing") body = notCovered(s);
   else {
     const types = typesOf(s);
-    const groups = types.map(t => { const c = all.filter(f => f.type === t).length; return `<span style="flex:${c} 1 ${(c - 1) * 4}px">${esc(t)}</span>`; }).join("");
     const rows = types.map(t => { const list = all.filter(f => f.type === t); return { t, list, on: list.filter(f => s.feeds.has(f.id)).length }; }).sort((a, b) => b.on - a.on || b.list.length - a.list.length);
-    body = `<div class="cov-split"><div>${barcode(s)}<div class="cov-groups">${groups}</div>
-        <div class="legend"><span><i></i>covered</span><span><i class="off"></i>not covered</span><span><i class="nd"></i>no data</span></div></div>
-      <div class="tagrows">${rows.map(r => `<div class="tagrow"><span class="k">${esc(r.t)}</span><span class="meter"><i style="width:${pct(r.on, r.list.length)}%"></i></span><span class="n">${r.on}/${r.list.length}</span></div>`).join("")}</div></div>`;
+    body = `<p class="cov-total"><b>${all.filter(f => s.feeds.has(f.id)).length}</b> of ${plural(all.length, "source")}</p>
+      <div class="cov-rows">${rows.map(r => `<div class="cov-row"><span class="k">${esc(r.t)}</span>${squares(s, r.list, `${r.t}: covered by ${r.on} of ${r.list.length} sources`)}<span class="n">${r.on}/${r.list.length}</span></div>`).join("")}</div>
+      <div class="legend"><span><i></i>covered</span><span><i class="off"></i>not covered</span><span><i class="nd"></i>no data</span></div>`;
   }
   return `<section class="panel t-teal r-sec"><header><h3>${I("grid")}Coverage</h3><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-act="covtab" data-val="${k}" aria-selected="${st.covTab === k}">${l}</button>`).join("")}</div></header>${body}</section>`;
 }

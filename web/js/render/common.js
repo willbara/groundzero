@@ -74,10 +74,10 @@ export function feedTip(f, s) {
   const state = a ? `Covered at ${fmt(a.time)}${cpf ? ` · same copy as ${esc(short(FD[cpf].name))}` : ""}` : f.health === "err" ? "No data: feed error" : f.health === "warn" ? "No data: feed is stale" : "Not covered";
   return esc(`<b>${esc(f.name)}</b><span class="m">${esc(f.type)} · ${esc(f.country)} · ${state}</span>${a ? `<span class="hq">${esc(a.h)}</span>` : ""}`);
 }
-export function barcode(s) {
-  const list = orderedFeedsOf(s);
-  const cp = copyOf(s);
-  return `<div class="barcode lg" role="img" aria-label="Covered by ${s.feeds.size} of ${list.length} sources">${list.map(f => `<i class="${s.feeds.has(f.id) ? (cp[f.id] ? "on cp" : "on") : noData(f) ? "nd" : ""}" data-tip="${feedTip(f, s)}"></i>`).join("")}</div>`;
+// One square per source; covered ones come first.
+export function squares(s, list, label) {
+  const cp = copyOf(s), rank = f => s.feeds.has(f.id) ? 0 : noData(f) ? 2 : 1;
+  return `<div class="squares" role="img" aria-label="${esc(label)}">${[...list].sort((a, b) => rank(a) - rank(b)).map(f => `<i class="${s.feeds.has(f.id) ? (cp[f.id] ? "on cp" : "on") : noData(f) ? "nd" : ""}" data-tip="${feedTip(f, s)}"></i>`).join("")}</div>`;
 }
 export const srcLine = (s, total, compact) => { const n = s.feeds.size, i = indep(s); return `<b>${n}</b>/${total}${compact ? "" : " sources"}${i < n ? ` · <span class="ind" data-tip="${esc(`<b>${i} independent</b><span class='m'>${n - i} ${n - i === 1 ? "outlet ran" : "outlets ran"} a copy of another source's story</span>`)}">${i} ${compact ? "indep." : "independent"}</span>` : compact ? " sources" : ""}`; };
 export const newSince = () => st.lastRun.at - 180;
