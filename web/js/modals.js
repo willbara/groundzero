@@ -46,6 +46,7 @@ export function openFeed(fid) {
   const seg2 = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-act="fcfg" data-f="${fid}" data-k="${k}" data-val="${v}" aria-pressed="${String(c[k]) === String(v)}">${l}</button>`).join("")}</div>`;
   const t = st.ftTest && st.ftTest.fid === fid ? st.ftTest : null;
   const pwAuto = PAYWALL_HINT.has(fid);
+  const draft = st.urlDraft?.fid === fid ? st.urlDraft.url : null;  // typed and not yet saved: outlasts a redraw
   const test = !t ? "" : t.pending ? `<div class="ftest t-slate"><div class="ft-top"><span>Fetching the feed and its latest item…</span></div></div>`
     : t.error ? `<div class="ftest t-rose"><div class="ft-top"><span>${I("alert")}Test fetch failed</span></div><p class="note" style="margin:6px 0 0">${esc(t.error)}</p></div>`
     : `<div class="ftest t-${t.q === "F" ? "green" : t.paywall ? "violet" : "amber"}"><div class="ft-top"><span>${esc(t.latest ? t.latest.title : "The feed has no items")}</span></div>
@@ -54,16 +55,15 @@ export function openFeed(fid) {
       <p class="note" style="margin:6px 0 0">Live test: HTTP ${esc(t.status ?? "–")} in ${t.ms} ms · ${plural(t.items, "item")} in the feed${t.note ? ` · ${esc(t.note)}` : ""}.</p></div>`;
   openModal(`<div class="m-head">${fav(fid, "lg")}<h3>${esc(f.name)}<div class="tag" style="margin-top:3px">${f.video ? "YouTube channel · " : ""}${plural(mine.length, "item")}</div></h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
     <div class="m-body feedcfg t-${toneOf(f.folder)}">
-      ${f.url ? `<div class="furl"><span class="tag">Feed URL</span><code>${esc(f.url)}</code><button class="ext" data-act="copyurl" data-u="${esc(f.url)}" aria-label="Copy feed URL" data-tip="${esc("<b>Copy</b>")}">${I("copy")}</button></div>` : ""}
+      <form class="furl" id="furlForm" data-f="${fid}" novalidate><label class="tag" for="furlIn">Feed URL</label><input id="furlIn" type="text" inputmode="url" spellcheck="false" autocomplete="off" value="${esc(draft ?? f.url ?? "")}" data-was="${esc(f.url || "")}"><button class="btn sm primary" ${draft === null ? "hidden" : ""}>Save</button><button type="button" class="ext" data-act="copyurl" data-u="${esc(f.url || "")}" aria-label="Copy feed URL" data-tip="${esc("<b>Copy</b>")}">${I("copy")}</button></form>
       <div class="fstatus">${status}</div>
       <h4>Fetching</h4>
       ${field("User agent", seg2("ua", [["default", "Default"], ["reader", "Feed reader"], ["browser", "Browser"]]))}
       ${field("Conditional requests", `<button class="switch" role="switch" aria-checked="${c.cond}" data-act="fcfg" data-f="${fid}" data-k="cond" data-val="${!c.cond}"></button>`)}
       ${field("Interval", `<select data-fcfg="${fid}:interval"><option value="inherit">Folder default</option>${["Every 30 min", "Hourly", "Every 3 hours"].map(o => `<option ${c.interval === o ? "selected" : ""}>${o}</option>`).join("")}</select>`)}
       <h4>Full text</h4>
-      ${field("Method", seg2("ft", [["feed", "Feed content"], ["reader", "Readability"], ["selector", "CSS selector"]]))}
+      ${field("Method", `<div class="ft-method">${seg2("ft", [["feed", "Feed content"], ["reader", "Readability"], ["selector", "CSS selector"]])}<button class="btn sm" data-act="fttest" data-f="${fid}">${I("zap")}Test</button></div>`)}
       ${c.ft === "selector" ? field("Selector", `<input type="text" data-fcfg="${fid}:sel" value="${esc(c.sel)}" placeholder="article .story-body">`) : ""}
-      ${field("", `<button class="btn" data-act="fttest" data-f="${fid}">${I("zap")}Test</button>`)}
       ${test}
       <h4>Paywall</h4>
       ${field("Treat as paywalled", seg2("paywall", [["auto", "Auto"], ["yes", "Yes"], ["no", "No"]]), c.paywall === "auto" ? (pwAuto ? "Auto: marked" : "Auto: not marked") : "")}
@@ -74,6 +74,18 @@ export function openFeed(fid) {
       ${field("Your tags", `<div class="mute-box">${c.tags.map(t => `<span class="chip plain">${esc(t)}<button data-act="untag" data-f="${fid}" data-w="${esc(t)}" aria-label="Remove ${esc(t)}">${I("x")}</button></span>`).join("")}<input data-tagin="${fid}" placeholder="Add a tag"></div>`)}
     </div>
     <div class="m-foot"><button class="btn primary" data-act="close">Done</button></div>`, "wide");
+}
+export async function saveFeedURL(form) {
+  const fid = form.dataset.f, url = form.querySelector("input").value.trim(), go = form.querySelector(".btn");
+  if (url === (FD[fid].url || "")) { st.urlDraft = null; openFeed(fid); return; }
+  if (go.disabled) return;
+  go.disabled = true; go.textContent = "Checking…";
+  try { await patchFeed(fid, { url }); }
+  catch (e) { go.disabled = false; go.textContent = "Save"; toast("rose", "alert", e.message.replace(/^PATCH \S+: \d+ /, "")); return; }
+  st.urlDraft = null; st.ftTest = null;  // the last test was of the old address
+  if (modal.open && modal.querySelector(`#furlForm[data-f="${CSS.escape(fid)}"]`)) openFeed(fid);
+  renderAll(true);
+  toast(toneOf(FD[fid].folder), "rss", `${FD[fid].name} has a new address · fetched on the next run`);
 }
 export async function testFeed(fid) {
   st.ftTest = { fid, pending: true }; openFeed(fid);

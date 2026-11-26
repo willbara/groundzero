@@ -74,6 +74,18 @@ def slug(prefix: str, s: str, n: int = 6) -> str:
     return prefix + hashlib.sha1(s.encode()).hexdigest()[:n]
 
 
+def new_feed_id(c: sqlite3.Connection, url: str) -> str:
+    """The id for a source added at this address. A source keeps its id when its address is edited, so the one
+    the address gives may be taken, and saving over it would replace that source."""
+    have = {f.id for f in repo.list_feeds(c)}
+    base = fid = slug("u", url)
+    n = 1
+    while fid in have:
+        n += 1
+        fid = f"{base}-{n}"
+    return fid
+
+
 def domain_of(url: str) -> str:
     return re.sub(r"^www\.", "", urlsplit(url).hostname or "")
 
@@ -123,7 +135,7 @@ def import_outlines(c: sqlite3.Connection, outlines: list[Outline]) -> ImportSta
             fo = new_folder(c, o.folder)
             folders[fo.name.lower()] = fo
             st.new_folders.append(fo.name)
-        fid = slug("u", url)
+        fid = new_feed_id(c, url)
         repo.upsert_feed(c, Feed(id=fid, folder=fo.id, name=name, domain=domain, url=url, cfg=FeedCfg(),
                                  sort=repo.next_feed_sort(c)))
         urls.add(url)

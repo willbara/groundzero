@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { extract } from "./extract.js";
 import { refresh } from "./live.js";
-import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickSet, pickSources, removeFeed, removeFolder, renameFolder, saveFeed, saveFolder, savePick, testFeed } from "./modals.js";
+import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickSet, pickSources, removeFeed, removeFolder, renameFolder, saveFeed, saveFeedURL, saveFolder, savePick, testFeed } from "./modals.js";
 import { closestKey } from "./render/blind.js";
 import { renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView } from "./render/chrome.js";
 import { drawList, readerHTML, shownStories } from "./render/digest.js";
@@ -102,7 +102,7 @@ export function bindActions() {
       case "showmuted": st.showMuted = !st.showMuted; renderView(true); break;
       case "unmute": S.mute = S.mute.filter(w => w !== el.dataset.w); save(); renderView(true); break;
       case "compare": openCompare(el.dataset.s); break;
-      case "feedcfg": st.ftTest = null; openFeed(el.dataset.f); break;
+      case "feedcfg": st.ftTest = null; st.urlDraft = null; openFeed(el.dataset.f); break;
       case "fcfg": { const v = el.dataset.val; setCfg(el.dataset.f, el.dataset.k, v === "true" ? true : v === "false" ? false : v); if (el.dataset.k !== "cond") st.ftTest = null; openFeed(el.dataset.f); if (st.view === "sources") renderView(true); break; }
       case "fttest": testFeed(el.dataset.f); break;
       case "untag": { const c = cfgOf(el.dataset.f); setCfg(el.dataset.f, "tags", c.tags.filter(t => t !== el.dataset.w)); openFeed(el.dataset.f); break; }
@@ -196,6 +196,12 @@ export function bindActions() {
     const el = e.target;
     if (el.id === "hlSearch") { st.hlQ = el.value; $("#hlResults").innerHTML = headlineResults(); return; }
     if (el.id === "palIn") { palSearch(el.value); return; }
+    if (el.id === "furlIn") {
+      const changed = el.value.trim() !== el.dataset.was;
+      st.urlDraft = changed ? { fid: el.form.dataset.f, url: el.value } : null;
+      el.form.querySelector(".btn").hidden = !changed;
+      return;
+    }
     const k = el.dataset?.set; if (!k) return;
     S[k] = el.type === "range" || typeof DEFAULTS[k] === "number" ? +el.value : el.value;
     save(); applySettings();
@@ -228,7 +234,10 @@ export function bindActions() {
     else { const fid = el.dataset.tagin, c = cfgOf(fid); if (!c.tags.includes(w)) setCfg(fid, "tags", [...c.tags, w]); openFeed(fid); setTimeout(() => $(`[data-tagin="${fid}"]`)?.focus(), 0); }
   }, true);
   // Enter in the one-field folder form would otherwise load a new page
-  document.addEventListener("submit", e => { if (e.target.id === "folderForm") { e.preventDefault(); saveFolder(); } });
+  document.addEventListener("submit", e => {
+    if (e.target.id === "folderForm") { e.preventDefault(); saveFolder(); }
+    else if (e.target.id === "furlForm") { e.preventDefault(); saveFeedURL(e.target); }
+  });
   modal.addEventListener("close", () => { if (!modal.open) modal.className = "modal"; });   // a modal reopened before this event fires keeps its classes
   matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (S.theme === "system") { applySettings(); renderRail(); } });
 }

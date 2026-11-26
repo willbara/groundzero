@@ -112,6 +112,16 @@ def update_feed_fetch_state(c: sqlite3.Connection, feed_id: str, **cols: Any) ->
         c.execute(f"UPDATE feeds SET {sets} WHERE id=?", (*cols.values(), feed_id))
 
 
+def forget_feed_address(c: sqlite3.Connection, feed_id: str, new_site: bool) -> None:
+    """After its address changes: drop what was learned from fetching the old one, so the next run fetches the
+    new one in full. Its articles stay. On a new site its icon is looked up again."""
+    update_feed_fetch_state(c, feed_id, etag=None, last_modified=None, last_ok_at=None, last_fetch_at=None,
+                            fail_count=0, next_try_at=None)
+    c.execute("DELETE FROM feed_fetch_log WHERE feed_id=?", (feed_id,))
+    if new_site:
+        c.execute("UPDATE feeds SET icon=NULL, icon_note='', icon_checked=NULL WHERE id=?", (feed_id,))
+
+
 def delete_feed(c: sqlite3.Connection, feed_id: str) -> int:
     """Remove a feed and what came from it; returns how many articles went. The database cascades to the
     articles and what hangs off them (vectors, edits, bookmarks, story membership). Here: stories left empty go,

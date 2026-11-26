@@ -1133,7 +1133,11 @@ label.btn { cursor: pointer; }
 .s-foot > span { overflow: hidden; text-overflow: ellipsis; }
 
 .furl { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); min-width: 0; }
-.furl code { flex: 1; min-width: 0; font: 11.5px var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.furl input { flex: 1; min-width: 0; font: 11.5px var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.furl label { flex: none; }
+.furl input { height: 24px; padding: 0; border: 0; outline: 0; background: none; }
+.furl:focus-within { border-color: var(--tone-line); box-shadow: 0 0 0 3px var(--tone-soft); }
+.ft-method { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 
 /* collapsible feeds column */
 .app { transition: grid-template-columns .25s var(--ease); }

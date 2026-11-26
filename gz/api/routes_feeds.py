@@ -1,7 +1,6 @@
 """Feed and folder CRUD, a real test fetch, and server-side OPML import."""
 from __future__ import annotations
 
-import hashlib
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
@@ -43,7 +42,7 @@ async def add_feed(request: Request, body: dict = Body(...)):
         elif not c.execute("SELECT 1 FROM folders WHERE id=?", (folder,)).fetchone():
             raise HTTPException(422, "no such folder")
         name = clean.one_line(str(body.get("name") or ""), 200) or opml.domain_of(url) or url
-        f = Feed(id="u" + hashlib.sha1(url.encode()).hexdigest()[:6], folder=folder, name=name, domain=opml.domain_of(url),
+        f = Feed(id=opml.new_feed_id(c, url), folder=folder, name=name, domain=opml.domain_of(url),
                  url=url, type=clean.one_line(str(body.get("type") or ""), 40) or "Other",
                  country=(clean.one_line(str(body.get("country") or ""), 3) or "—").upper(), sort=repo.next_feed_sort(c))
         repo.upsert_feed(c, f)
@@ -53,6 +52,12 @@ async def add_feed(request: Request, body: dict = Body(...)):
 @router.patch("/feeds/{feed_id}")
 async def edit_feed(feed_id: str, request: Request, body: dict = Body(...)):
     db: Database = request.app.state.db
+    url = None
+    if "url" in body:  # a new address passes the same checks as a new feed's
+        url = str(body["url"]).strip()
+        old = repo.get_feed(db.conn, feed_id)
+        if old and url != old.url:  # looked up before the transaction opens: it can take a while
+            url = await _check_url(request, url)
     with db.tx() as c:
         f = repo.get_feed(c, feed_id)
         if not f:
@@ -83,8 +88,19 @@ async def edit_feed(feed_id: str, request: Request, body: dict = Body(...)):
                 except ValueError as e:
                     raise HTTPException(422, str(e)) from e
         moved = upd.get("folder", f.folder) != f.folder
+        readdressed = url is not None and url != f.url
+        new_site = False
+        if readdressed:
+            if c.execute("SELECT 1 FROM feeds WHERE url=? AND id<>?", (url, feed_id)).fetchone():
+                raise HTTPException(409, "another source already has that address")
+            upd |= {"url": url, "health": "ok", "note": ""}
+            # on the same host the site stays as it was: an OPML file may have named one the address doesn't show
+            if new_site := opml.domain_of(url) != opml.domain_of(f.url):
+                upd |= {"domain": opml.domain_of(url), "video": False}
         f = f.model_copy(update=upd)
         repo.upsert_feed(c, f)
+        if readdressed:
+            repo.forget_feed_address(c, feed_id, new_site)
         if moved:
             repo.refile_feed_stories(c, f.id)
         return feed_out(c, f, request.app.state.cfg)

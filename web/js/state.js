@@ -155,7 +155,7 @@ export const setSides = (folder, sides) => {
 const initSt = () => Object.assign(st, {
   view: "overview", scope: "all", tab: "stories", filter: "all", reading: false, digestShut: readShut(),
   read: new Set(), open: new Set(), covTab: "sources", blTab: "mine", blFolder: null, blBucket: null, blSides: readSides(), closest: new Map(), gateOpen: false, allHeads: false, allEdits: false, openEdits: new Set(), distinct: false,
-  cgN: 8, cgFolder: null, cgSel: null, ovOpen: new Set(), seenAt: NOW0 - 135, showMuted: false, ftTest: null, hlGroup: "story", hlQ: "", hlQual: "all", hlOne: false,
+  cgN: 8, cgFolder: null, cgSel: null, ovOpen: new Set(), seenAt: NOW0 - 135, showMuted: false, ftTest: null, urlDraft: null, hlGroup: "story", hlQ: "", hlQual: "all", hlOne: false,
   wire: [], extracting: null, reveal: null, llm: null, llmChecked: false, offline: false,
   run: { active: false, stage: -1, prog: 0 }, log: [], lastRun: { n: 0, at: NOW0, stats: {} }, freshRun: false, conn: null, setTab: "model", storage: null, folderSel: null, srcPick: new Set(), srcTo: "",
 });
@@ -231,7 +231,7 @@ export const editsOf = s => s.arts.filter(a => a.edits).flatMap(a => a.edits.map
 export const PAYWALL_HINT = new Set();   // sources whose recent pages mostly hit a subscribe wall (from the server)
 // Per-feed fetch profile, stored on the feed (PATCH /api/feeds/{id}).
 export const cfgOf = fid => ({ ua: "default", cond: true, interval: "inherit", ft: "reader", sel: "", paywall: "auto", tags: [], ...(FD[fid]?.cfg || {}) });
-export const patchFeed = (fid, body) => api.patch(`/api/feeds/${encodeURIComponent(fid)}`, body).then(f => { Object.assign(FD[fid], { ...f, idx: FD[fid].idx }); return FD[fid]; });
+export const patchFeed = (fid, body) => api.patch(`/api/feeds/${encodeURIComponent(fid)}`, body).then(f => { Object.assign(FD[fid], { video: false, ...f, idx: FD[fid].idx }); return FD[fid]; });
 export const setCfg = (fid, k, v) => { FD[fid].cfg = { ...cfgOf(fid), [k]: v }; return patchFeed(fid, { cfg: { [k]: v } }).catch(e => toast("rose", "alert", e.message)); };
 // Feeds added or imported on the server join the client's lists.
 export function addFeeds(list, folders = []) {
