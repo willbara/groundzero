@@ -15,7 +15,7 @@ import { $ } from "./util.js";
 /* ── actions ── */
 export function selectStory(id) {
   const s = SM[id];
-  st.sel = id; if (!st.read.has(id)) markRead(id); st.read.add(id); st.reading = true; st.allHeads = false; st.gateOpen = false;
+  st.sel = id; if (!st.read.has(id)) markRead(id); st.read.add(id); st.reading = true; st.allHeads = false; st.allEdits = false; st.openEdits.clear(); st.gateOpen = false;
   if (!inScope(s)) st.scope = "folder:" + s.folder;
   if (isStory(s) && st.digestShut.has(s.folder)) setDigestShut(s.folder, false);  // opened from elsewhere: show its card
   if (st.view !== "digest") { st.view = "digest"; renderAll(); return; }
@@ -89,6 +89,8 @@ export function bindActions() {
       case "covtab": st.covTab = val; rerenderReader(); break;
       case "distinct": st.distinct = !st.distinct; rerenderReader(); break;
       case "allheads": st.allHeads = !st.allHeads; rerenderReader(); break;
+      case "alledits": st.allEdits = !st.allEdits; rerenderReader(); break;
+      case "editmore": { const id = Number(el.dataset.a); st.openEdits.delete(id) || st.openEdits.add(id); rerenderReader(); break; }
       case "extract": extract(el.dataset.id); break;
       case "article": openArticle(el.dataset.s, el.dataset.o); break;
       case "unread": st.read.delete(el.dataset.id); markRead(el.dataset.id, false); renderRail(); $("#dList").innerHTML = listHTML(); toast("slate", "eye", "Marked unread"); break;

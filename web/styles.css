@@ -934,6 +934,11 @@ ins { color: var(--c-green); text-decoration: none; background: color-mix(in okl
 .edit-row .by { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font: 10.5px var(--mono); color: var(--faint); }
 .edit-row .by b { font: 600 12px var(--font); color: var(--text); }
 .edit-row .by .ext { margin-left: auto; }
+.edit-more { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; padding: 2px 0; font: 10.5px var(--mono); color: var(--faint); }
+.edit-more:hover { color: var(--tone-ink); }
+.edit-older { margin-top: 6px; padding-left: 12px; border-left: 2px solid var(--line); }
+.edit-old + .edit-old { margin-top: 10px; }
+.edit-old > span { display: block; margin-bottom: 4px; font: 10.5px var(--mono); color: var(--faint); }
 .wire-item.edit h4 { font-size: 14px; }
 
 /* ── since you looked ── */

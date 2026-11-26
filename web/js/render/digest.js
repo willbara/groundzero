@@ -108,8 +108,22 @@ export function readerHTML() {
 export function editsPanel(s) {
   const ed = editsOf(s);
   if (!ed.length) return "";
-  return `<section class="panel t-pink r-sec"><header><h3>${I("edit")}Edited after publishing</h3><span class="pmeta">${plural(ed.length, "change")}</span></header>
-    ${ed.map(({ a, e }) => `<div class="edit-row"><div class="by">${fav(a.f, "sm")}<b>${esc(FD[a.f].name)}</b><span>${e.field === "title" ? "headline" : "summary"} · first seen ${fmt(a.time)} · changed by ${fmt(e.at)}</span>${outLink(a, I("ext"), "ext")}</div><div class="diff${e.field === "text" ? " small" : ""}">${wordDiff(e.was, e.now, e.field === "text")}</div></div>`).join("")}</section>`;
+  // one block per article, most recently changed first; in a block the newest change leads (a headline before a summary of the same time)
+  const by = new Map(); ed.forEach(x => { if (!by.has(x.a.id)) by.set(x.a.id, []); by.get(x.a.id).push(x); });
+  const newest = (x, y) => y.e.at - x.e.at || (y.e.field === "title") - (x.e.field === "title");
+  const blocks = [...by.values()].map(l => l.sort(newest)).sort((x, y) => y[0].e.at - x[0].e.at);
+  const field = e => e.field === "title" ? "headline" : "summary";
+  const diff = e => `<div class="diff${e.field === "text" ? " small" : ""}">${wordDiff(e.was, e.now, e.field === "text")}</div>`;
+  const block = ([{ a, e }, ...rest]) => {
+    const open = st.openEdits.has(a.id);
+    return `<div class="edit-row"><div class="by">${fav(a.f, "sm")}<b>${esc(FD[a.f].name)}</b><span>${field(e)} · first seen ${fmt(a.time)} · changed by ${fmt(e.at)}</span>${outLink(a, I("ext"), "ext")}</div>${diff(e)}
+      ${rest.length ? `<button class="edit-more" data-act="editmore" data-a="${a.id}" aria-expanded="${open}">${I(open ? "chevD" : "chevR")}${plural(rest.length, "more change")}</button>` : ""}
+      ${open && rest.length ? `<div class="edit-older">${rest.map(x => `<div class="edit-old"><span>${field(x.e)} · changed by ${fmt(x.e.at)}</span>${diff(x.e)}</div>`).join("")}</div>` : ""}</div>`;
+  };
+  const more = blocks.length - 3;
+  return `<section class="panel t-pink r-sec"><header><h3>${I("edit")}Edited after publishing</h3><span class="pmeta">${plural(ed.length, "change")} · ${plural(blocks.length, "article")}</span></header>
+    ${(st.allEdits ? blocks : blocks.slice(0, 3)).map(block).join("")}
+    ${more > 0 ? `<button class="btn sm ghost show-more" data-act="alledits">${st.allEdits ? "Show fewer" : `Show ${plural(more, "more article")}`}</button>` : ""}</section>`;
 }
 export function singleBody(s) {
   const a = s.arts[0];
