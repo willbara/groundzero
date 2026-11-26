@@ -203,7 +203,6 @@ def ops_state(c: sqlite3.Connection, cfg: Config) -> dict:
                 "embed_name": cfg.embed.name, "max_tokens": cfg.chat.max_tokens, "profile": cfg.runtime.profile},
         "bench": bench_latest(),
         "timing": timing_split(c),
-        "ntfyBase": cfg.notify.ntfy_base,
     }
 
 

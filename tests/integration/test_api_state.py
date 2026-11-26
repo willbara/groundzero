@@ -61,6 +61,7 @@ def test_what_is_left_of_the_removed_api_option(any_client, any_db):
     assert client.put("/api/settings", json={"apiKey": "sk-test-1234567890"}).status_code == 422  # not taken and dropped
     # a page opened before the change sends the old fields with everything else: the rest is still saved
     old = {"cutoff": 5, "apiProvider": "Anthropic", "apiBase": "https://api.example.com", "apiModel": "m"}
+    old |= {"ntfy": "gz-digest", "ntfyChanges": True}
     r = client.put("/api/settings", json=old)
     assert r.status_code == 200 and r.json()["cutoff"] == 5
     assert not {"apiProvider", "apiBase", "apiModel", "apiKey", "api_key_set"} & set(r.json())

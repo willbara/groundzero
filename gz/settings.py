@@ -16,10 +16,9 @@ DEFAULTS: dict[str, Any] = {
     "cutoff": 5, "cap": 10, "v": 2, "gate": "normalized", "showDropped": True,
     "window": 72, "keepSaved": True, "deleteAfter": 0, "furnitureDays": 14, "sim": 0.922, "embedder": "multilingual-e5-small", "sanity": True,
     "reader": "Built-in", "readerUrl": "", "fulltext": "own", "schedule": "Hourly",
-    "ntfy": "",  # off: topics on a public server such as ntfy.sh can be read by anyone who knows the name
     "folderTones": {}, "folderRules": {}, "mute": [],
     "mySources": [],  # feeds you read; Blindspots lists what they missed
-    "sideCollapsed": False, "syncRead": True, "syncStars": True, "ntfyChanges": True,
+    "sideCollapsed": False, "syncRead": True, "syncStars": True,
 }
 CHOICES = {
     "theme": {"dark", "light", "system"},
@@ -35,9 +34,9 @@ CHOICES = {
 }
 RANGES = {"minSources": (2, 10), "cutoff": (2, 8), "cap": (1, 30), "sim": (0.5, 0.99), "trunc": (100, 8000), "grain": (0, 1), "glow": (0, 2),
           "hue": (0, 360), "sat": (0, 100)}
-# Removed settings: the API-key option, and "perFolder" (folders are now always grouped apart). A page loaded before
+# Removed settings: the API-key option, ntfy notifications, and "perFolder" (folders are now always grouped apart). A page loaded before
 # they went still sends them when it saves, and refusing them would lose that save, so they are ignored. A key itself ("apiKey") is refused: it must not seem to be stored.
-RETIRED = {"apiProvider", "apiBase", "apiModel", "perFolder"}
+RETIRED = {"apiProvider", "apiBase", "apiModel", "perFolder", "ntfy", "ntfyChanges"}
 
 
 class SettingsError(ValueError):

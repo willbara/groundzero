@@ -1,6 +1,5 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { bmBtn, fav, ftag, linkClose, linkOpen, qBadge, seg, thumb } from "./common.js";
-import { input } from "./settings.js";
 import { FD, FM, FOLDERS, SM, articles, indep, mutedBy, rankCmp, scopeOf, st, toneOf } from "../state.js";
 import { $, I, esc, fmt, fmtTime, plural, span } from "../util.js";
 

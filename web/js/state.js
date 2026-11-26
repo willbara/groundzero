@@ -13,9 +13,9 @@ export const DEFAULTS = {
   minSources: 5, ovTop: 10, cutoff: 5, cap: 10, v: 2, gate: "normalized", showDropped: true,
   mySources: [],
   window: 72, keepSaved: true, deleteAfter: 0, furnitureDays: 14, sim: 0.922, embedder: "multilingual-e5-small", sanity: true,
-  reader: "Built-in", readerUrl: "", fulltext: "own", schedule: "Hourly", ntfy: "",
+  reader: "Built-in", readerUrl: "", fulltext: "own", schedule: "Hourly",
   folderTones: {}, folderRules: {}, mute: [],
-  sideCollapsed: false, syncRead: true, syncStars: true, ntfyChanges: true,
+  sideCollapsed: false, syncRead: true, syncStars: true,
 };
 export const S = structuredClone(DEFAULTS);
 let saveT = 0, saving = null;

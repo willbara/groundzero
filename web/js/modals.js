@@ -6,7 +6,7 @@ import { blindFolder, mySourcesIn, sidesOf } from "./render/blind.js";
 import { renderAll, renderView, setView } from "./render/chrome.js";
 import { fav, outLink, qBadge, qLabel, seg, short, thumb } from "./render/common.js";
 import { markText } from "./render/headlines.js";
-import { field, input, select } from "./render/settings.js";
+import { field, select } from "./render/settings.js";
 import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SM, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, hasSide, isStory, isoMin, loadText, multi, paywalled, save, savedShown, setSides, st, stories, toneOf, typesIn, words } from "./state.js";
 import { tip, toast } from "./ui.js";
 import { $, I, esc, fmt, plural, safeHref, span } from "./util.js";

@@ -20,6 +20,3 @@ images_max_per_run = 600   # headline images the app fetches and serves itself
 # Private LAN ranges allowed for user-supplied feed URLs (homelab feeds). Loopback, link-local
 # and cloud metadata are always blocked.
 allow_private_cidrs = []
-
-[notify]
-ntfy_base = "https://ntfy.sh"

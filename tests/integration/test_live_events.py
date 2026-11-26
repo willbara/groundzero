@@ -1,4 +1,4 @@
-"""Phase 7: real runs from the browser, live events to every client, ntfy, scheduler."""
+"""Phase 7: real runs from the browser, live events to every client, scheduler."""
 from __future__ import annotations
 
 import json
@@ -12,38 +12,27 @@ from fakellama import FakeLlama
 from fastapi.testclient import TestClient
 from llmfix import router
 
-from gz import notify, repo
-from gz.api.state import snapshot
+from gz import repo
 from gz.llm.services import build
 from gz.pipeline import scheduler
 from gz.server import create_app
-
-
-class NtfyStub:
-    def __init__(self):
-        self.posts: list[tuple[str, str, dict]] = []
-
-    def transport(self):
-        return httpx.MockTransport(lambda r: (self.posts.append((str(r.url), r.content.decode(), dict(r.headers))),
-                                              httpx.Response(200, json={"id": "x"}))[1])
 
 
 @pytest.fixture
 def fake_app(cfg, seeded_db):
     with seeded_db.tx() as c:
         c.execute("DELETE FROM facts")
-    chat, emb, ntfy = FakeLlama(), FakeLlama(), NtfyStub()
+    chat, emb = FakeLlama(), FakeLlama()
     chat.chat_router = router()
     app = create_app(cfg, seeded_db, resolver=offline_resolver,
-                     llm=build(cfg, chat_transport=chat.transport(), embed_transport=emb.transport()),
-                     services={"ntfy_transport": ntfy.transport()})
-    return app, chat, ntfy
+                     llm=build(cfg, chat_transport=chat.transport(), embed_transport=emb.transport()))
+    return app, chat
 
 
 @pytest.fixture
 def fake_server(fake_app):
-    app, chat, ntfy = fake_app
-    yield from ((url, chat, ntfy) for url in serve_app(app))
+    app, chat = fake_app
+    yield from ((url, chat) for url in serve_app(app))
 
 
 def collect_events(base: str, out: list, ready: threading.Event, stop_on="run.done", timeout=30):
@@ -60,8 +49,7 @@ def collect_events(base: str, out: list, ready: threading.Event, stop_on="run.do
 
 
 def test_two_clients_see_a_run_live(fake_server):
-    base, chat, ntfy = fake_server
-    httpx.put(base + "api/settings", json={"ntfy": "gz-test"}).raise_for_status()  # off until a topic is chosen
+    base, _ = fake_server
     a, b, ra, rb = [], [], threading.Event(), threading.Event()
     ts = [threading.Thread(target=collect_events, args=(base, a, ra)), threading.Thread(target=collect_events, args=(base, b, rb))]
     for t in ts:
@@ -82,42 +70,6 @@ def test_two_clients_see_a_run_live(fake_server):
     # history and the last run's log come back in /api/state for the Pipeline view
     st = httpx.get(base + "api/state").json()
     assert st["runs"][0]["id"] == run["id"] and st["lastRun"]["log"] and st["timing"]["n"] > 0
-    # the digest ping went to the stub ntfy server
-    assert ntfy.posts and ntfy.posts[0][0].endswith("/gz-test") and ntfy.posts[0][2]["title"].startswith("=?UTF-8?B?")
-
-
-def test_a_new_install_sends_no_notifications(fake_app):
-    app, _, ntfy = fake_app
-    with TestClient(app) as client:
-        run = client.post("/api/runs", json={"stages": ["render"], "wait": True}).json()
-        assert run["status"] == "ok" and any("no topic set" in ln["html"] for ln in run["log"])
-        assert client.post("/api/notify/test").status_code == 422
-    assert ntfy.posts == []
-
-
-def test_ntfy_only_changes(fake_app):
-    app, _, ntfy = fake_app
-    with TestClient(app) as client:
-        client.put("/api/settings", json={"ntfy": "gz-test"})
-        r1 = client.post("/api/runs", json={"stages": ["render"], "wait": True}).json()
-        r2 = client.post("/api/runs", json={"stages": ["render"], "wait": True}).json()
-        assert len(ntfy.posts) == 1
-        assert any("nothing changed" in ln["html"] for ln in r2["log"]) and r1["status"] == "ok"
-        client.put("/api/settings", json={"ntfyChanges": False})
-        client.post("/api/runs", json={"stages": ["render"], "wait": True})
-        assert len(ntfy.posts) == 2
-        assert client.post("/api/notify/test").json()["sent"] is True and len(ntfy.posts) == 3
-
-
-def test_changes_since(seeded_db):
-    c = seeded_db.conn
-    listed = {d.id for d in snapshot(c).result.ranked()}
-    ch = notify.changes_since(c, "1970-01-01T00:00:00Z", listed)
-    # 18 of the demo's 20 stories have two sources by the demo clock; the others' second article is still to come
-    assert ch.new == len(listed) == 18 and ch.edits == 5 and ch.any
-    assert notify.changes_since(c, "1970-01-01T00:00:00Z", set(sorted(listed)[:3])).new == 3  # only listed stories
-    late = notify.changes_since(c, "2030-01-01T00:00:00Z", listed)
-    assert not late.any
 
 
 def test_scheduler_interval_jitter_and_tick():
@@ -168,7 +120,7 @@ def test_stale_running_row_closed_on_startup(cfg, any_db):
 def test_run_now_in_browser_two_clients(fake_server):
     from playwright.sync_api import sync_playwright
     from shots import new_page
-    base, _, _ = fake_server
+    base, _ = fake_server
     with sync_playwright() as p:
         browser = p.chromium.launch()
         ctx1, p1 = new_page(browser, (base,))

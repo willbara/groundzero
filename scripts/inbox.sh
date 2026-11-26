@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The live inbox: the app and the embed server as systemd --user transient units, collecting the feeds into
-# data/inbox.db, with the chat model and notifications off. Open http://127.0.0.1:8000.
+# data/inbox.db, with the chat model off. Open http://127.0.0.1:8000.
 #
 #   scripts/inbox.sh start | stop | status | logs
 #

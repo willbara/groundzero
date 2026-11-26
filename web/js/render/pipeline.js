@@ -13,7 +13,6 @@ export const STAGES = [
   { k: "embed", name: "Embed", icon: "cpu", tone: "indigo" }, { k: "cluster", name: "Cluster", icon: "grid", tone: "violet" },
   { k: "tally", name: "Tally", icon: "hash", tone: "teal" }, { k: "extract", name: "Extract", icon: "zap", tone: "orange", llm: true },
   { k: "verify", name: "Verify", icon: "shield", tone: "green" }, { k: "diff", name: "Diff", icon: "neq", tone: "pink" },
-  { k: "render", name: "Render", icon: "digest", tone: "slate" },
 ];
 const dash = v => v ?? "–";
 export function stageValues() {
@@ -24,7 +23,7 @@ export function stageValues() {
     quality: [`${q.F}·${q.P}·${q.T}`, "full · part · tease"],
     embed: [dash(rs.embedded), esc(D.llm?.embed_name || "")], cluster: [t.stories, `${t.copies} ${t.copies === 1 ? "copy" : "copies"} grouped`],
     tally: [multi().length, `${S.minSources}+ sources · no LLM`], extract: [llmOn() ? t.tierB : "off", llmOn() ? esc(modelName()) : "tally-only"],
-    verify: [t.ok, `${t.moved} moved · ${t.bad} dropped`], diff: [t.differ, "figures differ"], render: [I("check"), `ntfy → ${esc(S.ntfy || "off")}`],
+    verify: [t.ok, `${t.moved} moved · ${t.bad} dropped`], diff: [t.differ, "figures differ"],
   };
 }
 export function stagesHTML() {

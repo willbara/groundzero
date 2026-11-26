@@ -1,5 +1,5 @@
 """The page keeps its own copy of the default settings, and "Reset settings" saves that copy to the server.
-So the two must match, and neither may send anything anywhere."""
+So the two must match."""
 from __future__ import annotations
 
 import ast
@@ -22,7 +22,3 @@ def page_defaults() -> dict:
 
 def test_page_and_server_defaults_match():
     assert page_defaults() == DEFAULTS
-
-
-def test_notifications_are_off_until_a_topic_is_chosen():
-    assert DEFAULTS["ntfy"] == "" and page_defaults()["ntfy"] == ""

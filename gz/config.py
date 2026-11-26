@@ -57,10 +57,6 @@ class IngestCfg(BaseModel):
     allow_private_cidrs: list[str] = Field(default_factory=list)
 
 
-class NotifyCfg(BaseModel):
-    ntfy_base: str = "https://ntfy.sh"
-
-
 class RuntimeCfg(BaseModel):
     profile: str = "cpu"
     llama_server_cpu: str = ".local/llama.cpp/build-cpu/bin/llama-server"
@@ -126,7 +122,6 @@ class Config(BaseSettings):
     server: ServerCfg = Field(default_factory=ServerCfg)
     time: TimeCfg = Field(default_factory=TimeCfg)
     ingest: IngestCfg = Field(default_factory=IngestCfg)
-    notify: NotifyCfg = Field(default_factory=NotifyCfg)
     runtime: RuntimeCfg = Field(default_factory=RuntimeCfg)
     budget: BudgetCfg = Field(default_factory=BudgetCfg)
     emulate: EmulateCfg = Field(default_factory=EmulateCfg)

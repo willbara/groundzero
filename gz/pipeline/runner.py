@@ -1,6 +1,6 @@
 """Pipeline runs: one at a time, each stage logging to run_log (and the live event stream).
 
-Stages (the Pipeline view's cards): ingest → quality → embed → cluster → tally → extract → verify → diff → render.
+Stages (the Pipeline view's cards): ingest → quality → embed → cluster → tally → extract → verify → diff.
 A run executes a chosen subset in this order. Stage functions are registered in STAGE_FUNCS; a stage
 that raises is logged and the run continues where that is safe (see FAILURE_POLICY).
 """
@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from .. import notify, repo
+from .. import repo
 from .. import settings as user_settings
 from ..config import Config
 from ..db import Database
@@ -32,12 +32,12 @@ from .text import esc
 
 log = logging.getLogger("gz.runner")
 
-STAGES = ["ingest", "quality", "embed", "cluster", "tally", "extract", "verify", "diff", "render"]
+STAGES = ["ingest", "quality", "embed", "cluster", "tally", "extract", "verify", "diff"]
 # What a failure in a stage means for the rest of the run:
 #   abort  later stages depend on it; the run ends with status err
 #   warn   later stages can still run on what is there; the run ends with status warn
 FAILURE_POLICY = {"ingest": "warn", "quality": "warn", "embed": "abort", "cluster": "abort", "tally": "abort",
-                  "extract": "warn", "verify": "abort", "diff": "warn", "render": "warn"}
+                  "extract": "warn", "verify": "abort", "diff": "warn"}
 
 
 class Busy(RuntimeError):
@@ -423,17 +423,6 @@ async def stage_diff(ctx: RunContext) -> None:
             ctx.emit("story.updated", {"id": j.story.id})
 
 
-# ── render ───────────────────────────────────────────────────────────────────
-
-@stage("render")
-async def stage_render(ctx: RunContext) -> None:
-    # The web app is the digest in v1; a static HTML export is deferred (phase 8).
-    ctx.log(f"digest ready · {ctx.stats.get('multi', '–')} stories with {ctx.settings.get('minSources')}+ sources")
-    msg = await notify.after_run(ctx.db.conn, ctx.cfg.notify.ntfy_base, ctx.settings, ctx.run_id,
-                                 transport=ctx.services.get("ntfy_transport"))
-    ctx.log(esc(msg))
-
-
 # ── the run ─────────────────────────────────────────────────────────────────
 
 class Runner:
@@ -507,7 +496,7 @@ class Runner:
                 ctx.progress(1)
             took = time.perf_counter() - t0
             ctx.stats["took_s"] = round(took, 1)
-            ctx.stage = wanted[-1] if wanted else "render"
+            ctx.stage = wanted[-1] if wanted else STAGES[-1]
             done_cls = "ok" if ctx.status == "ok" else ("w" if ctx.status == "warn" else "e")
             ctx.log(f'<span class="{done_cls}">run #{run_id} finished</span> · {took:.1f}s · status {ctx.status}')
         except Exception as e:  # noqa: BLE001

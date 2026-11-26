@@ -1,6 +1,6 @@
 """Optional shared-token auth, required when the server binds beyond localhost.
 
-The token is accepted as `Authorization: Bearer <token>` (scripts, ntfy-style clients) or as the
+The token is accepted as `Authorization: Bearer <token>` (scripts, command-line clients) or as the
 `gz_token` cookie, which a browser gets by visiting `/?token=<token>` once. Without a token configured
 the server refuses to bind to a non-loopback address.
 """
