@@ -14,8 +14,9 @@ export const overviewTools = () => `<details class="ov-cfg"><summary class="icon
 // in the last SURGE_MIN minutes beyond its usual number for that long. So a story breaking or coming back can pass a
 // bigger, steady one. An outlet counts when it first joins, so follow-ups add nothing. It decays as a story goes quiet.
 const SURGE_MIN = 120, SURGE_WEIGHT = 2;
-export function hotAt(s, t) {
-  const arts = s.arts.filter(a => a.time <= t), cp = copyOf(s), joined = new Map();
+// `seen` limits it to the articles the app had by then, so a past ranking isn't changed by what was fetched later.
+export function hotAt(s, t, seen = Infinity) {
+  const arts = s.arts.filter(a => a.time <= t && !(a.seenMin > seen)), cp = copyOf(s), joined = new Map();
   arts.forEach(a => { if (!cp[a.f]) joined.set(a.f, Math.min(a.time, joined.get(a.f) ?? Infinity)); });
   if (joined.size < S.minSources) return null;
   const first = Math.min(...arts.map(a => a.time)), last = Math.max(...arts.map(a => a.time)), from = t - SURGE_MIN;
@@ -24,7 +25,7 @@ export function hotAt(s, t) {
   const surge = Math.max(0, joined.size - before - usual);
   return (joined.size + SURGE_WEIGHT * surge) / Math.pow(1 + (t - last) / 240, 1.3);
 }
-export const hotRank = (folder, t) => live().filter(s => s.folder === folder).map(s => ({ s, h: hotAt(s, t) })).filter(x => x.h != null).sort((a, b) => b.h - a.h).map(x => x.s);
+export const hotRank = (folder, t, seen) => live().filter(s => s.folder === folder).map(s => ({ s, h: hotAt(s, t, seen) })).filter(x => x.h != null).sort((a, b) => b.h - a.h).map(x => x.s);
 export function growth(s, w = 100, h = 26) {
   const now = nowMin(), t0 = Math.floor(s.first / 60) * 60, range = Math.max(30, now - t0);
   const seen = new Set(), steps = [];
@@ -41,9 +42,10 @@ export function favStack(s, max) {
   return `<span class="favstack" data-tip="${esc(`<b>${plural(ids.length, "source")}, in order</b><span class='m'>${esc(names(ids))}</span>`)}">${ids.slice(0, max).map(id => fav(id)).join("")}${ids.length > max ? `<span class="more">+${ids.length - max}</span>` : ""}</span>`;
 }
 export function moveTag(s, i, base) {
+  if (!base) return "";  // nothing to compare with until two runs have fetched
   const j = base.indexOf(s);
-  if (j < 0) return `<span class="mv new" data-tip="${esc("<b>New in the ranking since the last run</b>")}">NEW</span>`;
-  const d = j - i, tip = `data-tip="${esc(`<b>Rank since the ${fmt(st.lastRun.at)} run</b>`)}"`;
+  if (j < 0) return `<span class="mv new" data-tip="${esc("<b>New in the ranking in the last run</b>")}">NEW</span>`;
+  const d = j - i, tip = `data-tip="${esc(`<b>Rank change in the ${fmt(st.rankAt[0])} run</b>`)}"`;
   return d > 0 ? `<span class="mv up" ${tip}>▲${d}</span>` : d < 0 ? `<span class="mv down" ${tip}>▼${-d}</span>` : `<span class="mv same" ${tip}>–</span>`;
 }
 export function viewOverview() {
@@ -57,8 +59,11 @@ export function viewOverview() {
   // A story's title side opens it in the digest; its other side lists who is reporting, in place.
   const who = s => `data-act="ovexp" data-id="${s.id}" aria-expanded="${st.ovOpen.has(s.id)}"`;
   const main = scopeFolders().map(fo => {
-    const tone = toneOf(fo.id), base = hotRank(fo.id, st.lastRun.at);
-    let list = hotRank(fo.id, now), muted = list.filter(mutedBy);
+    // The order and each story's movement are fixed as of the last run; both change when the next one finishes.
+    const tone = toneOf(fo.id), [at, prev] = st.rankAt, ranked = hotRank(fo.id, at ?? now, at);
+    const base = prev == null ? null : hotRank(fo.id, prev, prev);
+    const move = s => moveTag(s, ranked.indexOf(s), base);  // by its place in the whole folder, whatever is filtered out
+    let list = ranked, muted = list.filter(mutedBy);
     if (!st.showMuted) list = list.filter(s => !mutedBy(s));
     if (k === "feed") list = list.filter(s => s.feeds.has(id));
     list = list.slice(0, S.ovTop);
@@ -67,12 +72,12 @@ export function viewOverview() {
     const [lead, ...rest] = list, ln = recentN(lead);
     return `<section class="ov-sec t-${tone}">${head}
       <div class="ov-leadwrap${st.ovOpen.has(lead.id) ? " open" : ""}"><div class="ov-lead t-${tone}" data-act="story" data-id="${lead.id}">${sThumb(lead)}
-        <div class="body"><span class="ov-top"><span class="rk">#1</span>${moveTag(lead, 0, base)}<span>${esc(lead.topic || fo.name)}</span></span>
+        <div class="body"><span class="ov-top"><span class="rk">#1</span>${move(lead)}<span>${esc(lead.topic || fo.name)}</span></span>
           <button type="button" class="h">${esc(lead.title)}</button>
           <button type="button" class="btn sm who" ${who(lead)}>${favStack(lead, 6)}<span class="lbl">Who's reporting</span>${chev(lead)}</button>
           <span class="ov-meta"><span>${srcLine(lead, feedsOf(lead).length)}</span>${sinceTag(lead)}${ln ? `<span><b>+${ln}</b> this hour</span>` : ""}<span>updated ${span(now - lead.last)} ago</span></span>${growth(lead, 200, 34)}</div></div>
         ${st.ovOpen.has(lead.id) ? entries(lead) : ""}</div>
-      ${rest.length ? `<div class="ov-list">${rest.map((s, i) => `<div class="ov-item${st.ovOpen.has(s.id) ? " open" : ""}"><div class="ov-row t-${tone}"><button type="button" class="ov-open" data-act="story" data-id="${s.id}"><span class="rkcol"><span class="rk">${pad2(i + 2)}</span>${moveTag(s, i + 1, base)}</span><span class="h">${esc(s.title)}<small>${s.topic ? `${esc(s.topic)} · ` : ""}updated ${span(now - s.last)} ago ${sinceTag(s)}</small></span></button><button type="button" class="ov-more" ${who(s)} aria-label="Who's reporting: ${esc(s.title)}">${favStack(s, 5)}<span class="count" data-tip="${esc(`<b>${indep(s)} independent of ${s.feeds.size} outlets</b>`)}">${I("users")}${indep(s)}</span>${growth(s)}${chev(s)}</button></div>${st.ovOpen.has(s.id) ? entries(s) : ""}</div>`).join("")}</div>` : ""}
+      ${rest.length ? `<div class="ov-list">${rest.map((s, i) => `<div class="ov-item${st.ovOpen.has(s.id) ? " open" : ""}"><div class="ov-row t-${tone}"><button type="button" class="ov-open" data-act="story" data-id="${s.id}"><span class="rkcol"><span class="rk">${pad2(i + 2)}</span>${move(s)}</span><span class="h">${esc(s.title)}<small>${s.topic ? `${esc(s.topic)} · ` : ""}updated ${span(now - s.last)} ago ${sinceTag(s)}</small></span></button><button type="button" class="ov-more" ${who(s)} aria-label="Who's reporting: ${esc(s.title)}">${favStack(s, 5)}<span class="count" data-tip="${esc(`<b>${indep(s)} independent of ${s.feeds.size} outlets</b>`)}">${I("users")}${indep(s)}</span>${growth(s)}${chev(s)}</button></div>${st.ovOpen.has(s.id) ? entries(s) : ""}</div>`).join("")}</div>` : ""}
       ${muted.length ? `<button class="muted-row" data-act="showmuted">${I("mute")}<span>${plural(muted.length, "muted story", "muted stories")}</span><span class="tag">${st.showMuted ? "hide" : "show"}</span></button>` : ""}
     </section>`;
   }).join("");

@@ -70,7 +70,7 @@ export async function refresh() {
     N.articles.forEach(a => {
       const old = known.get(a.id);
       if (old) old.img = a.img;  // the app may have fetched its copy since
-      a.time = isoMin(a.at);
+      a.time = isoMin(a.at); a.seenMin = isoMin(a.seen);
       const eds = (a.ed || []).map(e => ({ field: e.field, was: e.was, now: e.now, at: isoMin(e.seen) }));
       if (!old) { a.edits = eds.length ? eds : undefined; place(a); a.arrived = true; fresh.push(a); return; }
       if (eds.length > (old.edits?.length || 0)) {

@@ -703,6 +703,14 @@ def last_fetch_started(c: sqlite3.Connection) -> datetime | None:
     return parse_iso(r["started_at"]) if r else None
 
 
+def rank_run_times(c: sqlite3.Connection) -> list[str]:
+    """When the last two runs that fetched feeds finished, newest first. Overview ranks as of the first and shows
+    each story's movement since the second, so both hold until the next such run."""
+    return [r["finished_at"] for r in c.execute(
+        "SELECT finished_at FROM runs WHERE finished_at IS NOT NULL AND json_extract(stats, '$.fetched') > 0 "
+        "ORDER BY id DESC LIMIT 2")]
+
+
 def run_log(c: sqlite3.Connection, run_id: int, stage: str, html: str, level: str = "info") -> dict:
     ts = to_iso(utc_now())
     c.execute("INSERT INTO run_log(run_id,ts,level,stage,html_safe_text) VALUES(?,?,?,?,?)",

@@ -139,6 +139,7 @@ export const totals = () => ({ ...D.totals });
 export function setOps(N) {
   Object.assign(D, { runs: N.runs || [], lastRun: N.lastRun || null, workers: N.workers || [], llm: N.llm || {}, bench: N.bench || { rows: [] },
     timing: N.timing || { n: 0 }, nextRun: N.nextRun || null, activeRun: N.activeRun ?? null, nowIso: N.nowIso, demoClock: N.demoClock });
+  st.rankAt = (N.rankRuns || []).map(isoMin);
   const r = D.lastRun;
   st.lastRun = r ? { n: r.id, at: isoMin(r.finished_at || r.started_at), stats: r.stats || {}, model: r.model } : { n: 0, at: NOW0, stats: {} };
   if (!st.run?.active) st.log = r ? r.log.map(l => ({ at: isoMin(l.ts), html: l.html })) : [];
@@ -279,7 +280,7 @@ export function init(data) {
   FEEDS = D.feeds; FEEDS.forEach((f, i) => { f.idx = i; f.paused = !!f.paused; FD[f.id] = f; });
   D.stories.forEach(r => mkStory(r.id, r.folder, r.topic, null));
   D.articles.forEach(a => {
-    a.time = isoMin(a.at);
+    a.time = isoMin(a.at); a.seenMin = isoMin(a.seen);
     if (a.ed) a.edits = a.ed.map(e => ({ field: e.field, was: e.was, now: e.now, at: isoMin(e.seen) }));
   });
   // A live DB only sends the rolling window. A fixture DB is a frozen snapshot: items after its clock stay unplaced.

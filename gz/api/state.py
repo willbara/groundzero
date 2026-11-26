@@ -119,7 +119,8 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
         return d
 
     def art(a: Article) -> dict:
-        d = {"id": a.id, "f": a.feed, "t": fmt_hhmm(a.at, tz), "at": to_iso(a.at), "h": a.title, "link": a.url,
+        d = {"id": a.id, "f": a.feed, "t": fmt_hhmm(a.at, tz), "at": to_iso(a.at), "seen": to_iso(a.first_seen_at or a.at),
+             "h": a.title, "link": a.url,
              "img": image_path(a), "q": a.quality, "text": a.text[:PREVIEW_CHARS], "s": a.story, "sim": a.sim}
         if len(a.text) > PREVIEW_CHARS:
             d["cut"] = True
@@ -217,6 +218,7 @@ def ops_state(c: sqlite3.Connection, cfg: Config) -> dict:
     return {
         "runs": runs,
         "lastRun": last,
+        "rankRuns": repo.rank_run_times(c),
         "workers": repo.workers(c),
         "llm": {"chat_url": cfg.chat.url, "chat_name": cfg.chat.name, "embed_url": cfg.embed.url,
                 "embed_name": cfg.embed.name, "max_tokens": cfg.chat.max_tokens, "profile": cfg.runtime.profile},
