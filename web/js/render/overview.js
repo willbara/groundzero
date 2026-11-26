@@ -68,7 +68,7 @@ export function viewOverview() {
   const recentN = s => new Set(s.arts.filter(a => a.time > now - 60).map(a => a.f)).size;
   const sinceN = s => { const seen = new Set(s.arts.filter(a => a.time <= st.seenAt).map(a => a.f)); return new Set(s.arts.filter(a => a.time > st.seenAt && !seen.has(a.f)).map(a => a.f)).size; };
   const sinceTag = s => { const n = sinceN(s), ed = editsOf(s).filter(x => x.e.at > st.seenAt).length; return (s.first > st.seenAt ? `<span class="since">new since you looked</span>` : n ? `<span class="since">+${n} since you looked</span>` : "") + (ed ? `<span class="edtag">${I("edit")}edited</span>` : ""); };
-  const entries = s => `<div class="ov-exp">${[...s.arts].sort((a, b) => a.time - b.time).map(a => `<div class="ov-entry"><span class="t">${fmt(a.time)}</span>${fav(a.f, "sm")}${linkOpen(a.link, "h")}${esc(a.h)}<small>${esc(FD[a.f].name)}</small>${linkClose(a.link)}${qBadge(a.q, a.f)}${bmBtn(a)}</div>`).join("")}
+  const entries = s => `<div class="ov-exp">${[...s.arts].sort((a, b) => a.time - b.time).map(a => `<div class="ov-entry"><span class="t">${fmt(a.time)}</span>${fav(a.f, "sm")}${linkOpen(a.link, "h")}${esc(a.h)}<small><span class="at">${fmt(a.time)} · </span>${esc(FD[a.f].name)}</small>${linkClose(a.link)}${qBadge(a.q, a.f)}${bmBtn(a)}</div>`).join("")}
   </div>`;
   const chev = s => I("chevD", "chev" + (st.ovOpen.has(s.id) ? " open" : ""));
   // A story's title side opens it in the digest; its other side lists who is reporting, in place.

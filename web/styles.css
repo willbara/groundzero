@@ -1024,10 +1024,13 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .ov-leadwrap { margin-bottom: 10px; }
 .ov-leadwrap .ov-lead { margin-bottom: 0; }
 .ov-leadwrap.open .ov-exp { margin-top: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 6px 12px 10px; }
-.ov-exp { padding: 0 6px 12px 64px; animation: viewIn .3s var(--ease); }
-.ov-entry { display: grid; grid-template-columns: 40px 16px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px dashed var(--line); }
+.ov-exp { display: grid; grid-template-columns: max-content 16px minmax(0, 1fr) auto auto; column-gap: 10px; padding: 0 6px 12px 64px; animation: viewIn .3s var(--ease); }  /* the time column fits the longest time */
+.ov-entry { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: 8px 0; border-top: 1px dashed var(--line); }
 .ov-entry:first-child { border-top: 0; }
-.ov-entry .t { font: 10.5px var(--mono); color: var(--faint); }
+/* the time doesn't wrap; the bookmark stays last, with or without a badge before it */
+.ov-entry .t { font: 10.5px var(--mono); color: var(--faint); white-space: nowrap; }
+.ov-entry .bm-btn { grid-column: -2; }
+.ov-entry .h small .at { display: none; }
 .ov-entry .h { font: 14px/1.35 var(--serif); color: var(--text); min-width: 0; }
 .ov-entry .h small { display: block; margin-top: 2px; font: 10.5px var(--mono); color: var(--faint); }
 .ov-entry .h:hover { color: var(--tone-ink); }
@@ -1037,9 +1040,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
   .ov-more { grid-template-columns: 52px 14px; gap: 10px; padding: 5px 2px 5px 10px; }  /* one width for any count, so the dividers line up */
   .rkcol { flex-direction: column; align-items: flex-start; gap: 3px; }
   .ov-list { padding: 2px 12px; }
-  .ov-exp { padding: 0 0 12px; }
-  .ov-entry { grid-template-columns: 16px minmax(0, 1fr) auto; gap: 10px; align-items: start; }
-  .ov-entry .t { display: none; }
+  .ov-exp { grid-template-columns: 16px minmax(0, 1fr) auto; padding: 0 0 12px; }
+  .ov-entry { align-items: start; }
+  .ov-entry .t { display: none; }  /* shown beside the source's name instead */
+  .ov-entry .h small .at { display: inline; }
   .ov-entry .fav { margin-top: 3px; }
   .ov-lead { padding: 10px; gap: 12px; }
   .ov-lead .favstack .fav + .fav { margin-left: -3px; }  /* so the icons and label stay on one line */
