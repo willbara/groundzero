@@ -211,6 +211,10 @@ def test_settings_tabs_show_one_group_at_a_time_in_aligned_rows(live_server, siz
             sides = "s => s.map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)] })"
             strip, bar, panel = page.evaluate(sides, ["#strip", ".set-tabs", "#setpanel"])
             assert bar == panel and (size["width"] <= 900 or bar == strip), (tabs.nth(i).inner_text(), strip, bar, panel)
+        for i in range(tabs.count()):
+            tabs.nth(i).click()
+            tops = page.eval_on_selector_all(".set-card .seg", "segs => segs.map(s => new Set([...s.children].map(b => b.offsetTop)).size)")
+            assert all(t == 1 for t in tops), (tabs.nth(i).inner_text(), tops)
         widths = tabs.evaluate_all("els => els.map(e => Math.round(e.getBoundingClientRect().width))")
         assert max(widths) - min(widths) <= 1, widths
         # arrow keys move between tabs and keep the keyboard there
@@ -220,5 +224,46 @@ def test_settings_tabs_show_one_group_at_a_time_in_aligned_rows(live_server, siz
         page.keyboard.press("ArrowLeft")
         page.keyboard.press("ArrowLeft")
         assert page.evaluate("document.activeElement.id") == "settab-data"
+        browser.close()
+    assert not errors, errors
+
+
+@pytest.mark.ui
+def test_fetch_limits_layout_choices_and_storage_work_on_the_page(live_server):
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, live_server)
+        saved = lambda: page.request.get(live_server + "api/settings").json()  # noqa: E731
+
+        def let_save():
+            with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
+                page.clock.run_for(500)  # the page saves settings shortly after a change
+
+        page.click('[data-act="view"][data-v="settings"]')
+        page.click('[data-act="settab"][data-val="fetcher"]')
+        timeout = page.locator('select[data-set="fetchTimeout"]')
+        assert timeout.locator("option").first.inner_text() == "Default · 20 s" and timeout.input_value() == "0"
+        timeout.select_option("60")
+        page.click('[data-act="toggle"][data-k="headlineImages"]')
+        let_save()
+        assert saved()["fetchTimeout"] == 60 and saved()["headlineImages"] is False
+
+        page.click('[data-act="settab"][data-val="appearance"]')
+        page.click('[data-act="set"][data-k="sideCollapsed"][data-val="true"]')
+        page.click('[data-act="set"][data-k="ovTop"][data-val="5"]')
+        let_save()
+        assert saved()["sideCollapsed"] is True and saved()["ovTop"] == 5
+        page.click('[data-act="view"][data-v="overview"]')
+        assert page.locator("#side").is_hidden()
+        page.click('[data-act="view"][data-v="settings"]')
+        page.click('[data-act="set"][data-k="sideCollapsed"][data-val="false"]')
+        page.click('[data-act="view"][data-v="overview"]')
+        assert page.locator("#side").is_visible()
+
+        page.click('[data-act="view"][data-v="settings"]')
+        page.click('[data-act="settab"][data-val="data"]')
+        page.wait_for_function("document.querySelector('[data-store=articles]').textContent.includes('saved')")
+        assert page.inner_text('[data-store="db"]').split()[1] in ("kB", "MB")
+        assert "headline picture" in page.inner_text('[data-store="pictures"]')
+        assert "2026" in page.inner_text('[data-store="oldest"]')
         browser.close()
     assert not errors, errors

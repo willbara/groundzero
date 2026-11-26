@@ -22,7 +22,7 @@ export function connect() {
     paintRun();
   });
   on("run.done", async d => {
-    st.run = { active: false, stage: -1, prog: 0 }; st.freshRun = true;
+    st.run = { active: false, stage: -1, prog: 0 }; st.freshRun = true; st.storage = null;
     await refresh();
     const tone = d.status === "ok" ? "green" : d.status === "warn" ? "amber" : "rose";
     toast(tone, "bell", `Run #${d.run_id} ${d.status === "ok" ? "finished" : `finished with status ${d.status}`}${d.stats?.new != null ? ` · ${plural(d.stats.new, "new article")}` : ""}`);

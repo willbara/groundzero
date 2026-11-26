@@ -70,7 +70,7 @@ export function bindActions() {
     const act = el.dataset.act, val = el.dataset.val;
     switch (act) {
       case "view": if (el.dataset.tab) st.setTab = el.dataset.tab; setView(el.dataset.v); break;
-      case "settab": st.setTab = val; hideTip(); renderView(true); $(`#settab-${val}`).focus({ preventScroll: true }); break;  // redrawing dropped it
+      case "settab": st.setTab = val; if (val === "data") st.storage = null; hideTip(); renderView(true); $(`#settab-${val}`).focus({ preventScroll: true }); break;  // redrawing dropped it
       case "fsel": st.folderSel = el.dataset.f; st.srcPick.clear(); renderView(true); $(`[data-act="fsel"][data-f="${st.folderSel}"]`).focus({ preventScroll: true }); break;
       case "srcmove": movePicked(el); break;
       case "scope": setScope(el.dataset.scope); break;
@@ -157,7 +157,7 @@ export function bindActions() {
       case "savefeed": saveFeed(); break;
       case "askremove": hideTip(); confirmRemove(el.dataset.f); break;
       case "removefeed": removeFeed(el.dataset.f, el); break;
-      case "set": { const k = el.dataset.k; S[k] = typeof DEFAULTS[k] === "number" ? +val : val; save(); applySettings(); if (k === "provider") { st.conn = null; syncDerived().then(() => renderAll(true)); } renderAll(true); break; }
+      case "set": { const k = el.dataset.k; S[k] = typeof DEFAULTS[k] === "number" ? +val : typeof DEFAULTS[k] === "boolean" ? val === "true" : val; save(); applySettings(); if (k === "provider") { st.conn = null; syncDerived().then(() => renderAll(true)); } renderAll(true); break; }
       case "toggle": { const k = el.dataset.k; S[k] = !S[k]; save(); el.setAttribute("aria-checked", S[k]); renderRail(); break; }
       case "accent": S.hue = +el.dataset.h; S.sat = +el.dataset.s; save(); applySettings(); renderView(true); break;
       case "ftone": S.folderTones[el.dataset.f] = el.dataset.t; save(); renderAll(true); break;

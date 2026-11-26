@@ -9,6 +9,11 @@ Two layers, highest precedence first:
 User-facing settings (cutoff, cap, window, mute words, theme, …) are not config: they live in the
 database (`settings` table) and are edited in the UI (`GET/PUT /api/settings`, validated).
 
+Settings → Fetcher can stand in for these `[ingest]` limits: `timeout_s`, `total_concurrency`,
+`per_host_concurrency`, `fulltext_rate_per_host_s`, `fulltext_max_per_run` and `images_max_per_run`. While a setting
+reads "Default", the value here (or in the environment) applies. The page offers only a few values, with a pause of at
+least 1 s per site. The user agent and `allow_private_cidrs` can only be set here.
+
 ## config/gz.toml
 
 | Key | Default | Meaning |

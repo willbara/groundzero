@@ -187,6 +187,10 @@ class Fetcher:
         return list(await asyncio.gather(*(self.fetch(client, f, et, lm) for f, et, lm in jobs)))
 
 
+def _age(hours: int) -> str:
+    return f"{hours} h" if hours <= 48 else f"{hours // 24} days"
+
+
 def backoff_minutes(fail_count: int) -> int:
     return min(5 * 2 ** max(0, fail_count - 1), 6 * 60)
 
@@ -202,7 +206,8 @@ def content_hash(title: str, summary: str) -> str:
     return hashlib.sha1(f"{title}\n{summary}".encode()).hexdigest()[:16]
 
 
-def store_result(c: sqlite3.Connection, feed: Feed, res: FetchResult, now: datetime) -> StoreStats:
+def store_result(c: sqlite3.Connection, feed: Feed, res: FetchResult, now: datetime,
+                 stale_hours: int = STALE_HOURS) -> StoreStats:
     """Write one fetch result: feed state and health, new articles, revisions of known ones."""
     stats = StoreStats()
     row = repo.feed_row(c, feed.id)
@@ -236,11 +241,11 @@ def store_result(c: sqlite3.Connection, feed: Feed, res: FetchResult, now: datet
         aid = repo.insert_article(c, art, summary=e.summary, content_hash=content_hash(e.title, e.summary))
         stats.new.append(aid)
     newest = c.execute("SELECT MAX(published_at) FROM articles WHERE feed_id=?", (feed.id,)).fetchone()[0]
-    stale = newest is None or parse_iso(newest) < now - timedelta(hours=STALE_HOURS)
+    stale = newest is None or parse_iso(newest) < now - timedelta(hours=stale_hours)
     repo.update_feed_fetch_state(
         c, feed.id, last_fetch_at=to_iso(now), last_ok_at=to_iso(now), fail_count=0, next_try_at=None,
         etag=res.etag, last_modified=res.last_modified,
         health="warn" if stale else "ok",
-        health_note=(f"No new items in {STALE_HOURS} h" if newest else "Feed has no items") if stale else "")
+        health_note=(f"No new items in {_age(stale_hours)}" if newest else "Feed has no items") if stale else "")
     c.execute("UPDATE feed_fetch_log SET new_items=? WHERE id=?", (len(stats.new), log_id))
     return stats

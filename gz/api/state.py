@@ -14,6 +14,7 @@ import json
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -21,7 +22,7 @@ import numpy as np
 from .. import repo
 from .. import settings as user_settings
 from ..config import Config, bench_file
-from ..ingest import icons
+from ..ingest import icons, images
 from ..llm.embed import from_blob, normalize
 from ..models import Article, Edit, Feed, Story
 from ..pipeline.digest import DigestResult, Settings, derive
@@ -179,6 +180,24 @@ def closest_articles(c: sqlite3.Connection, model: str, story_id: str, feeds: li
     return best
 
 
+def storage(c: sqlite3.Connection, db_path: Path) -> dict:
+    """What the app keeps on disk, measured: the database (with its write-ahead log) and the pictures beside it."""
+    def size(paths) -> int:
+        total = 0
+        for p in paths:
+            try:
+                total += p.stat().st_size
+            except FileNotFoundError:  # swept away while being counted
+                pass
+        return total
+
+    shots, marks = (list(d.glob("*")) if d.is_dir() else [] for d in (images.directory(db_path), icons.directory(db_path)))
+    r = c.execute("SELECT COUNT(*), MIN(published_at) FROM articles").fetchone()
+    return {"db_bytes": size(db_path.with_name(db_path.name + end) for end in ("", "-wal", "-shm")),
+            "picture_bytes": size(shots + marks), "pictures": len(shots),
+            "articles": r[0], "oldest": r[1], "saved": c.execute("SELECT COUNT(*) FROM bookmarks").fetchone()[0]}
+
+
 def timing_split(c: sqlite3.Connection, n: int = 200) -> dict:
     """Where extraction time goes, measured: prompt processing vs generation over recent calls."""
     r = c.execute("SELECT COUNT(*), SUM(prompt_ms), SUM(gen_ms), AVG(prompt_ms+gen_ms) FROM (SELECT prompt_ms, gen_ms "
@@ -202,6 +221,7 @@ def ops_state(c: sqlite3.Connection, cfg: Config) -> dict:
         "llm": {"chat_url": cfg.chat.url, "chat_name": cfg.chat.name, "embed_url": cfg.embed.url,
                 "embed_name": cfg.embed.name, "max_tokens": cfg.chat.max_tokens, "profile": cfg.runtime.profile},
         "bench": bench_latest(),
+        "fetchDefaults": {k: getattr(cfg.ingest, field) for k, field in user_settings.INGEST.items()},
         "timing": timing_split(c),
     }
 

@@ -162,7 +162,8 @@ async def test_feed(feed_id: str, request: Request):
         raise HTTPException(404, "no such feed")
     runner = request.app.state.runner
     guard = runner.guard()
-    fetcher = ingest_fetch.Fetcher(guard, cfg.ingest.user_agent, cfg.ingest.timeout_s)
+    ic = settings.ingest_cfg(cfg.ingest, settings.load(c))
+    fetcher = ingest_fetch.Fetcher(guard, ic.user_agent, ic.timeout_s)
     async with guard.client() as client:
         res = await fetcher.fetch(client, f.model_copy(update={"cfg": f.cfg.model_copy(update={"cond": False})}), None, None)
         out: dict[str, Any] = {"status": res.status, "ms": round(res.ms), "error": res.error, "items": len(res.entries)}
@@ -179,7 +180,7 @@ async def test_feed(feed_id: str, request: Request):
             return out
         method = "selector" if f.cfg.ft == "selector" else "reader"
         ft = await fulltext.fetch_fulltext(client, fulltext.HostRateLimit(0), latest.url, method, f.cfg.sel,
-                                           ingest_fetch.user_agent(f, cfg.ingest.user_agent), cfg.ingest.timeout_s)
+                                           ingest_fetch.user_agent(f, ic.user_agent), ic.timeout_s)
         out["fulltext"] = {"method": "Readability" if method == "reader" else "the selector", "chars": ft.chars,
                            "quality": ft.quality, "paywall": ft.paywall, "note": ft.note, "status": ft.status,
                            "preview": ft.text[:240]}

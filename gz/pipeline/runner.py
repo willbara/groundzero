@@ -106,7 +106,7 @@ async def stage_ingest(ctx: RunContext) -> None:
         jobs.append((f, row["etag"], row["last_modified"]))
     ctx.log(f"fetch {len(jobs)} of {len(feeds)} feeds · built-in fetcher"
             + (f" · {len(skipped)} skipped ({', '.join(sorted(set(skipped.values())))})" if skipped else ""))
-    ic = ctx.cfg.ingest
+    ic = user_settings.ingest_cfg(ctx.cfg.ingest, ctx.settings)
     fetcher = ingest_fetch.Fetcher(ctx.guard, ic.user_agent, ic.timeout_s, ic.per_host_concurrency, ic.total_concurrency)
     async with ctx.guard.client() as client:
         results = await fetcher.fetch_all(client, jobs)
@@ -116,7 +116,7 @@ async def stage_ingest(ctx: RunContext) -> None:
     with ctx.db.tx() as t:
         for res in results:
             f = by_id[res.feed_id]
-            st = ingest_fetch.store_result(t, f, res, ctx.now)
+            st = ingest_fetch.store_result(t, f, res, ctx.now, int(ctx.settings.get("staleAfter") or ingest_fetch.STALE_HOURS))
             ctx.new_articles += st.new
             ctx.revised += st.revised
             if res.error:
@@ -167,7 +167,7 @@ def full_text_queue(c, wanted: list[str], blocked, limit: int, since: datetime):
 @stage("quality")
 async def stage_quality(ctx: RunContext) -> None:
     c = ctx.db.conn
-    ic = ctx.cfg.ingest
+    ic = user_settings.ingest_cfg(ctx.cfg.ingest, ctx.settings)
     feeds = {f.id: f for f in repo.list_feeds(c)}
     global_off = ctx.settings.get("fulltext") == "feed"
     blocked = {f.id for f in feeds.values() if f.video or f.cfg.paywall == "yes"}
@@ -218,7 +218,7 @@ async def stage_quality(ctx: RunContext) -> None:
 async def _source_icons(ctx: RunContext, limiter: fulltext.HostRateLimit) -> None:
     """Look for an icon for each source that doesn't come with one: until one turns up, then now and again."""
     c = ctx.db.conn
-    ic = ctx.cfg.ingest
+    ic = user_settings.ingest_cfg(ctx.cfg.ingest, ctx.settings)
     folder = icons.directory(ctx.db.path)
     with ctx.db.tx() as t:
         repo.forget_missing_icons(t, files.stored(folder, "png"))
@@ -251,12 +251,13 @@ async def _source_icons(ctx: RunContext, limiter: fulltext.HostRateLimit) -> Non
 async def _headline_images(ctx: RunContext, limiter: fulltext.HostRateLimit, feeds: dict) -> None:
     """Fetch the app's copy of each new headline image, and let go of those the page no longer shows."""
     c = ctx.db.conn
-    ic = ctx.cfg.ingest
+    ic = user_settings.ingest_cfg(ctx.cfg.ingest, ctx.settings)
     since = _window_start(ctx)
     folder = images.directory(ctx.db.path)
     with ctx.db.tx() as t:
         repo.forget_missing_images(t, files.stored(folder, "jpg"))
-    rows = repo.image_queue(c, since, images.TRIES, ic.images_max_per_run)
+    wanted = ctx.settings.get("headlineImages", True)  # off: none are fetched; those stored stay until they age out
+    rows = repo.image_queue(c, since, images.TRIES, ic.images_max_per_run) if wanted else []
     got: list = []
     if rows:
         async with ctx.guard.client() as client:

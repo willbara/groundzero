@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Mapping
 from typing import Any
 
 from . import repo
+from .config import IngestCfg
 
 # The demo's DEFAULTS (minus its API-key option, which isn't built) unless a real service needs otherwise. web/js/state.js holds the same list,
 # which "Reset settings" saves; a test keeps the two equal.
@@ -16,6 +18,9 @@ DEFAULTS: dict[str, Any] = {
     "cutoff": 5, "cap": 10, "v": 2, "gate": "normalized", "showDropped": True,
     "window": 72, "keepSaved": True, "deleteAfter": 0, "furnitureDays": 14, "sim": 0.922, "embedder": "multilingual-e5-small", "sanity": True,
     "reader": "Built-in", "readerUrl": "", "fulltext": "own", "schedule": "Hourly",
+    # Fetching limits: 0 keeps what config/gz.toml (or the environment) says, see ingest_cfg.
+    "fetchTimeout": 0, "fetchTotal": 0, "fetchPerHost": 0, "fetchGap": 0, "fetchPages": 0, "fetchImages": 0,
+    "headlineImages": True, "staleAfter": 48,
     "folderTones": {}, "folderRules": {}, "mute": [],
     "mySources": [],  # feeds you read; Blindspots lists what they missed
     "sideCollapsed": False, "syncRead": True, "syncStars": True,
@@ -31,7 +36,18 @@ CHOICES = {
     "ovTop": {5, 10, 15, 20},
     "deleteAfter": {0, 14, 30, 90},  # days, for articles and run history; 0 keeps everything
     "furnitureDays": {7, 14, 30, 90},  # how far back the check for page furniture saved as article text compares
+    "fetchTimeout": {0, 10, 20, 30, 60},  # seconds
+    "fetchTotal": {0, 4, 8, 16},
+    "fetchPerHost": {0, 1, 2, 4},
+    "fetchGap": {0, 1, 2, 5, 10},  # seconds; the page never offers less than 1, which stays polite to a site
+    "fetchPages": {0, 100, 300, 600, 1200},
+    "fetchImages": {0, 100, 300, 600, 1200},
+    "staleAfter": {24, 48, 168, 336},  # hours without a new item
 }
+# which [ingest] value each fetching limit stands in for
+INGEST = {"fetchTimeout": "timeout_s", "fetchTotal": "total_concurrency", "fetchPerHost": "per_host_concurrency",
+          "fetchGap": "fulltext_rate_per_host_s", "fetchPages": "fulltext_max_per_run",
+          "fetchImages": "images_max_per_run"}
 RANGES = {"minSources": (2, 10), "cutoff": (2, 8), "cap": (1, 30), "sim": (0.5, 0.99), "trunc": (100, 8000), "grain": (0, 1), "glow": (0, 2),
           "hue": (0, 360), "sat": (0, 100)}
 # Removed settings: the API-key option, ntfy notifications, and "perFolder" (folders are now always grouped apart). A page loaded before
@@ -83,6 +99,11 @@ def validate(values: dict[str, Any]) -> dict[str, Any]:
             raise SettingsError(f"{k}: must be one of {sorted(CHOICES[k], key=str)}")
         out[k] = v
     return out
+
+
+def ingest_cfg(base: IngestCfg, values: Mapping[str, Any]) -> IngestCfg:
+    """The [ingest] config with the limits chosen in Settings in place of its own."""
+    return base.model_copy(update={field: values[k] for k, field in INGEST.items() if values.get(k)})
 
 
 def load(c: sqlite3.Connection) -> dict[str, Any]:

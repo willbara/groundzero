@@ -15,7 +15,7 @@ from ..llm.client import LLMError
 from ..pipeline import facts_job
 from ..time import to_iso
 from . import deps
-from .state import closest_articles, demo_shape, derived_payload, full_state, full_texts, snapshot
+from .state import closest_articles, demo_shape, derived_payload, full_state, full_texts, snapshot, storage
 
 router = APIRouter(prefix="/api")
 
@@ -42,6 +42,11 @@ def headline_image(name: str, db: Database = Depends(deps.db)):
 @router.get("/icons/{name}")
 def source_icon(name: str, db: Database = Depends(deps.db)):
     return _picture(icons.directory(db.path), name, icons.NAME, "image/png")
+
+
+@router.get("/storage")
+def storage_use(c: sqlite3.Connection = Depends(deps.conn), db: Database = Depends(deps.db)):
+    return storage(c, db.path)
 
 
 @router.get("/state")

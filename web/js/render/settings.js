@@ -50,22 +50,62 @@ const clusteringTab = () => cards(
     field("Similarity threshold", range("sim", 0.85, 0.99, 0.002), "How alike an article must be to join a story. Higher groups fewer together.")
     + field("Entity / time check", toggle("sanity"), "An article joins a story only if it shares a name with it and falls within 36 hours of it.")
     + field("Embedder", `<span>${esc(D.llm?.embed_name || "")}</span>`)));
+// A fetching limit: "Default" is whatever the server's config says, shown beside it.
+const limit = (label, k, values, show = v => v, hint = "") => field(label, `<select data-set="${k}" aria-label="${label}">${[0, ...values].map(v => `<option value="${v}" ${S[k] === v ? "selected" : ""}>${v ? show(v) : `Default · ${show(D.fetchDefaults?.[k] ?? "–")}`}</option>`).join("")}</select>`, hint);
+const seconds = v => `${v} s`;
 const fetcherTab = () => cards(
   card("Fetching",
     field("Reader", `<span>Built-in fetcher</span>`)
-    + field("Schedule", select("schedule", ["Every 30 min", "Hourly", "Every 3 hours"]))),
+    + field("Schedule", select("schedule", ["Every 30 min", "Hourly", "Every 3 hours"]))
+    + field("Mark a source stale after", segSet("staleAfter", [[24, "1 day"], [48, "2 days"], [168, "7 days"], [336, "14 days"]]), "With nothing new for this long. Applies from each source's next fetch.")),
+  card("Connections",
+    limit("Request timeout", "fetchTimeout", [10, 20, 30, 60], seconds)
+    + limit("Feeds at once", "fetchTotal", [4, 8, 16])
+    + limit("Feeds at once per site", "fetchPerHost", [1, 2, 4])
+    + limit("Pause per site", "fetchGap", [1, 2, 5, 10], seconds, "The least time between two article or picture requests to one site.")),
   card("Article text",
     field("Full text", segSet("fulltext", [["own", "Own extractor"], ["feed", "Feed only"]]), "Feed only uses what the feed sends and doesn't open article pages.")
-    + field("Junk text check", segSet("furnitureDays", [[7, "7 days"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Some pages give a menu or a list of headlines instead of the article. When pages from one source open with the same text, the feed's summary is kept instead. This sets how far back to compare.")));
+    + limit("Article pages per run", "fetchPages", [100, 300, 600, 1200], undefined, "Any left over wait for the next run.")
+    + field("Junk text check", segSet("furnitureDays", [[7, "7 days"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Some pages give a menu or a list of headlines instead of the article. When pages from one source open with the same text, the feed's summary is kept instead. This sets how far back to compare.")),
+  card("Pictures",
+    field("Headline pictures", toggle("headlineImages"), "Off: no new pictures are fetched. Those already stored stay while their articles are shown.")
+    + limit("Pictures per run", "fetchImages", [100, 300, 600, 1200])));
 const muteTab = () => cards(card("Mute",
   field("Muted words", `<div class="mute-box">${S.mute.map(w => `<span class="chip plain">${esc(w)}<button data-act="unmute" data-w="${esc(w)}" aria-label="Unmute ${esc(w)}">${I("x")}</button></span>`).join("")}<input id="muteIn" placeholder="${S.mute.length ? "Add a word" : "Add a word, e.g. GTA"}" aria-label="Mute a word"></div>`, "Muted stories fold into one line.")));
 const appearanceTab = () => cards(
-  card("Display",
+  card("Colour and effects",
     field("Theme", segSet("theme", [["dark", "Dark"], ["light", "Light"], ["system", "System"]]))
-    + field("Time format", segSet("clock", [["24h", "24-hour"], ["12h", "12-hour"]]))
-    + field("Brand accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`)),
-  card("Effects", field("Film grain", range("grain", 0, 0.3, 0.01)) + field("Glow", range("glow", 0, 1.6, 0.1))));
+    + field("Brand accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`)
+    + field("Film grain", range("grain", 0, 0.3, 0.01)) + field("Glow", range("glow", 0, 1.6, 0.1))),
+  card("Layout",
+    field("Time format", segSet("clock", [["24h", "24-hour"], ["12h", "12-hour"]]))
+    + field("Stories per category", segSet("ovTop", [5, 10, 15, 20].map(n => [n, n])), "How many Overview lists in each.")
+    + field("Feeds sidebar", segSet("sideCollapsed", [[false, "Shown"], [true, "Hidden"]]), "On pages that have it. The [ key switches it too.")));
+/* ── storage: measured by the server each time the Data tab is opened ── */
+const bytes = n => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB` : `${Math.ceil(n / 1e3)} kB`;
+const STORED = {
+  db: v => bytes(v.db_bytes),
+  pictures: v => `${bytes(v.picture_bytes)} · ${v.pictures.toLocaleString("en-US")} headline ${v.pictures === 1 ? "picture" : "pictures"}`,
+  articles: v => `${v.articles.toLocaleString("en-US")} · ${v.saved} saved`,
+  oldest: v => v.oldest ? new Date(v.oldest).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: D.tzName }) : "–",
+};
+const stored = k => !st.storage ? "…" : st.storage.error ? "unavailable" : STORED[k](st.storage);
+let measuring = false;
+async function loadStorage() {
+  if (measuring) return;
+  measuring = true;
+  try { st.storage = await api.get("/api/storage"); } catch (e) { st.storage = { error: e.message }; }
+  measuring = false;
+  // filled in where they stand: a redraw would take the keyboard off whatever has it
+  document.querySelectorAll("[data-store]").forEach(el => { el.textContent = stored(el.dataset.store); });
+}
+function storageCard() {
+  if (!st.storage) loadStorage();
+  const row = (k, label, hint) => field(label, `<span data-store="${k}">${esc(stored(k))}</span>`, hint);
+  return card("Storage", row("db", "Database") + row("pictures", "Pictures", "Includes source icons.") + row("articles", "Articles") + row("oldest", "Oldest article"));
+}
 const dataTab = () => cards(
+  storageCard(),
   card("Retention",
     field("Keep saved articles", toggle("keepSaved"), "Off: saved articles leave Saved once they're older than the rolling window.")
     + field("Delete old articles", segSet("deleteAfter", [[0, "Never"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Older articles are deleted for good at the next fetch, and so is run and fetch history that old. Kept: saved articles with the rest of their story, each source's latest article, and the latest run records.")),
