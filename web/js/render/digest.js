@@ -99,7 +99,7 @@ export function readerHTML() {
   const f = showFacts(s) ? s.facts : null;
   const glance = `<div class="glance">
     ${kpi("teal", "users", "Sources", `${n}<small>/${total}</small>`, n > 1 ? `${ind} independent` : "")}
-    ${kpi("indigo", "clock", "Pickup", span(s.last - s.first), `${fmt(s.first)} → ${fmt(s.last)}`)}
+    ${kpi("indigo", "clock", "Pickup", span(s.last - s.first), [s.first, s.last].map(t => fmt(t).replaceAll(" ", "\u00a0")).join(" → "))}
     ${f ? kpi("green", "users", "Matched", f.shared.length, "across outlets") + (f.numbers.length || !f.sourced ? kpi("amber", "neq", "Figures differ", f.numbers.length, f.numbers.length ? "see Facts" : "none found") : "") + kpi("violet", "user", "Individual voices", f.unique.length)
         : kpi("slate", "type", "Headlines", s.arts.length) + kpi("green", "layers", "Full text", pct(s.arts.filter(a => a.q === "F").length, s.arts.length) + "%")}
   </div>`;

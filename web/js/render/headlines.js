@@ -48,7 +48,7 @@ function groupHead(kk) {
 function drawn(l, from, to) {
   const rows = l.rows.slice(from, to);
   if (l.cards) return rows.map(([, a]) => card(a, l.q)).join("");
-  const row = a => `<div class="hl-row${mutedBy(SM[a.story]) ? " muted" : ""}"><span class="t">${fmt(a.time).replace(/ (?=[AP]M)/, "\u00a0")}</span>${fav(a.f)}${linkOpen(a.link, "h")}${markText(a.h, l.q)}<small>${esc(FD[a.f].name)}</small>${linkClose(a.link)}<span class="end">${qBadge(a.q, a.f)}${bmBtn(a)}</span></div>`;
+  const row = a => `<div class="hl-row${mutedBy(SM[a.story]) ? " muted" : ""}"><span class="t">${fmt(a.time)}</span>${fav(a.f)}${linkOpen(a.link, "h")}${markText(a.h, l.q)}<small><span class="at">${fmt(a.time)} · </span>${esc(FD[a.f].name)}</small>${linkClose(a.link)}<span class="end">${qBadge(a.q, a.f)}${bmBtn(a)}</span></div>`;
   const parts = [];
   rows.forEach(([kk, a]) => { if (parts.at(-1)?.[0] !== kk) parts.push([kk, []]); parts.at(-1)[1].push(a); });
   return parts.map(([kk, list]) => {

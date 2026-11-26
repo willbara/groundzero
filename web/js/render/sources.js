@@ -19,13 +19,14 @@ export function viewSources() {
     const bad = f.health === "err" || f.health === "warn";
     const status = bad ? `<span class="sr-status ${f.health}" data-tip="${esc(`<b>${esc(f.note)}</b>`)}">${I(f.health === "err" ? "alert" : "clock")}<span>${esc(f.note)}</span></span>` : `<span class="sr-status"><span>${mine.length ? fmt(latest) : "no items"}</span></span>`;
     const num = (cls, n, unit) => `<span class="sr-num ${cls}${n ? "" : " zero"}">${n}<span class="u"> ${unit}</span></span>`;
-    const mix = `${mq.F} full · ${mq.P} part · ${mq.T} teaser`;
+    const full = mine.length ? `${pct(mq.F, mine.length)}%` : "–";
+    const mix = mine.length ? `<b>${full} full text</b><span class='m'>${mq.F} full · ${mq.P} part · ${mq.T} teaser</span>` : "<b>No articles yet</b>";
     return `<li class="src-row${f.paused ? " paused" : ""}">
       <span class="sr-who">${fav(f.id)}<span class="sr-id"><b title="${esc(f.name)}">${esc(f.name)}</b><small title="${esc(sub)}">${esc(sub)}</small></span></span>
       <span class="sr-kind"><span>${esc(f.type)}</span><small>${esc(f.country)}</small></span>
       ${num("sr-arts", mine.length, mine.length === 1 ? "article" : "articles")}
       ${num("sr-stories", inStories, "in stories")}
-      <span class="sr-text" data-tip="${esc(`<b>${mix}</b>`)}"><span class="qbar">${["F", "P", "T"].filter(k => mq[k]).map(k => `<i class="${k}" style="flex:${mq[k]}"></i>`).join("")}</span><span class="sr-pct">${mine.length ? `${pct(mq.F, mine.length)}%` : "–"}<span class="u"> full text</span></span></span>
+      <span class="sr-text" data-tip="${esc(mix)}"><span class="qbar">${["F", "P", "T"].filter(k => mq[k]).map(k => `<i class="${k}" style="flex:${mq[k]}"></i>`).join("")}</span><span class="sr-pct u">${full} full text</span></span>
       ${status}
       <span class="sr-acts"><button class="switch" role="switch" aria-checked="${!f.paused}" aria-label="Fetch ${esc(f.name)}" data-act="pause" data-o="${f.id}"></button><button class="icon-btn sm" data-act="feedcfg" data-f="${f.id}" aria-label="Feed settings for ${esc(f.name)}" data-tip="${esc("<b>Feed settings</b>")}">${I("settings")}</button><button class="icon-btn sm" data-act="askremove" data-f="${f.id}" aria-label="Remove ${esc(f.name)}" data-tip="${esc("<b>Remove source</b>")}">${I("trash")}</button></span>
     </li>`;

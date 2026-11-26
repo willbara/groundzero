@@ -389,3 +389,48 @@ def test_sources_folders_collapse_and_stay_so(live_server):
         assert folds() == start and every.inner_text() == "Collapse all"
         browser.close()
     assert not errors, errors
+
+
+# What was squeezed or cut off with room to spare, by page. Each is short enough to be read whole.
+SQUEEZE = {
+    "digest": ".s-foot > span, .s-foot .ind",
+    "headlines": ".hl-row .t, .hl-row .h small .at",
+    "sources": ".sf-name, .kpi em, .src-row .sr-num, .src-row .sr-pct",
+    "pipeline": ".stage .st-v, .stage .st-s",
+}
+
+
+@pytest.mark.ui
+@pytest.mark.parametrize("width", [1440, 1100, 760, 390, 320])
+def test_short_text_is_not_cut_off_and_source_rows_fit(live_server, width):
+    cut = """sel => [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length
+        && !e.matches('.u:not(.src-row *)') && getComputedStyle(e).position !== 'absolute'
+        && getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)"""
+    # nothing in a source's row sticks out of it or lies on top of something else in it
+    rows = """() => [...document.querySelectorAll('.src-row')].filter(r => r.offsetParent).flatMap(r => {
+        const box = r.getBoundingClientRect();
+        const kids = [...r.children].map(c => [c.className, c.getBoundingClientRect()]).filter(k => k[1].width);
+        return kids.flatMap(([name, a], i) => (a.right > box.right + 1 ? ['out ' + name] : []).concat(kids.slice(i + 1)
+            .filter(([, b]) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1
+                && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1).map(([other]) => name + ' on ' + other)));
+    })"""
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, live_server, {"width": width, "height": 844})
+        for view, sel in SQUEEZE.items():
+            page.locator(f'[data-act="view"][data-v="{view}"]').locator("visible=true").first.click()
+            assert page.locator(sel).count(), view
+            assert page.evaluate(cut, sel) == [], view
+            if view == "headlines":  # a time stays on one line
+                assert page.evaluate("""() => [...document.querySelectorAll('.hl-row .t')]
+                    .filter(e => e.getClientRects().length && e.getBoundingClientRect().height > 20).length""") == 0
+            if view == "sources":
+                assert page.evaluate(rows) == []
+                # the full-text share is on the bar's hover; without the bar, it is written out
+                share = page.locator(".sr-pct").first
+                if page.locator(".sr-text .qbar").first.is_visible():
+                    assert share.bounding_box()["width"] <= 1
+                    assert "% full text" in page.locator(".sr-text").first.get_attribute("data-tip")
+                else:
+                    assert share.bounding_box()["width"] > 20
+        assert not errors, errors
+        browser.close()
