@@ -1,4 +1,4 @@
-"""Folders can be made and renamed, and an empty one deleted. Stories stay under a folder their sources are in."""
+"""Folders can be made and renamed, and an empty one deleted. A story only ever holds one folder's articles."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -97,27 +97,35 @@ def test_only_an_empty_folder_can_be_deleted(world):
         assert s["folderTones"] == {"news": "teal"} and s["folderRules"] == {}
 
 
-def test_stories_follow_their_sources_to_another_folder(world):
+def test_a_moved_source_takes_its_articles_out_of_shared_stories(world):
     app, db = world
     now = utc_now()
     with db.tx() as c:
         put(c, "a", "only-a", 1, now, "s-only-a")
         put(c, "a", "mixed-a", 2, now, "s-mixed")
         put(c, "b", "mixed-b", 1, now, "s-mixed")
-        put(c, "c", "tech", 1, now, "s-tech")
-        repo.create_story(c, "s-tech-empty", "tech", now)
-        c.execute("UPDATE stories SET folder_id='tech' WHERE id='s-tech'")
-    assert story_folders(db) == {"s-only-a": "news", "s-mixed": "news", "s-tech": "tech", "s-tech-empty": "tech"}
+        repo.read_set(c, "s-mixed", True)
+        c.execute("UPDATE stories SET extracted=1, extract_sig='x' WHERE id='s-mixed'")
+
+    def where() -> dict[str, str]:
+        return dict(db.conn.execute("SELECT a.title, s.folder_id || ' ' || s.id FROM story_articles sa JOIN stories s "
+                                    "ON s.id=sa.story_id JOIN articles a ON a.id=sa.article_id").fetchall())
+
     with TestClient(app) as client:
         games = client.post("/api/folders", json={"name": "Games"}).json()["id"]
-        client.patch("/api/feeds/a", json={"folder": games}).raise_for_status()
-        # b is still in News, so the story it shares stays there
-        assert story_folders(db)["s-only-a"] == games and story_folders(db)["s-mixed"] == "news"
         client.patch("/api/feeds/b", json={"name": "B again"}).raise_for_status()  # not a move
-        assert story_folders(db)["s-mixed"] == "news"
-        client.patch("/api/feeds/b", json={"folder": "tech"}).raise_for_status()
-        assert story_folders(db)["s-mixed"] == games  # no source left in News: the earliest article's folder
-        assert {s["id"]: s["folder"] for s in client.get("/api/state").json()["stories"]}["s-only-a"] == games
+        assert where()["mixed-a"] == where()["mixed-b"] == "news s-mixed"
+        client.patch("/api/feeds/a", json={"folder": games}).raise_for_status()
+        after = where()
+        assert after["only-a"] == f"{games} s-only-a" and after["mixed-b"] == "news s-mixed"
+        folder, new = after["mixed-a"].split()
+        assert folder == games and new != "s-mixed"
+        assert db.conn.execute("SELECT extracted, extract_sig FROM stories WHERE id='s-mixed'").fetchone()[:] == (0, None)
+        assert {r[0] for r in db.conn.execute("SELECT story_id FROM read_state")} == {"s-mixed", new}
+        state = {s["id"]: s["folder"] for s in client.get("/api/state").json()["stories"]}
+        assert state["s-mixed"] == "news" and state[new] == games
+        client.patch("/api/feeds/b", json={"folder": "tech"}).raise_for_status()  # its only source left: it follows
+        assert where()["mixed-b"] == "tech s-mixed"
 
 
 def test_a_story_still_under_a_deleted_folder_moves_to_its_sources(world):

@@ -1,8 +1,8 @@
 """Score story grouping on real articles against hand labels (tests/golden/cluster/gold-*.json).
 
 It groups a throwaway copy of the labelled database from scratch with the app's own clustering code
-(gz/pipeline/cluster.py), in publish order, so what is scored is what the app would do: folders kept apart. The line
-"folders combined" is for reference only. Results recorded before 2026-11-25 were scored combined. Everything is
+(gz/pipeline/cluster.py), in publish order, so what is scored is what the app would do: folders kept apart.
+Results recorded before 2026-11-25 were scored with folders combined. Everything is
 printed twice: with true stories as labelled, and with each folder's part of a story as a true story of its own
 (the app never joins across folders; the pass marks use this one, the user, 2026-11-25). Files of sampled labels (gold-added*, gold-fresh) are refused: see
 scripts/cluster_sample.py.
@@ -164,7 +164,7 @@ def group_old(db: Database, vecs: dict) -> dict[int, str]:
     was = cluster.LEX_WEIGHT, cluster.stands_alone
     cluster.LEX_WEIGHT, cluster.stands_alone = 0.0, lambda title: False
     try:
-        return group(db, vecs, cluster.Params(sim=OLD_SIM, per_folder=True))
+        return group(db, vecs, cluster.Params(sim=OLD_SIM))
     finally:
         cluster.LEX_WEIGHT, cluster.stands_alone = was
 
@@ -174,7 +174,7 @@ def group_before_fix(db: Database, vecs: dict) -> dict[int, str]:
     was = cluster._SHOPPING, cluster._RECURRING
     cluster._SHOPPING = cluster._RECURRING = re.compile(r"(?!)")  # matches nothing
     try:
-        return group(db, vecs, cluster.Params(per_folder=True))
+        return group(db, vecs, cluster.Params())
     finally:
         cluster._SHOPPING, cluster._RECURRING = was
 
@@ -245,8 +245,7 @@ def main() -> None:
         if args.before_fix:
             runs.append(("before the fix (3a33cfb)", group_before_fix(db, vecs)))
         for sim in args.sim or [cluster.Params().sim]:
-            runs.append((f"app code, sim {sim:.3f}", group(db, vecs, cluster.Params(sim=sim, per_folder=True))))
-            runs.append(("  folders combined (reference)", group(db, vecs, cluster.Params(sim=sim))))
+            runs.append((f"app code, sim {sim:.3f}", group(db, vecs, cluster.Params(sim=sim))))
         print(f"{len(ids)} articles")
         for title, gold in (("stories as labelled (one story may span folders)", Gold(labels, ids)),
                             ("each folder's part of a story counted as its own story (the pass marks use this)",

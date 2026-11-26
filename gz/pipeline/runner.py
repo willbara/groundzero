@@ -12,7 +12,7 @@ import logging
 import time
 import traceback
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -311,8 +311,7 @@ async def stage_embed(ctx: RunContext) -> None:
 @stage("cluster")
 async def stage_cluster(ctx: RunContext) -> None:
     llm = _llm(ctx)
-    # A story never mixes folders. cluster.py keeps its switch for the scorer's comparisons.
-    p = replace(cluster.Params.from_settings(ctx.settings), per_folder=True)
+    p = cluster.Params.from_settings(ctx.settings)
     c = ctx.db.conn
     ctx.log(f"cluster within each folder · {p.window_h:.0f} h window · "
             f"threshold {p.sim:.3f}" + (" · entity/time check on" if p.sanity else ""))

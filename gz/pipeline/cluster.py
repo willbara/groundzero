@@ -2,7 +2,7 @@
 
 A story is a whole ongoing story: an article belongs if what it is mainly about reports, reacts to or follows
 from an event in it. Each unassigned article (oldest first) joins the best existing story whose articles fall
-inside the rolling window (in any folder, unless clustering per folder), if
+inside the rolling window and are in the same folder, if
   1. score(article, story) >= sim, where score is the cosine to the story's average embedding plus
      LEX_WEIGHT times the TF-IDF cosine to the story's words, and
   2. the sanity check passes (when enabled): the article shares at least one named entity with the
@@ -130,14 +130,13 @@ def entities(title: str, text: str = "", text_chars: int = 400) -> set[str]:
 class Params:
     sim: float = SIM
     window_h: float = 72
-    per_folder: bool = False
     sanity: bool = True
     max_gap_h: float = MAX_GAP_H
 
     @classmethod
     def from_settings(cls, s: Mapping) -> Params:
         return cls(sim=float(s.get("sim", SIM)), window_h=float(s.get("window", 72)),
-                   per_folder=bool(s.get("perFolder", False)), sanity=bool(s.get("sanity", True)))
+                   sanity=bool(s.get("sanity", True)))
 
 
 @dataclass
@@ -230,7 +229,7 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: Par
         doc, alone = docs[aid], stands_alone(r["title"])
         best, best_sim = None, -1.0
         for s in stories.values() if not alone else ():
-            if p.per_folder and s.folder != r["folder_id"]:
+            if s.folder != r["folder_id"]:
                 continue
             if s.last < at - window or s.first > at + window:
                 continue

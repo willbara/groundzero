@@ -57,13 +57,13 @@ def assigned(db):
     return dict(db.conn.execute("SELECT article_id, story_id FROM story_articles").fetchall())
 
 
-def test_join_new_per_folder_and_stable_ids(db):
+def test_join_new_within_a_folder_and_stable_ids(db):
     add(db, 1, "a", "Orvane reinstates Quint", 0)
     add(db, 2, "b", "Quint returns to Orvane", 1)
     add(db, 3, "a", "Storm hits Alder Falls", 2)
     add(db, 4, "c", "Orvane Quint tech take", 3)        # same vector, other folder
     vec = {1: unit(1, 0.05), 2: unit(1, 0.1), 3: unit(0, 1), 4: unit(1, 0.05)}
-    p = cluster.Params(sim=0.9, per_folder=True)
+    p = cluster.Params(sim=0.9)
     with db.tx() as c:
         r = cluster.cluster_new(c, vec, p)
     a = assigned(db)
@@ -78,12 +78,12 @@ def test_join_new_per_folder_and_stable_ids(db):
         cluster.cluster_new(c, vec, p)
     a2 = assigned(db)
     assert {k: v for k, v in a2.items() if k != 5} == a and a2[5] == "s1"
-    # across folders when per-folder is off
+    # a later run keeps folders apart too: the Tech article joins Tech's story, not the larger News one
     add(db, 6, "c", "Orvane Quint again", 6)
     vec[6] = unit(1, 0.05)
     with db.tx() as c:
-        cluster.cluster_new(c, vec, cluster.Params(sim=0.9, per_folder=False))
-    assert assigned(db)[6] in ("s1", "s4")
+        cluster.cluster_new(c, vec, p)
+    assert assigned(db)[6] == "s4"
 
 
 def test_sanity_check_refuses_and_logs(db):

@@ -102,7 +102,7 @@ def main():
         if args.sweep:
             a, b, st = (float(x) for x in args.sweep.split(":"))
             sims = [round(a + i * st, 4) for i in range(int(round((b - a) / st)) + 1)]
-        rows = [score(db, vecs, gold, cluster.Params(sim=s, window_h=args.window, sanity=not args.no_sanity, per_folder=True))
+        rows = [score(db, vecs, gold, cluster.Params(sim=s, window_h=args.window, sanity=not args.no_sanity))
                 for s in sims]
     print(f"model {model} · {len(gold)} articles · {sum(1 for v in gold.values() if v)} labelled into "
           f"{len({v for v in gold.values() if v})} stories")

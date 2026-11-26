@@ -126,11 +126,7 @@ def delete_feed(c: sqlite3.Connection, feed_id: str) -> int:
     quoted |= ids("SELECT story_id FROM story_facts WHERE instr(facts, ?)", named)
     c.execute("DELETE FROM feeds WHERE id=?", (feed_id,))
     for sid in quoted:
-        c.execute("DELETE FROM facts WHERE story_id=?", (sid,))
-        c.execute("DELETE FROM story_facts WHERE story_id=?", (sid,))
-        c.execute("DELETE FROM fact_groups WHERE story_id=?", (sid,))
-        c.execute("UPDATE stories SET extracted=0, extract_sig=NULL WHERE id=?", (sid,))
-        meta_set(c, f"facts_flags:{sid}", None)
+        drop_story_facts(c, sid)
     for sid in hit:
         left = c.execute("SELECT a.published_at, f.folder_id FROM story_articles sa JOIN articles a ON a.id=sa.article_id "
                          "JOIN feeds f ON f.id=a.feed_id WHERE sa.story_id=? ORDER BY a.published_at, a.id",
@@ -153,14 +149,52 @@ def delete_feed(c: sqlite3.Connection, feed_id: str) -> int:
     return arts
 
 
-def refile_story(c: sqlite3.Connection, story_id: str) -> None:
-    """A story is filed under a folder that one of its sources is in. If none is any more (a source moved or was
-    removed), it takes its earliest article's."""
-    rows = c.execute("SELECT f.folder_id FROM story_articles sa JOIN articles a ON a.id=sa.article_id JOIN feeds f "
-                     "ON f.id=a.feed_id WHERE sa.story_id=? ORDER BY a.published_at, a.id", (story_id,)).fetchall()
-    have = c.execute("SELECT folder_id FROM stories WHERE id=?", (story_id,)).fetchone()
-    if rows and have and have[0] not in {r[0] for r in rows}:
-        c.execute("UPDATE stories SET folder_id=? WHERE id=?", (rows[0][0], story_id))
+def drop_story_facts(c: sqlite3.Connection, story_id: str) -> None:
+    """Forget what was extracted for a story whose articles changed; a later run extracts it again."""
+    c.execute("DELETE FROM facts WHERE story_id=?", (story_id,))
+    c.execute("DELETE FROM story_facts WHERE story_id=?", (story_id,))
+    c.execute("DELETE FROM fact_groups WHERE story_id=?", (story_id,))
+    c.execute("UPDATE stories SET extracted=0, extract_sig=NULL WHERE id=?", (story_id,))
+    meta_set(c, f"facts_flags:{story_id}", None)
+
+
+def refile_story(c: sqlite3.Connection, story_id: str) -> list[str]:
+    """A story holds one folder's articles. It keeps its folder if any of its sources is still in it, else it takes its
+    earliest article's (a source moved or was removed). Each other folder's articles leave for a new story of their
+    own, and the old story loses its facts. Returns the new stories' ids."""
+    rows = c.execute("SELECT a.id, a.published_at, f.folder_id FROM story_articles sa JOIN articles a ON "
+                     "a.id=sa.article_id JOIN feeds f ON f.id=a.feed_id WHERE sa.story_id=? "
+                     "ORDER BY a.published_at, a.id", (story_id,)).fetchall()
+    have = c.execute("SELECT folder_id, lead_article_id FROM stories WHERE id=?", (story_id,)).fetchone()
+    if not rows or not have:
+        return []
+    by_folder: dict[str, list[sqlite3.Row]] = {}
+    for r in rows:
+        by_folder.setdefault(r["folder_id"], []).append(r)
+    home = have["folder_id"] if have["folder_id"] in by_folder else rows[0]["folder_id"]
+    if home != have["folder_id"]:
+        c.execute("UPDATE stories SET folder_id=? WHERE id=?", (home, story_id))
+    stay = by_folder.pop(home)
+    if not by_folder:
+        return []
+    drop_story_facts(c, story_id)
+    c.execute("UPDATE stories SET last_at=? WHERE id=?", (stay[-1]["published_at"], story_id))
+    if have["lead_article_id"] not in {None, *(r["id"] for r in stay)}:
+        c.execute("UPDATE stories SET lead_article_id=NULL WHERE id=?", (story_id,))
+    made = []
+    for folder, moved in by_folder.items():
+        new = f"s{moved[0]['id']}"
+        while c.execute("SELECT 1 FROM stories WHERE id=?", (new,)).fetchone():
+            new += "-split"
+        c.execute("INSERT INTO stories(id,folder_id,created_at,last_at,seq) VALUES(?,?,?,?,?)",
+                  (new, folder, moved[0]["published_at"], moved[-1]["published_at"], next_story_seq(c)))
+        for r in moved:
+            c.execute("UPDATE story_articles SET story_id=?, sim=NULL WHERE article_id=?", (new, r["id"]))
+        c.execute("INSERT INTO read_state(story_id,read_at) SELECT ?, read_at FROM read_state WHERE story_id=?",
+                  (new, story_id))
+        log_story_event(c, story_id, "split", {"into": new, "folder": folder, "articles": len(moved)})
+        made.append(new)
+    return made
 
 
 def refile_feed_stories(c: sqlite3.Connection, feed_id: str) -> None:
