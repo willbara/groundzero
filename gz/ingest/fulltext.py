@@ -90,7 +90,7 @@ def css_to_xpath(sel: str) -> str:
 
 # A photo credit run into the paragraph after it ("—Jane Doe—Getty ImagesChina warned"). Only with no space after
 # the agency, which no sentence is written with.
-_CREDIT = re.compile(r"—[^—\n]{2,60}—(?:Getty Images(?: Plus)?|AP Photo)(?=[A-Z\"“])")
+_CREDIT = re.compile(r"—[^—\n]{2,60}—(?:(?:[A-Z][\w&.]* via )?Getty Images(?: Plus)?|AP Photo)(?=[A-Z\"“])")
 
 
 def extract_text(page: str, url: str, method: str, sel: str = "") -> str:

@@ -204,7 +204,7 @@ _TITLES = frozenset("Mr Mrs Ms Mx Dr Prof Sen Sens Rep Reps Gov Govs Lt Col Sgt 
 # shows more of the source rather than a fragment of it.
 _ABBR = frozenset("Inc Corp Co Ltd Bhd Sdn Pte Jr Sr St Ave Blvd Rd No Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct "
                   "Nov Dec Ala Ariz Ark Calif Colo Conn Del Fla Ga Ill Ind Kan Ky La Md Mich Minn Mo Mont Neb Nev "
-                  "Okla Pa Tenn Va Wis etc approx".split())
+                  "Okla Pa Tenn Va Wis etc approx Reg".split())  # "(Reg. $99)" in price lists
 _DOTTED = re.compile(r"(?:[A-Za-z]{1,2}\.)+[A-Za-z]{1,2}")
 _OPENERS = frozenset("A After Also An And As At Before Both But By Each Earlier For From He Her Here His How However "
                      "I If In It Its Last Later Many Meanwhile Most My No Not Now On One Or Our She Since So Some "
@@ -242,6 +242,52 @@ def _sentence_span(T: str, i: int, j: int) -> tuple[int, int]:
     return a, len(T)
 
 
+_QUOTE_MAX = 600  # longest shown line a quotation may be widened to
+
+
+def _open_quotes(s: str) -> int:
+    """How many quotations a piece of text leaves open (+) or closes without opening (-). A straight mark can't
+    say which it is, so it counts only where the text starts or ends with the one left over."""
+    curly = s.count("“") - s.count("”")
+    if curly or "“" in s or "”" in s or s.count('"') % 2 == 0:
+        return curly
+    return 1 if s.startswith('"') else -1 if s.endswith('"') else 0
+
+
+def _paired(s: str) -> bool:
+    """Whether every quotation mark in the text has its partner, in order: counting alone would accept the end of
+    one quotation and the start of the next."""
+    depth = 0
+    for ch in s:
+        depth += (ch == "“") - (ch == "”")
+        if depth < 0:
+            return False
+    return not depth and s.count('"') % 2 == 0
+
+
+def _whole_quotation(T: str, a: int, b: int) -> tuple[int, int]:
+    """A sentence from inside a longer quotation, widened to the sentences that hold the whole quotation, so the
+    reader sees where it starts and ends and often who is speaking. Only within one paragraph and only up to
+    `_QUOTE_MAX` characters: otherwise the sentence is left as it is. It only ever adds source text."""
+    seg = T[a:b].strip()
+    left = _open_quotes(seg)
+    if not left:
+        return a, b
+    start = T.rfind("\n", 0, a) + 1
+    end = T.find("\n", max(a, b - 1))
+    end = len(T) if end < 0 else end
+    marks = "”\"" if "“" not in seg and "”" not in seg else ("”" if left > 0 else "“")
+    found = ([m.start() for m in re.finditer(f"[{marks}]", T[:end]) if m.start() >= b] if left > 0
+             else [m.start() for m in re.finditer(f"[{marks}]", T[:a]) if m.start() >= start][::-1])
+    if not found:
+        return a, b
+    x, y = _sentence_span(T, min(a, found[0]), max(b - 1, found[0] + 1))
+    wide = T[x:y].strip()
+    # it must also start outside any quotation, which only the text before it in the paragraph can show
+    whole = len(wide) <= _QUOTE_MAX and "\n" not in wide and _paired(wide) and _paired(T[start:x])
+    return (x, y) if whole else (a, b)
+
+
 def around(arts: Sequence[Art], q: dict) -> dict | None:
     """The sentence containing the quote and a window around it, or None if the quote isn't there."""
     T = stored_text(arts, q["o"])
@@ -269,7 +315,7 @@ def source_line(arts: Sequence[Art], q: dict) -> dict | None:
             span = _locate(Tf, qf)
             if span is None:
                 continue
-            a, b = _sentence_span(T, idx[span[0]], idx[span[1] - 1] + 1)
+            a, b = _whole_quotation(T, *_sentence_span(T, idx[span[0]], idx[span[1] - 1] + 1))
             line = js_trim(T[a:b])
             s = a + T[a:b].find(line)
             return {"a": art.id, "f": part, "s": s, "e": s + len(line), "t": line}
@@ -351,7 +397,8 @@ def check_lines(f: dict, arts: Sequence[Art]) -> dict:
     A line all in capitals is a link headline, not the article, and is never shown.
     Matched rows showing the same sentence are combined when that is safe. Individual voices and claims are shown
     as their source sentences: a row goes if it has none or the sentence only introduces a list, and rows on one
-    sentence become one. A claim's speaker is named only if its sentence shows them speaking. Sentences already
+    sentence become one. A claim's speaker is named only if its sentence shows them speaking and nobody else beside them; where the model
+    gave no such name, one the sentence names outright is used. Sentences already
     shown are marked. Mutates and returns `f`."""
     f["sourced"] = True
     voices: list[dict] = []
@@ -372,8 +419,10 @@ def check_lines(f: dict, arts: Sequence[Art]) -> dict:
     score = related.scorer(arts)
     claims = []
     for row in filter(_has_content, f.get("claims", [])):
-        if not any(says(row.get("who") or "", x["t"]) for x in row["lines"]):
-            row["who"] = None
+        who = row.get("who") or ""
+        if not any(says(who, x["t"]) and not other_speaker(who, x["t"]) for x in row["lines"]):
+            found = {named_speaker(x["t"], stored_text(arts, x["o"])) for x in row["lines"]} - {None}
+            row["who"] = found.pop() if len(found) == 1 else None
         claims.append(row)
     f["claims"] = _one_per_sentence(claims)
     f["moved"] = sum(bool(r.get("moved")) for r in f["claims"])
@@ -558,6 +607,97 @@ def says(who: str, text: str) -> bool:
                 or re.search(rf"\b[Aa]ccording to\s+(?:the\s+)?{name}{ends}", t)):
             return True
     return False
+
+
+# Verbs that put words in a mouth. "reported" is left out: a trailing "the AP reported" passes someone else's
+# account on, and is not a second speaker.
+_SAID = re.compile(r"\b(?:said|says|told|confirmed|confirms|stated|states|wrote|writes|noted|notes|added|adds|argued|"
+                   r"argues|warned|warns|claimed|claims|insisted|insists|explained|explains|announced|announces|"
+                   r"denied|denies|[Aa]ccording to)(?![\w-])")
+_NEW_CLAUSE = re.compile(r";|\b(?:but|while|whereas|although|though)\b", re.I)  # a new subject may follow
+_SAME_SPEAKER = re.compile(r"(?:\b(?:he|she|they|it)(?:\s+(?:also|later|then|has|have))?|"
+                           r"(?:\band|,)(?:\s+(?:also|then|later))?)\s*$", re.I)
+
+
+def _outside_quotes(t: str) -> str:
+    """The sentence without what is inside quotation marks: those words are the speaker's, not the article's."""
+    t = re.sub(r"“[^“”]*”|\"[^\"]*\"", " ", t)
+    return re.sub(r"“[^“”]*$|^[^“”]*”", " ", t)
+
+
+def other_speaker(who: str, text: str) -> bool:
+    """Whether the sentence also has someone else speaking, so that one name over it would give them all of it:
+    "..., Mayor Klitschko said, while Moscow said ...". A pronoun, or "and added", carries the same speaker on."""
+    t = " ".join(_outside_quotes(text).split()).replace("’", "'")
+    who = " ".join(who.split()).replace("’", "'")
+    names = [n.lower() for n in (who, _surname(who), re.sub(r"^(?:the|an?) ", "", who, flags=re.I)) if n]
+    mine = lambda s: any(re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", s.lower()) for n in names)  # noqa: E731
+    # right after the verb ("said Mayor X"), not merely further on ("Y said, while Moscow said")
+    leads = lambda s: any(re.match(rf"\s*(?:the\s+)?{re.escape(n)}(?![\w-])", s.lower()) for n in names)  # noqa: E731
+    last = 0
+    for m in _SAID.finditer(t):
+        clause = _NEW_CLAUSE.split(t[last:m.start()])[-1].rstrip()  # where this verb's own subject is
+        last = m.end()
+        if m[0].lower() == "according to":
+            if not leads(t[m.end():]):
+                return True
+        elif not (mine(clause) or _SAME_SPEAKER.search(clause) or leads(t[m.end():])):
+            return True
+    return False
+
+
+_CAP = r"(?:[A-Z][\w.'&-]*|\d+[A-Z][\w-]+)"
+_PROPER = rf"{_CAP}(?:\s+(?:(?:of|for)\s+(?:the\s+)?)?{_CAP})*"
+_ACRONYM = r"(?:\s+\([A-Z]{2,8}\))?"
+# Where a sentence itself names its speaker. Each shape needs the whole name next to the speaking words.
+_NAMED = [re.compile(x) for x in (
+    # according to the Justice Department.
+    rf"\b[Aa]ccording to (?:[Tt]he )?({_PROPER}){_ACRONYM}(?=\s*(?:[,.;:)—–]|$))",
+    # ..., the U.S. Coast Guard said.
+    rf",\s+(?:the )?({_PROPER}){_ACRONYM}\s+(?:said|says|confirmed)(?=\s*(?:\.(?:\s|$)|$))",
+    # "...," said Assistant Attorney General Tysen A. Duva
+    rf"[,.?!][”\"]\s+(?:said|says)\s+(?:the )?({_PROPER})",
+    # The Norfolk Constabulary confirmed ...
+    rf"^(?:(?:The|A|An) )?({_PROPER}){_ACRONYM}\s+(?:(?:has|have|also|later) )?(?:said|says|told|confirmed)\b",
+)]
+# Capitalised only because they start a sentence, or too general to say who: never a name by themselves
+_NOT_A_NAME = frozenset(
+    "A An And As At Before After But By Earlier For From He Her His However I In It Its Later Meanwhile On One "
+    "She So Some That The Their Then There These They This Those We What When While Who Speaking Also Now "
+    "Today Yesterday Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May "
+    "June July August September October November December Officials Official Police Authorities Prosecutors "
+    "Reports Sources Witnesses Residents Experts Analysts Critics Researchers Host President Mayor Governor "
+    "Judge Secretary Chairman Minister Spokesperson Spokesman Spokeswoman Company Agency".split())
+
+
+def _proper_noun(word: str, article: str) -> bool:
+    """A one-word name: an acronym, or a word the article also capitalises in mid-sentence and never writes in
+    lower case. A first word alone proves nothing ("Neighbors said")."""
+    if len(word) > 1 and word.isupper():
+        return True
+    return (bool(re.search(rf"[a-z,;] {re.escape(word)}\b", article))
+            and not re.search(rf"\b{re.escape(word.lower())}\b", article))
+
+
+def named_speaker(text: str, article: str) -> str | None:
+    """The one speaker a sentence names outright, copied from it, or None: no name, only a general word
+    ("officials", "the company"), two different names, or another speaker beside it."""
+    t = " ".join(text.split()).replace("’", "'")
+    found: list[str] = []
+    for rx in _NAMED:
+        for m in rx.finditer(t):
+            who = m[1].rstrip(".,'") if not re.search(r"\b[A-Z]\.$", m[1]) else m[1]
+            words = who.split()
+            before = t[:m.start(1)].split()
+            if (words[0] in _NOT_A_NAME or (len(words) == 1 and not _proper_noun(who, article))
+                    or (before and before[-1].lower() in ("of", "and", "with"))):
+                continue
+            found.append(who)
+    names = [n for n in dict.fromkeys(found) if not any(n != m and n in m for m in found)]
+    if len(names) != 1 or other_speaker(names[0], text):
+        return None
+    start = " ".join(text.split()).replace("’", "'").find(names[0])
+    return " ".join(text.split())[start:start + len(names[0])]  # in the source's own marks
 
 
 def check_row(r: dict, kind: str, arts: Sequence[Art]) -> tuple[str, dict]:

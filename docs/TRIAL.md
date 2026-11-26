@@ -103,6 +103,30 @@ Too little to show it is safe.
   changed line judged; nothing that passed the support check is dropped; no matched row is lost and no matched row
   that is not one point is added.
 
+**Results.** Rules were written from the 19 trial stories and checked on the 78 older held-out stories (saved v4
+answers, a copy of `cmp-fresh.db`; `testset/holdout.py`, `compare.py`, `names.py`, `changed.py`). Both marks **met**,
+judged by Claude, who also wrote the rules; not spot-checked.
+
+| | Trial stories, before / after | Held-out, before / after |
+|---|---|---|
+| Attributed lines with a speaker's name (of 125 / 230) | 58 / 65 | 76 / 79 |
+| Lines with an unmatched quotation mark | 8 / 1 | 27 / 3 |
+| Matched rows | 45 / 45 | 99 / 99 (one gained a third line, same point) |
+| Dropped rows | 21 / 21 | 111 / 111 |
+
+- Names: 18 added (10 trial, 8 held-out), none wrong. 8 removed: 4 put one name over two speakers (including the
+  Moscow and EPA labels), **4 were right and are now "Attributed"** (the cost of requiring a single speaker; one is a
+  trailing "according to the New York Post"). One held-out line merged with another on the same sentence. Unchanged
+  held-out names were not judged again.
+- 34 lines grew, 6 and 28: each a whole quotation from one paragraph, or a price line no longer cut at "(Reg.". No
+  line lost words. **Saved results keep their old lines**; only their names change (checked on all 19 saved pages:
+  same lines and matches). Longer lines apply to new extractions.
+- Page text: "AFP via Getty Images" credits are now cut from new pages (2 distinct in stored articles, both credits).
+  "AP Photo/NameThe..." is left: nothing shows where the name ends.
+- **Not changed: "Attributed" on plain statements.** A claim's label comes from the model. The earlier hand check
+  (`CLAIMS-CHECK.md`) found 10 of 53 lines with no obvious attribution were attributed after all, so dropping the
+  label by word list would show some claims as plain fact, which the pass mark forbids.
+
 ## Changes before the 11:23 AM start
 From the first review of the 2:46 AM run (9 stories; `data/inbox-trial/review-2026-11-26.md`):
 - Digits that start a name ("1Password", "3DMark", "23andMe", "7-Eleven") are not numbers. Measurements ("16GB",

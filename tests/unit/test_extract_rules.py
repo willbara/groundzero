@@ -119,6 +119,8 @@ def test_a_morning_rundown_stands_alone():
 def test_a_photo_credit_run_into_a_paragraph_is_cut():
     page = "A beach. —Maren Calloway—AP PhotoLocal residents relax.\nFood waste. —iStock—Getty Images PlusFor millions."
     assert fulltext._CREDIT.sub("\n", page) == "A beach. \nLocal residents relax.\nFood waste. \nFor millions."
+    agency = "Forecasters said so.\n—Tomas Reyes—AFP via Getty ImagesThe service sent an advisory."
+    assert fulltext._CREDIT.sub("\n", agency) == "Forecasters said so.\n\nThe service sent an advisory."
     kept = "The photo—by Getty Images—was widely shared. He left—Reuters—then returned."
     assert fulltext._CREDIT.sub("\n", kept) == kept
 
@@ -165,3 +167,63 @@ def test_a_day_the_quote_contradicts_keeps_a_row_out_of_matches():
     vecs = np.ones((2, 2)) / 2 ** 0.5
     assert diff._groups(vecs, ["x", "y"], ["a", "b"], 0.88) == [[0, 1]]
     assert diff._groups(vecs, ["x", "y"], ["a", "b"], 0.88, {0}) == [[0], [1]]
+
+
+@pytest.mark.parametrize("sentence, name", [
+    ("Lead was not found, according to the Environmental Protection Agency.", "Environmental Protection Agency"),
+    ("Sentencing is next year, according to the Justice Department.", "Justice Department"),
+    ("The Norfolk Constabulary confirmed that two men were arrested.", "Norfolk Constabulary"),
+    ("Six people were killed, the U.S. Coast Guard said.", "U.S. Coast Guard"),
+    ("“It was fraud,” said Assistant Attorney General Tysen Duva of the Justice Department.",
+     "Assistant Attorney General Tysen Duva of the Justice Department"),
+    ("Klitschko said missiles struck a mall.", "Klitschko"),  # the article also names him mid-sentence
+    # no name: a general word, a first word that proves nothing, or a second speaker
+    ("The agency said it is extending deadlines.", None),
+    ("The fire was out by noon, according to officials.", None),
+    ("Neighbors said they heard a blast.", None),
+    ("Flights were stopped, according to Russian data.", None),
+    ("Seven were hurt, the Norfolk Constabulary said, while Moscow said it hit drone sites.", None),
+    ("The EPA reported no lead, but Widmer noted that risk remains, according to the EPA.", None),
+])
+def test_a_speaker_the_sentence_names_outright(sentence, name):
+    article = f"{sentence} Officials met Mayor Klitschko on Monday. The neighbors stayed home."
+    assert verify.named_speaker(sentence, article) == name
+
+
+def test_one_name_is_not_put_over_two_speakers():
+    two = "Seven were hurt, Mayor Vitali Klitschko said, while Moscow said it had struck drone sites."
+    assert verify.says("Moscow", two) and verify.other_speaker("Moscow", two)  # the label the first trial showed
+    assert verify.other_speaker("EPA", "The EPA reported no lead, but Widmer noted that the risk remains.")
+    for who, one in (("Todd Curtis", "Todd Curtis, an expert, said nothing was odd. But he noted that ice is a risk."),
+                     ("Blanche", "“No one is above the law,” Blanche said, adding: “none.”"),
+                     ("FCC", "The FCC said the ruling was wrong, and added that it would appeal."),
+                     ("Mayor Ana Ruiz", "“We are done,” said Mayor Ana Ruiz."),
+                     ("Musk", "Musk said it will be built, “and we said so first.”")):
+        assert not verify.other_speaker(who, one), one
+
+
+def shown(body, quote):
+    return verify.source_line([art(1, "a", 0, text=body)], {"o": "a", "t": quote})["t"]
+
+
+def test_a_sentence_from_inside_a_quotation_is_shown_with_the_whole_quotation():
+    body = "Police spoke. “Two men were arrested. They remain in custody,” police said. The house was empty."
+    whole = "“Two men were arrested. They remain in custody,” police said."
+    assert shown(body, "Two men were arrested") == whole  # forward to where it closes
+    assert shown(body, "They remain in custody") == whole  # back to where it opens
+    straight = 'He wrote. "We will not stop. We will vote again," the union said.'
+    assert shown(straight, "We will not stop") == '"We will not stop. We will vote again," the union said.'
+    # left as the one sentence: it closes in another paragraph, or too far on
+    assert shown("“We will not stop.\nWe will vote again,” they said.", "We will not stop") == "“We will not stop."
+    long = "“We will not stop. " + "And we go on and on. " * 40 + "The end,” they said."
+    assert shown(long, "We will not stop") == "“We will not stop."
+    assert shown("The 6\" pipe broke. Crews came.", "pipe broke") == 'The 6" pipe broke.'
+    # a stray closing mark must not pull in the end of the quotation before it
+    two = 'She said "no. Never" and left at noon. Then we won."'
+    assert shown(two, "Then we won") == 'Then we won."'
+    assert not verify._paired("end,” he said. “New one") and verify._paired("“One.” Two. “Three.”")
+
+
+def test_a_price_note_does_not_end_a_sentence():
+    body = "- Vantor Watch 3: from $209 (Reg. $279)\n- Pico Buds 5: $99"
+    assert shown(body, "Vantor Watch 3") == "- Vantor Watch 3: from $209 (Reg. $279)"
