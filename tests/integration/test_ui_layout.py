@@ -186,3 +186,39 @@ def test_a_storys_coverage_box_opens_its_spot_on_the_coverage_page(live_server, 
         page.wait_for_selector(f'#dList .s-card.active[data-sid="{last}"]', state="attached")
         assert not errors, errors
         browser.close()
+
+
+@pytest.mark.ui
+@pytest.mark.parametrize("size", [{"width": 1440, "height": 900}, {"width": 390, "height": 844}])
+def test_settings_tabs_show_one_group_at_a_time_in_aligned_rows(live_server, size):
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, live_server, size)
+        page.click('[data-act="view"][data-v="settings"]')
+        tabs = page.locator('.set-tabs [role="tab"]')
+        assert tabs.all_inner_texts() == ["Model", "Extraction", "Clustering", "Fetcher", "Folders", "Mute",
+                                          "Appearance", "Data"]
+        assert all(t.locator("svg").count() == 1 for t in tabs.all())
+        wide = "document.querySelector('#view').scrollWidth - document.querySelector('#view').clientWidth"
+        for i in range(tabs.count()):
+            tabs.nth(i).click()
+            assert page.locator('.set-tabs [aria-selected="true"]').inner_text() == tabs.nth(i).inner_text()
+            assert page.evaluate(wide) <= 0, tabs.nth(i).inner_text()
+            for card in page.locator(".set-card:not(.fm-list)").all():  # controls share both edges of one column
+                edges = card.locator(":scope > .field > .ctl").evaluate_all(
+                    "els => els.map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left) + ':' + Math.round(r.right) })")
+                assert len(set(edges)) <= 1, (tabs.nth(i).inner_text(), edges)
+            # the tabs and the cards under them end where the status bar above does
+            sides = "s => s.map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)] })"
+            strip, bar, panel = page.evaluate(sides, ["#strip", ".set-tabs", "#setpanel"])
+            assert bar == panel and (size["width"] <= 900 or bar == strip), (tabs.nth(i).inner_text(), strip, bar, panel)
+        widths = tabs.evaluate_all("els => els.map(e => Math.round(e.getBoundingClientRect().width))")
+        assert max(widths) - min(widths) <= 1, widths
+        # arrow keys move between tabs and keep the keyboard there
+        tabs.nth(0).click()
+        page.keyboard.press("ArrowRight")
+        assert page.evaluate("document.activeElement.id") == "settab-extraction"
+        page.keyboard.press("ArrowLeft")
+        page.keyboard.press("ArrowLeft")
+        assert page.evaluate("document.activeElement.id") == "settab-data"
+        browser.close()
+    assert not errors, errors

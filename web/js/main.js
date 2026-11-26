@@ -18,7 +18,7 @@ setInterval(() => { if (!st.run.active) renderTop(); }, 15000);   // the header 
 applySettings();
 grain.build(); grain.start();
 const back = takeReload();
-if (back) st.view = back.view;
+if (back) Object.assign(st, { view: back.view, setTab: back.tab || st.setTab, folderSel: back.folder });
 renderAll();
 if (back) { $("#view").scrollTop = back.y; if (back.note) toast("slate", "trash", back.note); }
 connect();

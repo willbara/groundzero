@@ -243,3 +243,94 @@ def test_folders_on_the_page(world):
         next(server, None)
     assert not errors, errors
     assert names(db) == ["News", "Play & Rest"] and story_folders(db)["s-tech"] == games
+
+
+@pytest.mark.ui
+def test_folders_are_managed_from_settings(world):
+    sync_api = pytest.importorskip("playwright.sync_api")
+    from shots import new_page
+
+    app, db = world
+    now = utc_now()
+    with db.tx() as c:
+        for f in ("a", "b"):
+            put(c, f, f"shared-{f}", 1, now, "s-shared")
+        put(c, "c", "tech-1", 1, now, "s-tech")
+    server = serve_app(app)
+    url = next(server)
+    where = lambda: {f.id: f.folder for f in repo.list_feeds(db.conn)}  # noqa: E731
+    try:
+        with sync_api.sync_playwright() as p:
+            browser = p.chromium.launch()
+            _, page = new_page(browser, (url,))
+            errors: list[str] = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(url)
+            page.click('[data-act="view"][data-v="settings"]')
+            page.click('[data-act="settab"][data-val="folders"]')
+            listed = lambda: page.locator(".fm-list li .nm").all_inner_texts()  # noqa: E731
+            toasted = lambda text: page.wait_for_function(  # noqa: E731
+                "t => document.querySelector('#toast').textContent.includes(t)", arg=text)
+            rows = lambda: page.locator(".src-list li b").all_inner_texts()  # noqa: E731
+            assert listed() == ["News", "Tech"] and rows() == ["A", "B"]
+
+            # a new folder is picked at once, and starts empty
+            page.click('.fm-list [data-act="addfolder"]')
+            page.fill('#folderForm input[name="name"]', "Games")
+            page.press('#folderForm input[name="name"]', "Enter")
+            toasted("Folder Games created")
+            games = repo.list_folders(db.conn)[-1].id
+            assert listed() == ["News", "Tech", "Games"] and rows() == []
+            assert page.locator('.fm-list [aria-current="true"] .nm').inner_text() == "Games"
+
+            # renamed in place with Enter; a taken name is refused and put back
+            name = page.locator(f'[data-fname="{games}"]')
+            name.fill("Play")
+            name.press("Enter")
+            toasted("Folder renamed to Play")
+            assert listed() == ["News", "Tech", "Play"] and names(db) == ["News", "Tech", "Play"]
+            name.fill("tech")
+            name.press("Enter")
+            toasted("already a folder with that name")
+            assert name.input_value() == "Play"
+
+            # tick sources and move them together; Move waits for both a tick and a destination
+            page.click('[data-act="fsel"][data-f="news"]')
+            go = page.locator('[data-act="srcmove"]')
+            assert go.is_disabled()
+            page.check('[data-srcpick="a"]')
+            assert go.is_disabled() and page.inner_text("#srcCount") == "1 selected"
+            assert page.eval_on_selector("#srcAll", "e => e.indeterminate")
+            page.check("#srcAll")
+            assert page.inner_text("#srcCount") == "2 selected"
+            page.select_option("#srcTo", games)
+            go.click()
+            toasted("Moved 2 sources to Play")
+            assert where() == {"a": games, "b": games, "c": "tech"} and rows() == []
+            assert story_folders(db)["s-shared"] == games
+
+            # a folder with sources asks where they go, then deletes; the page comes back on this tab
+            page.click(f'[data-act="fsel"][data-f="{games}"]')
+            assert rows() == ["A", "B"]
+            page.click('.fm-detail [data-act="askremovefolder"]')
+            page.select_option("#rfTo", "tech")
+            page.click('[data-act="removefolder"]')
+            toasted("Folder Play deleted")
+            page.wait_for_selector(".fm-list")
+            assert listed() == ["News", "Tech"] and where() == {"a": "tech", "b": "tech", "c": "tech"}
+            assert story_folders(db)["s-shared"] == "tech"
+
+            # an empty one just goes; the last folder with sources can't
+            page.click('[data-act="fsel"][data-f="news"]')
+            page.click('.fm-detail [data-act="askremovefolder"]')
+            assert page.locator("#rfTo").count() == 0
+            page.click('[data-act="removefolder"]')
+            toasted("Folder News deleted")
+            page.wait_for_function("document.querySelectorAll('.fm-list li').length === 1")
+            assert page.locator('.fm-detail [data-act="askremovefolder"]').is_disabled()
+            assert page.locator("#srcTo").count() == 0
+            browser.close()
+    finally:
+        next(server, None)
+    assert not errors, errors
+    assert names(db) == ["Tech"]

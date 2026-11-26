@@ -155,7 +155,7 @@ const initSt = () => Object.assign(st, {
   read: new Set(), open: new Set(), covTab: "sources", blTab: "mine", blFolder: null, blBucket: null, blSides: readSides(), closest: new Map(), gateOpen: false, allHeads: false, allEdits: false, openEdits: new Set(), distinct: false,
   cgN: 8, cgFolder: null, cgSel: null, ovOpen: new Set(), seenAt: NOW0 - 135, showMuted: false, ftTest: null, hlGroup: "story", hlQ: "", hlQual: "all", hlOne: false,
   wire: [], extracting: null, reveal: null, llm: null, llmChecked: false, offline: false,
-  run: { active: false, stage: -1, prog: 0 }, log: [], lastRun: { n: 0, at: NOW0, stats: {} }, freshRun: false, conn: null,
+  run: { active: false, stage: -1, prog: 0 }, log: [], lastRun: { n: 0, at: NOW0, stats: {} }, freshRun: false, conn: null, setTab: "model", folderSel: null, srcPick: new Set(), srcTo: "",
 });
 
 export const VIEWS = [

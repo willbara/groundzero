@@ -62,6 +62,7 @@ def test_saved_view_and_the_keep_setting(live_server, seeded_db):
 
         def flip():
             page.click('[data-act="view"][data-v="settings"]')
+            page.click('[data-act="settab"][data-val="data"]')
             page.click('[data-act="toggle"][data-k="keepSaved"]')
 
         assert sorted(saved_titles()) == sorted(titles.values()) and badge.inner_text() == "2"

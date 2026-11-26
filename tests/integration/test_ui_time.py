@@ -89,6 +89,7 @@ def test_older_story_times(live_server, seeded_db, cfg):
 
         check(h24)
         page.click('[data-act="view"][data-v="settings"]')
+        page.click('[data-act="settab"][data-val="appearance"]')
         page.click('[data-act="set"][data-k="clock"][data-val="12h"]')
         ticks = check(h12)
         assert not any(re.fullmatch(r"\d\d:\d\d", t) for t in ticks), ticks

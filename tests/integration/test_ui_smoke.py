@@ -103,6 +103,7 @@ def _click_through(page):
         assert "API" not in page.inner_text("#view")
         page.click('[data-act="set"][data-k="provider"][data-val="off"]')
         page.click('[data-act="set"][data-k="provider"][data-val="local"]')
+        page.click('[data-act="settab"][data-val="extraction"]')
         page.click('[data-act="toggle"][data-k="showDropped"]')
         page.click('[data-act="theme"]')
         # let the wire deliver held articles and edits

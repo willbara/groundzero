@@ -104,7 +104,7 @@ export function readerHTML() {
   let factsPart;
   if (f) factsPart = factsPanel(s);
   else if (st.extracting?.id === s.id) factsPart = `<div class="callout t-orange r-sec">${I("zap")}<div><h4>Extracting facts…</h4></div></div>`;
-  else if (!llmOn()) factsPart = `<div class="callout t-slate r-sec">${I("info")}<div><h4>Tally only</h4><p>The model is off.</p></div><button class="btn act" data-act="view" data-v="settings">${I("settings")}Model settings</button></div>`;
+  else if (!llmOn()) factsPart = `<div class="callout t-slate r-sec">${I("info")}<div><h4>Tally only</h4><p>The model is off.</p></div><button class="btn act" data-act="view" data-v="settings" data-tab="model">${I("settings")}Model settings</button></div>`;
   else {
     const why = [ind < cutoffOf(s.folder) ? `Below the ${esc(FM[s.folder].name)} cutoff of ${cutoffOf(s.folder)} sources.` : "", secPerArticle() ? `Extracting takes about ${durStr(Math.min(n, 6) * secPerArticle())}.` : ""].filter(Boolean).join(" ");
     factsPart = `<div class="callout t-orange r-sec">${I("zap")}<div><h4>Tally only</h4>${why ? `<p>${why}</p>` : ""}</div><button class="btn tone act" data-act="extract" data-id="${s.id}">${I("zap")}Extract facts</button></div>`;

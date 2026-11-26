@@ -2,10 +2,11 @@
 import { api } from "./api.js";
 import { extract } from "./extract.js";
 import { refresh } from "./live.js";
-import { addFeedModal, confirmRemove, confirmRemoveFolder, exportConfig, folderModal, importOPML, modal, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickSet, pickSources, removeFeed, removeFolder, saveFeed, saveFolder, savePick, testFeed } from "./modals.js";
+import { addFeedModal, confirmRemove, confirmRemoveFolder, exportConfig, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickSet, pickSources, removeFeed, removeFolder, renameFolder, saveFeed, saveFolder, savePick, testFeed } from "./modals.js";
 import { closestKey } from "./render/blind.js";
 import { renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView } from "./render/chrome.js";
 import { drawList, readerHTML, shownStories } from "./render/digest.js";
+import { paintPick } from "./render/folders.js";
 import { headlineResults, moreHeadlines } from "./render/headlines.js";
 import { refreshLLM, startRun } from "./render/pipeline.js";
 import { SHOW, applySettings, estimate, range, select, toggle } from "./render/settings.js";
@@ -68,7 +69,10 @@ export function bindActions() {
     if (!el) return;
     const act = el.dataset.act, val = el.dataset.val;
     switch (act) {
-      case "view": setView(el.dataset.v); break;
+      case "view": if (el.dataset.tab) st.setTab = el.dataset.tab; setView(el.dataset.v); break;
+      case "settab": st.setTab = val; hideTip(); renderView(true); $(`#settab-${val}`).focus({ preventScroll: true }); break;  // redrawing dropped it
+      case "fsel": st.folderSel = el.dataset.f; st.srcPick.clear(); renderView(true); $(`[data-act="fsel"][data-f="${st.folderSel}"]`).focus({ preventScroll: true }); break;
+      case "srcmove": movePicked(el); break;
       case "scope": setScope(el.dataset.scope); break;
       case "fold": { e.stopPropagation(); const fo = FM[el.dataset.f]; fo.open = !fo.open; renderSide(); break; }
       case "dfold": {
@@ -149,7 +153,7 @@ export function bindActions() {
       case "savefolder": saveFolder(); break;
       case "askremovefolder": hideTip(); confirmRemoveFolder(el.dataset.f); break;
       case "removefolder": removeFolder(el.dataset.f, el); break;
-      case "addfeed": addFeedModal(); break;
+      case "addfeed": addFeedModal(el.dataset.f); break;
       case "savefeed": saveFeed(); break;
       case "askremove": hideTip(); confirmRemove(el.dataset.f); break;
       case "removefeed": removeFeed(el.dataset.f, el); break;
@@ -167,6 +171,12 @@ export function bindActions() {
     if (modal.open && modal.classList.contains("palette")) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); palMove(e.key === "ArrowDown" ? 1 : -1); }
       else if (e.key === "Enter") { e.preventDefault(); palGo(palSel); }
+      return;
+    }
+    if (e.target.matches?.('.set-tabs [role="tab"]') && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+      e.preventDefault();
+      const tabs = [...e.target.parentNode.children], i = tabs.indexOf(e.target);
+      tabs[e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length].click();
       return;
     }
     if (modal.open || /input|textarea|select/i.test(e.target.tagName)) return;
@@ -193,9 +203,13 @@ export function bindActions() {
   document.addEventListener("change", e => {
     const el = e.target;
     if (el.matches?.("[data-scope-select]")) setScope(el.value);
+    else if (el.dataset?.fname) renameFolder(el);
+    else if (el.dataset?.srcpick) { el.checked ? st.srcPick.add(el.dataset.srcpick) : st.srcPick.delete(el.dataset.srcpick); paintPick(); }
+    else if (el.id === "srcAll") { document.querySelectorAll("[data-srcpick]").forEach(i => { i.checked = el.checked; el.checked ? st.srcPick.add(i.dataset.srcpick) : st.srcPick.delete(i.dataset.srcpick); }); paintPick(); }
+    else if (el.id === "srcTo") { st.srcTo = el.value; paintPick(); }
     else if (el.dataset?.frule) { const [fid, k] = el.dataset.frule.split(":"); S.folderRules[fid] = { ...(S.folderRules[fid] || {}), [k]: el.value }; if (!el.value) delete S.folderRules[fid][k]; save(); syncDerived().then(renderStrip); const est = $("#est"); if (est) est.innerHTML = estimate(); }
     else if (el.dataset?.fcfg) { const [fid, k] = el.dataset.fcfg.split(":"); setCfg(fid, k, el.value); }
-    else if (el.dataset?.fmeta) { const [fid, k] = el.dataset.fmeta.split(":"); FD[fid][k] = k === "country" ? el.value.toUpperCase() : el.value; patchFeed(fid, { [k]: FD[fid][k] }).then(() => { if (k === "folder") return refresh(); renderSide(); if (st.view === "sources") renderView(true); }).catch(err => toast("rose", "alert", err.message)); renderSide(); if (st.view === "sources") renderView(true); }
+    else if (el.dataset?.fmeta) { const [fid, k] = el.dataset.fmeta.split(":"); FD[fid][k] = k === "country" ? el.value.toUpperCase() : el.value; patchFeed(fid, { [k]: FD[fid][k] }).then(() => { if (k === "folder") return refresh(); renderSide(); if (st.view === "sources" || st.view === "settings") renderView(true); }).catch(err => toast("rose", "alert", err.message)); renderSide(); if (st.view === "sources" || st.view === "settings") renderView(true); }
     else if (el.dataset?.cmp) { const [sid, side] = el.dataset.cmp.split(":"), other = $(`[data-cmp="${sid}:${side === "a" ? "b" : "a"}"]`).value; side === "a" ? openCompare(sid, el.value, other === el.value ? null : other) : openCompare(sid, other, el.value); }
     else if (el.id === "opmlIn" && el.files[0]) { el.files[0].text().then(importOPML); el.value = ""; }
   });

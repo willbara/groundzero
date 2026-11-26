@@ -38,7 +38,7 @@ const RELOAD = "gz-reload";
 export function reloadHere(note) {
   try {
     const was = JSON.parse(sessionStorage.getItem(RELOAD) || "null");
-    sessionStorage.setItem(RELOAD, JSON.stringify({ view: st.view, y: $("#view").scrollTop, note: note || was?.note }));
+    sessionStorage.setItem(RELOAD, JSON.stringify({ view: st.view, tab: st.setTab, folder: st.folderSel, y: $("#view").scrollTop, note: note || was?.note }));
   } catch { /* private mode: the page opens on Overview */ }
   location.reload();
 }

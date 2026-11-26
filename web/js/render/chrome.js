@@ -5,6 +5,7 @@ import { viewBlind } from "./blind.js";
 import { fav, modelName } from "./common.js";
 import { viewCoverage } from "./coverage.js";
 import { shownStories, viewDigest, visibleStories } from "./digest.js";
+import { paintPick } from "./folders.js";
 import { viewHeadlines } from "./headlines.js";
 import { overviewTools, viewOverview } from "./overview.js";
 import { STAGES, viewPipeline } from "./pipeline.js";
@@ -121,6 +122,7 @@ export function renderView(keep = false) {
   if (st.view === "digest") { $("#dList").scrollTop = ly; $("#dRead").scrollTop = ry; }
   if (st.view === "coverage") panes.forEach((q, i) => { const el = $(q); if (el) el.scrollTop = at[i]; });
   if (st.view === "pipeline") { const l = $("#log"); if (l) l.scrollTop = l.scrollHeight; }
+  if (st.view === "settings") paintPick();
 }
 export function renderAll(keep = false) { renderRail(); renderSide(); renderTop(); renderStrip(); renderView(keep); }
 export function setView(id) { if (st.view === id) return; st.view = id; st.reading = false; hideTip(); renderAll(); }

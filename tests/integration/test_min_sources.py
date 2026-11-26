@@ -83,6 +83,7 @@ def test_every_list_of_stories_follows_it(cfg, seeded_db):
 
             # the setting applies without reloading, and is kept
             page.click('[data-act="view"][data-v="settings"]')
+            page.click('[data-act="settab"][data-val="clustering"]')
             with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
                 page.locator('input[data-set="minSources"]').fill("3")
                 page.clock.run_for(1000)

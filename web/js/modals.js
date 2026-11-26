@@ -1,13 +1,13 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { selectStory } from "./actions.js";
 import { api } from "./api.js";
-import { reloadHere } from "./live.js";
+import { refresh, reloadHere } from "./live.js";
 import { blindFolder, mySourcesIn, sidesOf } from "./render/blind.js";
 import { renderAll, renderView, setView } from "./render/chrome.js";
 import { fav, outLink, qBadge, qLabel, seg, short, thumb } from "./render/common.js";
 import { markText } from "./render/headlines.js";
 import { field, select } from "./render/settings.js";
-import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SM, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, hasSide, isStory, isoMin, loadText, multi, paywalled, save, savedShown, setSides, st, stories, toneOf, typesIn, words } from "./state.js";
+import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SM, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, hasSide, isStory, isoMin, loadText, multi, patchFeed, paywalled, save, savedShown, setSides, st, stories, toneOf, typesIn, words } from "./state.js";
 import { tip, toast } from "./ui.js";
 import { $, I, esc, fmt, plural, safeHref, span } from "./util.js";
 
@@ -164,11 +164,11 @@ export function exportConfig() {
   toast("indigo", "download", "Exported groundzero-config.json");
 }
 
-export function addFeedModal() {
+export function addFeedModal(folder) {
   openModal(`<div class="m-head"><h3>Add a feed</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
     <div class="m-body"><form id="feedForm">
       ${field("Feed URL", `<input type="text" name="url" required placeholder="https://example.org/rss">`)}${field("Name", `<input type="text" name="name" required placeholder="As it appears in your reader">`)}
-      ${FOLDERS.length ? field("Folder", `<select name="folder">${FOLDERS.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join("")}</select>`)
+      ${FOLDERS.length ? field("Folder", `<select name="folder">${FOLDERS.map(f => `<option value="${f.id}" ${f.id === folder ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select>`)
         : field("Folder", `<input type="text" name="folder_name" required value="News" maxlength="80">`, "Your first folder. Importing OPML makes more.")}
       ${field("Type", `<input type="text" name="type" placeholder="e.g. Newspaper">`)}${field("Country", `<input type="text" name="country" placeholder="e.g. US" maxlength="3">`)}
     </form></div><div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="savefeed">${I("plus")}Add feed</button></div>`);
@@ -185,38 +185,77 @@ export async function saveFeed() {
   } catch (e) { toast("rose", "alert", e.message.replace(/^POST \S+: /, "")); }
 }
 
-/* ── folders: create, rename, and delete an empty one ── */
+/* ── folders: create, rename, delete, and moving sources between them ── */
 export function folderModal(id) {
   const fo = id ? FM[id] : null;
   openModal(`<div class="m-head"><h3>${fo ? "Rename folder" : "New folder"}</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
-    <div class="m-body"><form id="folderForm" data-f="${fo ? fo.id : ""}">${field("Name", `<input type="text" name="name" required maxlength="80" value="${fo ? esc(fo.name) : ""}">`, fo ? "" : "It starts empty. Move sources into it from their Feed settings.")}</form></div>
+    <div class="m-body"><form id="folderForm" data-f="${fo ? fo.id : ""}">${field("Name", `<input type="text" name="name" required maxlength="80" value="${fo ? esc(fo.name) : ""}">`, fo ? "" : "It starts empty. Move sources into it from Settings → Folders.")}</form></div>
     <div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="savefolder">${fo ? "Rename" : "Create folder"}</button></div>`);
   setTimeout(() => { const el = $("#folderForm input"); el?.focus(); el?.select(); }, 30);
 }
+const refusal = e => e.message.replace(/^(POST|PATCH|DELETE) \S+: /, "");
+const patchFolder = async (id, name) => { const fo = await api.patch(`/api/folders/${encodeURIComponent(id)}`, { name }); FM[id].name = fo.name; return fo; };
 export async function saveFolder() {
   const form = $("#folderForm"); if (!form?.reportValidity()) return;
   const id = form.dataset.f, name = new FormData(form).get("name");
   try {
-    const fo = id ? await api.patch(`/api/folders/${encodeURIComponent(id)}`, { name }) : await api.post("/api/folders", { name });
-    if (id) FM[id].name = fo.name;
-    else addFeeds([], [fo]);
+    const fo = id ? await patchFolder(id, name) : await api.post("/api/folders", { name });
+    if (!id) { addFeeds([], [fo]); st.folderSel = fo.id; }
     modal.close(); renderAll(true);
     if (!id) $(`section[data-folder="${fo.id}"]`)?.scrollIntoView({ block: "nearest" });
     toast(toneOf(fo.id), "folder", id ? `Folder renamed to ${fo.name}` : `Folder ${fo.name} created`);
-  } catch (e) { toast("rose", "alert", e.message.replace(/^(POST|PATCH) \S+: /, "")); }
+  } catch (e) { toast("rose", "alert", refusal(e)); }
+}
+// The name box in Settings → Folders saves when left or on Enter; a refused name goes back to what it was.
+export async function renameFolder(input) {
+  const id = input.dataset.fname, name = input.value.trim();
+  if (!name || name === FM[id].name) { input.value = FM[id].name; return; }
+  const typing = document.activeElement === input;
+  try {
+    const fo = await patchFolder(id, name);
+    renderAll(true);
+    if (typing) $(`[data-fname="${id}"]`)?.focus({ preventScroll: true });
+    toast(toneOf(id), "folder", `Folder renamed to ${fo.name}`);
+  } catch (e) { input.value = FM[id].name; toast("rose", "alert", refusal(e)); }
+}
+// One request per source. Stops at the first refusal and says how far it got.
+async function moveFeeds(ids, to) {
+  let n = 0;
+  try { for (const id of ids) { await patchFeed(id, { folder: to }); n++; } }
+  catch (e) { toast("rose", "alert", `Moved ${n} of ${plural(ids.length, "source")} · ${refusal(e)}`); }
+  return n;
+}
+let moving = false;
+export async function movePicked(button) {
+  const to = st.srcTo, ids = [...st.srcPick];
+  if (moving || !ids.length || !FM[to]) return;
+  moving = true; button.disabled = true;
+  const n = await moveFeeds(ids, to);
+  moving = false;
+  ids.slice(0, n).forEach(id => st.srcPick.delete(id));
+  renderAll(true);
+  if (n) await refresh();  // stories move with their sources
+  if (n === ids.length) toast(toneOf(to), "folder", `Moved ${plural(n, "source")} to ${FM[to].name}`);
 }
 export function confirmRemoveFolder(id) {
+  const n = feedsIn(id).length;
+  const what = n ? `<p style="margin:0 0 12px">Its ${plural(n, "source")} and their articles are kept.</p>${field("Move to", `<select id="rfTo">${FOLDERS.filter(f => f.id !== id).map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join("")}</select>`)}`
+    : `<p style="margin:0">It has no sources, so no articles are deleted.</p>`;
   openModal(`<div class="m-head"><h3>Delete the folder ${esc(FM[id].name)}?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
-    <div class="m-body"><p style="margin:0">It has no sources, so no articles are deleted.</p></div>
-    <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-rose" data-act="removefolder" data-f="${id}">${I("trash")}Delete folder</button></div>`);
+    <div class="m-body">${what}</div>
+    <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-rose" data-act="removefolder" data-f="${id}">${I("trash")}${n ? "Move sources and delete" : "Delete folder"}</button></div>`);
 }
 export async function removeFolder(id, button) {
-  const name = FM[id].name;
+  const name = FM[id].name, to = $("#rfTo")?.value;
   button.disabled = true;
+  if (to) {
+    const ids = feedsIn(id).map(f => f.id);
+    if (await moveFeeds(ids, to) < ids.length) { modal.close(); renderAll(true); return; }
+  }
   try {
     await api.del(`/api/folders/${encodeURIComponent(id)}`);
     reloadHere(`Folder ${name} deleted`);
-  } catch (e) { button.disabled = false; toast("rose", "alert", e.message.replace(/^DELETE \S+: /, "")); }
+  } catch (e) { button.disabled = false; toast("rose", "alert", refusal(e)); }
 }
 
 export function confirmRemove(fid) {
