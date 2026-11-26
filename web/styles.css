@@ -576,7 +576,7 @@ button.cv-src:hover { border-color: var(--tone-line); background: var(--tone-sof
 .hl-group > header h3 { margin: 0; font: 600 15px/1.3 var(--serif); color: var(--text-strong); text-align: left; }
 .hl-group > header button:hover h3 { color: var(--tone-ink); }
 .hl-group > header .n { margin-left: auto; font: 10.5px var(--mono); color: var(--faint); white-space: nowrap; }
-.hl-row { display: grid; grid-template-columns: 44px 22px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 4px; border-radius: 8px; }
+.hl-row { display: grid; grid-template-columns: 84px 22px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 4px; border-radius: 8px; }
 .hl-row:hover { background: var(--hover); }
 .hl-row .t { font: 11px var(--mono); color: var(--faint); }
 .hl-row .h { font: 14.5px/1.35 var(--serif); color: var(--text); min-width: 0; }
@@ -879,7 +879,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
   .app, .app.no-side { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .rail { order: 2; flex-direction: row; justify-content: space-around; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--line); gap: 0; }
   .rail .brand-mark, .rail .grow, .rail .desk-only { display: none; }
-  .rail-btn { width: 40px; height: 40px; }
+  .rail-btn { flex: 0 1 40px; min-width: 0; height: auto; aspect-ratio: 1; }
+  .rail-btn .badge { right: -2px; top: -1px; }
   .top { padding: 14px 16px 0; flex-wrap: wrap; row-gap: 12px; }
   .title-block { flex: 1 1 100%; }
   .top-right { flex: 1 1 100%; }
@@ -897,7 +898,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
   .view.digest.reading .d-read { display: block; }
   .r-back { display: inline-flex; margin-bottom: 12px; }
   .r-title { font-size: 24px; }
-  .hl-row { grid-template-columns: 40px 22px minmax(0, 1fr); }
+  .hl-row { grid-template-columns: 56px 22px minmax(0, 1fr); }
   .hl-row .end { display: none; }
   .field { grid-template-columns: minmax(0, 1fr); }
   .field .hint { grid-column: 1; }
@@ -1192,6 +1193,7 @@ label.btn { cursor: pointer; }
 .bs-what p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text); }
 .bs-what b { color: var(--text-strong); }
 .bs-what .sub { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.bs-what-btn { display: none; }
 .bs-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
 .bs-head h2 { margin: 0; font: 600 22px/1.3 var(--serif); color: var(--text-strong); }
 .bs-head h2 b { color: var(--tone-ink); }
@@ -1262,7 +1264,18 @@ a.h:hover { color: var(--tone-ink); }
 @media (max-width: 700px) {
   .bs-sides, .bs-pair { grid-template-columns: minmax(0, 1fr); }
   .bs-row { grid-template-columns: 52px minmax(0, 1fr); gap: 8px 10px; }
-  .bs-acts { grid-column: 2; flex-direction: row; flex-wrap: wrap; }
+  .bs-acts { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+  /* the explanation waits behind its question */
+  .bs-what { margin-bottom: 12px; padding: 0; border: 0; background: none; }
+  .bs-what-btn { display: flex; align-items: center; gap: 7px; min-height: 28px; font-size: 12.5px; color: var(--muted); }
+  .bs-what p { display: none; }
+  .bs-what.open p { display: block; margin-top: 6px; font-size: 13px; }
+  /* sources as their icons; the names stay for screen readers */
+  .bs .chip .cn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bs .chip:has(.cn) { position: relative; justify-content: center; gap: 0; min-width: 32px; height: 32px; padding: 0 5px; }
+  .bs-from .tag { flex-basis: 100%; }
+  .bs-head h2 { font-size: 18px; }
+  .bs-head-acts { margin-left: 0; width: 100%; justify-content: space-between; flex-direction: row-reverse; }
   .bs-row > .thumb { width: 52px; height: 52px; }
   .bs-near-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   .bs-near-row .h { grid-column: 1 / -1; grid-row: 2; }

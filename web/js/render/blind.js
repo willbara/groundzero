@@ -47,7 +47,7 @@ const sideName = (folder, ids, rest, side) => rest ? "Everyone else" : ids.lengt
 const meta = s => `${s.feeds.size} of ${feedsIn(s.folder).length} sources ran it · first ${fmt(s.first)}`;
 const readFrom = (s, ids) => {
   const list = [...new Map(s.arts.filter(a => !ids || ids.includes(a.f)).map(a => [a.f, a])).keys()];
-  return list.slice(0, 5).map(f => `<button class="chip" data-act="article" data-s="${s.id}" data-o="${f}">${fav(f, "sm")}${esc(nm(f))}</button>`).join("")
+  return list.slice(0, 5).map(f => `<button class="chip" data-act="article" data-s="${s.id}" data-o="${f}" title="${esc(nm(f))}">${fav(f, "sm")}<span class="cn">${esc(nm(f))}</span></button>`).join("")
     + (list.length > 5 ? `<button class="chip plain" data-act="gocoverage" data-id="${s.id}">+${list.length - 5} more</button>` : "");
 };
 export const closestKey = (sid, ids) => `${sid}|${ids.join(",")}`;
@@ -86,7 +86,7 @@ const noDataNote = ids => {
   const gone = ids.filter(id => !hasData(id));
   return gone.length ? `<p class="bs-warn">${I("alert")}<span>No data from ${esc(gone.map(nm).join(", "))} (paused, failing or stale), so ${gone.length > 1 ? "they aren't" : "it isn't"} counted as missing anything.</span></p>` : "";
 };
-const chips = ids => ids.slice(0, 8).map(id => `<span class="chip">${fav(id, "sm")}${esc(nm(id))}</span>`).join("") + (ids.length > 8 ? `<span class="chip plain">+${ids.length - 8}</span>` : "");
+const chips = ids => ids.slice(0, 8).map(id => `<span class="chip" title="${esc(nm(id))}">${fav(id, "sm")}<span class="cn">${esc(nm(id))}</span></span>`).join("") + (ids.length > 8 ? `<span class="chip plain">+${ids.length - 8}</span>` : "");
 
 /* ── what your sources missed ── */
 function viewMine(fo, feed) {
@@ -169,7 +169,7 @@ export function viewBlind() {
     return [f.id, `${esc(FM[f.id].name)}${st.blTab === "mine" && mine.some(hasData) ? ` <small>${missedBy(f.id, mine).length} missed</small>` : ""}`];
   }), "cg-folders") : "";
   return `<div class="bs">
-    <div class="bs-what"><p><b>A blindspot</b> is a story that at least ${S.minSources} independent sources reported, but the source you're looking at didn't.</p>
+    <div class="bs-what${st.blWhat ? " open" : ""}"><button class="bs-what-btn" data-act="blwhat" aria-expanded="${st.blWhat}">${I("info")}What counts as a blindspot?${I(st.blWhat ? "chevD" : "chevR")}</button><p><b>A blindspot</b> is a story that at least ${S.minSources} independent sources reported, but the source you're looking at didn't.</p>
       <p class="sub">Covers the last ${S.window} hours. “Not found” means none of that source's articles joined the story; it may still have covered it.</p></div>
     <div class="toolbar">${seg("bltab", st.blTab, tabs, "round")}${folderSeg}</div>
     ${st.blTab === "compare" ? viewCompare(fo) : st.blTab === "table" ? viewTable(fo) : viewMine(fo, feed)}</div>`;

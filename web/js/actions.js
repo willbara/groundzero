@@ -103,6 +103,7 @@ export function bindActions() {
       case "blbucket": st.blBucket = val; renderView(true); break;
       case "blclose": toggleClosest(el.dataset.id, el.dataset.feeds.split(",")); break;
       case "blsource": st.blTab = "mine"; st.blFolder = FD[el.dataset.f].folder; setScope("feed:" + el.dataset.f); break;
+      case "blwhat": st.blWhat = !st.blWhat; renderView(true); $(".bs-what-btn")?.focus({ preventScroll: true }); break;
       case "blpick": pickSources(el.dataset.for); break;
       case "blclear": st.blFolder = el.dataset.f; S.mySources = S.mySources.filter(id => FD[id] && FD[id].folder !== el.dataset.f); save(); renderView(true); toast("slate", "x", `Cleared your ${FM[el.dataset.f].name} sources`); break;
       case "pickset": pickSet(el.dataset.type); break;

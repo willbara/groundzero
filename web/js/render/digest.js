@@ -91,14 +91,14 @@ export function readerHTML() {
   const eyebrow = `<div class="r-eyebrow">${ftag(s.folder)}${s.topic ? `<span>${esc(s.topic)}</span>` : ""}<span>${isStory(s) ? `Story #${rankOf(s)}` : ind >= 2 ? `Under ${S.minSources} sources` : "Single source"}</span></div>`;
   const head = `<button class="btn ghost r-back" data-act="back">${I("back")}Stories</button>${eyebrow}
     <div class="r-head"><div><h2 class="r-title">${esc(s.title)}</h2>
-      <div class="r-meta"><span>${srcLine(s, total)}</span><span>First at <b>${fmt(s.first)}</b> by ${esc(short(FD[first.f].name))}</span><span><b>${s.arts.length}</b> article${s.arts.length > 1 ? "s" : ""}</span></div></div>
-      ${sThumb(s)}</div>
-    <div class="r-actions">${outLink(s.lead, `${I("ext")}Original`, "btn sm")}<button class="btn sm ghost" data-act="unread" data-id="${s.id}" aria-label="Mark unread">${I("eye")}<span class="lbl">Mark unread</span></button></div>`;
+      <div class="r-meta"><span>${srcLine(s, total)}</span><span>First at <b>${fmt(s.first)}</b> by ${esc(short(FD[first.f].name))}</span><span><b>${s.arts.length}</b> article${s.arts.length > 1 ? "s" : ""}</span></div>
+      <div class="r-actions">${outLink(s.lead, `${I("ext")}Original`, "btn sm")}<button class="btn sm ghost" data-act="unread" data-id="${s.id}" aria-label="Mark unread">${I("eye")}<span class="lbl">Mark unread</span></button></div></div>
+      ${sThumb(s)}</div>`;
   if (ind < 2) return `<article class="reader t-${tone}">${head}${editsPanel(s)}${singleBody(s)}</article>`;
 
   const f = showFacts(s) ? s.facts : null;
   const glance = `<div class="glance">
-    ${kpi("teal", "users", "Sources", `${n}<small>/${total}</small>`, ind < n ? `${ind} independent` : "")}
+    ${kpi("teal", "users", "Sources", `${n}<small>/${total}</small>`, n > 1 ? `${ind} independent` : "")}
     ${kpi("indigo", "clock", "Pickup", span(s.last - s.first), `${fmt(s.first)} → ${fmt(s.last)}`)}
     ${f ? kpi("green", "users", "Matched", f.shared.length, "across outlets") + (f.numbers.length || !f.sourced ? kpi("amber", "neq", "Figures differ", f.numbers.length, f.numbers.length ? "see Facts" : "none found") : "") + kpi("violet", "user", "Individual voices", f.unique.length)
         : kpi("slate", "type", "Headlines", s.arts.length) + kpi("green", "layers", "Full text", pct(s.arts.filter(a => a.q === "F").length, s.arts.length) + "%")}

@@ -79,6 +79,12 @@ export function squares(s, list, label) {
   const cp = copyOf(s), rank = f => s.feeds.has(f.id) ? 0 : noData(f) ? 2 : 1;
   return `<div class="squares" role="img" aria-label="${esc(label)}">${[...list].sort((a, b) => rank(a) - rank(b)).map(f => `<i class="${s.feeds.has(f.id) ? (cp[f.id] ? "on cp" : "on") : noData(f) ? "nd" : ""}" data-tip="${feedTip(f, s)}"></i>`).join("")}</div>`;
 }
-export const srcLine = (s, total, compact) => { const n = s.feeds.size, i = indep(s); return `<b>${n}</b>/${total}${compact ? "" : " sources"}${i < n ? ` · <span class="ind" data-tip="${esc(`<b>${i} independent</b><span class='m'>${n - i} ${n - i === 1 ? "outlet ran" : "outlets ran"} a copy of another source's story</span>`)}">${i} ${compact ? "indep." : "independent"}</span>` : compact ? " sources" : ""}`; };
+// The full line always says how many are independent, so no story's header looks to be missing it; the compact
+// one on a card only when some outlet ran a copy.
+export const srcLine = (s, total, compact) => {
+  const n = s.feeds.size, i = indep(s), c = n - i;
+  const why = c ? `${c} ${c === 1 ? "outlet ran" : "outlets ran"} a copy of another source's story` : "No copies of another source's story found";
+  return `<b>${n}</b>/${total}${compact ? "" : " sources"}${c || (!compact && n > 1) ? ` · <span class="ind" data-tip="${esc(`<b>${i} independent</b><span class='m'>${why}</span>`)}">${i} ${compact ? "indep." : "independent"}</span>` : compact ? " sources" : ""}`;
+};
 export const newSince = () => st.lastRun.at - 180;
 export const changeOf = s => s.live > 0 ? { cls: "live", label: `+${s.live} live` } : s.first >= newSince() ? { cls: "", label: "New" } : null;
