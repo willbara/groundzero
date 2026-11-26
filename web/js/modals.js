@@ -158,11 +158,15 @@ export async function importOPML(text) {
     toast("indigo", "upload", `Imported ${plural(r.added, "feed")}${r.new_folders.length ? ` · ${plural(r.new_folders.length, "new folder")}` : ""}${r.skipped ? ` · ${r.skipped} already here` : ""}${r.invalid ? ` · ${r.invalid} invalid` : ""}`);
   } catch (e) { toast("rose", "alert", e.message.includes("OPML") ? "That file isn't valid OPML" : e.message); }
 }
-export function exportConfig() {
+// The server names the file.
+function download(href, said) {
   const a = document.createElement("a");
-  a.href = "/api/export"; a.download = "groundzero-config.json"; document.body.appendChild(a); a.click(); a.remove();
-  toast("indigo", "download", "Exported groundzero-config.json");
+  a.href = href; a.download = ""; document.body.appendChild(a); a.click(); a.remove();
+  toast("indigo", "download", said);
 }
+export const exportConfig = () => download("/api/export", "Exporting settings and sources");
+export const exportOPML = () => download("/api/export/opml", "Exporting sources as OPML");
+export const copyDatabase = () => download("/api/backup", "Preparing a copy of the database…");
 
 export function addFeedModal(folder) {
   openModal(`<div class="m-head"><h3>Add a feed</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>

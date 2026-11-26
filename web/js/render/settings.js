@@ -81,6 +81,8 @@ const appearanceTab = () => cards(
     field("Time format", segSet("clock", [["24h", "24-hour"], ["12h", "12-hour"]]))
     + field("Stories per category", segSet("ovTop", [5, 10, 15, 20].map(n => [n, n])), "How many Overview lists in each.")
     + field("Feeds sidebar", segSet("sideCollapsed", [[false, "Shown"], [true, "Hidden"]]), "On pages that have it. The [ key switches it too.")));
+const fileButton = (id, accept) => `<label class="btn">${I("upload")}Choose file<input type="file" id="${id}" accept="${accept}" hidden></label>`;
+const download = (act, label) => `<button class="btn" data-act="${act}">${I("download")}${label}</button>`;
 /* ── storage: measured by the server each time the Data tab is opened ── */
 const bytes = n => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB` : `${Math.ceil(n / 1e3)} kB`;
 const STORED = {
@@ -109,9 +111,13 @@ const dataTab = () => cards(
   card("Retention",
     field("Keep saved articles", toggle("keepSaved"), "Off: saved articles leave Saved once they're older than the rolling window.")
     + field("Delete old articles", segSet("deleteAfter", [[0, "Never"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Older articles are deleted for good at the next fetch, and so is run and fetch history that old. Kept: saved articles with the rest of their story, each source's latest article, and the latest run records.")),
-  card("Import and export",
-    field("Import OPML", `<label class="btn">${I("upload")}Choose file<input type="file" id="opmlIn" accept=".opml,.xml,text/xml" hidden></label>`, "Adds feeds and folders. Skips duplicates.")
-    + field("Export", `<button class="btn" data-act="export">${I("download")}Export</button>`, "Settings, folders, feeds and saved articles, as JSON.")),
+  card("Source lists (OPML)",
+    field("Import", fileButton("opmlIn", ".opml,.xml,text/xml"), "Adds sources and folders. Skips duplicates.")
+    + field("Export", download("exportopml", "Export OPML"), "Sources in their folders, for another reader.")),
+  card("Backup and restore",
+    field("Settings and sources", download("export", "Export JSON"), "Settings, folders, sources and saved articles with their text.")
+    + field("Restore", fileButton("restoreIn", ".json,application/json"), "Takes a JSON export. You see what would change before anything does.")
+    + field("Database", download("dbcopy", "Download copy"), "Everything but pictures. To use it, stop the app and put it in the database's place (see the README).")),
   card("Reset", field("All settings", `<button class="btn" data-act="reset">${I("refresh")}Reset settings</button>`, "Puts every setting back to its default.")));
 
 export const SETTING_TABS = [

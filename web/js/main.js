@@ -20,6 +20,6 @@ grain.build(); grain.start();
 const back = takeReload();
 if (back) Object.assign(st, { view: back.view, setTab: back.tab || st.setTab, folderSel: back.folder });
 renderAll();
-if (back) { $("#view").scrollTop = back.y; if (back.note) toast("slate", "trash", back.note); }
+if (back) { $("#view").scrollTop = back.y; if (back.note) toast("slate", back.icon || "trash", back.note); }
 connect();
 refreshLLM().then(() => { renderTop(); renderStrip(); });   // the model the server reports, for the strip and header

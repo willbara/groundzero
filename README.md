@@ -90,6 +90,26 @@ uv run python scripts/bench.py          # model benchmark on the CPU profile (ne
 A fake llama-server (`tests/fakellama.py`) and recorded model outputs built from the fixture's
 prepared facts (`tests/llmfix.py`) make the extraction pipeline testable without a model.
 
+## Export, restore and backups
+
+All under **Settings → Data**.
+
+- **OPML** carries sources and their folders to or from another reader.
+- **Export JSON** has settings, folders, sources and saved articles with their text. **Restore** shows what it would
+  do first. It only adds what's missing, and replaces your settings only if you tick that. Sources restored this way
+  are fetched like any other, under the same address checks. Exports made before 2026-11-26 lack saved articles' text.
+- **Download copy** is the whole database, checked, without the pictures (runs fetch recent ones again). To put one
+  in place, stop the app, move the old database aside **along with its `-wal` and `-shm` files** (left beside a
+  different database, they can corrupt it), copy the download to that name, and start the app. For the live inbox:
+
+  ```sh
+  scripts/inbox.sh stop
+  mkdir -p data/replaced && mv data/inbox.db* data/replaced/
+  cp ~/Downloads/groundzero-….db data/inbox.db
+  scripts/inbox.sh start
+  ```
+- On a schedule: `uv run python scripts/backup_db.py` (online, integrity-checked, rotated).
+
 ## Deploy
 
 - systemd (user): `scripts/install_units.sh` installs `groundzero.service` and
@@ -97,7 +117,6 @@ prepared facts (`tests/llmfix.py`) make the extraction pipeline testable without
   `config/models.toml`.
 - Container (app only; model servers stay on the host): see `deploy/Containerfile`. Binding beyond
   localhost requires `GZ_SERVER__AUTH_TOKEN`.
-- Backups: `uv run python scripts/backup_db.py` (online, integrity-checked, rotated).
 - Schema changes: `gz/migrations/NNNN_*.sql` (see the README there).
 
 Configuration reference: [docs/CONFIG.md](docs/CONFIG.md).

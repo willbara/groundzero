@@ -10,7 +10,7 @@ from conftest import offline_resolver
 from fastapi.testclient import TestClient
 
 from gz import repo, settings
-from gz.api.routes_user import export
+from gz.api.routes_data import export
 from gz.api.state import full_state, full_texts
 from gz.config import Config
 from gz.ingest import fetch

@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { extract } from "./extract.js";
 import { refresh } from "./live.js";
-import { addFeedModal, confirmRemove, confirmRemoveFolder, exportConfig, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickSet, pickSources, removeFeed, removeFolder, renameFolder, saveFeed, saveFolder, savePick, testFeed } from "./modals.js";
+import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickSet, pickSources, removeFeed, removeFolder, renameFolder, saveFeed, saveFolder, savePick, testFeed } from "./modals.js";
 import { closestKey } from "./render/blind.js";
 import { renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView } from "./render/chrome.js";
 import { drawList, readerHTML, shownStories } from "./render/digest.js";
@@ -10,6 +10,7 @@ import { paintPick } from "./render/folders.js";
 import { headlineResults, moreHeadlines } from "./render/headlines.js";
 import { refreshLLM, startRun } from "./render/pipeline.js";
 import { SHOW, applySettings, estimate, range, select, toggle } from "./render/settings.js";
+import { applyRestore, paintRestore, previewRestore } from "./restore.js";
 import { D, DEFAULTS, FD, FM, S, SM, cfgOf, hasSide, inScope, isStory, markRead, minIso, multi, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
 import { $ } from "./util.js";
@@ -106,6 +107,9 @@ export function bindActions() {
       case "fttest": testFeed(el.dataset.f); break;
       case "untag": { const c = cfgOf(el.dataset.f); setCfg(el.dataset.f, "tags", c.tags.filter(t => t !== el.dataset.w)); openFeed(el.dataset.f); break; }
       case "export": exportConfig(); break;
+      case "exportopml": exportOPML(); break;
+      case "dbcopy": copyDatabase(); break;
+      case "restoreapply": applyRestore(el); break;
       case "sidetoggle": S.sideCollapsed = !S.sideCollapsed; save(); hideTip(); renderRail(); renderSide(); break;
       case "copyurl": navigator.clipboard?.writeText(el.dataset.u).catch(() => {}); toast("slate", "copy", "Feed URL copied"); break;
       case "ovexp": { const id = el.dataset.id; st.ovOpen.has(id) ? st.ovOpen.delete(id) : st.ovOpen.add(id); renderView(true); break; }
@@ -212,6 +216,8 @@ export function bindActions() {
     else if (el.dataset?.fmeta) { const [fid, k] = el.dataset.fmeta.split(":"); FD[fid][k] = k === "country" ? el.value.toUpperCase() : el.value; patchFeed(fid, { [k]: FD[fid][k] }).then(() => { if (k === "folder") return refresh(); renderSide(); if (st.view === "sources" || st.view === "settings") renderView(true); }).catch(err => toast("rose", "alert", err.message)); renderSide(); if (st.view === "sources" || st.view === "settings") renderView(true); }
     else if (el.dataset?.cmp) { const [sid, side] = el.dataset.cmp.split(":"), other = $(`[data-cmp="${sid}:${side === "a" ? "b" : "a"}"]`).value; side === "a" ? openCompare(sid, el.value, other === el.value ? null : other) : openCompare(sid, other, el.value); }
     else if (el.id === "opmlIn" && el.files[0]) { el.files[0].text().then(importOPML); el.value = ""; }
+    else if (el.id === "restoreIn" && el.files[0]) { previewRestore(el.files[0]); el.value = ""; }
+    else if (el.id === "rsSettings") paintRestore();
   });
   document.addEventListener("keydown", e => {
     const el = e.target;

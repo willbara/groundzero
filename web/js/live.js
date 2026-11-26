@@ -35,10 +35,10 @@ export function connect() {
 
 const RELOAD = "gz-reload";
 // Start over from the server, keeping the view and scroll position. `note` is shown after the reload.
-export function reloadHere(note) {
+export function reloadHere(note, icon) {
   try {
     const was = JSON.parse(sessionStorage.getItem(RELOAD) || "null");
-    sessionStorage.setItem(RELOAD, JSON.stringify({ view: st.view, tab: st.setTab, folder: st.folderSel, y: $("#view").scrollTop, note: note || was?.note }));
+    sessionStorage.setItem(RELOAD, JSON.stringify({ view: st.view, tab: st.setTab, folder: st.folderSel, y: $("#view").scrollTop, note: note || was?.note, icon: icon || was?.icon }));
   } catch { /* private mode: the page opens on Overview */ }
   location.reload();
 }

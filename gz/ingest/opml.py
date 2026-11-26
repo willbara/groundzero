@@ -1,4 +1,4 @@
-"""OPML import, server-side. Folders come from outline nesting; feeds dedupe by URL (and by domain+name,
+"""OPML import and export, server-side. Folders come from outline nesting; feeds dedupe by URL (and by domain+name,
 as the demo did). Python's expat refuses external entities and caps entity expansion."""
 from __future__ import annotations
 
@@ -54,7 +54,23 @@ def parse(text: str | bytes) -> list[Outline]:
     return out
 
 
-def _slug(prefix: str, s: str, n: int = 6) -> str:
+def export(folders: list[Folder], feeds: list[Feed]) -> str:
+    """The sources as OPML 2.0, one outline per folder, for another reader (or this one) to import."""
+    root = ET.Element("opml", version="2.0")
+    ET.SubElement(ET.SubElement(root, "head"), "title").text = "Groundzero sources"
+    body = ET.SubElement(root, "body")
+    for fo in folders:
+        group = ET.SubElement(body, "outline", text=fo.name, title=fo.name)
+        for f in feeds:
+            if f.folder == fo.id and f.url:
+                o = ET.SubElement(group, "outline", type="rss", text=f.name, title=f.name, xmlUrl=f.url)
+                if f.domain:
+                    o.set("htmlUrl", f"https://{f.domain}")  # how an import learns the source's site
+    ET.indent(root)
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
+
+
+def slug(prefix: str, s: str, n: int = 6) -> str:
     return prefix + hashlib.sha1(s.encode()).hexdigest()[:n]
 
 
@@ -76,7 +92,7 @@ def new_folder(c: sqlite3.Connection, name: str) -> Folder:
     ids, tones = {f.id for f in have}, {f.tone for f in have}
     key, n = name.lower(), 1
     # the id comes from the first name and stays: a renamed folder still holds it, and saving over it would lose it
-    while (fid := _slug("f", key, 5)) in ids:
+    while (fid := slug("f", key, 5)) in ids:
         n += 1
         key = f"{name.lower()}\n{n}"
     fo = Folder(id=fid, name=clean.one_line(name, 80) or "Imported",
@@ -107,7 +123,7 @@ def import_outlines(c: sqlite3.Connection, outlines: list[Outline]) -> ImportSta
             fo = new_folder(c, o.folder)
             folders[fo.name.lower()] = fo
             st.new_folders.append(fo.name)
-        fid = _slug("u", url)
+        fid = slug("u", url)
         repo.upsert_feed(c, Feed(id=fid, folder=fo.id, name=name, domain=domain, url=url, cfg=FeedCfg(),
                                  sort=repo.next_feed_sort(c)))
         urls.add(url)

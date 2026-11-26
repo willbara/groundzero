@@ -1,15 +1,13 @@
-"""Per-user state that the demo kept in localStorage: settings, bookmarks, read state, export."""
+"""Per-user state that the demo kept in localStorage: settings, bookmarks, read state."""
 from __future__ import annotations
 
 import sqlite3
 
 from fastapi import APIRouter, Body, Depends, HTTPException
-from fastapi.responses import JSONResponse
 
 from .. import repo
 from .. import settings as user_settings
 from ..db import Database
-from ..time import to_iso, utc_now
 from . import deps
 
 router = APIRouter(prefix="/api")
@@ -63,21 +61,3 @@ def mark_unread(story_id: str, db: Database = Depends(deps.db)):
     with db.tx() as c:
         repo.read_set(c, story_id, False)
     return {"id": story_id, "read": False}
-
-
-@router.get("/export")
-def export(c: sqlite3.Connection = Depends(deps.conn)):
-    """Config and bookmarks as one JSON file."""
-    s = user_settings.load(c)
-    feeds = repo.list_feeds(c)
-    saved = repo.bookmarks(c)
-    arts = {r["article_id"]: a for r in saved if (a := repo.get_article(c, r["article_id"]))}
-    body = {
-        "app": "groundzero", "version": 2, "exported": to_iso(utc_now()), "settings": s,
-        "folders": [{"id": f.id, "name": f.name, "tone": s["folderTones"].get(f.id, f.tone)} for f in repo.list_folders(c)],
-        "feeds": [{"name": f.name, "domain": f.domain, "url": f.url, "folder": f.folder, "type": f.type,
-                   "country": f.country, **f.cfg.model_dump()} for f in feeds],
-        "bookmarks": [{"link": a.url, "h": a.title, "f": a.feed, "at": to_iso(a.at), "savedAt": r["saved_at"]}
-                      for r in saved if (a := arts.get(r["article_id"]))],
-    }
-    return JSONResponse(body, headers={"Content-Disposition": 'attachment; filename="groundzero-config.json"'})

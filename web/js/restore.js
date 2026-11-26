@@ -1,0 +1,93 @@
+// Restoring a JSON export. The server first says what it would add and change; nothing happens until that is confirmed.
+import { api } from "./api.js";
+import { reloadHere } from "./live.js";
+import { modal, openModal } from "./modals.js";
+import { SHOW } from "./render/settings.js";
+import { flushSettings } from "./state.js";
+import { toast } from "./ui.js";
+import { $, I, esc, plural } from "./util.js";
+
+// each setting under the name the Settings page gives it, in the page's order
+const NAMES = {
+  provider: "Model provider", trunc: "Input truncation", cutoff: "Importance cutoff", cap: "Daily cap",
+  gate: "Quote matching", showDropped: "Show dropped facts", minSources: "Minimum sources", window: "Rolling window",
+  sim: "Similarity threshold", sanity: "Entity / time check", schedule: "Schedule", staleAfter: "Mark a source stale after",
+  fetchTimeout: "Request timeout", fetchTotal: "Feeds at once", fetchPerHost: "Feeds at once per site",
+  fetchGap: "Pause per site", fulltext: "Full text", fetchPages: "Article pages per run", furnitureDays: "Junk text check",
+  headlineImages: "Headline pictures", fetchImages: "Pictures per run", folderTones: "Folder colours",
+  folderRules: "Folder rules", mySources: "Sources you read", mute: "Muted words", theme: "Theme", hue: "Brand accent",
+  sat: "Brand accent strength", grain: "Film grain", glow: "Glow", clock: "Time format", ovTop: "Stories per category",
+  sideCollapsed: "Feeds sidebar", keepSaved: "Keep saved articles", deleteAfter: "Delete old articles",
+};
+const WORDS = {
+  provider: { local: "Local", off: "Off" }, fulltext: { own: "Own extractor", feed: "Feed only", reader: "Own extractor" },
+  theme: { dark: "Dark", light: "Light", system: "System" }, clock: { "24h": "24-hour", "12h": "12-hour" },
+};
+const UNITS = { window: " h", furnitureDays: " days", fetchTimeout: " s", fetchGap: " s" };
+function shown(k, v) {
+  if (k === "folderTones" || k === "folderRules") return null;  // too much for a line
+  if (k === "mute") return v.length ? v.join(", ") : "none";
+  if (k === "mySources") return plural(v.length, "source");
+  if (k === "sideCollapsed") return v ? "Hidden" : "Shown";
+  if (typeof v === "boolean") return v ? "On" : "Off";
+  if (k === "deleteAfter") return v ? `${v} days` : "Never";
+  if (k === "staleAfter") return plural(v / 24, "day");
+  if (k.startsWith("fetch") && !v) return "Default";
+  return WORDS[k]?.[v] ?? (SHOW[k] ? SHOW[k](v) : `${v}${UNITS[k] || ""}`);
+}
+
+let picked = null;  // { text, report } of the file being looked at
+const refusal = e => e.message.replace(/^POST \S+: /, "");
+const send = (text, query = "") => api.postRaw(`/api/restore${query}`, text, "application/json");
+
+export async function previewRestore(file) {
+  if (file.size > 32 * 1024 * 1024) { toast("rose", "alert", "That file is too large"); return; }
+  let text, report;
+  try { text = await file.text(); report = await send(text); }
+  catch (e) { toast("rose", "alert", refusal(e)); return; }
+  picked = { text, report };
+  openModal(dialog(file.name, report), "wide");
+}
+
+const additions = r => r.folders.add.length + r.feeds.add.length + r.saved.add;
+function dialog(name, r) {
+  const counts = (add, have, invalid, kept) => [`<b>${add}</b> to add`, have ? `${have} ${kept}` : "", invalid ? `<span class="rs-bad">${invalid} can't be restored</span>` : ""].filter(Boolean).join(" · ");
+  const row = (label, text) => `<div class="rs-row"><span>${label}</span><span>${text}</span></div>`;
+  const list = (title, items) => items.length ? `<details class="rs-more"><summary>${title}</summary><ul>${items.join("")}</ul></details>` : "";
+  const changes = [...r.settings.changes].sort((a, b) => Object.keys(NAMES).indexOf(a.key) - Object.keys(NAMES).indexOf(b.key));
+  const change = x => `<li><span>${esc(NAMES[x.key] || x.key)}</span><span>${shown(x.key, x.to) === null ? "differs" : `${esc(shown(x.key, x.from))} → <b>${esc(shown(x.key, x.to))}</b>`}</span></li>`;
+  const age = changes.find(x => x.key === "deleteAfter"), harsher = age && age.to && (!age.from || age.to < age.from);
+  const when = r.exported && !Number.isNaN(Date.parse(r.exported)) ? ` · exported ${new Date(r.exported).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "";
+  return `<div class="m-head"><h3>Restore from this export?<div class="tag" style="margin-top:3px">${esc(name)}${when}</div></h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+    <div class="m-body rs">
+      ${row("Folders", counts(r.folders.add.length, r.folders.have, r.folders.invalid, "already here"))}
+      ${list("New folders", r.folders.add.map(n => `<li><span>${esc(n)}</span></li>`))}
+      ${row("Sources", counts(r.feeds.add.length, r.feeds.have, r.feeds.invalid, "already here"))}
+      ${list("New sources, and the address each is fetched from", r.feeds.add.map(f => `<li><span>${esc(f.name)} <small>${esc(f.folder)}</small></span><code>${esc(f.url)}</code></li>`))}
+      ${row("Saved articles", counts(r.saved.add, r.saved.have, r.saved.invalid, "already saved"))}
+      <p class="note">Folders, sources and saved articles you already have stay as they are.</p>
+      <label class="rs-check"><input type="checkbox" id="rsSettings" ${changes.length ? "" : "disabled"}><span>${changes.length ? `Also replace my settings with the file's (${plural(changes.length, "change")})` : "The file's settings match yours."}</span></label>
+      <div id="rsChanges" hidden>
+        <ul class="rs-changes">${changes.map(change).join("")}</ul>
+      </div>
+      ${r.settings.ignored.length ? `<p class="note">Left out because this version can't use them: ${esc(r.settings.ignored.join(", "))}.</p>` : ""}
+    </div>
+    ${harsher ? `<div class="warnbox rs-warn" id="rsWarn" role="alert" hidden>${I("alert")}<span>This deletes articles older than ${age.to} days, for good, at the next fetch. Saved articles are kept.</span></div>` : ""}
+    <div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="restoreapply" ${additions(r) ? "" : "disabled"}>${I("upload")}Restore</button></div>`;
+}
+export function paintRestore() {
+  const on = $("#rsSettings").checked;
+  $("#rsChanges").hidden = !on;
+  if ($("#rsWarn")) $("#rsWarn").hidden = !on;
+  $('[data-act="restoreapply"]').disabled = !(on || additions(picked.report));
+}
+export async function applyRestore(button) {
+  const replace = !!$("#rsSettings")?.checked;
+  button.disabled = true;
+  await flushSettings();  // a save still on its way must not land on top of the restored settings
+  try {
+    const r = await send(picked.text, `?apply=true&settings=${replace}`);
+    modal.close();
+    reloadHere(`Restored ${plural(r.feeds.add.length, "source")}, ${plural(r.folders.add.length, "folder")} and ${plural(r.saved.add, "saved article")}${r.settings.replaced ? " · settings replaced" : ""}`, "upload");
+  } catch (e) { button.disabled = false; toast("rose", "alert", refusal(e)); }
+}

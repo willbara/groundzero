@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import argparse
-import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -14,18 +13,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from gz.backup import copy_database  # noqa: E402
 from gz.config import get_config  # noqa: E402
 
 
 def backup(src: Path, dest_dir: Path, keep: int = 14) -> Path:
     dest_dir.mkdir(parents=True, exist_ok=True)
     out = dest_dir / f"gz-{time.strftime('%Y%m%d-%H%M%S')}.db"
-    with sqlite3.connect(src) as s, sqlite3.connect(out) as d:
-        s.backup(d)
-        ok = d.execute("PRAGMA integrity_check").fetchone()[0]
-    if ok != "ok":
-        out.unlink(missing_ok=True)
-        raise SystemExit(f"backup failed integrity check: {ok}")
+    copy_database(src, out)
     olds = sorted(dest_dir.glob("gz-*.db"))
     for p in olds[:-keep] if keep > 0 else []:
         p.unlink()
