@@ -6,7 +6,7 @@ from datetime import timedelta
 from email.utils import format_datetime
 
 import pytest
-from test_ingest import ingest_client, run_ingest  # noqa: F401 - ingest_client is a fixture
+from test_ingest import NEWS, ingest_client, run_ingest  # noqa: F401 - ingest_client is a fixture
 
 from gz import repo
 from gz.models import Article, Feed, Folder
@@ -92,7 +92,7 @@ def keep_days(client, days: int):
 def test_off_by_default_and_only_offered_periods(ingest_client):  # noqa: F811 (an imported fixture)
     client, srv, db = ingest_client
     assert client.get("/api/state").json()["settings"]["deleteAfter"] == 0
-    srv.set("npr", feed_xml(("fresh", 0.1), ("ancient", 400)))
+    srv.set(NEWS, feed_xml(("fresh", 0.1), ("ancient", 400)))
     run = run_ingest(client)
     assert {"fresh", "ancient"} <= titles(db.conn) and not run["stats"].get("deleted")
     assert keep_days(client, 1).status_code == 422 and keep_days(client, 30).status_code == 200
@@ -102,36 +102,36 @@ def test_a_deleted_item_does_not_come_back(ingest_client):  # noqa: F811 (an imp
     client, srv, db = ingest_client
     keep_days(client, 30)
     items = [("fresh", 0.1), ("stale", 90), ("undated", None)]
-    srv.set("npr", feed_xml(*items))
+    srv.set(NEWS, feed_xml(*items))
     first = run_ingest(client)
     kept = titles(db.conn)
     assert {"fresh", "undated"} <= kept and "stale" not in kept  # arrived already too old
     assert first["stats"]["deleted"] >= 1 and any("over 30 days old" in line["html"] for line in first["log"])
-    npr_new = db.conn.execute("SELECT COUNT(*) FROM articles WHERE feed_id='npr'").fetchone()[0]
+    npr_new = db.conn.execute("SELECT COUNT(*) FROM articles WHERE feed_id=?", (NEWS,)).fetchone()[0]
     assert npr_new == 2 and first["stats"]["new"] == db.conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
 
     with db.tx() as c:  # an item without a date counts from when it arrived; let that day pass
         c.execute("UPDATE articles SET published_at=?, first_seen_at=? WHERE title='undated'",
                   (to_iso(utc_now() - timedelta(days=45)),) * 2)
-    srv.set("npr", feed_xml(*items))  # the feed changes (new ETag) and still lists everything
+    srv.set(NEWS, feed_xml(*items))  # the feed changes (new ETag) and still lists everything
     second = run_ingest(client)
     assert "undated" not in titles(db.conn) and second["stats"]["new"] == 0
     # neither a new address with the same ID nor a new ID at the same address brings it back
     for change in ({"links": {"stale": "https://x.test/moved"}}, {"guids": {"stale": "renumbered"}}):
-        srv.set("npr", feed_xml(*items, **change))
+        srv.set(NEWS, feed_xml(*items, **change))
         run = run_ingest(client)
         assert run["stats"]["new"] == 0 and titles(db.conn) & {"stale", "undated"} == set(), change
     keep_days(client, 0)  # turning it off doesn't resurrect what was deleted
-    srv.set("npr", feed_xml(*items))
+    srv.set(NEWS, feed_xml(*items))
     assert run_ingest(client)["stats"]["new"] == 0
 
 
 def test_a_quiet_source_keeps_its_latest(ingest_client):  # noqa: F811 (an imported fixture)
     client, srv, db = ingest_client
     keep_days(client, 14)
-    srv.set("npr", feed_xml(("older", 200), ("latest", 100)))
+    srv.set(NEWS, feed_xml(("older", 200), ("latest", 100)))
     run_ingest(client)
-    assert [r[0] for r in db.conn.execute("SELECT title FROM articles WHERE feed_id='npr'")] == ["latest"]
+    assert [r[0] for r in db.conn.execute("SELECT title FROM articles WHERE feed_id=?", (NEWS,))] == ["latest"]
     run_ingest(client)  # 304
-    feed = db.conn.execute("SELECT health_note FROM feeds WHERE id='npr'").fetchone()
+    feed = db.conn.execute("SELECT health_note FROM feeds WHERE id=?", (NEWS,)).fetchone()
     assert feed["health_note"] == "No new items in 48 h"

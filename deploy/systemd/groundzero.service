@@ -10,7 +10,8 @@ WorkingDirectory=@ROOT@
 ExecStart=@UV@ run --no-dev --frozen python -m gz
 Restart=on-failure
 RestartSec=5
-MemoryMax=1G
+# A catch-up run has peaked at about 1.25 GB, so 1 GB killed the app. scripts/inbox.sh allows the same 2 GB.
+MemoryMax=2G
 # Binding beyond localhost needs a token: put GZ_SERVER__AUTH_TOKEN=... in @ROOT@/.env
 EnvironmentFile=-@ROOT@/.env
 

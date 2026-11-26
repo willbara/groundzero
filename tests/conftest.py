@@ -21,8 +21,11 @@ from gz.config import Config  # noqa: E402
 from gz.db import Database  # noqa: E402
 from gz.seed import seed_fixture  # noqa: E402
 
+if os.environ.get("GZ_NO_DEMO"):  # run as a copy of the code without demo/ would, to check what such a copy runs
+    fixture.DEMO_DATA = ROOT / "demo" / "absent"
 # demo/ stays on this computer (gitignored), so another copy of the code lacks it. Whatever reads it is then
-# skipped, saying so, instead of failing; everything else runs.
+# skipped, saying so, instead of failing; everything else runs. The fetch and pipeline tests don't skip: they use the
+# made-up data in standin.py.
 NO_DEMO = "needs demo/data.js, which this copy of the code doesn't have"
 if not fixture.DEMO_DATA.is_file():
     def _no_demo(*args, **kwargs):
@@ -78,6 +81,16 @@ def seeded_db(cfg):
 @pytest.fixture
 def empty_db(cfg):
     db = Database(cfg.db_path)
+    yield db
+    db.close()
+
+
+@pytest.fixture
+def pipeline_db(cfg):
+    """The demo's articles where this copy has them, else the made-up stand-in: for tests that run on either."""
+    from feedfix import FX
+    db = Database(cfg.db_path)
+    seed_fixture(db, fx=FX.loaded)
     yield db
     db.close()
 

@@ -1,18 +1,23 @@
 """Phase 4 acceptance: real ingest against recorded feed responses (respx), no network."""
 from __future__ import annotations
 
+import re
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
 import respx
 from fastapi.testclient import TestClient
-from feedfix import FEED_IDS, FX, fake_resolver, rss, seed_feeds
+from feedfix import FX, fake_resolver, feed_ids, feed_url, rss, seed_feeds
 
 from gz import repo
 from gz.models import Article
 from gz.server import create_app
 from gz.time import utc_now
+
+FEED_IDS = feed_ids()
+NEWS, WALLED, TECH = FEED_IDS  # the demo's feeds or the stand-in's; WALLED's article pages stop at a paywall
 
 
 class FeedServer:
@@ -97,8 +102,8 @@ def test_not_due_feeds_are_skipped_without_force(ingest_client):
 def test_edited_feed_item_writes_revision(ingest_client):
     client, srv, db = ingest_client
     run_ingest(client)
-    target = next(a for a in FX.articles if a.feed == "npr")
-    srv.set("npr", rss("npr", edits={target.id: {"title": "A rewritten headline", "text": "A new summary."}}))
+    target = next(a for a in FX.articles if a.feed == NEWS)
+    srv.set(NEWS, rss(NEWS, edits={target.id: {"title": "A rewritten headline", "text": "A new summary."}}))
     run = run_ingest(client)
     assert run["stats"]["revised"] == 1
     revs = db.conn.execute("SELECT field, old, new FROM article_revisions ORDER BY field").fetchall()
@@ -113,7 +118,7 @@ def test_http_error_marks_feed_err_with_backoff(ingest_client):
     srv.fail = 503
     run = run_ingest(client)
     assert run["status"] == "warn" and run["stats"]["errors"] == len(FEED_IDS), (run["status"], run["stats"])
-    f = db.conn.execute("SELECT health, health_note, fail_count, next_try_at FROM feeds WHERE id='npr'").fetchone()
+    f = db.conn.execute("SELECT health, health_note, fail_count, next_try_at FROM feeds WHERE id=?", (NEWS,)).fetchone()
     assert (f["health"], f["health_note"], f["fail_count"]) == ("err", "HTTP 503", 1) and f["next_try_at"]
 
 
@@ -133,19 +138,19 @@ def test_redirect_to_metadata_is_refused(ingest_client):
     srv.redirect = "http://169.254.169.254/latest/"
     run = run_ingest(client)
     assert not srv.metadata.called
-    note = db.conn.execute("SELECT health_note FROM feeds WHERE id='npr'").fetchone()[0]
+    note = db.conn.execute("SELECT health_note FROM feeds WHERE id=?", (NEWS,)).fetchone()[0]
     assert note.startswith("refused") and run["stats"]["errors"] == len(FEED_IDS)
 
 
 def test_feed_crud_and_opml(ingest_client):
     client, _, db = ingest_client
-    r = client.patch("/api/feeds/npr", json={"paused": True, "country": "us", "cfg": {"ft": "selector", "sel": "article .body"}})
+    r = client.patch(f"/api/feeds/{NEWS}", json={"paused": True, "country": "us", "cfg": {"ft": "selector", "sel": "article .body"}})
     assert r.status_code == 200 and r.json()["paused"] and r.json()["country"] == "US"
-    assert client.patch("/api/feeds/npr", json={"cfg": {"ft": "nope"}}).status_code == 422
-    assert client.patch("/api/feeds/npr", json={"cfg": {"ft": "selector", "sel": "div > p"}}).status_code == 422
-    opml_doc = """<?xml version="1.0"?><opml version="2.0"><body>
+    assert client.patch(f"/api/feeds/{NEWS}", json={"cfg": {"ft": "nope"}}).status_code == 422
+    assert client.patch(f"/api/feeds/{NEWS}", json={"cfg": {"ft": "selector", "sel": "div > p"}}).status_code == 422
+    opml_doc = f"""<?xml version="1.0"?><opml version="2.0"><body>
       <outline text="Science"><outline text="Nature" xmlUrl="https://www.nature.com/nature.rss" htmlUrl="https://www.nature.com"/>
-      <outline text="NPR again" xmlUrl="https://feeds.example.test/npr.xml"/></outline>
+      <outline text="NPR again" xmlUrl="{feed_url(NEWS)}"/></outline>
       <outline text="Loose" xmlUrl="javascript:alert(1)"/></body></opml>"""
     r = client.post("/api/opml", content=opml_doc, headers={"Content-Type": "text/xml"})
     assert r.json() == {"added": 1, "skipped": 1, "invalid": 1, "new_folders": ["Science"], "feeds": r.json()["feeds"]}
@@ -175,11 +180,12 @@ def test_fulltext_stage(cfg, empty_db):
     seed_feeds(empty_db)
     with empty_db.tx() as c:
         c.execute("""UPDATE feeds SET cfg=json_set(cfg, '$.ft', 'reader')""")
-        c.execute("""UPDATE feeds SET cfg=json_set(cfg, '$.ua', 'browser') WHERE id='ars'""")
+        c.execute("""UPDATE feeds SET cfg=json_set(cfg, '$.ua', 'browser') WHERE id=?""", (TECH,))
     srv = FeedServer()
+    walled_host = urlsplit(next(a.url for a in FX.articles if a.feed == WALLED)).netloc
     with respx.mock(assert_all_called=False) as mock:
         mock.get(url__regex=r"https://feeds\.example\.test/.*").mock(side_effect=srv.handler)
-        mock.get(url__regex=r"https://www\.pbs\.org/.*").mock(return_value=httpx.Response(200, text=WALL))
+        mock.get(url__regex=rf"https://{re.escape(walled_host)}/.*").mock(return_value=httpx.Response(200, text=WALL))
         # every real article page reads differently (identical openings count as page furniture)
         mock.get(url__regex=r"https://.*").mock(side_effect=lambda req: httpx.Response(
             200, text=PAGE.replace("<p>", f"<p>Report filed at {req.url}. ", 1)))
@@ -190,9 +196,9 @@ def test_fulltext_stage(cfg, empty_db):
             assert r["status"] == "ok", r["log"]
             q = dict(empty_db.conn.execute(
                 "SELECT f.id, GROUP_CONCAT(DISTINCT a.text_quality) FROM articles a JOIN feeds f ON f.id=a.feed_id GROUP BY f.id"))
-            assert q["npr"] == "F" and q["ars"] == "F" and "F" not in q["pbs"], [ln["html"] for ln in r["log"]]
+            assert q[NEWS] == "F" and q[TECH] == "F" and "F" not in q[WALLED], [ln["html"] for ln in r["log"]]
             st = client.get("/api/state").json()
-            assert "pbs" in st["paywallHint"]
+            assert WALLED in st["paywallHint"]
             # a second run does not refetch pages already tried
             r2 = client.post("/api/runs", json={"stages": ["quality"], "wait": True}).json()
             assert r2["stats"]["fulltext_tried"] == 0
@@ -201,7 +207,7 @@ def test_fulltext_stage(cfg, empty_db):
 def test_fulltext_queue_is_not_blocked_by_articles_that_need_no_page(cfg, empty_db):
     """Feeds that carry their own text are never marked as tried, so hundreds of their newer articles must not
     push a page that still needs fetching out of the queue."""
-    seed_feeds(empty_db, ("npr", "ars"))
+    seed_feeds(empty_db, (NEWS, TECH))
     now = utc_now()
 
     def add(c, feed, n, at):
@@ -210,9 +216,9 @@ def test_fulltext_queue_is_not_blocked_by_articles_that_need_no_page(cfg, empty_
                                            url=f"https://{feed}.example.test/{i}", quality="T", at=at, first_seen_at=at))
 
     with empty_db.tx() as c:
-        c.execute("""UPDATE feeds SET cfg=json_set(cfg, '$.ft', 'reader') WHERE id='npr'""")
-        add(c, "npr", 1, now - timedelta(hours=2))   # waiting for its page
-        add(c, "ars", 600, now)                      # newer, carried by the feed itself
+        c.execute("""UPDATE feeds SET cfg=json_set(cfg, '$.ft', 'reader') WHERE id=?""", (NEWS,))
+        add(c, NEWS, 1, now - timedelta(hours=2))   # waiting for its page
+        add(c, TECH, 600, now)                      # newer, carried by the feed itself
     with respx.mock(assert_all_called=False) as mock:
         mock.get(url__regex=r"https://.*").mock(return_value=httpx.Response(200, text=PAGE))
         cfg.ingest.fulltext_rate_per_host_s = 0

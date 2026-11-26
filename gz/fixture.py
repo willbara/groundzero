@@ -39,13 +39,18 @@ class Fixture:
     stories: list[Story]  # demo order: named stories, then singletons in placement order
     edits: list[Edit]
     now: datetime
+    paywall_hint: set[str]
 
     def at(self, hhmm: str) -> datetime:
         return local_hhmm_to_utc(hhmm, FIXTURE_DAY, FIXTURE_TZ)
 
 
 def load(path: Path = DEMO_DATA) -> Fixture:
-    d = read_demo_json(path)
+    return parse(read_demo_json(path))
+
+
+def parse(d: dict) -> Fixture:
+    """Demo-shaped data. `paywallHint` is optional; the demo's own list is used without it."""
     to_utc = lambda t: local_hhmm_to_utc(t, FIXTURE_DAY, FIXTURE_TZ)  # noqa: E731
     folders = [Folder(id=f["id"], name=f["name"], tone=f["tone"], sort=i) for i, f in enumerate(d["folders"])]
     feeds = []
@@ -73,4 +78,4 @@ def load(path: Path = DEMO_DATA) -> Fixture:
         a = by_id[e.article_id]
         e.old = a.title if e.field == "title" else a.text
     return Fixture(raw=d, folders=folders, feeds=feeds, articles=articles, stories=stories, edits=edits,
-                   now=to_utc(d["now"]))
+                   now=to_utc(d["now"]), paywall_hint=set(d.get("paywallHint", PAYWALL_HINT)))

@@ -75,9 +75,10 @@ on a schedule (hourly by default) or with **Run now**. Progress streams to every
 
 ## Tests
 
-Without `demo/data.js` the tests that read it are skipped and the rest run (`uv run pytest -rs` lists the skips).
-Skipped ones include feed fetching, grouping and fact extraction through the pipeline, and the screen comparisons, so
-a pass there covers less.
+Without `demo/data.js`, feed fetching, grouping and fact extraction through the pipeline run on made-up articles
+(`tests/standin.py`). Other tests that read the demo are skipped, including the screen comparisons, so a pass there
+covers less (`uv run pytest -rs` lists the skips). `GZ_NO_DEMO=1 uv run pytest` checks this on a copy that has the
+demo.
 
 ```sh
 uv run pytest                 # unit + integration + browser (Playwright), no network, no model

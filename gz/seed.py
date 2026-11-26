@@ -9,8 +9,9 @@ from .db import Database
 from .time import to_iso
 
 
-def seed_fixture(db: Database, demo_clock: bool = True) -> fixture.Fixture:
-    fx = fixture.load()
+def seed_fixture(db: Database, demo_clock: bool = True, fx: fixture.Fixture | None = None) -> fixture.Fixture:
+    """`fx`: other demo-shaped data to load instead (the tests' made-up stand-in)."""
+    fx = fx or fixture.load()
     with db.tx() as c:
         for f in fx.folders:
             repo.upsert_folder(c, f)
@@ -35,7 +36,7 @@ def seed_fixture(db: Database, demo_clock: bool = True) -> fixture.Fixture:
             if s.facts:
                 repo.save_proposals(c, s.id, s.facts)
         # Demo stand-in for "a test fetch hit a subscribe wall" on these feeds (paywall = auto).
-        repo.meta_set(c, "paywall_hint", json.dumps(sorted(fixture.PAYWALL_HINT)))
+        repo.meta_set(c, "paywall_hint", json.dumps(sorted(fx.paywall_hint)))
         if demo_clock:
             repo.meta_set(c, "demo_now", to_iso(fx.now))
         repo.meta_set(c, "source", "fixture")

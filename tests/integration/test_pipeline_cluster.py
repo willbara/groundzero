@@ -42,7 +42,7 @@ def test_cluster_pipeline_and_cached_embeddings(pipe):
     assert r1["stats"]["embedded"] == n and emb.count("embed") == r1["stats"]["embed_calls"] > 0
     assert db.conn.execute("SELECT COUNT(*) FROM story_articles").fetchone()[0] == n
     assert r1["stats"]["joined"] > 0, "related headlines should cluster at sim 0.5 with the hashed embedder"
-    # stories never cross folders (npr/pbs are News, ars is Tech)
+    # stories never cross folders (two of the three feeds are News, one is Tech)
     mixed = db.conn.execute("""SELECT sa.story_id FROM story_articles sa JOIN articles a ON a.id=sa.article_id
         JOIN feeds f ON f.id=a.feed_id GROUP BY sa.story_id HAVING COUNT(DISTINCT f.folder_id) > 1""").fetchall()
     assert mixed == []

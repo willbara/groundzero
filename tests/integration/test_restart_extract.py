@@ -18,6 +18,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from conftest import make_cfg, offline_resolver
 from fakellama import FakeLlama
+from feedfix import FX
 from llmfix import router
 from gz.db import Database
 from gz.llm.services import build
@@ -27,7 +28,7 @@ from gz.server import create_app
 cfg = make_cfg(Path(sys.argv[1]))
 db = Database(cfg.db_path)
 if sys.argv[2] == "first":
-    seed_fixture(db)
+    seed_fixture(db, fx=FX.loaded)
     with db.tx() as c:
         c.execute("DELETE FROM facts")
         c.execute("DELETE FROM meta WHERE key LIKE 'facts_flags:%'")
@@ -50,7 +51,7 @@ def run(tmp_path: Path, which: str, salt: int) -> dict:
     return json.loads(p.stdout.splitlines()[-1])
 
 
-def test_restart_extracts_nothing_new(tmp_path, needs_demo):
+def test_restart_extracts_nothing_new(tmp_path):
     first = run(tmp_path, "first", 1)
     assert first["status"] == "ok" and first["calls"] > 0, first
     again = run(tmp_path, "again", 2)
