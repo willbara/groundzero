@@ -2,7 +2,7 @@
 import { rerenderReader } from "./actions.js";
 import { api } from "./api.js";
 import { renderStrip } from "./render/chrome.js";
-import { listHTML } from "./render/digest.js";
+import { drawList } from "./render/digest.js";
 import { SM, applyDerived, factStats, minIso, nowMin, st } from "./state.js";
 import { toast } from "./ui.js";
 import { $, plural } from "./util.js";
@@ -18,7 +18,7 @@ export async function extract(id) {
   s.extracted = true; st.extracting = null; st.reveal = id;
   if (st.view === "digest" && st.sel === id) rerenderReader();
   renderStrip();
-  const list = $("#dList"); if (list) { const y = list.scrollTop; list.innerHTML = listHTML(); list.scrollTop = y; }
+  if ($("#dList")) drawList();
   st.reveal = null;
   const f = factStats(s);
   toast("green", "shield", `${plural(f.n, "fact")} extracted · ${f.bad ? `${f.bad} dropped by the gate` : "every quote verified"}`);

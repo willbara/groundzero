@@ -66,7 +66,11 @@ def test_every_list_of_stories_follows_it(cfg, seeded_db):
             view("digest")
             assert ids(".s-card") == five
             view("coverage")
-            assert ids(".cg th.colh button") == five and "All 5+" in page.inner_text("#view")
+            shown = ids(".cv-story")  # one folder at a time: every folder's tab together
+            for tab in page.locator('[data-act="cgfolder"]').all():
+                tab.click()
+                shown |= ids(".cv-story")
+            assert shown == five and "All 5+" in page.inner_text("#view")
 
             # search lists only those as stories; a smaller group's headlines are still found, and open
             page.keyboard.press("Control+k")

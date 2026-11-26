@@ -4,7 +4,7 @@ import { extract } from "./extract.js";
 import { refresh } from "./live.js";
 import { addFeedModal, confirmRemove, confirmRemoveFolder, exportConfig, folderModal, importOPML, modal, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, removeFeed, removeFolder, saveFeed, saveFolder, testFeed } from "./modals.js";
 import { renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView } from "./render/chrome.js";
-import { listHTML, readerHTML, shownStories } from "./render/digest.js";
+import { drawList, readerHTML, shownStories } from "./render/digest.js";
 import { headlineResults, moreHeadlines } from "./render/headlines.js";
 import { refreshLLM, startRun } from "./render/pipeline.js";
 import { SHOW, applySettings, estimate, input, range, select, toggle } from "./render/settings.js";
@@ -21,7 +21,7 @@ export function selectStory(id) {
   if (st.view !== "digest") { st.view = "digest"; renderAll(); return; }
   renderRail(); renderSide(); renderTop();
   $(".view").classList.add("reading");
-  const list = $("#dList"), y = list.scrollTop; list.innerHTML = listHTML(); list.scrollTop = y;
+  drawList();
   $("#dRead").innerHTML = readerHTML(); $("#dRead").scrollTop = 0;
 }
 export function rerenderReader() { const rd = $("#dRead"); if (!rd) return; const y = rd.scrollTop; rd.innerHTML = readerHTML(); rd.scrollTop = y; }
@@ -44,9 +44,9 @@ export function bindActions() {
       case "scope": setScope(el.dataset.scope); break;
       case "fold": { e.stopPropagation(); const fo = FM[el.dataset.f]; fo.open = !fo.open; renderSide(); break; }
       case "dfold": {
-        const f = el.dataset.f, list = $("#dList"), y = list.scrollTop;
+        const f = el.dataset.f;
         setDigestShut(f, !st.digestShut.has(f));
-        list.innerHTML = listHTML(); list.scrollTop = y;
+        drawList();
         $(`.sec-fold[data-f="${f}"]`).focus({ preventScroll: true });  // redrawing dropped it
         break;
       }
@@ -77,8 +77,8 @@ export function bindActions() {
       }
       case "unsave": removeSaved(el.dataset.link); renderRail(); renderTop(); renderView(true); hideTip(); toast("slate", "bookmark", "Bookmark removed"); break;
       case "back": st.reading = false; $(".view").classList.remove("reading"); break;
-      case "tab": st.tab = val; $("#dList").innerHTML = listHTML(); $("#dList").scrollTop = 0; break;
-      case "filter": st.filter = val; $("#dList").innerHTML = listHTML(); break;
+      case "tab": st.tab = val; drawList(true); break;
+      case "filter": st.filter = val; drawList(); break;
       case "fact": {
         const k = el.dataset.k;
         if (st.open.has(k)) st.open.delete(k);
@@ -93,13 +93,17 @@ export function bindActions() {
       case "editmore": { const id = Number(el.dataset.a); st.openEdits.delete(id) || st.openEdits.add(id); rerenderReader(); break; }
       case "extract": extract(el.dataset.id); break;
       case "article": openArticle(el.dataset.s, el.dataset.o); break;
-      case "unread": st.read.delete(el.dataset.id); markRead(el.dataset.id, false); renderRail(); $("#dList").innerHTML = listHTML(); toast("slate", "eye", "Marked unread"); break;
+      case "unread": st.read.delete(el.dataset.id); markRead(el.dataset.id, false); renderRail(); drawList(); toast("slate", "eye", "Marked unread"); break;
       case "run": startRun(); break;
       case "theme": S.theme = document.documentElement.dataset.theme === "light" ? "dark" : "light"; save(); applySettings(); renderRail(); if (st.view === "settings") renderView(true); break;
       case "palette": openPalette(); break;
       case "pal": palGo(+el.dataset.i); break;
       case "close": modal.close(); break;
-      case "cgn": st.cgN = val === "all" ? "all" : +val; renderView(true); break;
+      case "cgn": st.cgN = val === "all" ? "all" : +val; renderView(); break;  // a different list starts at its top
+      case "cgfolder": st.cgFolder = val; renderView(); break;
+      case "cgpick": { const id = el.dataset.id, shut = st.cgSel === id && !$(".cv-side")?.offsetParent;  // narrow: a second tap closes it
+        const other = $(".cv-list li.on .cv-story")?.dataset.id !== id;
+        st.cgSel = shut ? null : id; renderView(true); if (other && $(".cv-side")) $(".cv-side").scrollTop = 0; const b = $(`.cv-story[data-id="${CSS.escape(id)}"]`); b?.scrollIntoView({ block: "nearest" }); b?.focus({ preventScroll: true }); break; }
       case "hlgroup": st.hlGroup = val; renderView(true); break;
       case "hlqual": st.hlQual = val; renderView(true); break;
       case "pause": { const f = FD[el.dataset.o]; f.paused = !f.paused; patchFeed(f.id, { paused: f.paused }).catch(err => toast("rose", "alert", err.message)); renderView(true); renderSide(); toast(toneOf(f.folder), "rss", `${f.name} ${f.paused ? "paused" : "resumed"}`); break; }

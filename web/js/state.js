@@ -141,7 +141,7 @@ export const setDigestShut = (folder, shut) => {
 const initSt = () => Object.assign(st, {
   view: "overview", scope: "all", tab: "stories", filter: "all", reading: false, digestShut: readShut(),
   read: new Set(), open: new Set(), covTab: "sources", blindTab: null, gateOpen: false, allHeads: false, allEdits: false, openEdits: new Set(), distinct: false,
-  cgN: 8, ovOpen: new Set(), seenAt: NOW0 - 135, showMuted: false, ftTest: null, hlGroup: "story", hlQ: "", hlQual: "all",
+  cgN: 8, cgFolder: null, cgSel: null, ovOpen: new Set(), seenAt: NOW0 - 135, showMuted: false, ftTest: null, hlGroup: "story", hlQ: "", hlQual: "all",
   wire: [], extracting: null, reveal: null, llm: null, llmChecked: false, offline: false,
   run: { active: false, stage: -1, prog: 0 }, log: [], lastRun: { n: 0, at: NOW0, stats: {} }, freshRun: false, conn: null,
 });

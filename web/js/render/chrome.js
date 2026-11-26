@@ -109,11 +109,13 @@ export function renderView(keep = false) {
   if (!keep) st.hlView = null;  // Headlines opened afresh starts again with its first articles
   const held = keep && st.view === "headlines" ? topGroup(v) : null;
   const y = keep ? v.scrollTop : 0, ly = keep ? $("#dList")?.scrollTop || 0 : 0, ry = keep ? $("#dRead")?.scrollTop || 0 : 0;
-  v.className = "view" + (st.view === "digest" ? " digest" + (st.reading ? " reading" : "") : "") + (keep ? "" : " fade-in");
+  const panes = [".cv-list ol", ".cv-side"], at = panes.map(q => keep ? $(q)?.scrollTop || 0 : 0);  // Coverage's two scrolling panes
+  v.className = "view" + (st.view === "digest" ? " digest" + (st.reading ? " reading" : "") : st.view === "coverage" ? " coverage" : "") + (keep ? "" : " fade-in");
   v.innerHTML = ({ saved: viewSaved, overview: viewOverview, digest: viewDigest, blind: viewBlind, coverage: viewCoverage, headlines: viewHeadlines, sources: viewSources, pipeline: viewPipeline, settings: viewSettings })[st.view]();
   v.scrollTop = y;
   if (held) hold(v, held);
   if (st.view === "digest") { $("#dList").scrollTop = ly; $("#dRead").scrollTop = ry; }
+  if (st.view === "coverage") panes.forEach((q, i) => { const el = $(q); if (el) el.scrollTop = at[i]; });
   if (st.view === "pipeline") { const l = $("#log"); if (l) l.scrollTop = l.scrollHeight; }
 }
 export function renderAll(keep = false) { renderRail(); renderSide(); renderTop(); renderStrip(); renderView(keep); }

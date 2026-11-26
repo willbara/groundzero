@@ -9,7 +9,7 @@ import { $, I, durStr, esc, fmt, fmtTick, pad2, pct, plural, span } from "../uti
 export const MATCH_NOTE = "Judged to be about the same fact. The accounts can differ.";
 export const VOICE_NOTE = "Each line is from one outlet. Others may report the same thing.";
 const SINGLE_NOTE = "Other outlets may cover this in a story not grouped with it.";
-export const viewDigest = () => `<div class="d-list" id="dList">${listHTML()}</div><div class="d-read" id="dRead">${readerHTML()}</div>`;
+export const viewDigest = () => `<div class="d-col"><div id="dTools">${toolsHTML()}</div><div class="d-list" id="dList">${listHTML()}</div></div><div class="d-read" id="dRead">${readerHTML()}</div>`;
 export function visibleStories() {
   let list = live().filter(s => isStory(s) && inScope(s)).sort(rankCmp);
   if (st.filter === "new") list = list.filter(changeOf);
@@ -24,13 +24,21 @@ export const shownStories = () => {
 };
 // a section heading that collapses its folder, like the arrow in the feeds column
 const foldHead = (folder, shut, tone, title, meta) => `<h2 class="fold-h"><button class="sec-head sec-fold t-${tone}" data-act="dfold" data-f="${folder}" aria-expanded="${!shut}">${I("chevD", "chev" + (shut ? " shut" : ""))}<span class="sec-ico">${I("folder")}</span><span class="sec-name">${title}</span><span class="sec-meta">${meta}</span></button></h2>`;
-export function listHTML() {
+// the buttons stay above the list, which scrolls by itself
+function toolsHTML() {
   const base = live().filter(s => isStory(s) && inScope(s));
   const n = x => `<span class="n">${x}</span>`;
-  const tools = `<div class="list-tools">${seg("tab", st.tab, [["stories", "Stories"], ["wire", `Wire ${n(st.wire.filter(w => inScope(SM[w.a.story])).length)}`]], "round")}${st.tab === "stories" ? seg("filter", st.filter, [["all", `All ${n(base.length)}`], ["new", `New ${n(base.filter(changeOf).length)}`], ["unread", `Unread ${n(base.filter(s => !st.read.has(s.id)).length)}`]]) : ""}</div>`;
-  if (st.tab === "wire") return tools + wireHTML();
+  return `<div class="list-tools">${seg("tab", st.tab, [["stories", "Stories"], ["wire", `Wire ${n(st.wire.filter(w => inScope(SM[w.a.story])).length)}`]], "round")}${st.tab === "stories" ? seg("filter", st.filter, [["all", `All ${n(base.length)}`], ["new", `New ${n(base.filter(changeOf).length)}`], ["unread", `Unread ${n(base.filter(s => !st.read.has(s.id)).length)}`]]) : ""}</div>`;
+}
+export function drawList(top = false) {
+  const list = $("#dList"), y = top ? 0 : list.scrollTop;
+  $("#dTools").innerHTML = toolsHTML();
+  list.innerHTML = listHTML(); list.scrollTop = y;
+}
+export function listHTML() {
+  if (st.tab === "wire") return wireHTML();
   const vis = visibleStories(), { k, id } = scopeOf();
-  return tools + scopeFolders().map(fo => {
+  return scopeFolders().map(fo => {
     const list = vis.filter(s => s.folder === fo.id), tone = toneOf(fo.id);
     const singles = live().filter(s => s.folder === fo.id && indep(s) === 1 && inScope(s)).length;
     const shut = st.digestShut.has(fo.id);
