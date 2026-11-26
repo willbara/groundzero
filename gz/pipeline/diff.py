@@ -1,21 +1,16 @@
-"""Fact-level diff across outlets. Embeddings and thresholds, no chat model.
+"""Fact-level grouping across outlets. Embeddings and thresholds, no chat model.
 
 Input: per-article rows that passed (or were re-attributed by) the support check.
   facts    sentences from different independent outlets are one fact when their embeddings are within
            FACT_SIM and their numbers don't clash; reported by 2+ outlets → "shared", otherwise "unique".
            A row holds one sentence per outlet and every pair in it matches (see _groups). A sentence whose
            weekday its own quote contradicts is never matched (verify.day_clash)
-  figures  figures.py decides which rows are the same measure (unit and label rules; LABEL_SIM is only a
-           floor); if their numbers differ the group becomes a "figures differ" card (every value, who
-           reported it, no winner); if they agree it is a shared fact. Dates, addresses, identifiers
+  figures  figures.py decides which rows give the same figure (unit and label rules; LABEL_SIM is only a
+           floor); 2+ outlets → "shared". Different values are not compared. Dates, addresses, identifiers
            and other non-quantities are left out
   claims   kept per outlet with their speaker, plus facts the gate moved here. Not matched across outlets:
            tried with FACT_SIM and a same-speaker rule, it merged one person's different statements
 
-Honest limit: a disagreement is shown only when two outlets' labels use the same words, so a free
-paraphrase ("Russian vessels hit" vs "ships struck") is missed, and a small model can still label two
-different quantities alike. The next lever is the prompt (comparable labels, perhaps a fixed vocabulary),
-judged against the diff scorer.
 """
 from __future__ import annotations
 
@@ -96,10 +91,10 @@ def _rep(idx: list[int], vecs: np.ndarray) -> int:
 
 def build(rows: list[dict], fact_vecs: np.ndarray | None, label_vecs: np.ndarray | None,
           arts: Sequence[Art], outlet_order: Sequence[str]) -> dict:
-    """Group checked rows into the display shape (shared/numbers/unique/claims/dropped), with ok flags."""
+    """Group checked rows into the display shape (shared/unique/claims/dropped), with ok flags."""
     order = {f: i for i, f in enumerate(outlet_order)}
     by_outlet = lambda o: sorted(set(o), key=lambda f: order.get(f, 99))  # noqa: E731
-    out: dict = {"shared": [], "numbers": [], "unique": [], "claims": [], "dropped": [], "checked": True, "moved": 0}
+    out: dict = {"shared": [], "unique": [], "claims": [], "dropped": [], "checked": True, "moved": 0}
     facts = [r for r in rows if r["kind"] == "unique" and r["status"] == "verified"]
     figs = [r for r in rows if r["kind"] == "figure" and r["status"] == "verified"]
     for r in rows:
@@ -136,27 +131,14 @@ def build(rows: list[dict], fact_vecs: np.ndarray | None, label_vecs: np.ndarray
         outlets = [r["q"]["o"] for r in figs]
         groups = figures.group(quantities, [r["label"] for r in figs], outlets, label_vecs, LABEL_SIM)
         arts_sorted = placement_order(arts)
-        for g in groups:
-            vals: dict[object, dict] = {}
-            held: dict[object, dict[str, dict]] = {}  # value -> outlet -> that outlet's own row
+        for g in groups:  # one figure: each outlet's first row for it
+            mine: dict[str, dict] = {}
             for i in g:
-                r, q = figs[i], quantities[i]
-                key = q.number if q.number is not None else r["t"].strip().lower()  # a group has one unit
-                v = vals.setdefault(key, {"v": r["t"], "o": [], "q": r["q"]})
-                v["o"] = by_outlet([*v["o"], r["q"]["o"]])
-                held.setdefault(key, {}).setdefault(r["q"]["o"], r)
-            for key, v in vals.items():
-                mine = held[key].values()
-                v["lines"] = _lines([(r, f"{r['label']}: {r['t']}") for r in mine], arts)
-                value = {r["q"]["o"]: r["t"] for r in mine}
-                for line in v["lines"]:
-                    line["v"] = value[line["o"]]  # highlighted only where the line has exactly this text
+                mine.setdefault(figs[i]["q"]["o"], figs[i])
             label = figs[_rep(g, label_vecs) if label_vecs is not None else g[0]]["label"]
-            if len(vals) >= 2:
-                out["numbers"].append({"label": label, "vals": list(vals.values())})
-                continue
-            v = next(iter(vals.values()))
-            row = {"t": f"{label}: {v['v']}", "o": v["o"], "q": v["q"], "lines": v["lines"]}
+            first = figs[g[0]]
+            row = {"t": f"{label}: {first['t']}", "o": by_outlet(mine), "q": first["q"],
+                   "lines": _lines([(r, f"{r['label']}: {r['t']}") for r in mine.values()], arts)}
             verdict, info = check_row(row, "unique", arts_sorted)
             if verdict == "dropped":
                 out["dropped"].append({"t": row["t"], "o": row["q"]["o"], "q": row["q"], **info})

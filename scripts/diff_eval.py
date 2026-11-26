@@ -110,7 +110,7 @@ def score_story(story: dict, shaped: dict, rows: list[dict]) -> dict:
                     res["hidden"] += 1
                     res["hidden_facts"].append((row["t"], m["o"], m["t"]))
 
-    for card in shaped["numbers"]:
+    for card in shaped.get("numbers", []):  # only results from before cards were removed have them
         got = [(o, figures.parse(card["label"], v["v"], v["q"]["t"])) for v in card["vals"] for o in v["o"]]
         hit = next((n for n, d in enumerate(story["differences"])
                     if all(q is not None and d["values"].get(o) == q.number for o, q in got)

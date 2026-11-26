@@ -427,7 +427,7 @@ async def stage_diff(ctx: RunContext) -> None:
         ctx.log("diff: nothing new")
         return
     tot = await facts_job.do_diff(ctx.db, _llm(ctx), jobs, ctx.run_id, ctx.services.get("model", ""), ctx.log)
-    ctx.stats.update(differ=tot["differ"], shared=tot["shared"])
+    ctx.stats.update(shared=tot["shared"])
     if ctx.emit:
         for j in jobs:
             ctx.emit("story.updated", {"id": j.story.id})

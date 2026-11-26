@@ -138,6 +138,6 @@ def derive(stories: Sequence[Story], articles: Iterable[Article], feeds: Sequenc
         "edits": edits_count,
         "healthy": healthy,
         "tierB": sum(1 for d in out.values() if d.tier == "B"),
-        "differ": sum(len(d.facts["numbers"]) for d in out.values() if d.show_facts),
+        "matched": sum(len(d.facts["shared"]) for d in out.values() if d.show_facts),
     }
     return DigestResult(stories=out, order=list(out), totals=totals, min_sources=settings.min_sources)

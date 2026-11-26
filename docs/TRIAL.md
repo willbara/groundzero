@@ -204,6 +204,8 @@ the model's output and whether it was reused; `samples.jsonl` has memory and GPU
 Calls, runs, run logs and feed edits come from the database. Keep "Delete old articles" at Never during the trial.
 
 ## Known limits
+- At 2:31 PM on Nov 26 the app was restarted onto new code (readable lines, `bb424ae`; "Figures differ" removed), with
+  the 1:22 PM start kept. No extraction had run since that start, so all its records come from the new code.
 - Results saved before 1:22 PM stay on the page, made with the old rules (19 stories at the restart), until a story
   is read again; the royal-estate page still shows its wrong match. The report counts only results since the latest
   start. Earlier reports and code are in `data/inbox-trial/` (`report-second-run.txt`, `report-third-run.txt`,

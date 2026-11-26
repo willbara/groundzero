@@ -8,7 +8,7 @@ rebuilds those as the only stories, relaxes the cutoff and window (the product e
 Needs the chat and embed servers up:
     GZ_PROFILE=gpu scripts/llama.sh start chat     # or the CPU profile; the GPU one is much faster
     scripts/llama.sh start embed
-    uv run python scripts/diff_probe.py                  # prints each story's shared / unique / figures / claims
+    uv run python scripts/diff_probe.py                  # prints each story's shared / unique / claims
     uv run python scripts/diff_probe.py --prompt v8      # try another prompt version
 
 To compare two versions of the diff code on identical model output, save the rows once and replay them
@@ -134,12 +134,10 @@ def show(shaped: dict[str, dict], spec: dict) -> None:
         if sf is None:
             print("  (not extracted)")
             continue
-        print(f"  shared {len(sf['shared'])}  unique {len(sf['unique'])}  figures-differ {len(sf['numbers'])}  "
+        print(f"  shared {len(sf['shared'])}  unique {len(sf['unique'])}  "
               f"claims {len(sf['claims'])}  dropped {len(sf['dropped'])}")
         for s in sf["shared"]:
             print("  SHARED  ", "+".join(s["o"]), "|", s["t"][:120])
-        for n in sf["numbers"]:
-            print("  FIGURES ", n["label"], "=>", [(v["v"][:28], "+".join(v["o"])) for v in n["vals"]])
         for u in sf["unique"]:
             print("  unique  ", "+".join(u["o"]), "|", u["t"][:115])
         for c in sf["claims"]:

@@ -333,7 +333,6 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .s-foot > span { white-space: nowrap; }  /* what doesn't fit moves to a second line, whole */
 .s-foot .meter { width: 56px; flex: none; }
 .s-foot b { color: var(--muted); font-weight: 500; }
-.s-foot .diff { color: var(--c-amber); }
 .more-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 13px 15px; margin-bottom: 9px; border-radius: 14px; border: 1px dashed var(--line-2); color: var(--muted); transition: color .15s, border-color .15s; }
 .more-card:hover { color: var(--text); border-color: var(--tone-line); }
 .more-card b { font: 600 18px var(--mono); color: var(--tone-ink); }
@@ -397,19 +396,16 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .f-detail { padding: 0 8px 12px; }
 .fgroup > h4 .gtag { white-space: nowrap; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--line-2); font: 500 9px var(--mono); letter-spacing: .08em; color: var(--faint); }
 /* matched rows: one line per outlet, only its own source text */
-/* each match and each figure card gets its own box, so lines that are not matched never read as matched */
-.match, .fig:has(.fig-group) { margin: 0 0 8px; padding: 4px; border-radius: 12px; border: 1px solid var(--tone-line); }
-.match .fact + .fact, .fig-group .fact + .fact { border-top: 0; }
-.fig:has(.fig-group) + .fig:has(.fig-group) { border-top: 1px solid var(--tone-line); padding-top: 4px; }
+/* each match gets its own box, so lines that are not matched never read as matched */
+.match { margin: 0 0 8px; padding: 4px; border-radius: 12px; border: 1px solid var(--tone-line); }
+.match .fact + .fact { border-top: 0; }
 .f-row.f-line { grid-template-columns: minmax(0, 1fr); padding: 6px 8px; }
 .f-line .f-by { display: flex; align-items: center; gap: 7px; }
 .f-line .f-by b { font-weight: 600; color: var(--muted); }
 .f-src { display: block; overflow-wrap: anywhere; }
 .f-again { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--faint); }
 .para { margin: 2px 0 0; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); font: 14.5px/1.65 var(--serif); color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
-.para mark, .f-src mark.val { background: color-mix(in oklab, var(--ok) 18%, transparent); color: var(--text); border-radius: 2px; }
-.f-src mark.val { font-weight: 700; border-bottom: 1.5px solid var(--tone); }
-.fig-group + .fig-group { border-top: 1px dashed var(--line-2); margin-top: 6px; padding-top: 6px; }
+.para mark { background: color-mix(in oklab, var(--ok) 18%, transparent); color: var(--text); border-radius: 2px; }
 .quote { position: relative; margin: 2px 0 0; padding: 10px 14px 10px 16px; border-radius: 10px; background: rgba(127, 127, 127, .06); font: italic 14.5px/1.5 var(--serif); color: var(--text); }
 .quote::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: var(--tone); box-shadow: 0 0 8px var(--tone-glow); }
 .q-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 9px; font: 10.5px var(--mono); color: var(--faint); }
@@ -420,15 +416,6 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .q-meta button:hover, .q-meta a:hover { text-decoration: underline; }
 .q-also { margin-top: 8px; font-size: 12px; color: var(--faint); }
 
-.fig { padding: 6px 8px 10px; }
-.fig + .fig { border-top: 1px solid var(--line); padding-top: 10px; }
-.fig-label { font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
-.fig-vals { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
-.fig-val { min-width: 0; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--tone-line); background: var(--tone-soft); text-align: left; }
-.fig-val:hover { border-color: var(--tone); }
-.fig-val b { display: block; font: 600 16px/1.25 var(--mono); color: var(--tone-ink); overflow-wrap: anywhere; }
-.fig-val span { display: block; margin-top: 4px; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fig-val em { display: block; font: normal 10px var(--mono); color: var(--faint); margin-top: 2px; }
 .empty-group { padding: 6px 8px 10px; font-size: 12.5px; color: var(--faint); }
 
 .gate-pill { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-2); font: 500 10.5px var(--mono); color: var(--muted); }

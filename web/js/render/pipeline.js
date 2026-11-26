@@ -23,7 +23,7 @@ export function stageValues() {
     quality: [`${q.F}·${q.P}·${q.T}`, "full · part · tease"],
     embed: [dash(rs.embedded), esc(D.llm?.embed_name || "")], cluster: [t.stories, `${t.copies} ${t.copies === 1 ? "copy" : "copies"} grouped`],
     tally: [multi().length, `${S.minSources}+ sources · no LLM`], extract: [llmOn() ? t.tierB : "off", llmOn() ? esc(modelName()) : "tally-only"],
-    verify: [t.ok, `${t.moved} moved · ${t.bad} dropped`], diff: [t.differ, "figures differ"],
+    verify: [t.ok, `${t.moved} moved · ${t.bad} dropped`], diff: [t.matched, "matched rows"],
   };
 }
 export function stagesHTML() {

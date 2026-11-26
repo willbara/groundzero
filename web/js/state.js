@@ -126,7 +126,7 @@ export const secPerArticle = () => {
 export const showFacts = s => !!s.facts && (s.tier === "B" || s.extracted);
 
 /* ── facts arrive already checked by the server's support check; each row carries ok (quote found verbatim) ── */
-export const factRows = s => { const f = s.facts; return [...f.shared, ...f.unique, ...f.claims, ...f.numbers.flatMap(n => n.vals)]; };
+export const factRows = s => { const f = s.facts; return [...f.shared, ...f.unique, ...f.claims]; };
 export function factStats(s) {
   if (!showFacts(s)) return { ok: 0, bad: 0, moved: 0, n: 0 };
   let ok = 0;

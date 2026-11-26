@@ -1,4 +1,4 @@
-"""Which figures are compared. Every label vector here is identical, the worst case (the embeddings say all
+"""Which figures are grouped. Every label vector here is identical, the worst case (the embeddings say all
 labels match), so the rules alone must keep unrelated quantities apart. Rows are from real probe runs."""
 from __future__ import annotations
 
@@ -9,14 +9,15 @@ from gz.pipeline import diff, figures
 
 
 def grouped(*rows):
-    """rows: (outlet, label, value[, quote]). Returns the cross-outlet groups as (kind, sorted row indexes)."""
+    """rows: (outlet, label, value[, quote]). Returns the cross-outlet groups as sorted row indexes."""
     qs = [figures.parse(r[1], r[2], r[3] if len(r) > 3 else "") for r in rows]
     assert all(qs), qs
     vecs = np.ones((len(rows), 1), dtype=np.float32)
     out = []
     for g in figures.group(qs, [r[1] for r in rows], [r[0] for r in rows], vecs, diff.LABEL_SIM):
         if len({rows[i][0] for i in g}) > 1:
-            out.append(("differ" if len({qs[i].number for i in g}) > 1 else "agree", g))
+            assert len({qs[i].number for i in g}) == 1, g  # different values are never put together
+            out.append(g)
     return out
 
 
@@ -59,7 +60,7 @@ def test_dates_addresses_identifiers_and_names_are_not_figures(label, value):
     assert figures.parse(label, value) is None
 
 
-# Every pair of these appeared together on one "figures differ" card in the first probe runs.
+# Every pair of these was once shown side by side, in the first probe runs.
 @pytest.mark.parametrize("a, b", [
     (("enterprise companies served", "8,000"), ("share price", "$260.41")),
     (("carbon dioxide equivalent emissions", "21.7 million", "21.7 million metric tonnes"),
@@ -80,7 +81,7 @@ def test_dates_addresses_identifiers_and_names_are_not_figures(label, value):
     (("market value increase", "$1tn"), ("company valuation", "$4 trillion")),
     (("days since resignation", "11", "just 11 days after"), ("petition signatures", "200,000")),
 ])
-def test_real_false_cards_are_never_grouped(a, b):
+def test_unrelated_quantities_are_never_grouped(a, b):
     assert grouped(("a", *a), ("b", *b)) == []
 
 
@@ -94,8 +95,8 @@ def test_real_false_cards_are_never_grouped(a, b):
     (("share price increase", "29%"), ("share price rise", "32 percent")),                # percent, reworded
     (("pounds of solvent", "9,700", "9,700 pounds"), ("pounds of solvent", "9,500", "9,500lb")),
 ])
-def test_real_disagreements_are_shown(a, b):
-    assert grouped(("a", *a), ("b", *b)) == [("differ", [0, 1])]
+def test_different_values_are_not_compared(a, b):
+    assert grouped(("a", *a), ("b", *b)) == []
 
 
 @pytest.mark.parametrize("a, b", [
@@ -104,7 +105,7 @@ def test_real_disagreements_are_shown(a, b):
     (("deal value", "$43.9 billion"), ("price of the deal", "$43,900,000,000")),          # same amount, two spellings
 ])
 def test_agreements_are_grouped(a, b):
-    assert grouped(("a", *a), ("b", *b)) == [("agree", [0, 1])]
+    assert grouped(("a", *a), ("b", *b)) == [[0, 1]]
 
 
 def test_a_small_number_alone_does_not_make_an_agreement():
@@ -112,40 +113,29 @@ def test_a_small_number_alone_does_not_make_an_agreement():
     assert grouped(("a", "share price increase", "50%"), ("b", "share price decline", "50%")) == []  # opposite
 
 
-def test_free_paraphrase_is_missed_rather_than_guessed():
-    """The accepted failure (figures.py): different words, different values, no card."""
-    assert grouped(("a", "barrels of solvent", "68"), ("b", "drums of solvent material", "86")) == []
-
-
-def test_far_apart_values_are_not_one_quantity():
-    assert grouped(("a", "customers affected", "12"), ("b", "customers affected", "16,000")) == []
-
-
-def test_an_outlet_with_two_values_under_one_label_gives_no_card():
+def test_an_outlet_may_repeat_a_figure_but_never_gives_a_group_two_values():
     rows = [("a", "carbon emissions", "21.7 million"), ("a", "carbon emissions", "15.6 million"),
             ("b", "carbon emissions", "19 million")]
     assert grouped(*rows) == []
-    assert grouped(rows[0], rows[1], ("b", "carbon emissions", "15.6 million")) == [("agree", [1, 2])]
+    assert grouped(rows[0], rows[1], ("b", "carbon emissions", "15.6 million")) == [[1, 2]]
 
 
-def test_a_group_holds_one_value_per_outlet():
-    """Union-find put all of these on one card. Each outlet may appear with only one value."""
-    rows = [("a", "barrels of solvent", "68"), ("b", "barrels of solvent", "68"),
-            ("b", "dust plume distance", "100 miles"), ("b", "town residents", "400"),
-            ("c", "barrels of solvent", "70")]
-    assert grouped(*rows) == [("differ", [0, 1, 4])]
+def test_a_third_value_does_not_hide_an_agreement():
+    """It used to: the differing value pulled the pair that agreed into a "figures differ" card, never shown."""
+    rows = [("a", "people killed", "31"), ("b", "people killed", "30"), ("c", "people killed", "31")]
+    assert grouped(*rows) == [[0, 2]]
 
 
 def test_build_leaves_out_non_quantities_and_keeps_vectors_aligned():
     arts_text = "Hackers used 170.39.226.219 as a server. They hit 24 routers."
     arts = [type("A", (), {"id": 1, "feed": "a", "title": "t", "text": arts_text, "at": 1})(),
-            type("A", (), {"id": 2, "feed": "b", "title": "t", "text": "Attackers hit 30 routers.", "at": 2})()]
+            type("A", (), {"id": 2, "feed": "b", "title": "t", "text": "Attackers hit 24 routers.", "at": 2})()]
     rows = [{"kind": "figure", "t": v, "label": lab, "o": [f], "q": {"o": f, "t": q}} for f, lab, v, q in [
         ("a", "server address", "170.39.226.219", "used 170.39.226.219 as a server"),
         ("a", "routers hit", "24", "They hit 24 routers"),
-        ("b", "routers hit", "30", "Attackers hit 30 routers")]]
+        ("b", "routers hit", "24", "Attackers hit 24 routers")]]
     diff.verify_rows(rows, arts)
     vecs = np.array([[0, 1], [1, 0], [1, 0]], dtype=np.float32)  # a misaligned index would not group these
     out = diff.build(rows, None, vecs, arts, ["a", "b"])
-    assert [[v["v"] for v in g["vals"]] for g in out["numbers"]] == [["24", "30"]]
-    assert out["shared"] == [] and out["unique"] == []
+    assert [(r["t"], r["o"]) for r in out["shared"]] == [("routers hit: 24", ["a", "b"])]
+    assert out["unique"] == [] and "numbers" not in out

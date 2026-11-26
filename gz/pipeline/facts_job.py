@@ -15,7 +15,7 @@ from ..llm import prompts
 from ..llm.client import LLMError, LLMUnavailable
 from ..llm.services import LLM
 from ..models import Article, Feed
-from . import diff, trial, verify
+from . import diff, trial
 from .digest import Derived
 from .extract import ExtractOptions, StoryResult, extract_story, pick_articles, record_call, signature
 from .text import esc
@@ -160,7 +160,7 @@ async def _embed(llm: LLM, texts: list[str]) -> np.ndarray | None:
 
 async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, model: str, log: Log,
                   on_demand: bool = False) -> dict[str, int]:
-    tot = {"shared": 0, "unique": 0, "differ": 0, "claims": 0}
+    tot = {"shared": 0, "unique": 0, "claims": 0}
     embed_ok = True
     for j in list(jobs):
         facts = [r for r in j.rows if r["kind"] == "unique" and r["status"] == "verified"]
@@ -188,10 +188,8 @@ async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, m
         trial.record(db, j, shaped, run_id, model, prompts.active().VERSION, on_demand)
         tot["shared"] += len(shaped["shared"])
         tot["unique"] += len(shaped["unique"])
-        tot["differ"] += len(shaped["numbers"])
         tot["claims"] += len(shaped["claims"])
-    differ = f"{tot['differ']} figures differ, " if verify.FIGURE_CARDS else ""
-    log(f"fact-level embed + diff: {tot['shared']} shared, {tot['unique']} unique, {differ}{tot['claims']} attributed claims")
+    log(f"fact-level embed + diff: {tot['shared']} shared, {tot['unique']} unique, {tot['claims']} attributed claims")
     return tot
 
 

@@ -338,11 +338,6 @@ def line_ok(arts: Sequence[Art], line: dict) -> bool:
     return False
 
 
-# "Figures differ" cards are off: on 61 fresh stories 4 of 5 set figures about different things side by side
-# (three of them different products) and told the reader the outlets disagreed.
-FIGURE_CARDS = False
-
-
 def _link_headline(sentence: str) -> bool:
     """A line of five or more words all in capitals: a link to another article, or a banner, set inside the text."""
     return sentence == sentence.upper() and sum(any(c.isalpha() for c in w) for w in sentence.split()) >= 5
@@ -392,8 +387,8 @@ def _mark_repeats(groups: dict[str, list[dict]]) -> None:
 def check_lines(f: dict, arts: Sequence[Art]) -> dict:
     """Re-check a pipeline result before it is shown. It adds no text and puts no two outlets' sentences together
     that the pipeline didn't. A source line that fails is cut; a line with no specific point in common with the
-    rest of its match (related.py) leaves it; a match left with one outlet becomes that outlet's individual voice;
-    a figures-differ card left with one value goes the same way, and while FIGURE_CARDS is off no card is shown.
+    rest of its match (related.py) leaves it; a match left with one outlet becomes that outlet's individual voice,
+    as does each line of a "figures differ" card, which an older saved result may still hold.
     A line all in capitals is a link headline, not the article, and is never shown.
     Matched rows showing the same sentence are combined when that is safe. Individual voices and claims are shown
     as their source sentences: a row goes if it has none or the sentence only introduces a list, and rows on one
@@ -438,20 +433,10 @@ def check_lines(f: dict, arts: Sequence[Art]) -> dict:
             voice(alone(lines[0]))
         else:  # nothing to show as source text: at most the quoted outlet's own sentence
             voice({"t": row["t"], "o": [row["q"]["o"]], "q": row["q"], "lines": []})
-    cards = []
-    for card in f.get("numbers", []) if FIGURE_CARDS else []:
-        vals = []
-        for v in card["vals"]:
-            lines = good(v)
-            outlets = {x["o"] for x in lines}
-            if lines:
-                vals.append({**v, "o": [o for o in v["o"] if o in outlets], "lines": lines})
-        if len(vals) >= 2:
-            cards.append({**card, "vals": vals})
-        else:
-            for x in (x for v in vals for x in v["lines"]):
-                voice(alone(x))
-    f["shared"], f["numbers"] = related.combine(shared), cards
+    for card in f.pop("numbers", []):
+        for x in (x for value in card["vals"] for x in good(value)):
+            voice(alone(x))
+    f["shared"] = related.combine(shared)
     f["unique"] = _one_per_sentence(list(filter(_has_content, [*f.get("unique", []), *voices])))
     _mark_repeats({"matched": f["shared"], "voices": f["unique"], "claims": f["claims"]})
     for row in f["unique"]:
@@ -783,14 +768,15 @@ def support_check(facts: dict[str, Any], arts: Sequence[Art]) -> dict[str, Any]:
     f["shared"] = [r for r in f.get("shared", []) if keep(r, "shared")]
     f["unique"] = [r for r in f.get("unique", []) if keep(r, "unique")]
     f["claims"] = [r for r in f["claims"] if r.get("moved") or keep(r, "claim")]
-    for n in f.get("numbers", []):
-        n["vals"] = [v for v in n["vals"] if keep(v, "fig")]
-    f["numbers"] = [n for n in f.get("numbers", []) if len(n["vals"]) >= 2]
+    if "numbers" in f:  # the demo data's figure groups: checked like the rest
+        for n in f["numbers"]:
+            n["vals"] = [v for v in n["vals"] if keep(v, "fig")]
+        f["numbers"] = [n for n in f["numbers"] if len(n["vals"]) >= 2]
     return f
 
 
 def fact_rows(f: dict) -> list[dict]:
-    return [*f["shared"], *f["unique"], *f["claims"], *(v for n in f["numbers"] for v in n["vals"])]
+    return [*f["shared"], *f["unique"], *f["claims"], *(v for n in f.get("numbers", []) for v in n["vals"])]
 
 
 def fact_stats(f: dict | None, arts: Sequence[Art], shown: bool, gate: str = "normalized") -> dict:

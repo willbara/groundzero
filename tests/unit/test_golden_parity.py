@@ -73,7 +73,8 @@ def test_support_check_kept_moved_dropped(case):
 
 def test_totals(case):
     g, r = case
-    assert r.totals == g["totals"]
+    # the demo counted "figures differ" cards (since removed); the app counts matched rows, which the demo didn't
+    assert {k: v for k, v in r.totals.items() if k != "matched"} == {k: v for k, v in g["totals"].items() if k != "differ"}
 
 
 def test_fixture_has_each_gate_case():

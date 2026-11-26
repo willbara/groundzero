@@ -71,7 +71,7 @@ on a schedule (hourly by default) or with **Run now**. Progress streams to every
 | tally | Independent sources (copy detection), ranking, tiers, lead headline | no |
 | extract | Tier B stories: one article per independent outlet, token-truncated, JSON-schema output | chat |
 | verify | Quote found verbatim, numbers match, attribution kept → verified / moved / dropped | no |
-| diff | Facts matched across outlets or kept per outlet, each with its source sentence (differing-figure cards are off) | embed |
+| diff | Facts matched across outlets or kept per outlet, each with its source sentence (figures match only when equal) | embed |
 
 ## Tests
 
@@ -141,10 +141,10 @@ source does not have (the support check tests the quote, numbers and attribution
 shown as a fact, but matching relies on it. It
 also finds only a small share of the facts outlets have in common, and a row can hide a different fact merged
 into it. Whether a sentence is a claim at all is the model's choice, so "Attributed" can sit on a plain statement.
-"Figures differ" cards are off: on fresh stories most were false. A claim names a speaker only when its own sentence
+The app does not say that outlets disagree: the "Figures differ" cards were removed, as on fresh stories most were
+false. A claim names a speaker only when its own sentence
 shows that name speaking, and a matched sentence with nothing specific in common is taken out of the match. On 78
-unseen stories, 6.9% of matches were still off topic (`tests/golden/diff/HOLDOUT-REVIEW.md`). It misses
-most disagreements that outlets word differently. Story grouping was retuned on real articles: on a held-out
+unseen stories, 6.9% of matches were still off topic (`tests/golden/diff/HOLDOUT-REVIEW.md`). Story grouping was retuned on real articles: on a held-out
 batch, 94% of what it grouped belonged together, while about a third of each story's articles still landed
 elsewhere (`scripts/cluster_gold.py`). `scripts/diff_eval.py` scores the diff against hand labels. The
 accuracy bar this has to meet, the todo list and the backlog are in `notes.md`.

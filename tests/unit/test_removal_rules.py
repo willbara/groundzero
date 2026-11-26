@@ -71,7 +71,7 @@ def test_an_unrelated_match_becomes_two_individual_voices_and_a_speaker_is_remov
     assert len(made["shared"]) == 1
     out = check_lines(copy.deepcopy(made), STORY)
     assert out["shared"] == [] and {"MODEL a.", "MODEL c."} <= {r["t"] for r in out["unique"]}
-    assert out["numbers"] == []
+    assert "numbers" not in out
     (claim,) = out["claims"]
     assert claim["who"] is None
 

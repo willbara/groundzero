@@ -43,10 +43,10 @@ def test_shared_unique_and_figures():
     fv = np.stack([unit(1, 0.1), unit(1, 0.12)])                 # the two death-toll facts
     lv = np.stack([unit(0, 1), unit(0, 1, 0.1), unit(0, 1, 0.05)])  # three damage labels
     out = diff.build(rows, fv, lv, ARTS, ["a", "b", "c"])
-    assert [(r["t"], r["o"]) for r in out["shared"]] == [("The storm killed 12 people.", ["a", "b"])]
-    assert out["unique"] == [] and out["moved"] == 1 and out["claims"][0]["who"] == "Officials"
-    (g,) = out["numbers"]
-    assert {v["v"]: v["o"] for v in g["vals"]} == {"$3 million": ["a", "c"], "$5 million": ["b"]}
+    assert [(r["t"], r["o"]) for r in out["shared"]] == [("The storm killed 12 people.", ["a", "b"]),
+                                                       ("Storm damage: $3 million", ["a", "c"])]
+    assert [(r["o"], r["t"]) for r in out["unique"]] == [(["b"], "Damage from storm: $5 million")]
+    assert out["moved"] == 1 and out["claims"][0]["who"] == "Officials" and "numbers" not in out
     assert out["dropped"][0]["why"] == "missing" and all(r["ok"] for r in out["shared"])
 
 
@@ -55,7 +55,7 @@ def test_agreeing_figures_become_a_shared_fact_and_no_vectors_means_no_grouping(
             row("figure", "$3 million", "c", "Losses hit $3 million", label="Storm losses")]
     diff.verify_rows(rows, ARTS)
     out = diff.build(rows, None, np.stack([unit(1), unit(1)]), ARTS, ["a", "b", "c"])
-    assert out["numbers"] == [] and out["shared"][0]["t"] == "Storm damage: $3 million" and out["shared"][0]["o"] == ["a", "c"]
+    assert out["shared"][0]["t"] == "Storm damage: $3 million" and out["shared"][0]["o"] == ["a", "c"]
     out = diff.build(rows, None, None, ARTS, ["a", "b", "c"])
     assert len(out["unique"]) == 2
 

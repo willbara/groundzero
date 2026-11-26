@@ -2,7 +2,6 @@
 Every feed-derived string is escaped; only http(s) links become anchors."""
 from __future__ import annotations
 
-import re
 import sqlite3
 
 from . import repo
@@ -23,23 +22,17 @@ VOICE_NOTE = "Each line is from one outlet. Others may report the same thing."
 SHOWN_IN = {"matched": "same sentence as in Matched, above", "voices": "same sentence as in Individual voices"}
 
 
-def _mark(text: str, value: str | None) -> str:
-    """Escaped source text with a figure's value in bold, only where the text has exactly that value."""
-    m = value and re.search(rf"(?<![^\W_])(?<!\d[.,]){re.escape(value)}(?![^\W_])(?![.,]\d)", text)
-    return f"{esc(text[:m.start()])}<b>{esc(m[0])}</b>{esc(text[m.end():])}" if m else esc(text)
-
-
-def _source_line(x: dict, name, values: bool = False, head: str = "", where: str = "same sentence as above") -> str:
+def _source_line(x: dict, name, head: str = "", where: str = "same sentence as above") -> str:
     """One outlet's own words. A sentence already shown above is folded away, as on the screen."""
-    text = f"<span class='q'>{_mark(x['t'], x.get('v') if values else None)}</span>"
+    text = f"<span class='q'>{esc(x['t'])}</span>"
     if x.get("again"):
         text = f"<details><summary class='m'>{where}</summary>{text}</details>"
     return f"<li><span class='m'>{head}{name(x['o'])}{' · headline' if x['f'] == 'title' else ''}</span>{text}</li>"
 
 
-def _source_lines(lines: list[dict], name, values: bool = False) -> str:
+def _source_lines(lines: list[dict], name) -> str:
     """The lines of one comparison, boxed together."""
-    return "<ul class='match'>" + "".join(_source_line(x, name, values) for x in lines) + "</ul>"
+    return "<ul class='match'>" + "".join(_source_line(x, name) for x in lines) + "</ul>"
 
 
 def _claim_head(r: dict) -> str:
@@ -98,13 +91,6 @@ def digest_html(c: sqlite3.Connection, cfg: Config, limit: int = 30) -> str:
                     parts.append(f"<li>{who}{esc(r['t'])} <span class='m'>({', '.join(name(o) for o in r['o'])})</span>"
                                  f"<br><span class='q'>“{esc(r['q']['t'])}”</span></li>")
                 parts.append("</ul>")
-            for g in f.get("numbers", []):
-                if sourced:
-                    parts.append("<div class='k'>Figures differ</div>"
-                                 + _source_lines([x for v in g["vals"] for x in v["lines"]], name, values=True))
-                    continue
-                vals = "; ".join(f"{esc(v['v'])} ({', '.join(name(o) for o in v['o'])})" for v in g["vals"])
-                parts.append(f"<div class='k'>Figures differ: {esc(g['label'])} · demo data</div><p>{vals}</p>")
         parts.append("<ul>" + "".join(f"<li>{_a(a.url, esc(a.title))} <span class='m'>{name(a.feed)}</span></li>"
                                       for a in d.arts[:8]) + "</ul>")
     return "".join(parts)

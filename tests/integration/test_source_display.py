@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from gz import repo
-from gz.pipeline import diff, verify
+from gz.pipeline import diff
 
 STORY = "n-libya"
 NPR = ("The agency listed what happened:\n- The storm killed 12 people in the town.\n- Roads stayed shut.\n"
@@ -23,7 +23,7 @@ def vec(i):
 
 
 @pytest.fixture
-def sourced(seeded_db, monkeypatch):
+def sourced(seeded_db):
     """Two articles of a fixture story get known text, then go through the real check and diff."""
     with seeded_db.tx() as c:
         for article, text in ((28, NPR), (30, PBS)):
@@ -34,7 +34,6 @@ def sourced(seeded_db, monkeypatch):
         return {"kind": kind, "t": said, "o": [art.feed], "q": {"o": art.feed, "t": quote}, "article": art.id, **kw}
 
     npr, pbs = arts
-    monkeypatch.setattr(verify, "FIGURE_CARDS", True)  # off in the app; this covers how a card would show
     rows = [row("unique", "ZZMODEL alpha.", npr, "The storm killed 12 people in the town"),
             row("unique", "ZZMODEL beta.", pbs, "At least 12 people died in the town"),
             row("unique", "ZZVOICE roads.", npr, "Roads stayed shut"),
@@ -57,15 +56,14 @@ def sourced(seeded_db, monkeypatch):
         [("numbers", False), ("missing", True), ("missing", False)]
     shaped = diff.build([*rows, *claims], np.stack([vec(0), vec(0), vec(1)]), np.stack([vec(2), vec(2)]), arts,
                         [npr.feed, pbs.feed])
-    assert len(shaped["shared"]) == 1 and len(shaped["numbers"]) == 1
+    assert len(shaped["shared"]) == 1 and "numbers" not in shaped  # $3 million and $5 million stay apart
     with seeded_db.tx() as c:
         repo.save_story_facts(c, STORY, shaped, None, "test-model", "v4", None)
     return shaped
 
 
 def lines_of(shaped):
-    return [x for r in shaped["shared"] for x in r["lines"]] + \
-           [x for g in shaped["numbers"] for v in g["vals"] for x in v["lines"]]
+    return [x for r in shaped["shared"] for x in r["lines"]]
 
 
 def test_export_compares_in_source_words_only(sourced, client):
@@ -74,10 +72,8 @@ def test_export_compares_in_source_words_only(sourced, client):
     compared = story[story.index("Matched across outlets"):story.index("Individual voices")]
     assert "demo data" not in story and "model's wording" not in story
     assert "ZZ" not in story  # nothing the model wrote is exported
-    figures = story[story.index("Figures differ"):story.index("<ul><li><a")]
-    assert "ZZ" not in compared and "ZZ" not in figures
+    assert "Figures differ" not in html and "ZZ" not in compared
     assert "The storm killed 12 people in the town." in compared and "At least 12 people died in the town." in compared
-    assert "<b>$3 million</b>" in figures and "<b>$5 million</b>" in figures
     voices = story[story.index("Individual voices"):story.index("Attributed claims")]
     assert NOTE in voices and "- Roads stayed shut." in voices
     claimed = story[story.index("Attributed claims"):story.index("<ul><li><a")]
@@ -103,13 +99,13 @@ def test_screens_compare_in_source_words_only(sourced, live_server):
         page.click('[data-act="view"][data-v="digest"]')
         page.click(f'.s-card[data-id="{STORY}"]')
         page.wait_for_selector(".match")
-        matched, figures = page.locator(".fgroup.t-green"), page.locator(".fgroup.t-amber")
-        # every quoted line is a stored source line, and nothing the model wrote is in either group
-        texts = page.locator(".fgroup.t-green .f-src, .fgroup.t-amber .f-src").all_text_contents()
-        assert sorted(texts) == sorted(x["t"] for x in lines_of(sourced)) and len(texts) == 4
-        for group in (matched, figures):
-            assert "ZZ" not in group.inner_html()
-        assert figures.locator("mark.val").all_text_contents() == ["$3 million", "$5 million"]
+        matched = page.locator(".fgroup.t-green")
+        # every quoted line is a stored source line, and nothing the model wrote is shown
+        texts = matched.locator(".f-src").all_text_contents()
+        assert sorted(texts) == sorted(x["t"] for x in lines_of(sourced)) and len(texts) == 2
+        assert "ZZ" not in matched.inner_html()
+        # different figures are each outlet's own line: no "differ" card or count anywhere on the page
+        assert page.locator(".fgroup.t-amber").count() == 0 and "Figures differ" not in page.locator("body").inner_text()
         assert page.locator(".fgroup.t-green .count").count() == 1  # the group's count: no shared outlet pill
         # a line opens its paragraph, with the list and the lead-in it belongs to
         first = page.locator('.match [data-act="fact"]').filter(has_text="The storm killed 12 people")
@@ -140,8 +136,9 @@ def test_screens_compare_in_source_words_only(sourced, live_server):
         voices = page.locator(".fgroup.t-violet")
         assert "ZZ" not in voices.inner_html() and NOTE in voices.text_content()
         assert "model's wording" not in voices.text_content().lower()
-        assert voices.locator(".f-src").all_text_contents() == ["- Roads stayed shut."]
-        voices.locator('[data-act="fact"]').click()  # a voice opens its paragraph too
+        assert sorted(voices.locator(".f-src").all_text_contents()) == [
+            "- Roads stayed shut.", "Damage at the port reached $3 million.", "Damage at the port reached $5 million."]
+        voices.locator('[data-act="fact"]').filter(has_text="Roads stayed shut").click()  # a voice opens its paragraph too
         assert voices.locator(".para mark").text_content() == "- Roads stayed shut."
         said = page.locator(".fgroup.t-sky")
         assert "ZZ" not in said.inner_html() and "model's wording" not in said.text_content().lower()

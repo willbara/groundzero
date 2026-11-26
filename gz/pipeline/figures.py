@@ -1,14 +1,11 @@
-"""Which figure rows measure the same thing. Rules decide; label embeddings only set a floor and an order.
+"""Which figure rows state the same figure. Rules decide; label embeddings only set a floor and an order.
 
 Why rules: embedding similarity can't tell quantities apart. In one story "barrels of solvent" and
 "pounds of solvent" score higher (0.97) than two labels for the same count (0.86 to 0.90).
 
-The two mistakes are not equal, so the two links are not equally strict. A false "outlets disagree" is the
-worst thing this product can show.
-  same value     same unit and number, no opposite direction, and a shared label word or a number of 100+
-  values differ  same unit, the same label words (so the same direction), within 10x of each other, one value
-                 per outlet, and neither outlet gives a second value under those words
-Missing a disagreement because two outlets word a label differently is the accepted failure.
+Rows are grouped only when they give the same figure: same unit and number, no opposite direction, and a shared
+label word or a number of 100+. Different values are never put side by side: telling the reader that outlets
+disagree was removed (2026-11-26), as most such pairs measured different things.
 """
 from __future__ import annotations
 
@@ -21,8 +18,7 @@ import numpy as np
 
 from .verify import _COMPOUND, _NUMW_RX, _TENS, _THOUSANDS, _UNITS
 
-DISTINCT = 100    # an equal number this large is unlikely to be a coincidence
-MAX_RATIO = 10.0  # values further apart than this are taken to be different quantities
+DISTINCT = 100  # an equal number this large is unlikely to be a coincidence
 
 _NUM = re.compile(r"\d+(?:\.\d+)?")
 _MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|"
@@ -122,7 +118,7 @@ def _opposed(a: frozenset[str], b: frozenset[str]) -> bool:
 
 def group(quantities: Sequence[Quantity], labels: Sequence[str], outlets: Sequence[str],
           label_vecs: np.ndarray | None, floor: float) -> list[list[int]]:
-    """Indexes of figure rows that report the same measure. Without vectors, nothing is grouped.
+    """Indexes of figure rows that report the same figure. Without vectors, nothing is grouped.
 
     Not union-find over similar pairs: that chains, and one loose link puts unrelated numbers on one card."""
     n = len(quantities)
@@ -137,32 +133,21 @@ def group(quantities: Sequence[Quantity], labels: Sequence[str], outlets: Sequen
         return (number[i] is not None and number[j] is not None and quantities[i].unit == quantities[j].unit
                 and not _opposed(words[i], words[j]))
 
-    ambiguous = {k for i, j in combinations(range(n), 2) for k in (i, j)
-                 if outlets[i] == outlets[j] and comparable(i, j) and words[i] == words[j] and number[i] != number[j]}
-
     def same(i: int, j: int) -> bool:
         return number[i] == number[j] and bool(words[i] & words[j] or abs(number[i]) >= DISTINCT)
-
-    def differ(i: int, j: int) -> bool:
-        lo, hi = sorted((abs(number[i]), abs(number[j])))
-        return (number[i] != number[j] and bool(words[i]) and words[i] == words[j] and hi <= lo * MAX_RATIO
-                and i not in ambiguous and j not in ambiguous)
 
     where = list(range(n))  # row -> its cluster's key
     pairs = sorted(((i, j) for i, j in combinations(range(n), 2)
                     if outlets[i] != outlets[j] and comparable(i, j) and sims[i, j] >= floor),
                    key=lambda p: -float(sims[p]))
-    for link, values_must_match in ((same, True), (differ, False)):  # agreements first, then disagreements
-        for i, j in pairs:
-            a, b = where[i], where[j]
-            if a == b or not link(i, j):
-                continue
-            merged = clusters[a] + clusters[b]
-            # every pair must be comparable, and no outlet may end up with two values
-            if not all(comparable(x, y) and (number[x] == number[y] or (not values_must_match and outlets[x] != outlets[y]))
-                       for x in clusters[a] for y in clusters[b]):
-                continue
-            clusters[a] = merged
-            for k in clusters.pop(b):
-                where[k] = a
+    for i, j in pairs:
+        a, b = where[i], where[j]
+        if a == b or not same(i, j):
+            continue
+        # every pair must be comparable and give the same number
+        if not all(comparable(x, y) and number[x] == number[y] for x in clusters[a] for y in clusters[b]):
+            continue
+        for k in clusters[b]:
+            where[k] = a
+        clusters[a] += clusters.pop(b)
     return sorted((sorted(c) for c in clusters.values()), key=lambda c: c[0])

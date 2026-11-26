@@ -61,11 +61,11 @@ def test_extract_verify_diff(ex):
     made_up = db.conn.execute("SELECT drop_reason FROM facts WHERE story_id=? AND text LIKE '%' || ? || '%'",
                               case["dropped"]).fetchone()
     assert made_up and made_up[0] == "missing"
-    # the UI gets checked, grouped facts with ok flags; figures that differ survive as a group
+    # the UI gets checked, grouped facts with ok flags
     d = client.get("/api/derived").json()["stories"]
     lib = d[case["figures_story"]]["facts"]
     assert lib["checked"] and lib["model"] == "qwen-test-1.7b" and lib["prompt"] == "v4"
-    assert lib["numbers"] == []  # "figures differ" cards are off (verify.FIGURE_CARDS)
+    assert "numbers" not in lib  # outlets are never compared on their figures
     rows = [x for k in ("shared", "unique", "claims") for x in lib[k]]
     assert rows and all(x["ok"] for x in rows)
     assert any(line.startswith("support check") and "quotes verified" in line for line in lines(r))

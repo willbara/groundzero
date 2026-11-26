@@ -131,7 +131,7 @@ def test_with_a_token_any_name_works(cfg, any_db):
 def test_static_digest(client):
     h = client.get("/api/digest.html")
     assert h.status_code == 200 and "<script" not in h.text.lower()
-    assert "Mara Quint returns as Orvane CEO" in h.text and "Figures differ" in h.text
+    assert "Mara Quint returns as Orvane CEO" in h.text and "Figures differ" not in h.text
     assert "default-src 'none'" in h.headers["content-security-policy"]
 
 
