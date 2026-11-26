@@ -17,6 +17,7 @@ export const DEFAULTS = {
   fetchTimeout: 0, fetchTotal: 0, fetchPerHost: 0, fetchGap: 0, fetchPages: 0, fetchImages: 0,
   headlineImages: true, staleAfter: 48,
   folderTones: {}, folderRules: {}, mute: [],
+  folderOrder: [],
   sideCollapsed: false, syncRead: true, syncStars: true,
 };
 export const S = structuredClone(DEFAULTS);
@@ -40,6 +41,20 @@ export let FOLDERS = [], FEEDS = [];
 export const FM = {}, FD = {};
 export const toneOf = folder => S.folderTones[folder] || FM[folder]?.tone || "sky";
 export const feedsIn = folder => FEEDS.filter(f => f.folder === folder);
+/* The Feeds sidebar lists folders in the order they were dragged into (Settings → Folders), any not yet placed
+   following A to Z, and each folder's sources in the order its own rule gives, A to Z unless set. "Active" is how many articles are in the window, the number the sidebar shows. */
+export const SOURCE_SORTS = [["", "Name, A to Z"], ["za", "Name, Z to A"], ["most", "Most active first"], ["least", "Least active first"]];
+export function sideTree() {
+  const n = {}; articles.forEach(a => { n[a.f] = (n[a.f] || 0) + 1; });
+  const count = id => n[id] || 0, byName = (a, b) => a.name.localeCompare(b.name);
+  const orders = {
+    za: (a, b) => byName(b, a),
+    most: (a, b) => count(b.id) - count(a.id) || byName(a, b),
+    least: (a, b) => count(a.id) - count(b.id) || byName(a, b),
+  };
+  const place = fo => { const i = S.folderOrder.indexOf(fo.id); return i < 0 ? S.folderOrder.length : i; };
+  return { count, folders: [...FOLDERS].sort((a, b) => place(a) - place(b) || byName(a, b)).map(fo => ({ fo, feeds: [...feedsIn(fo.id)].sort(orders[ruleOf(fo.id, "sort")] || byName) })) };
+}
 export const typesIn = folder => [...new Set(feedsIn(folder).map(f => f.type))];
 export const orderedFeeds = folder => { const t = typesIn(folder); return feedsIn(folder).sort((a, b) => t.indexOf(a.type) - t.indexOf(b.type) || a.idx - b.idx); };
 /* a story can span folders, so "n of m sources" and "not covered" count every folder it reaches (its own first) */
@@ -250,6 +265,7 @@ export function init(data) {
   Object.assign(S, D.settings || {});
   ["folderTones", "folderRules"].forEach(k => { if (!S[k] || typeof S[k] !== "object" || Array.isArray(S[k])) S[k] = {}; });
   if (!Array.isArray(S.mute)) S.mute = [];
+  if (!Array.isArray(S.folderOrder)) S.folderOrder = [];
   if (!Array.isArray(S.mySources)) S.mySources = [];
   (D.paywallHint || []).forEach(f => PAYWALL_HINT.add(f));
   T0 = performance.now(); NOW0 = isoMin(D.nowIso);

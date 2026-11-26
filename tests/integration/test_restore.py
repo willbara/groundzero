@@ -39,8 +39,8 @@ def fill(db: Database) -> None:
                                              url="https://beta.test/1", guid="g1", img="https://beta.test/1.jpg",
                                              quality="F", at=at, first_seen_at=at), summary="A line.")
         repo.bookmark_set(c, aid, True)
-        settings.save(c, {"folderTones": {"tech": "rose"}, "folderRules": {"news": {"cutoff": "3"}},
-                          "mySources": ["beta"], "mute": ["GTA"], "cap": 7, "deleteAfter": 30, "theme": "light"})
+        settings.save(c, {"folderTones": {"tech": "rose"}, "folderRules": {"news": {"cutoff": "3", "sort": "most"}},
+                          "folderOrder": ["tech", "news"], "mySources": ["beta"], "mute": ["GTA"], "cap": 7, "deleteAfter": 30, "theme": "light"})
 
 
 @pytest.fixture
@@ -91,7 +91,8 @@ def test_a_new_install_gets_everything_back(full, other):
     assert row["fulltext_at"], "a restored full text isn't fetched again and overwritten"
     got = settings.load(other.conn)
     assert (got["cap"], got["deleteAfter"], got["theme"], got["mute"], got["mySources"]) == (7, 30, "light", ["GTA"], ["beta"])
-    assert got["folderRules"] == {folders["News"].id: {"cutoff": "3"}}
+    assert got["folderRules"] == {folders["News"].id: {"cutoff": "3", "sort": "most"}}
+    assert got["folderOrder"] == [folders["Tech"].id, folders["News"].id]  # under the ids they have here
 
 
 def test_a_preview_changes_nothing_and_says_what_a_restore_does(full, other):
@@ -111,7 +112,7 @@ def test_settings_stay_unless_asked_but_what_is_new_brings_its_own(full, other):
     got = settings.load(other.conn)
     assert (got["cap"], got["mute"], got["deleteAfter"], got["theme"]) == (3, ["Mine"], 0, "dark")
     news = next(f.id for f in repo.list_folders(other.conn) if f.name == "News")
-    assert got["folderRules"] == {news: {"cutoff": "3"}} and got["mySources"] == ["beta"]  # they came with them
+    assert got["folderRules"] == {news: {"cutoff": "3", "sort": "most"}} and got["mySources"] == ["beta"]  # they came with them
     changed = {x["key"]: (x["from"], x["to"]) for x in report["settings"]["changes"]}
     assert changed["cap"] == (3, 7) and changed["deleteAfter"] == (0, 30) and changed["mute"] == (["Mine"], ["GTA"])
     assert "folderRules" not in changed and "mySources" not in changed
@@ -144,7 +145,7 @@ def test_settings_for_folders_and_sources_the_file_never_knew_are_kept(full):
                           "folderTones": {"mine": "amber"}, "mySources": ["local"]})
     run(full, data, apply=True, replace_settings=True)
     got = settings.load(full.conn)
-    assert got["folderRules"] == {"mine": {"cutoff": "2"}, "news": {"cutoff": "3"}}
+    assert got["folderRules"] == {"mine": {"cutoff": "2"}, "news": {"cutoff": "3", "sort": "most"}}
     assert got["folderTones"]["mine"] == "amber" and got["folderTones"]["tech"] == "rose"
     assert got["mySources"] == ["local", "beta"]
 

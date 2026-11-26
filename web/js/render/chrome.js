@@ -12,7 +12,7 @@ import { STAGES, viewPipeline } from "./pipeline.js";
 import { viewSaved } from "./saved.js";
 import { select, viewSettings } from "./settings.js";
 import { viewSources } from "./sources.js";
-import { D, FD, FEEDS, FM, FOLDERS, S, SM, VIEWS, articles, feedsIn, hasSide, inScope, isoMin, live, multi, nowMin, savedInScope, savedShown, scopeOf, st, toneOf, totals } from "../state.js";
+import { D, FD, FEEDS, FM, S, SM, VIEWS, articles, hasSide, inScope, isoMin, live, multi, nowMin, savedInScope, savedShown, scopeOf, sideTree, st, toneOf, totals } from "../state.js";
 import { hideTip, tip } from "../ui.js";
 import { $, I, esc, fmt, plural, span } from "../util.js";
 
@@ -29,13 +29,12 @@ export function renderRail() {
 }
 export function renderSide() {
   $(".app").classList.toggle("no-side", !hasSide() || S.sideCollapsed);
-  const cnt = fid => articles.filter(a => a.f === fid).length;
+  const { count: cnt, folders } = sideTree();
   $("#side").innerHTML = `
     <div class="side-head"><h2>Feeds</h2><button class="icon-btn" data-act="sidetoggle" aria-label="Hide feeds" data-tip="${esc("<b>Hide feeds</b><span class='m'>[</span>")}">${I("sidebar")}</button><button class="icon-btn" data-act="addfeed" aria-label="Add feed" data-tip="${esc("<b>Add feed</b>")}">${I("plus")}</button></div>
     <div class="tree">
       <button class="row all${st.scope === "all" ? " active" : ""}" data-act="scope" data-scope="all">${I("stack", "fold")}<span class="nm">All feeds</span><span class="ct">${articles.length}</span></button>
-      ${FOLDERS.map(fo => {
-        const list = feedsIn(fo.id);
+      ${folders.map(({ fo, feeds: list }) => {
         return `<div class="t-${toneOf(fo.id)}">
           <div class="row folder${st.scope === "folder:" + fo.id ? " active" : ""}" data-act="scope" data-scope="folder:${fo.id}" role="button" tabindex="0" aria-expanded="${fo.open}">
             <button data-act="fold" data-f="${fo.id}" aria-label="${fo.open ? "Collapse" : "Expand"} ${esc(fo.name)}">${I("chevD", "chev" + (fo.open ? "" : " shut"))}</button>${I("folder", "fold")}<span class="nm">${esc(fo.name)}</span><span class="ct">${list.reduce((n, f) => n + cnt(f.id), 0)}</span></div>
@@ -62,7 +61,7 @@ export function renderTop() {
     settings: ["Settings"],
   }[st.view];
   const now = nowMin();
-  const scopeSel = side ? `<select class="scope-select" data-scope-select aria-label="Folder or feed"><option value="all">All feeds</option>${FOLDERS.map(fo => `<option value="folder:${fo.id}" ${st.scope === "folder:" + fo.id ? "selected" : ""}>${esc(fo.name)}</option>${feedsIn(fo.id).map(f => `<option value="feed:${f.id}" ${st.scope === "feed:" + f.id ? "selected" : ""}>· ${esc(f.name)}</option>`).join("")}`).join("")}</select>` : "";
+  const scopeSel = side ? `<select class="scope-select" data-scope-select aria-label="Folder or feed"><option value="all">All feeds</option>${sideTree().folders.map(({ fo, feeds }) => `<option value="folder:${fo.id}" ${st.scope === "folder:" + fo.id ? "selected" : ""}>${esc(fo.name)}</option>${feeds.map(f => `<option value="feed:${f.id}" ${st.scope === "feed:" + f.id ? "selected" : ""}>· ${esc(f.name)}</option>`).join("")}`).join("")}</select>` : "";
   // buttons that act on this page only go beside its title; those on the right work everywhere
   const tools = { overview: overviewTools }[st.view]?.() || "";
   const menuOpen = !!$("#top .page-tools details[open]"), hadFocus = !!document.activeElement?.closest?.("#top .page-tools summary");

@@ -22,6 +22,7 @@ DEFAULTS: dict[str, Any] = {
     "fetchTimeout": 0, "fetchTotal": 0, "fetchPerHost": 0, "fetchGap": 0, "fetchPages": 0, "fetchImages": 0,
     "headlineImages": True, "staleAfter": 48,
     "folderTones": {}, "folderRules": {}, "mute": [],
+    "folderOrder": [],  # folder ids in the order they were dragged into; any not listed follow, A to Z
     "mySources": [],  # feeds you read; Blindspots lists what they missed
     "sideCollapsed": False, "syncRead": True, "syncStars": True,
 }

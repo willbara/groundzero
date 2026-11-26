@@ -267,3 +267,86 @@ def test_fetch_limits_layout_choices_and_storage_work_on_the_page(live_server):
         assert "2026" in page.inner_text('[data-store="oldest"]')
         browser.close()
     assert not errors, errors
+
+
+@pytest.mark.ui
+def test_each_folder_sorts_its_own_sources_in_the_feeds_sidebar(live_server):
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, live_server)
+        # each folder as [its name, its count], then the same for the sources under it
+        tree = lambda: page.eval_on_selector_all("#side .tree > div", """gs => gs.map(g => [...g.querySelectorAll('.row')]
+            .map(r => [r.querySelector('.nm').textContent, +r.querySelector('.ct')?.textContent]))""")  # noqa: E731
+        names = lambda rows: [n for n, _ in rows]  # noqa: E731
+        in_order = lambda rows, reverse=False: names(rows) == sorted(names(rows), key=str.casefold, reverse=reverse)  # noqa: E731
+        start = tree()
+        assert in_order([g[0] for g in start]) and all(in_order(g[1:]) for g in start)  # until a folder is told otherwise
+
+        def choose(value):  # for the first folder only
+            page.click('[data-act="view"][data-v="settings"]')
+            page.click('[data-act="settab"][data-val="folders"]')
+            with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT") as put:
+                page.select_option('[data-frule$=":sort"]', value)
+                page.clock.run_for(500)
+            assert put.value.ok
+            page.click('[data-act="view"][data-v="overview"]')
+            got = tree()
+            assert in_order([g[0] for g in got]) and got[1:] == start[1:]  # folders and the others stay put
+            return got[0][1:]
+
+        assert in_order(choose("za"), reverse=True)
+        for value, reverse in (("most", True), ("least", False)):
+            counts = [c for _, c in choose(value) if c == c]  # a failing source shows a dot, not its count
+            assert counts == sorted(counts, reverse=reverse) and len(set(counts)) > 1
+        assert in_order(choose(""))
+        browser.close()
+    assert not errors, errors
+
+
+@pytest.mark.ui
+def test_folders_are_dragged_into_a_new_order_which_is_kept(live_server):
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, live_server)
+        listed = lambda: page.locator(".fm-list li .nm").all_inner_texts()  # noqa: E731
+        beside = lambda: page.locator("#side .row.folder .nm").all_inner_texts()  # noqa: E731
+
+        def saving(act):
+            with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT") as put:
+                act()
+                page.clock.run_for(500)
+            assert put.value.ok
+
+        page.click('[data-act="view"][data-v="settings"]')
+        page.click('[data-act="settab"][data-val="folders"]')
+        start = listed()
+        shown = page.inner_text('.fm-list [aria-current="true"] .nm')
+
+        def drag_first_to_the_end():
+            a, z = page.locator(".fm-list .grip").first.bounding_box(), page.locator(".fm-list li").last.bounding_box()
+            page.mouse.move(a["x"] + a["width"] / 2, a["y"] + a["height"] / 2)
+            page.mouse.down()
+            page.mouse.move(a["x"] + a["width"] / 2, z["y"] + z["height"] - 2, steps=8)
+            page.mouse.up()
+
+        saving(drag_first_to_the_end)
+        moved = start[1:] + start[:1]
+        assert listed() == moved and page.inner_text('.fm-list [aria-current="true"] .nm') == shown
+        page.click('[data-act="view"][data-v="overview"]')
+        assert beside() == moved
+        page.reload()
+        page.wait_for_selector(".ov-sec")
+        assert beside() == moved
+
+        # the keyboard does the same, and the handle keeps the focus
+        page.click('[data-act="view"][data-v="settings"]')
+        page.click('[data-act="settab"][data-val="folders"]')
+        grip = page.locator(".fm-list .grip").last
+        grip.focus()
+
+        def up_twice():
+            page.keyboard.press("ArrowUp")
+            page.keyboard.press("ArrowUp")
+
+        saving(up_twice)
+        assert listed() == [moved[-1], *moved[:-1]]
+        browser.close()
+    assert not errors, errors

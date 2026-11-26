@@ -135,6 +135,8 @@ def _rules(v: Any) -> dict[str, Any]:
             out["cutoff"] = cutoff
         if _str(v.get("schedule")) in INTERVALS:
             out["schedule"] = v["schedule"]
+        if v.get("sort") in ("za", "most", "least"):  # A to Z is the rule left unset
+            out["sort"] = v["sort"]
     return out
 
 
@@ -308,7 +310,7 @@ def _settings(c: sqlite3.Connection, data: dict, folder_map: dict[str, str], new
     wanted: dict[str, Any] = {}
     ignored: list[str] = []
     for key, value in theirs.items():
-        if key in settings.RETIRED or key in UNUSED or key in ("folderRules", "folderTones", "mySources"):
+        if key in settings.RETIRED or key in UNUSED or key in ("folderRules", "folderTones", "folderOrder", "mySources"):
             continue
         if key == "mute" and isinstance(value, list):
             value = [w.strip() for w in value if isinstance(w, str) and w.strip()]  # an empty word would hide all
@@ -328,6 +330,10 @@ def _settings(c: sqlite3.Connection, data: dict, folder_map: dict[str, str], new
     changed_tones = {k: t for k, t in tones.items() if now["folderTones"].get(k, own.get(k)) != t}
     if changed_tones:
         wanted["folderTones"] = {**now["folderTones"], **changed_tones}
+    raw_order = theirs.get("folderOrder")
+    if isinstance(raw_order, list):
+        order = [folder_map[i] for i in raw_order if isinstance(i, str) and i in folder_map]
+        wanted["folderOrder"] = list(dict.fromkeys(order + [i for i in now["folderOrder"] if i not in listed]))[:200]
     if raw_mine is not None:
         from_file = set(feed_map.values())
         wanted["mySources"] = ([i for i in now["mySources"] if i not in from_file] + mine)[:200]

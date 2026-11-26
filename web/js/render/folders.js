@@ -1,15 +1,48 @@
 // Settings → Folders: every folder, and for the one picked, its settings and sources.
 import { card, field, TONES } from "./settings.js";
 import { fav } from "./common.js";
-import { FOLDERS, S, feedsIn, st, toneOf } from "../state.js";
+import { renderView } from "./chrome.js";
+import { FOLDERS, S, SOURCE_SORTS, feedsIn, save, sideTree, st, toneOf } from "../state.js";
 import { tip } from "../ui.js";
 import { $, I, esc, plural } from "../util.js";
 
-export const pickedFolder = () => FOLDERS.find(f => f.id === st.folderSel) || FOLDERS[0];
+export const pickedFolder = () => FOLDERS.find(f => f.id === st.folderSel) || sideTree().folders[0]?.fo;
 
 function folderList(cur) {
-  const row = fo => `<li class="t-${toneOf(fo.id)}"><button type="button" data-act="fsel" data-f="${fo.id}" ${fo === cur ? 'aria-current="true"' : ""}>${I("folder")}<span class="nm">${esc(fo.name)}</span><span class="ct">${plural(feedsIn(fo.id).length, "feed")}</span></button></li>`;
-  return card("Folders", `${cur ? `<ul>${FOLDERS.map(row).join("")}</ul>` : `<p class="note">No folders yet.</p>`}<button class="btn" data-act="addfolder">${I("plus")}New folder</button>`, "", "fm-list");
+  const grip = fo => FOLDERS.length > 1 ? `<button type="button" class="grip" data-grip aria-label="Move ${esc(fo.name)}: drag, or press the up and down arrow keys">${I("grip")}</button>` : "";
+  const row = fo => `<li class="t-${toneOf(fo.id)}" data-fid="${fo.id}">${grip(fo)}<button type="button" data-act="fsel" data-f="${fo.id}" ${fo === cur ? 'aria-current="true"' : ""}>${I("folder")}<span class="nm">${esc(fo.name)}</span><span class="ct">${plural(feedsIn(fo.id).length, "feed")}</span></button></li>`;
+  return card("Folders", `${cur ? `<ul>${sideTree().folders.map(x => row(x.fo)).join("")}</ul>` : `<p class="note">No folders yet.</p>`}<button class="btn" data-act="addfolder">${I("plus")}New folder</button>`, "", "fm-list");
+}
+
+/* ── reordering the folders ── */
+const idsIn = list => [...list.children].map(li => li.dataset.fid);
+function keepOrder(list) {
+  st.folderSel = $('.fm-list [aria-current="true"]')?.closest("li").dataset.fid ?? st.folderSel;  // the one on show stays picked
+  S.folderOrder = idsIn(list);
+  save();
+}
+// The held row stays in the document and its neighbours move around it. The order is saved when it is let go.
+export function dragFolder(e, grip) {
+  if (e.button) return;
+  e.preventDefault();
+  const li = grip.closest("li"), list = li.parentNode, was = idsIn(list).join();
+  const stop = new AbortController(), on = (type, fn) => document.addEventListener(type, ev => { if (ev.pointerId === e.pointerId) fn(ev); }, { signal: stop.signal });
+  const middle = el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+  li.classList.add("dragging");
+  on("pointermove", ev => {
+    let n;
+    while ((n = li.previousElementSibling) && ev.clientY < middle(n)) li.after(n);
+    while ((n = li.nextElementSibling) && ev.clientY > middle(n)) li.before(n);
+  });
+  on("pointerup", () => { stop.abort(); li.classList.remove("dragging"); if (idsIn(list).join() !== was) keepOrder(list); });
+  on("pointercancel", () => { stop.abort(); renderView(true); });  // interrupted: back to the saved order
+}
+export function nudgeFolder(grip, up) {
+  const li = grip.closest("li"), other = up ? li.previousElementSibling : li.nextElementSibling;
+  if (!other) return;
+  up ? other.before(li) : other.after(li);
+  keepOrder(li.parentNode);
+  grip.focus();  // moving the row dropped it
 }
 
 function settingsCard(fo) {
@@ -21,7 +54,8 @@ function settingsCard(fo) {
     + field("Colour", `<div class="swatches fill">${TONES.map(t => `<button data-act="ftone" data-f="${fo.id}" data-t="${t}" aria-pressed="${toneOf(fo.id) === t}" aria-label="${t}" style="--c:var(--c-${t})"><i></i></button>`).join("")}</div>`)
     + field("Delete", `<button class="btn" data-act="askremovefolder" data-f="${fo.id}" ${stuck ? "disabled" : ""}>${I("trash")}Delete folder</button>`,
       stuck ? "To delete it, first make another folder for its sources." : n ? "You choose where its sources go." : ""))}${card("Rules",
-    rule("cutoff", "Importance cutoff", [["", `Default · ${S.cutoff}+`], ...[2, 3, 4, 5, 6, 8].map(v => [v, v + "+"])])
+    rule("sort", "Source order", SOURCE_SORTS)
+    + rule("cutoff", "Importance cutoff", [["", `Default · ${S.cutoff}+`], ...[2, 3, 4, 5, 6, 8].map(v => [v, v + "+"])])
     + rule("schedule", "Schedule", [["", "Default"], ["Every 30 min", "30 min"], ["Hourly", "Hourly"], ["Every 3 hours", "3 hours"]]))}</div>`;
 }
 

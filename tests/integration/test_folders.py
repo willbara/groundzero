@@ -85,7 +85,8 @@ def test_a_new_folder_never_takes_over_a_renamed_one(world):
 def test_only_an_empty_folder_can_be_deleted(world):
     app, db = world
     with db.tx() as c:
-        settings.save(c, {"folderTones": {"tech": "rose", "news": "teal"}, "folderRules": {"tech": {"cutoff": "3"}}})
+        settings.save(c, {"folderTones": {"tech": "rose", "news": "teal"}, "folderRules": {"tech": {"cutoff": "3"}},
+                          "folderOrder": ["tech", "news"]})
     with TestClient(app) as client:
         r = client.delete("/api/folders/tech")
         assert r.status_code == 409 and "sources" in r.json()["detail"]
@@ -94,7 +95,7 @@ def test_only_an_empty_folder_can_be_deleted(world):
         client.delete("/api/folders/tech").raise_for_status()
         assert names(db) == ["News"]
         s = settings.load(db.conn)  # its colour and rules went with it, the others' stayed
-        assert s["folderTones"] == {"news": "teal"} and s["folderRules"] == {}
+        assert s["folderTones"] == {"news": "teal"} and s["folderRules"] == {} and s["folderOrder"] == ["news"]
 
 
 def test_a_moved_source_takes_its_articles_out_of_shared_stories(world):
@@ -280,7 +281,7 @@ def test_folders_are_managed_from_settings(world):
             page.press('#folderForm input[name="name"]', "Enter")
             toasted("Folder Games created")
             games = repo.list_folders(db.conn)[-1].id
-            assert listed() == ["News", "Tech", "Games"] and rows() == []
+            assert listed() == ["Games", "News", "Tech"] and rows() == []  # A to Z
             assert page.locator('.fm-list [aria-current="true"] .nm').inner_text() == "Games"
 
             # renamed in place with Enter; a taken name is refused and put back
@@ -288,7 +289,7 @@ def test_folders_are_managed_from_settings(world):
             name.fill("Play")
             name.press("Enter")
             toasted("Folder renamed to Play")
-            assert listed() == ["News", "Tech", "Play"] and names(db) == ["News", "Tech", "Play"]
+            assert listed() == ["News", "Play", "Tech"] and names(db) == ["News", "Tech", "Play"]
             name.fill("tech")
             name.press("Enter")
             toasted("already a folder with that name")

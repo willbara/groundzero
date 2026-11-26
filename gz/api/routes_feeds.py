@@ -159,11 +159,13 @@ def delete_folder(folder_id: str, request: Request, db: Database = Depends(deps.
         if c.execute("SELECT 1 FROM feeds WHERE folder_id=?", (folder_id,)).fetchone():
             raise HTTPException(409, "this folder still has sources: move them to another folder first")
         repo.delete_folder(c, folder_id)
-        # its colour and rules go with it
+        # its colour, rules and place go with it
         have = settings.load(c)
         if gone := {k: {i: v for i, v in have[k].items() if i != folder_id}
                     for k in ("folderTones", "folderRules") if folder_id in (have[k] or {})}:
             settings.save(c, gone)
+        if folder_id in have["folderOrder"]:
+            settings.save(c, {"folderOrder": [i for i in have["folderOrder"] if i != folder_id]})
     request.app.state.bus.publish_threadsafe("folders.changed", {"id": folder_id})
     return {"id": folder_id, "deleted": True}
 

@@ -6,7 +6,7 @@ import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportC
 import { closestKey } from "./render/blind.js";
 import { renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView } from "./render/chrome.js";
 import { drawList, readerHTML, shownStories } from "./render/digest.js";
-import { paintPick } from "./render/folders.js";
+import { dragFolder, nudgeFolder, paintPick } from "./render/folders.js";
 import { headlineResults, moreHeadlines } from "./render/headlines.js";
 import { refreshLLM, startRun } from "./render/pipeline.js";
 import { SHOW, applySettings, estimate, range, select, toggle } from "./render/settings.js";
@@ -63,6 +63,11 @@ export function bindActions() {
   }, { passive: true });
   const closeOvCfg = keep => document.querySelectorAll(".ov-cfg[open]").forEach(d => { if (!d.contains(keep)) d.open = false; });
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeOvCfg(null); });
+  document.addEventListener("pointerdown", e => { const grip = e.target.closest?.("[data-grip]"); if (grip) dragFolder(e, grip); });
+  document.addEventListener("keydown", e => {
+    if (!e.target.matches?.("[data-grip]") || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault(); nudgeFolder(e.target, e.key === "ArrowUp");
+  });
   document.addEventListener("click", e => {
     closeOvCfg(e.target);
     if (e.target === modal) { modal.close(); return; }

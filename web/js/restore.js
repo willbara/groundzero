@@ -15,7 +15,7 @@ const NAMES = {
   fetchTimeout: "Request timeout", fetchTotal: "Feeds at once", fetchPerHost: "Feeds at once per site",
   fetchGap: "Pause per site", fulltext: "Full text", fetchPages: "Article pages per run", furnitureDays: "Junk text check",
   headlineImages: "Headline pictures", fetchImages: "Pictures per run", folderTones: "Folder colours",
-  folderRules: "Folder rules", mySources: "Sources you read", mute: "Muted words", theme: "Theme", hue: "Brand accent",
+  folderRules: "Folder rules", folderOrder: "Folder order", mySources: "Sources you read", mute: "Muted words", theme: "Theme", hue: "Brand accent",
   sat: "Brand accent strength", grain: "Film grain", glow: "Glow", clock: "Time format", ovTop: "Stories per category",
   sideCollapsed: "Feeds sidebar", keepSaved: "Keep saved articles", deleteAfter: "Delete old articles",
 };
@@ -25,7 +25,7 @@ const WORDS = {
 };
 const UNITS = { window: " h", furnitureDays: " days", fetchTimeout: " s", fetchGap: " s" };
 function shown(k, v) {
-  if (k === "folderTones" || k === "folderRules") return null;  // too much for a line
+  if (k === "folderTones" || k === "folderRules" || k === "folderOrder") return null;  // too much for a line
   if (k === "mute") return v.length ? v.join(", ") : "none";
   if (k === "mySources") return plural(v.length, "source");
   if (k === "sideCollapsed") return v ? "Hidden" : "Shown";
