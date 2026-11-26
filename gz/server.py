@@ -50,6 +50,7 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
     app.state.cfg = cfg
     app.state.db = db
 
+    app.middleware("http")(auth.refuse_other_sites)
     if cfg.server.auth_token and cfg.server.auth_token.get_secret_value():
         app.middleware("http")(auth.middleware(cfg.server.auth_token.get_secret_value()))
 

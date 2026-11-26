@@ -35,6 +35,10 @@ least 1 s per site. The user agent and `allow_private_cidrs` can only be set her
 | `ingest.fulltext_max_per_run` | `600` | Article pages fetched per run (one request per host every `fulltext_rate_per_host_s`). |
 | `ingest.allow_private_cidrs` | `[]` | LAN ranges feeds may live on (e.g. `["192.168.1.0/24"]`). Loopback, link-local and cloud metadata are always refused. |
 
+The app refuses changes (anything but reading) that a browser says came from another page, with or without a token.
+It goes by `Sec-Fetch-Site`, else compares `Origin` with `Host`. So behind a proxy serving plain HTTP, keep the
+original `Host` header, or the app's own page is refused too.
+
 ## config/models.toml
 
 | Section | Keys | Meaning |

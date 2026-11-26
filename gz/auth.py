@@ -1,4 +1,5 @@
-"""Optional shared-token auth, required when the server binds beyond localhost.
+"""Who may talk to the server: changes asked for by other websites are refused, and an optional shared token is
+required when the server binds beyond localhost.
 
 The token is accepted as `Authorization: Bearer <token>` (scripts, command-line clients) or as the
 `gz_token` cookie, which a browser gets by visiting `/?token=<token>` once. Without a token configured
@@ -8,12 +9,14 @@ from __future__ import annotations
 
 import hmac
 import ipaddress
+from urllib.parse import urlsplit
 
 from fastapi import Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 COOKIE = "gz_token"
 OPEN_PATHS = {"/api/healthz"}
+READING = {"GET", "HEAD", "OPTIONS"}  # no route changes anything on these
 LOGIN_PAGE = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Groundzero</title><body style="font:16px system-ui;background:#000;color:#ddd;display:grid;place-items:center;height:100vh">
 <form method="get" action="/"><p>This Groundzero server needs its access token.</p>
@@ -36,6 +39,24 @@ def check_bind(host: str, token: str | None) -> None:
 
 def _ok(given: str | None, token: str) -> bool:
     return bool(given) and hmac.compare_digest(given.encode(), token.encode())
+
+
+def from_another_site(request: Request) -> bool:
+    """Whether a browser says a page that isn't this app's sent the request. Such a page can post here without
+    asking first, from another port on this machine too. Clients that send neither header aren't browsers."""
+    site = request.headers.get("sec-fetch-site")
+    if site is not None:  # the browser's own verdict, right even behind a proxy that rewrites Host
+        return site not in ("same-origin", "none")
+    # Over plain HTTP to anything but localhost only Origin is sent. The scheme is left out: behind an HTTPS proxy
+    # the app sees HTTP.
+    origin = request.headers.get("origin")
+    return origin is not None and urlsplit(origin).netloc.lower() != request.headers.get("host", "").lower()
+
+
+async def refuse_other_sites(request: Request, call_next) -> Response:
+    if request.method not in READING and from_another_site(request):
+        return JSONResponse({"detail": "refused: this request came from another website"}, status_code=403)
+    return await call_next(request)
 
 
 def middleware(token: str):

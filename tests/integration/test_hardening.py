@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -64,6 +65,43 @@ def test_token_auth(cfg, any_db):
         assert r.status_code == 303 and "httponly" in r.headers["set-cookie"].lower()
         assert c.get("/api/state").status_code == 200   # the cookie now rides along
         assert c.get("/").status_code == 200
+
+
+# What a browser sends from a page that isn't the app's. Over plain HTTP beyond localhost there is only Origin.
+FOREIGN = [{"Origin": "https://evil.example"}, {"Origin": "null"}, {"Origin": "http://testserver:9999"},
+           {"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site", "Origin": "http://testserver:9999"}]
+OWN = [{},  # scripts send neither
+       {"Origin": "http://testserver"}, {"Origin": "https://testserver"},  # the second: behind an HTTPS proxy
+       {"Sec-Fetch-Site": "same-origin", "Origin": "https://news.example"},  # a proxy that rewrites Host
+       {"Sec-Fetch-Site": "none"}]
+
+
+def test_other_websites_cannot_change_anything(any_client):
+    spec = any_client.app.openapi()["paths"]  # every route, so a new one is covered without being listed here
+    changing = [(m.upper(), re.sub(r"\{\w+\}", "x", path)) for path, ops in spec.items() for m in ops if m != "get"]
+    assert {("POST", "/api/opml"), ("POST", "/api/runs"), ("POST", "/api/read/x")} <= set(changing)
+    folders, runs = any_client.get("/api/export").json()["folders"], any_client.get("/api/runs").json()
+    for headers in FOREIGN:
+        for method, path in changing:
+            r = any_client.request(method, path, headers=headers)
+            assert r.status_code == 403, (method, path, headers)
+        assert any_client.post("/api/folders", json={"name": "Theirs"}, headers=headers).status_code == 403
+        assert any_client.get("/api/state", headers=headers).status_code == 200  # reading is left to the browser
+    assert any_client.get("/api/export").json()["folders"] == folders
+    assert any_client.get("/api/runs").json() == runs
+
+
+@pytest.mark.parametrize("headers", OWN)
+def test_own_page_and_scripts_can_change(any_client, headers):
+    assert any_client.post("/api/folders", json={"name": "Mine"}, headers=headers).status_code == 200
+
+
+def test_a_token_does_not_let_other_websites_in(cfg, any_db):
+    cfg.server.auth_token = SecretStr("s3cret-token")
+    with TestClient(create_app(cfg, any_db, resolver=offline_resolver)) as c:
+        c.get("/?token=s3cret-token")
+        assert c.post("/api/folders", json={"name": "A"}, headers={"Origin": "http://testserver:9999"}).status_code == 403
+        assert c.post("/api/folders", json={"name": "B"}, headers={"Origin": "http://testserver"}).status_code == 200
 
 
 def test_static_digest(client):
