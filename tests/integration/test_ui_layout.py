@@ -434,3 +434,41 @@ def test_short_text_is_not_cut_off_and_source_rows_fit(live_server, width):
                     assert share.bounding_box()["width"] > 20
         assert not errors, errors
         browser.close()
+
+
+@pytest.mark.ui
+@pytest.mark.parametrize("width", [1440, 760, 390, 320])
+def test_blindspots_lines_all_start_the_same_distance_in(live_server, width):
+    """Headings and notes started at the page's edge, while text in the boxes under them was indented, and not
+    by the same amount from one box to the next."""
+    # how far in each kind of line starts: its first text, or for chips, pictures and icons, the thing itself
+    starts = """() => {
+        const edge = document.querySelector('.bs').getBoundingClientRect().left;
+        const text = e => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()].find(q => q.width); };
+        const lines = { '.bs-what p': text, '.bs-what-btn': text, '.bs > .toolbar .seg button': text, '.bs-head h2': text,
+            '.bs-head .chips .chip': 0, '.bs > .bs-count': text, '.bs-side .tag': text, '.bs-side h3': text,
+            '.bs-buckets .kpi span': text, '.bs-row .thumb': 0, '.bs-table h3': text, '.bs-table > .note': text,
+            '.bs-th span': text, '.bs-tr .fav': 0 };
+        return Object.entries(lines).flatMap(([sel, how]) => {
+            const e = [...document.querySelectorAll(sel)].find(x => x.getClientRects().length);
+            return e ? [[sel, Math.round((how ? how(e) : e.getBoundingClientRect()).left - edge)]] : [];
+        });
+    }"""
+    want = 15 if width <= 700 else 19
+    seen = set()
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, live_server, {"width": width, "height": 844})
+        page.locator('[data-act="view"][data-v="blind"]').locator("visible=true").first.click()
+        for tab in ("mine", "compare", "table"):
+            page.click(f'[data-act="bltab"][data-val="{tab}"]')
+            if tab == "mine" and page.locator('.bs-head .chips .chip').count() == 0:
+                page.click('[data-act="blpick"]')
+                page.locator(".pick-grid input").first.check()
+                page.click('[data-act="picksave"]')
+            found = page.evaluate(starts)
+            seen.update(sel for sel, _ in found)
+            assert [(s, x) for s, x in found if abs(x - want) > 1] == [], (tab, found)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert {".bs-head h2", ".bs-head .chips .chip", ".bs > .bs-count", ".bs-side h3", ".bs-table > .note"} <= seen, seen
+        assert not errors, errors
+        browser.close()
