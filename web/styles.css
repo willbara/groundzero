@@ -924,8 +924,23 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .ov-cfg { position: relative; }
 .ov-cfg summary { list-style: none; cursor: pointer; }
 .ov-cfg summary::-webkit-details-marker { display: none; }
-.ov-pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--surface-hi); border: 1px solid var(--line-2); box-shadow: var(--shadow); font-size: 12px; color: var(--muted); white-space: nowrap; }
-.ov-pop .seg { flex-wrap: nowrap; }
+.ov-pop { position: absolute; left: 0; top: calc(100% + 8px); z-index: 20; display: grid; width: min(292px, calc(100vw - 24px)); border-radius: 14px; background: linear-gradient(var(--surface-hi), var(--surface-hi)) var(--bg); border: 1px solid var(--line-2); box-shadow: var(--shadow); text-align: left; }
+.ov-pop section { display: grid; gap: 4px; padding: 10px; }
+.ov-pop section + section { border-top: 1px solid var(--line); }
+.ov-pop h4 { margin: 0; padding: 2px 4px 4px; font: 600 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.ov-rank { display: grid; grid-template-columns: 28px minmax(0, 1fr) 14px; align-items: center; gap: 10px; padding: 7px 10px 7px 7px; border-radius: 10px; border: 1px solid transparent; text-align: left; }
+.ov-rank:hover { background: var(--hover); }
+.ov-rank .ico { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-size: 14px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); }
+.ov-rank .txt { display: grid; gap: 1px; }
+.ov-rank b { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.ov-rank small { font-size: 11px; line-height: 1.35; color: var(--muted); }
+.ov-rank .tick { font-size: 14px; color: var(--accent); visibility: hidden; }
+.ov-rank[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); }
+.ov-rank[aria-pressed="true"] .ico { color: var(--accent); border-color: var(--accent-line); }
+.ov-rank[aria-pressed="true"] b { color: var(--text-strong); }
+.ov-rank[aria-pressed="true"] .tick { visibility: visible; }
+.ov-pop .ov-count { display: grid; grid-template-columns: repeat(4, 1fr); }
+.ov-pop .ov-count button { justify-content: center; }
 @media (max-width: 900px) { .ov-pop { left: auto; right: 0; } }
 .ov { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 22px; align-items: start; }
 .ov-sec { margin-bottom: 30px; }

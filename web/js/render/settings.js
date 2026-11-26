@@ -4,6 +4,7 @@ import { grain } from "../grain.js";
 import { refresh } from "../live.js";
 import { seg } from "./common.js";
 import { timeline } from "./digest.js";
+import { OV_RANKS } from "./overview.js";
 import { viewFolders } from "./folders.js";
 import { D, S, articles, cutoffOf, indep, live, rankCmp, secPerArticle, st, stories } from "../state.js";
 import { tip } from "../ui.js";
@@ -79,6 +80,7 @@ const appearanceTab = () => cards(
     + field("Film grain", range("grain", 0, 0.3, 0.01)) + field("Glow", range("glow", 0, 1.6, 0.1))),
   card("Layout",
     field("Time format", segSet("clock", [["24h", "24-hour"], ["12h", "12-hour"]]))
+    + field("Rank stories by", segSet("ovRank", OV_RANKS.map(r => [r[0], r[1]])), "The order of Overview's stories. Trending is the default.")
     + field("Stories per category", segSet("ovTop", [5, 10, 15, 20].map(n => [n, n])), "How many Overview lists in each.")
     + field("Feeds sidebar", segSet("sideCollapsed", [[false, "Shown"], [true, "Hidden"]]), "On pages that have it. The [ key switches it too.")));
 const fileButton = (id, accept) => `<label class="btn">${I("upload")}Choose file<input type="file" id="${id}" accept="${accept}" hidden></label>`;

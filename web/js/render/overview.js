@@ -5,14 +5,25 @@ import { FD, S, SM, articles, copyOf, editsOf, feedsOf, inScope, indep, isStory,
 import { tip } from "../ui.js";
 import { I, esc, fmt, pad2, plural, span } from "../util.js";
 
+// The ways Overview can order a category: [setting value, name, what it does, icon]. The first is the default.
+export const OV_RANKS = [
+  ["trending", "Trending", "Big or surging. Fades when quiet.", "zap"],
+  ["covered", "Most covered", "Most independent outlets, any age.", "users"],
+  ["rising", "Rising", "Most outlets gained in 2 hours.", "trend"],
+  ["newest", "Newest", "Most recently started stories first.", "clock"],
+];
 // Overview's own buttons, shown beside the page title
+const rankChoice = ([v, name, what, icon]) => `<button type="button" class="ov-rank" data-act="ovrank" data-val="${v}" aria-pressed="${S.ovRank === v}"><span class="ico">${I(icon)}</span><span class="txt"><b>${name}</b><small>${what}</small></span>${I("check", "tick")}</button>`;
 export const overviewTools = () => `<details class="ov-cfg"><summary class="icon-btn sm" aria-label="Overview settings">${I("settings")}</summary>
-  <div class="ov-pop"><span>Stories per category</span>${seg("ovtop", S.ovTop, [5, 10, 15, 20].map(n => [n, n]))}</div></details>`;
+  <div class="ov-pop"><section role="group" aria-label="Rank by"><h4>Rank by</h4>${OV_RANKS.map(rankChoice).join("")}</section>
+  <section><h4>Stories per category</h4>${seg("ovtop", S.ovTop, [5, 10, 15, 20].map(n => [n, n]), "ov-count")}</section></div></details>`;
 
 /* ── overview: the landing page. Every story, ranked by a live importance score ── */
-// Score rises with sources, and more when a story is picking up outlets faster than it did before: those that joined
+// Trending, the default: the score rises with sources, and more when a story is picking up outlets faster than it did before: those that joined
 // in the last SURGE_MIN minutes beyond its usual number for that long. So a story breaking or coming back can pass a
 // bigger, steady one. An outlet counts when it first joins, so follow-ups add nothing. It decays as a story goes quiet.
+// The other choices (S.ovRank) order the same stories differently; where two tie, Most covered puts the one updated
+// later first and Rising the one trending higher.
 const SURGE_MIN = 120, SURGE_WEIGHT = 2;
 // `seen` limits it to the articles the app had by then, so a past ranking isn't changed by what was fetched later.
 export function hotAt(s, t, seen = Infinity) {
@@ -23,7 +34,11 @@ export function hotAt(s, t, seen = Infinity) {
   const before = [...joined.values()].filter(at => at <= from).length;
   const usual = before / Math.max(1, (from - first) / SURGE_MIN);
   const surge = Math.max(0, joined.size - before - usual);
-  return (joined.size + SURGE_WEIGHT * surge) / Math.pow(1 + (t - last) / 240, 1.3);
+  const trend = (joined.size + SURGE_WEIGHT * surge) / Math.pow(1 + (t - last) / 240, 1.3);
+  if (S.ovRank === "covered") return joined.size + last / 1e7;  // minutes / 1e7 stays well under one outlet
+  if (S.ovRank === "rising") return joined.size - before + trend / (1 + trend);
+  if (S.ovRank === "newest") return first;
+  return trend;
 }
 export const hotRank = (folder, t, seen) => live().filter(s => s.folder === folder).map(s => ({ s, h: hotAt(s, t, seen) })).filter(x => x.h != null).sort((a, b) => b.h - a.h).map(x => x.s);
 export function growth(s, w = 100, h = 26) {

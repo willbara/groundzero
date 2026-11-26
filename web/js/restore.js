@@ -16,11 +16,12 @@ const NAMES = {
   fetchGap: "Pause per site", fulltext: "Full text", fetchPages: "Article pages per run", furnitureDays: "Junk text check",
   headlineImages: "Headline pictures", fetchImages: "Pictures per run", folderTones: "Folder colours",
   folderRules: "Folder rules", folderOrder: "Folder order", mySources: "Sources you read", mute: "Muted words", theme: "Theme", hue: "Brand accent",
-  sat: "Brand accent strength", grain: "Film grain", glow: "Glow", clock: "Time format", ovTop: "Stories per category",
+  sat: "Brand accent strength", grain: "Film grain", glow: "Glow", clock: "Time format", ovRank: "Rank stories by", ovTop: "Stories per category",
   sideCollapsed: "Feeds sidebar", keepSaved: "Keep saved articles", deleteAfter: "Delete old articles",
 };
 const WORDS = {
   provider: { local: "Local", off: "Off" }, fulltext: { own: "Own extractor", feed: "Feed only", reader: "Own extractor" },
+  ovRank: { trending: "Trending", covered: "Most covered", rising: "Rising", newest: "Newest" },
   theme: { dark: "Dark", light: "Light", system: "System" }, clock: { "24h": "24-hour", "12h": "12-hour" },
 };
 const UNITS = { window: " h", furnitureDays: " days", fetchTimeout: " s", fetchGap: " s" };

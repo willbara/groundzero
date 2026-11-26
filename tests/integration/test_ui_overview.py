@@ -47,6 +47,50 @@ def test_surging_stories_rank_higher(live_server):
     assert score["copied"] is None, score              # copies don't make a story
 
 
+# Orders three made-up stories under each "Rank by" choice, best first.
+ORDER = """async () => {
+  const { hotAt, OV_RANKS } = await import('/js/render/overview.js'), { S } = await import('/js/state.js');
+  S.minSources = 2;
+  const now = 100000, story = joins => ({ arts: joins.map((ago, i) => ({ f: 'o' + i, time: now - ago })), copyOf: {} });
+  const all = {
+    big: story([3000, 2990, 2980, 2970, 2960, 2950, 2940, 2930, 2920]),   // nine outlets, two days ago
+    fast: story([600, 590, 580, 90, 60, 30, 10]),                         // four of seven in the last two hours
+    fresh: story([50, 45]),                                              // started under an hour ago
+  };
+  const first = S.ovRank;
+  const order = Object.fromEntries(OV_RANKS.map(([mode]) => {
+    S.ovRank = mode;
+    return [mode, Object.keys(all).sort((a, b) => hotAt(all[b], now) - hotAt(all[a], now))];
+  }));
+  return { first, order };
+}"""
+
+
+@pytest.mark.ui
+def test_each_ranking_choice_orders_stories_its_own_way(live_server):
+    with sync_api.sync_playwright() as p:
+        browser = p.chromium.launch()
+        ctx, page = new_page(browser, (live_server,))
+        page.goto(live_server)
+        page.wait_for_selector(".ov-sec")
+        got = page.evaluate(ORDER)
+        assert got["first"] == "trending"
+        assert got["order"] == {"trending": ["fast", "fresh", "big"], "covered": ["big", "fast", "fresh"],
+                                "rising": ["fast", "fresh", "big"], "newest": ["fresh", "fast", "big"]}, got
+        # choosing one redraws Overview, is saved, and shows in Settings
+        page.click(".ov-cfg summary")
+        with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
+            page.click('.ov-pop [data-val="covered"]')
+            page.clock.run_for(500)
+        assert page.request.get(f"{live_server}api/settings").json()["ovRank"] == "covered"
+        assert page.locator(".ov-pop").is_visible()
+        assert page.locator('.ov-pop [data-val="covered"]').get_attribute("aria-pressed") == "true"
+        page.click('[data-act="view"][data-v="settings"]')
+        page.click('[data-act="settab"][data-val="appearance"]')
+        assert page.locator('[data-k="ovRank"][data-val="covered"]').get_attribute("aria-pressed") == "true"
+        browser.close()
+
+
 @pytest.mark.ui
 def test_each_category_lists_its_top_stories_and_the_number_can_be_changed(live_server):
     shown = "() => [...document.querySelectorAll('.ov-sec')].map(s => s.querySelectorAll('.ov-lead, .ov-row').length)"
@@ -63,7 +107,7 @@ def test_each_category_lists_its_top_stories_and_the_number_can_be_changed(live_
         page.click(".ov-cfg summary")
         page.clock.run_for(16_000)  # the header redraws for its clock: the menu stays open
         assert page.locator(".ov-pop").is_visible()
-        assert page.locator('.ov-pop [aria-pressed="true"]').text_content() == "10"
+        assert page.locator('.ov-pop [data-act="ovtop"][aria-pressed="true"]').text_content() == "10"
         with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
             page.click('.ov-pop [data-val="5"]')
             page.clock.run_for(500)  # the page saves settings shortly after a change
@@ -71,9 +115,12 @@ def test_each_category_lists_its_top_stories_and_the_number_can_be_changed(live_
         assert max(counts) == 5, counts
         assert page.locator(".ov-sec .sec-meta").count() == 0  # the folder headings carry no count
         assert page.request.get(f"{live_server}api/settings").json()["ovTop"] == 5
-        # clicking elsewhere, or Escape, closes it
+        # picking leaves it open, with the keyboard still on the choice; clicking elsewhere, or Escape, closes it
+        assert page.locator(".ov-pop").is_visible()
+        assert page.evaluate("document.activeElement.dataset.val") == "5"
         for close in (lambda: page.click("#top h1"), lambda: page.keyboard.press("Escape")):
-            page.click(".ov-cfg summary")
+            if not page.locator(".ov-pop").is_visible():
+                page.click(".ov-cfg summary")
             assert page.locator(".ov-pop").is_visible()
             close()
             assert not page.locator(".ov-pop").is_visible()

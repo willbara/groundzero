@@ -15,6 +15,7 @@ DEFAULTS: dict[str, Any] = {
     "provider": "local", "ollamaUrl": "http://example.lan:11434", "model": "qwen3:4b", "numCtx": 2048, "trunc": 1000,
     "minSources": 5,  # independent outlets before a group of articles is listed as a story
     "ovTop": 10,  # stories Overview lists in each category
+    "ovRank": "trending",  # how Overview orders them (web/js/render/overview.js, OV_RANKS)
     "cutoff": 5, "cap": 10, "v": 2, "gate": "normalized", "showDropped": True,
     "window": 72, "keepSaved": True, "deleteAfter": 0, "furnitureDays": 14, "sim": 0.922, "embedder": "multilingual-e5-small", "sanity": True,
     "reader": "Built-in", "readerUrl": "", "fulltext": "own", "schedule": "Hourly",
@@ -35,6 +36,7 @@ CHOICES = {
     "fulltext": {"reader", "own", "feed"},
     "window": {48, 72},
     "ovTop": {5, 10, 15, 20},
+    "ovRank": {"trending", "covered", "rising", "newest"},
     "deleteAfter": {0, 14, 30, 90},  # days, for articles and run history; 0 keeps everything
     "furnitureDays": {7, 14, 30, 90},  # how far back the check for page furniture saved as article text compares
     "fetchTimeout": {0, 10, 20, 30, 60},  # seconds
