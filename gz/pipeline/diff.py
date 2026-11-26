@@ -3,7 +3,8 @@
 Input: per-article rows that passed (or were re-attributed by) the support check.
   facts    sentences from different independent outlets are one fact when their embeddings are within
            FACT_SIM and their numbers don't clash; reported by 2+ outlets → "shared", otherwise "unique".
-           A row holds one sentence per outlet and every pair in it matches (see _groups)
+           A row holds one sentence per outlet and every pair in it matches (see _groups). A sentence whose
+           weekday its own quote contradicts is never matched (verify.day_clash)
   figures  figures.py decides which rows are the same measure (unit and label rules; LABEL_SIM is only a
            floor); if their numbers differ the group becomes a "figures differ" card (every value, who
            reported it, no winner); if they agree it is a shared fact. Dates, addresses, identifiers
@@ -18,14 +19,14 @@ judged against the diff scorer.
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from itertools import combinations
 
 import numpy as np
 
 from . import figures
 from .tally import Art, placement_order
-from .verify import annotate_ok, check_row, nums_in, source_line
+from .verify import annotate_ok, check_row, day_clash, nums_in, source_line
 
 FACT_SIM = 0.88  # set on 5 of the probe stories, checked on the other 5
 LABEL_SIM = 0.80
@@ -42,10 +43,12 @@ def verify_rows(rows: list[dict], arts: Sequence[Art]) -> list[dict]:
     return rows
 
 
-def _groups(vecs: np.ndarray, texts: list[str], outlets: list[str], thr: float) -> list[list[int]]:
+def _groups(vecs: np.ndarray, texts: list[str], outlets: list[str], thr: float,
+            held: Collection[int] = ()) -> list[list[int]]:
     """Which sentences state the same fact. Pairs from different outlets with cosine >= thr are joined best
     first, so each sentence goes with its closest match. A join needs every pair in the new row to match,
     keeps one sentence per outlet, and never puts together two sentences whose numbers have none in common.
+    A sentence in `held` stays alone.
 
     Not union-find: within one story most sentences are alike, so one loose pair chained a story's facts
     into a single row that showed one sentence and hid the rest."""
@@ -57,7 +60,7 @@ def _groups(vecs: np.ndarray, texts: list[str], outlets: list[str], thr: float) 
 
         def fits(x: int, y: int) -> bool:
             clash = bool(nums[x] and nums[y] and not nums[x] & nums[y])
-            return outlets[x] != outlets[y] and sims[x, y] >= thr and not clash
+            return outlets[x] != outlets[y] and sims[x, y] >= thr and not clash and x not in held and y not in held
 
         where = list(range(n))  # sentence -> its cluster's key
         pairs = sorted((p for p in combinations(range(n), 2) if fits(*p)), key=lambda p: -float(sims[p]))
@@ -113,7 +116,8 @@ def build(rows: list[dict], fact_vecs: np.ndarray | None, label_vecs: np.ndarray
 
     if facts:
         outlets = [r["q"]["o"] for r in facts]
-        groups = (_groups(fact_vecs, [r["t"] for r in facts], outlets, FACT_SIM) if fact_vecs is not None
+        held = {i for i, r in enumerate(facts) if day_clash(r, arts)}
+        groups = (_groups(fact_vecs, [r["t"] for r in facts], outlets, FACT_SIM, held) if fact_vecs is not None
                   else [[i] for i in range(len(facts))])
         for g in groups:
             rep = facts[_rep(g, fact_vecs) if fact_vecs is not None else g[0]]

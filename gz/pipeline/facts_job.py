@@ -15,7 +15,7 @@ from ..llm import prompts
 from ..llm.client import LLMError, LLMUnavailable
 from ..llm.services import LLM
 from ..models import Article, Feed
-from . import diff, verify
+from . import diff, trial, verify
 from .digest import Derived
 from .extract import ExtractOptions, StoryResult, extract_story, pick_articles, record_call, signature
 from .text import esc
@@ -77,20 +77,27 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
         if not picks:
             log(f"skip {cid} “{title}” · only coverage-only feeds (paywalled or video)")
             continue
-        ars = await extract_story(llm.chat, d, picks, names, opt, system_tokens, sem)
+        ars = await extract_story(llm.chat, d, picks, names, opt, system_tokens, sem,
+                                  saved=lambda key: repo.model_output(db.conn, key))
         with db.tx() as c:
             for ar in ars:
+                if ar.reused:
+                    continue
                 record_call(c, run_id, d.id, ar, opt.model)
+                if ar.data is not None and not ar.error:
+                    repo.save_model_output(c, ar.key, ar.article.id, ar.data, ar.cut_off)
         sr = StoryResult(story=d, picks=picks, skipped=skipped, articles=ars)
         trunc += sum(1 for a in ars if a.truncated)
         ctxcut += sum(1 for a in ars if a.ctx_cut)
         cutoff += sum(1 for a in ars if a.cut_off)
         errs = [a.error for a in ars if a.error]
+        reused = sum(a.reused for a in ars)
         if sr.failed:
             log(f'<span class="e">failed</span> {cid} “{title}”: {esc(errs[0])}', "warn")
         else:
             log(f"extract {cid} [{esc(folders.get(d.folder, d.folder))} · {esc(opt.model)}] “{title}” · "
                 f"{len(picks)} {'article' if len(picks) == 1 else 'articles'} · {sr.seconds:.1f}s"
+                + (f" · {reused} unchanged, not read again" if reused else "")
                 + (f" · {len(skipped)} coverage-only skipped" if skipped else "")
                 + (f' · <span class="w">{len(errs)} failed</span>' if errs else ""), "warn" if errs else "info")
             jobs.append(Job(sr, sr.rows(), signature(picks)))
@@ -178,6 +185,7 @@ async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, m
             _log_removed(log, j)
             jobs.remove(j)
             continue
+        trial.record(db, j, shaped, run_id, model, prompts.active().VERSION, on_demand)
         tot["shared"] += len(shaped["shared"])
         tot["unique"] += len(shaped["unique"])
         tot["differ"] += len(shaped["numbers"])

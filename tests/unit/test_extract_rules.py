@@ -1,0 +1,167 @@
+"""Which articles a story's extraction reads, and three rules from the first live trial results."""
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+import numpy as np
+import pytest
+
+from gz.ingest import fulltext
+from gz.models import Article, Feed
+from gz.pipeline import cluster, diff, extract, verify
+from gz.pipeline.digest import Derived
+
+T0 = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+def art(i, feed, hours, text="Something happened.", quality="F"):
+    return Article(id=i, feed=feed, title=f"t{i}", text=text, quality=quality, at=T0 + timedelta(hours=hours))
+
+
+def picks(arts, **paywalled):
+    order = list(dict.fromkeys(a.feed for a in arts))
+    d = Derived(id="s", folder="f", arts=arts, indep=len(order), copy_of={}, feeds=order, first=arts[0].at,
+                last=arts[-1].at, lead=arts[0])
+    feeds = {f: Feed(id=f, folder="f", name=f, video=f in paywalled) for f in order}
+    return [a.id for a in extract.pick_articles(d, feeds, set())[0]]
+
+
+def test_reads_the_stretch_with_most_outlets_newest_first():
+    # an earlier event grouped with the story (hours 0-1), the event itself (40-45), one stray follow-up (100)
+    arts = [art(1, "a", 0), art(2, "b", 1), art(3, "a", 40), art(4, "c", 41), art(5, "d", 42),
+            art(6, "e", 45, quality="P"), art(7, "a", 100)]
+    assert picks(arts) == [5, 4, 3, 6]  # full text first, then newest; nothing 24 h away
+
+
+def test_a_tie_goes_to_the_later_stretch_and_unreadable_outlets_do_not_count():
+    arts = [art(1, "a", 0), art(2, "b", 1), art(3, "c", 60), art(4, "d", 61)]
+    assert picks(arts) == [4, 3]
+    assert picks(arts, c=True, d=True) == [2, 1]
+
+
+def test_one_article_per_outlet_and_at_most_six():
+    arts = [art(i, f"f{i % 8}", i) for i in range(16)]
+    got = picks(arts)
+    assert len(got) == extract.MAX_ARTICLES and got == sorted(got, reverse=True)
+    assert len({i % 8 for i in got}) == len(got)
+
+
+def rows(*items):
+    full = [{"who": "", "label": "", "value": "", "text": "", **x} for x in items]
+    a = art(1, "a", 0)
+    return extract.StoryResult(story=None, picks=[a], skipped=[],
+                               articles=[extract.ArticleResult(article=a, items=full)]).rows()
+
+
+def test_a_figure_of_none_is_checked_as_the_sentence():
+    quote = "There were no reports of injuries after the plane ran off the runway"
+    text = "There were no reported injuries after the plane ran off the runway."
+    r = rows({"kind": "figure", "quote": quote, "text": text, "value": "0", "label": "injuries"})[0]
+    assert (r["kind"], r["t"]) == ("unique", text)
+    assert verify.check_row(r, "unique", [art(1, "a", 0, text=f"{quote}.")])[0] == "ok"
+    # still a figure: the quote doesn't say there were none, it gives a real 0, or the value isn't nothing
+    for q, v in (("Injuries were reported after the crash", "0"), ("there were 0 injuries, no more", "0"),
+                 ("no fewer than 12 people were hurt", "12")):
+        assert rows({"kind": "figure", "quote": q, "text": text, "value": v, "label": "injuries"})[0]["kind"] == "figure"
+
+
+def test_a_hyphenated_model_name_is_not_a_number():
+    article = "The aircraft was an MD-11. It is the second overrun in under 3 months. Under-18s are barred."
+    quote = "It is the second overrun in under 3 months"
+    arts = [art(1, "a", 0, text=article)]
+    row = {"t": "The MD-11 overrun is the second in under 3 months.", "q": {"o": "a", "t": quote}}
+    assert verify.check_row(row, "unique", arts)[0] == "ok"
+    row = {"t": "The Under-18 overrun is the second in under 3 months.", "q": {"o": "a", "t": quote}}
+    assert verify.check_row(row, "unique", arts)[1]["miss"] == ["18"]
+    row = {"t": "The MD-80 overrun is the second in under 3 months.", "q": {"o": "a", "t": quote}}
+    assert verify.check_row(row, "unique", arts)[1]["miss"] == ["80"]  # not the article's spelling
+
+
+def test_link_headlines_are_never_shown():
+    head = "AIR TRAFFIC CONTROLLERS SUGGEST FAA RULE CHANGE MAY TRIGGER FLIGHT DELAYS"
+    assert verify._link_headline(head) and verify._link_headline("FAA ISSUES GROUND DELAY AT CHICAGO O'HARE")
+    for kept in ("The FAA issued a ground stop at Miami.", "BREAKING NEWS", "NASA, FEMA, EPA, FAA said."):
+        assert not verify._link_headline(kept)
+    line = {"a": 1, "f": "text", "s": 0, "e": len(head), "t": head, "o": "a", "q": head, "said": "x"}
+    f = {"shared": [], "numbers": [], "unique": [], "dropped": [],
+         "claims": [{"who": None, "t": "x", "o": ["a"], "q": {"o": "a", "t": head}, "lines": [line]}]}
+    arts = [art(1, "a", 0, text=head)]
+    assert verify.line_ok(arts, line) and verify.check_lines(f, arts)["claims"] == []
+
+
+@pytest.mark.parametrize("text, left", [
+    ("1Password disclosed it", []), ("3DMark and 8BitDo and 23andMe and 7-Eleven", []),
+    ("1Password lost 2 tokens on November 19", ["2", "19"]),
+    # quantities written into letters stay numbers
+    ("a 16GB drive at 10Gbps on 5kWh for 65-Inch screens in the 100th year of the 1980s", ["16", "10", "5", "65", "100", "1980"]),
+    ("3M said so; 5GHz, 120Hz, 40GBytes", ["3", "5", "120", "40"]),
+    ("killed 31The driver", ["31"]),  # a number run into the next sentence by bad page text
+])
+def test_digits_that_start_a_name_are_not_numbers(text, left):
+    assert verify.nums_in(text) == left
+
+
+def test_a_figure_of_one_from_a_is_checked_as_the_sentence():
+    quote = "Army personnel set off a stockpile of solvent that had degraded"
+    text = "The Army detonated a stockpile of solvent that had degraded."
+    r = rows({"kind": "figure", "quote": quote, "text": text, "value": "1", "label": "stockpile"})[0]
+    assert (r["kind"], r["t"]) == ("unique", text)
+    for q in ("Officials said 1 worker was hurt", "Officials said one worker was hurt"):
+        r = rows({"kind": "figure", "quote": q, "text": "A worker was hurt.", "value": "1", "label": "hurt"})[0]
+        assert r["kind"] == "figure", q
+
+
+def test_a_morning_rundown_stands_alone():
+    assert cluster.stands_alone("Hundreds of flights canceled as storms hit: Morning Rundown")
+    assert not cluster.stands_alone("The Harbor Rundown: Phoenix has returned")
+
+
+def test_a_photo_credit_run_into_a_paragraph_is_cut():
+    page = "A beach. —Maren Calloway—AP PhotoLocal residents relax.\nFood waste. —iStock—Getty Images PlusFor millions."
+    assert fulltext._CREDIT.sub("\n", page) == "A beach. \nLocal residents relax.\nFood waste. \nFor millions."
+    kept = "The photo—by Getty Images—was widely shared. He left—Reuters—then returned."
+    assert fulltext._CREDIT.sub("\n", kept) == kept
+
+
+def test_an_elided_quote_is_found_from_a_later_start():
+    body = ("The suspects were held. " + "Police searched the grounds for hours. " * 8
+            + "Prosecutors said the suspects, both unhoused, scaled a drainpipe and got in.")
+    arts = [art(1, "a", 0, text=body)]
+    quote = {"o": "a", "t": "the suspects... scaled a drainpipe and got in"}
+    assert verify.verify_quote(arts, quote)
+    assert verify.source_line(arts, quote)["t"].startswith("Prosecutors said")  # the tightest fit, one sentence
+    # still a splice: out of order, or too far apart
+    assert not verify.verify_quote(arts, {"o": "a", "t": "scaled a drainpipe... The suspects were held"})
+    assert not verify.verify_quote(arts, {"o": "a", "t": "The suspects were held... scaled a drainpipe"})
+
+
+def test_the_pronoun_one_is_not_a_number():
+    for text in ("The judge ruled it was not a close one.", "It was an easy one, she said."):
+        assert verify.nums_in(text) == [], text
+    for text in ("The toll is one.", "a total of one", "a one year ban", "only one person"):
+        assert verify.nums_in(text) == ["1"], text
+
+
+def test_one_beside_a_counts_when_it_is_the_same_thing():
+    quote = "stealing six pairs of cufflinks and a clock"
+    arts = [art(1, "a", 0, text=f"They were charged with {quote}.")]
+
+    def check(t):
+        return verify.check_row({"t": t, "q": {"o": "a", "t": quote}}, "unique", arts)[0]
+
+    assert check("stolen items: 6 pairs of cufflinks and 1 clock") == "ok"
+    for wrong in ("6 pairs of cufflinks and 1 watch", "1 clock and 1 man", "6 pairs of cufflinks and a clock, count 1"):
+        assert check(wrong) == "dropped", wrong
+
+
+def test_a_day_the_quote_contradicts_keeps_a_row_out_of_matches():
+    body = "The men were taken back into custody after court on Wednesday. They were arrested nearby."
+    arts = [art(1, "a", 0, text=body)]
+    row = {"t": "Police arrested the men on Monday.", "q": {"o": "a", "t": "taken back into custody after court"}}
+    assert verify.day_clash(row, arts)
+    assert not verify.day_clash({**row, "t": "The men went back into custody Wednesday."}, arts)
+    assert not verify.day_clash({**row, "t": "The men went back into custody."}, arts)
+    assert not verify.day_clash({**row, "q": {"o": "a", "t": "They were arrested nearby"}}, arts)  # no day there
+    vecs = np.ones((2, 2)) / 2 ** 0.5
+    assert diff._groups(vecs, ["x", "y"], ["a", "b"], 0.88) == [[0, 1]]
+    assert diff._groups(vecs, ["x", "y"], ["a", "b"], 0.88, {0}) == [[0], [1]]

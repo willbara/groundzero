@@ -1,6 +1,8 @@
 """Phase 5 acceptance with a fake llama-server: embed → cluster → tally."""
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 import respx
 from fakellama import FakeLlama
@@ -9,13 +11,16 @@ from feedfix import fake_resolver, seed_feeds
 from test_ingest import FeedServer
 
 from gz.llm.services import build
+from gz.pipeline import runner
 from gz.server import create_app
 
 STAGES = ["ingest", "embed", "cluster", "tally"]
 
 
 @pytest.fixture
-def pipe(cfg, empty_db):
+def pipe(cfg, empty_db, monkeypatch):
+    # the test feeds carry fixed dates, so as days pass they would fall outside the grouping window
+    monkeypatch.setattr(runner, "_window_start", lambda ctx: datetime(2000, 1, 1, tzinfo=UTC))
     seed_feeds(empty_db)
     srv, chat, emb = FeedServer(), FakeLlama(), FakeLlama(model="multilingual-e5-small-q8.gguf")
     with respx.mock(assert_all_called=False) as mock:

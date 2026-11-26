@@ -56,18 +56,25 @@ _MIN_PIECE = 8  # shortest piece of an elided quote; a lone "the" proves nothing
 def _locate(Tf: str, qf: str) -> tuple[int, int] | None:
     """Where a folded quote sits in folded text, as (start, end), or None. A quote with an elision
     (`a ... b`, `a [...] b`) is found when each piece is verbatim, in order, within `_GAP` characters of
-    the last: the usual way to quote around a clause. Pieces from far apart are a splice, and fail."""
+    the last: the usual way to quote around a clause. Pieces from far apart are a splice, and fail. The first
+    piece is tried wherever it appears ("the suspects" opens many sentences), and the tightest fit is taken."""
     pieces = [p for p in (_core(x.strip(" []")) for x in qf.split("...")) if p]
     if not pieces or (len(pieces) > 1 and min(map(len, pieces)) < _MIN_PIECE):
         return None
-    first = end = 0
-    for n, p in enumerate(pieces):
-        k = Tf.find(p, end)
-        if k < 0 or (n and k - end > _GAP):
-            return None
-        first = k if n == 0 else first
-        end = k + len(p)
-    return first, end
+    best = None
+    first = Tf.find(pieces[0])
+    while first >= 0:
+        end = first + len(pieces[0])
+        for p in pieces[1:]:
+            k = Tf.find(p, end)
+            if k < 0 or k - end > _GAP:
+                break
+            end = k + len(p)
+        else:
+            if best is None or end - first < best[1] - best[0]:
+                best = first, end
+        first = Tf.find(pieces[0], first + 1) if len(pieces) > 1 else -1
+    return best
 
 
 def _fold(s: str) -> tuple[str, list[int]]:
@@ -118,19 +125,33 @@ _COMPOUND = re.compile(rf"\b({'|'.join(_TENS)})[- ]({'|'.join(_UNITS)})\b", re.A
 _THOUSANDS = re.compile(r"(\d),(\d)", re.ASCII)
 _NUM = re.compile(r"\d+(?:\.\d+)?", re.ASCII)
 _A_AN = re.compile(r"\b(a|an)\b", re.ASCII)
-# "no one", "one another" and "one's" are not the number 1
-_NOT_ONE = re.compile(r"\b(?:no|any|every) one\b|\bone another\b|\bone's\b", re.ASCII)
+# "no one", "one another", "one's" and the pronoun ending "not a close one" are not the number 1
+_NOT_ONE = re.compile(r"\b(?:no|any|every) one\b|\bone another\b|\bone's\b"
+                      r"|\b(?:a|an) [a-z]+ one(?=\s*(?:[.,;:!?)\"'”’]|$))", re.ASCII)
+_ONE = re.compile(r"\b(?:1|one)\b(?![.,]\d)(?: ([a-z]+))?", re.ASCII)
+_DAY = re.compile(r"\b(mon|tues|wednes|thurs|fri|satur|sun)day\b", re.I | re.ASCII)
 _MAG = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mn": 1e6, "million": 1e6, "b": 1e9, "bn": 1e9, "billion": 1e9}
 _MAG_RX = re.compile(r"(\d+(?:\.\d+)?)(?:\s?(thousand|million|billion|bn|mn)|(k|m|b))\b", re.ASCII)
 # A capitalised word with digits, like "Xiaomi 18", "Microsoft 365", "Platform9": a name, not a quantity.
 # Months and weekdays are left out on purpose: "November 12" is a date a quote must carry.
+# A hyphen counts only after capitals alone ("MD-11", "F-35"): "Under-18" and "Mid-2026" hold real numbers.
 _NAME_NUM = re.compile(r"\b(?!(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)[a-z]*\b)"
-                       r"[A-Z][A-Za-z]*\s?\d+(?:\.\d+)?\b")
+                       r"(?:[A-Z][A-Za-z]*\s?|[A-Z]{1,5}-)\d+(?:\.\d+)?\b")
+
+
+# A name that starts with digits: "1Password", "3DMark", "8BitDo", "23andMe", "7-Eleven". Narrow on purpose, as
+# most digits run into letters are quantities ("16GB", "10Gbps", "5kWh", "65-Inch", "100th"): at most two digits,
+# then a capitalised word of four letters or more, or two capitalised parts, or "andMe". "3M" is left a number,
+# as it usually means three million.
+_DIGIT_NAME = re.compile(r"\b(?:7-Eleven|\d{1,2}(?![A-Za-z]*(?:bps|Bytes?)\b)"
+                         r"(?:[A-Z]*[A-Z][a-z]{3,}|[A-Z][a-z]+[A-Z][a-z]*|[a-z]{2,}[A-Z][a-z]+)[A-Za-z]*)\b",
+                         re.ASCII)
 
 
 def nums_in(t: str, a_is_one: bool = False) -> list[str]:
-    """Numbers in a text, digits and number words, in first-seen order (a JS Set)."""
-    t = _THOUSANDS.sub(r"\1\2", js_lower(str(t)))
+    """Numbers in a text, digits and number words, in first-seen order (a JS Set). Digits that start a name
+    aren't numbers."""
+    t = _THOUSANDS.sub(r"\1\2", js_lower(_DIGIT_NAME.sub(" ", str(t))))
     t = _COMPOUND.sub(lambda m: str(_TENS[m[1]] + _UNITS[m[2]]), t)
     t = _NOT_ONE.sub(" ", t)
     out = dict.fromkeys(_NUM.findall(t))
@@ -140,6 +161,12 @@ def nums_in(t: str, a_is_one: bool = False) -> list[str]:
     if a_is_one and _A_AN.search(t):
         out.setdefault("1")
     return list(out)
+
+
+def _one_is_a(text: str, quote: str) -> bool:
+    """Every 1 in the text counts a thing the quote counts with "a": "1 clock" beside "a clock"."""
+    things = [m[1] for m in _ONE.finditer(js_lower(str(text)))]
+    return bool(things) and all(t and re.search(rf"\b(?:a|an) {t}\b", js_lower(quote)) for t in things)
 
 
 def expanded(t: str) -> dict[str, str]:
@@ -270,6 +297,11 @@ def line_ok(arts: Sequence[Art], line: dict) -> bool:
 FIGURE_CARDS = False
 
 
+def _link_headline(sentence: str) -> bool:
+    """A line of five or more words all in capitals: a link to another article, or a banner, set inside the text."""
+    return sentence == sentence.upper() and sum(any(c.isalpha() for c in w) for w in sentence.split()) >= 5
+
+
 def _has_content(row: dict) -> bool:
     """A one-outlet row is shown as its source sentence, so it needs one that does more than introduce a list."""
     return not all(x["t"].rstrip().endswith(":") for x in row["lines"])  # all() of no lines is true
@@ -316,6 +348,7 @@ def check_lines(f: dict, arts: Sequence[Art]) -> dict:
     that the pipeline didn't. A source line that fails is cut; a line with no specific point in common with the
     rest of its match (related.py) leaves it; a match left with one outlet becomes that outlet's individual voice;
     a figures-differ card left with one value goes the same way, and while FIGURE_CARDS is off no card is shown.
+    A line all in capitals is a link headline, not the article, and is never shown.
     Matched rows showing the same sentence are combined when that is safe. Individual voices and claims are shown
     as their source sentences: a row goes if it has none or the sentence only introduces a list, and rows on one
     sentence become one. A claim's speaker is named only if its sentence shows them speaking. Sentences already
@@ -324,7 +357,7 @@ def check_lines(f: dict, arts: Sequence[Art]) -> dict:
     voices: list[dict] = []
 
     def good(row: dict) -> list[dict]:
-        return [x for x in row.get("lines", []) if line_ok(arts, x)]
+        return [x for x in row.get("lines", []) if line_ok(arts, x) and not _link_headline(x["t"])]
 
     def voice(row: dict) -> None:
         if check_row(row, "unique", placement_order(arts))[0] == "ok":
@@ -561,6 +594,8 @@ def check_row(r: dict, kind: str, arts: Sequence[Art]) -> tuple[str, dict]:
             r["q"] = {**r["q"], "t": ctx["sentence"]}
             ctx["near"] = ctx["sentence"]  # all of it is the quote now, so a "said" anywhere in it counts
             miss = []
+    if "1" in miss and _one_is_a(text, r["q"]["t"]):
+        miss.remove("1")
     if miss:
         return "dropped", {"why": "numbers", "miss": miss, "have": have}
     if split and kind != "claim":  # always attributed, so it can never be matched across outlets as a fact
@@ -569,6 +604,16 @@ def check_row(r: dict, kind: str, arts: Sequence[Art]) -> tuple[str, dict]:
             and (CUE_NEAR.search(ctx["near"]) or CUE_SENT.search(ctx["sentence"]))):
         return "moved", {"who": speaker(ctx["sentence"]), "sentence": ctx["sentence"]}
     return "ok", {}
+
+
+def day_clash(r: dict, arts: Sequence[Art]) -> bool:
+    """Whether a row's wording names a weekday and its quoted source sentence names only other ones: the model
+    put the quote under another day's event. The quote is still the outlet's own words, so the row is shown, but
+    it is never matched with another outlet's."""
+    said = {d.lower() for d in _DAY.findall(r["t"])}
+    ctx = around(arts, r["q"]) if said else None
+    there = {d.lower() for d in _DAY.findall(ctx["sentence"])} if ctx else set()
+    return bool(there) and not said & there
 
 
 def support_check(facts: dict[str, Any], arts: Sequence[Art]) -> dict[str, Any]:

@@ -88,7 +88,16 @@ def css_to_xpath(sel: str) -> str:
     return " | ".join(alts)
 
 
+# A photo credit run into the paragraph after it ("—Jane Doe—Getty ImagesChina warned"). Only with no space after
+# the agency, which no sentence is written with.
+_CREDIT = re.compile(r"—[^—\n]{2,60}—(?:Getty Images(?: Plus)?|AP Photo)(?=[A-Z\"“])")
+
+
 def extract_text(page: str, url: str, method: str, sel: str = "") -> str:
+    return _CREDIT.sub("\n", _page_text(page, url, method, sel))
+
+
+def _page_text(page: str, url: str, method: str, sel: str) -> str:
     if method == "selector":
         doc = lhtml.fromstring(page)
         nodes = doc.xpath(css_to_xpath(sel))

@@ -6,6 +6,7 @@ due, so a 3-hourly folder is not fetched every 30 minutes.
 
 The first run after a start counts from the last fetch, not from the start: if one is overdue it comes at
 once (after STARTUP_DELAY_S), so restarts and short sessions don't leave gaps in what is collected.
+A planned run that comes within one interval of a fetch of most feeds waits until they are due again.
 """
 from __future__ import annotations
 
@@ -72,6 +73,10 @@ class Scheduler:
         if self.next_at is None:
             self.plan()
         if utc_now() < self.next_at:
+            return None
+        last, gap = self.last_fetch(), timedelta(minutes=interval_min(self.load_settings()))
+        if last is not None and utc_now() - last < gap - timedelta(seconds=30):
+            self.plan(last)  # fetched since this run was planned (a forced run): running now would find nothing due
             return None
         try:
             run_id = await self.runner.start("schedule")

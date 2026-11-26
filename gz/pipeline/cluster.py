@@ -52,7 +52,7 @@ _LEX = re.compile(r"[a-z0-9][a-z0-9\-]{1,}")
 
 # Headlines of pages that are about no single story. These only ever keep articles apart.
 _ROUNDUP = re.compile(r"\b(?:weekly (?:recap|roundup|digest)|(?:a )?week in (?:security|review|tech|photos)|news wrap|"
-                      r"morning (?:briefing|risk report)|evening news|full broadcast|day in photos|in photos:|world news)\b|"
+                      r"morning (?:briefing|risk report|rundown)|evening news|full broadcast|day in photos|in photos:|world news)\b|"
                       r"\+ ?\d+ more stories\b", re.I)
 _COMMERCE = re.compile(r"\b(?:promo codes?|coupons?(?: codes?)?|discount codes?)\b", re.I)
 # Shopping posts read alike whatever they sell. Each branch needs a sign of a price cut, not just "deal" or a sum:

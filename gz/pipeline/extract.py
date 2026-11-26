@@ -4,37 +4,75 @@ Selection: stories with at least the folder's `cutoff` independent sources, best
 `cap` stories per local day (on-demand "extract now" does not count). A story is (re-)extracted only
 when its article set changed since the last extraction.
 
-Per story, one article per independent outlet (at most 6), best text first; paywalled and video feeds
-are coverage-only and never sent. Each article is cut to `trunc` tokens (and further if the prompt
-would not fit the slot's context, which is logged as a warning), then extracted in one call.
-Calls run at the chat server's slot count; timings go to llm_calls.
+Per story, one article per independent outlet (at most 6), best text first and then newest, all from the
+24 hours in which the most outlets published: a long story's earlier stages, or another event grouped with
+it, are not compared with its main one. Paywalled and video feeds are coverage-only and never sent. Each article
+is cut to `trunc` tokens (and further if the prompt would not fit the slot's context, which is logged as a
+warning), then extracted in one call.
+Calls run at the chat server's slot count; timings go to llm_calls. An article whose request is exactly one
+already answered is not sent again: the saved answer is used, so unchanged text gives unchanged facts.
 """
 from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
+import re
 import sqlite3
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from .. import repo
 from ..llm import prompts, schema
 from ..llm.client import LlamaClient, LLMError
 from ..models import Article, Feed
 from .digest import Derived, DigestResult
+from .verify import nums_in
 
 MAX_ARTICLES = 6
+SPAN = timedelta(hours=24)  # how far apart the articles read for one story may be
 QUALITY_RANK = {"F": 0, "P": 1, "T": 2}
+_NO_AMOUNT = re.compile(r"(?:0|zero|no|none)(?: [a-z]+)?", re.I)
+_SAYS_NONE = re.compile(r"\b(?:no|none|zero|nobody)\b", re.I)
+
+
+def _not_a_count(item: dict) -> bool:
+    """A "figure" whose quote gives no number for it: none, from words like "no reports of injuries" ("none
+    reported" is not a count of 0), or 1, from "a stockpile". Such a row is checked and shown as the model's
+    sentence instead."""
+    value, quoted = item["value"].strip().lower(), nums_in(item["quote"])
+    if value in ("1", "one"):
+        absent = "1" not in quoted
+    else:
+        absent = bool(_NO_AMOUNT.fullmatch(value) and _SAYS_NONE.search(item["quote"])) and "0" not in quoted
+    return absent and bool(item["text"].strip())
 
 
 def coverage_only(f: Feed, paywall_hint: set[str]) -> bool:
     return f.video or f.cfg.paywall == "yes" or (f.cfg.paywall == "auto" and f.id in paywall_hint)
 
 
+def _one_development(arts: Sequence[Article]) -> list[Article]:
+    """The articles of the 24 hours in which the most outlets published; the latest such stretch on a tie."""
+    best: list[Article] = []
+    most = 0
+    for end in sorted({a.at for a in arts}):
+        inside = [a for a in arts if end - SPAN <= a.at <= end]
+        n = len({a.feed for a in inside})
+        if n >= most:
+            best, most = inside, n
+    return best
+
+
+def _best_first(a: Article) -> tuple[int, float]:
+    return QUALITY_RANK.get(a.quality, 3), -a.at.timestamp()
+
+
 def pick_articles(d: Derived, feeds: dict[str, Feed], paywall_hint: set[str]) -> tuple[list[Article], list[str]]:
-    """One article per independent outlet, best text first. Returns (picks, coverage-only feed ids)."""
-    picks, skipped = [], []
+    """One article per independent outlet from one stretch of the story, best text first, then newest.
+    Returns (picks, coverage-only feed ids)."""
+    readable, skipped = [], []
     for fid in d.feeds:
         if d.copy_of.get(fid):
             continue
@@ -44,10 +82,11 @@ def pick_articles(d: Derived, feeds: dict[str, Feed], paywall_hint: set[str]) ->
         if coverage_only(f, paywall_hint):
             skipped.append(fid)
             continue
-        arts = [a for a in d.arts if a.feed == fid]
-        picks.append(min(arts, key=lambda a: (QUALITY_RANK.get(a.quality, 3), -a.at.timestamp())))
-    picks.sort(key=lambda a: (QUALITY_RANK.get(a.quality, 3), a.at))
-    return picks[:MAX_ARTICLES], skipped
+        readable += [a for a in d.arts if a.feed == fid]
+    best: dict[str, Article] = {}
+    for a in sorted(_one_development(readable), key=_best_first):
+        best.setdefault(a.feed, a)
+    return list(best.values())[:MAX_ARTICLES], skipped
 
 
 def signature(picks: Sequence[Article]) -> str:
@@ -91,6 +130,9 @@ class ArticleResult:
     completion_tokens: int = 0
     prompt_ms: float = 0
     gen_ms: float = 0
+    key: str = ""                # hash of the request sent
+    data: dict | None = None     # the model's JSON before cleaning
+    reused: bool = False         # `data` is a saved answer to the same request: no call was made
 
 
 @dataclass
@@ -118,7 +160,7 @@ class StoryResult:
                 if it["kind"] == "claim":
                     out.append({"kind": "claim", "t": it["text"], "o": [fid], "q": q, "who": it["who"],
                                 "claim_kind": "attributed", "article": ar.article.id})
-                elif it["kind"] == "figure":
+                elif it["kind"] == "figure" and not _not_a_count(it):
                     out.append({"kind": "figure", "t": it["value"], "label": it["label"], "o": [fid], "q": q,
                                 "text": it["text"], "article": ar.article.id})
                 else:
@@ -138,8 +180,15 @@ class ExtractOptions:
     parallel: int = 1
 
 
+def request_key(opt: ExtractOptions, messages: list[dict], facts_schema: dict) -> str:
+    sent = [opt.model, messages, facts_schema, opt.max_tokens, opt.temperature, opt.seed, opt.no_think]
+    return hashlib.sha256(json.dumps(sent, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
 async def extract_story(chat: LlamaClient, d: Derived, picks: Sequence[Article], feed_names: dict[str, str],
-                        opt: ExtractOptions, system_tokens: int, sem: asyncio.Semaphore) -> list[ArticleResult]:
+                        opt: ExtractOptions, system_tokens: int, sem: asyncio.Semaphore,
+                        saved: Callable[[str], dict | None] = lambda key: None) -> list[ArticleResult]:
+    """One result per picked article. `saved` returns the earlier answer to a request key, or None."""
     pv = prompts.active()
 
     async def one(a: Article) -> ArticleResult:
@@ -157,14 +206,19 @@ async def extract_story(chat: LlamaClient, d: Derived, picks: Sequence[Article],
                         raise LLMError(f"context {opt.slot_ctx} too small for the prompt and {opt.max_tokens} output tokens")
                     cut, _, _ = await chat.truncate(cut, room)
                 title, _, text = cut.partition("\n\n")
-                res = await chat.chat(pv.messages(feed_names.get(a.feed, a.feed), title, text), schema=schema.facts_schema(pv.FIELDS, pv.MAX_FACTS),
-                                      max_tokens=opt.max_tokens, temperature=opt.temperature, seed=opt.seed,
-                                      no_think=opt.no_think)
-                ar.items = schema.clean_items(res.data, pv.MAX_FACTS, pv.MAX_QUOTE_CHARS, pv.MAX_TEXT_CHARS)
-                ar.cut_off = res.salvaged
-                t = res.timings
-                ar.prompt_ms, ar.gen_ms = t.prompt_ms or t.wall_ms, t.gen_ms
-                ar.prompt_tokens, ar.completion_tokens = t.prompt_tokens, t.completion_tokens
+                messages = pv.messages(feed_names.get(a.feed, a.feed), title, text)
+                facts_schema = schema.facts_schema(pv.FIELDS, pv.MAX_FACTS)
+                ar.key = request_key(opt, messages, facts_schema)
+                if before := saved(ar.key):
+                    ar.data, ar.cut_off, ar.reused = before["data"], before["cut_off"], True
+                else:
+                    res = await chat.chat(messages, schema=facts_schema, max_tokens=opt.max_tokens,
+                                          temperature=opt.temperature, seed=opt.seed, no_think=opt.no_think)
+                    ar.data, ar.cut_off = res.data, res.salvaged
+                    t = res.timings
+                    ar.prompt_ms, ar.gen_ms = t.prompt_ms or t.wall_ms, t.gen_ms
+                    ar.prompt_tokens, ar.completion_tokens = t.prompt_tokens, t.completion_tokens
+                ar.items = schema.clean_items(ar.data, pv.MAX_FACTS, pv.MAX_QUOTE_CHARS, pv.MAX_TEXT_CHARS)
             except LLMError as e:
                 ar.error = str(e)
         return ar

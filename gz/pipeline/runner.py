@@ -25,7 +25,7 @@ from ..ingest import files, fulltext, icons, images
 from ..ingest.ssrf import Guard, Resolver
 from ..llm import embed, prompts
 from ..time import local_day_start, to_iso, utc_now
-from . import cluster, extract, facts_job
+from . import cluster, extract, facts_job, trial
 from .digest import Settings as DigestSettings
 from .digest import derive
 from .text import esc
@@ -369,17 +369,26 @@ async def stage_extract(ctx: RunContext) -> None:
         return
     llm = _llm(ctx)
     c = ctx.db.conn
-    result = ctx.services.get("digest")
-    if result is None:
-        arts = repo.list_articles(c, since=_window_start(ctx), until=ctx.now)
-        result = derive(repo.list_stories(c, ids={a.story for a in arts if a.story}), arts, repo.list_feeds(c),
-                        DigestSettings.from_dict(s))
     dset = DigestSettings.from_dict(s)
+    meta = repo.story_fact_meta(c)
+    allowed = trial.window(c)
+    result = ctx.services.get("digest")
+    if result is None or allowed:
+        arts = repo.list_articles(c, since=_window_start(ctx), until=ctx.now)
+        if allowed:  # a trial: stories are picked, and read, from the allowed articles alone
+            arts = [a for a in arts if trial.allowed(a, allowed)]
+        result = derive(repo.list_stories(c, ids={a.story for a in arts if a.story}), arts, repo.list_feeds(c), dset)
+    if allowed:
+        for sid, r in meta.items():  # a result the user asked for is not replaced by one from fewer articles
+            if r["on_demand"]:
+                result.stories.pop(sid, None)
+        since, until = allowed
+        ctx.log(f"trial · only articles first seen from {to_iso(since)}"
+                + (f" to {to_iso(until)}" if until else "") + f" · {len(result.stories)} stories have any")
     today = extract.extracted_today(c, local_day_start(ctx.now, ctx.cfg.time.display_tz))
     chosen = extract.select(result, dset.cutoff_of, dset.cap, today)
     feeds = {f.id: f for f in repo.list_feeds(c)}
     hint = facts_job.paywall_hint(ctx.db)
-    meta = repo.story_fact_meta(c)
     need = [d for d in chosen if extract.signature(extract.pick_articles(d, feeds, hint)[0]) !=
             (meta[d.id]["sig"] if d.id in meta else None)]
     opt = await facts_job.options(llm, ctx.cfg, s)

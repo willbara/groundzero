@@ -697,9 +697,24 @@ def run_finish(c: sqlite3.Connection, run_id: int, status: str, stats: dict) -> 
     c.execute("UPDATE runs SET finished_at=?, status=?, stats=? WHERE id=?", (to_iso(utc_now()), status, J(stats), run_id))
 
 
+def model_output(c: sqlite3.Connection, key: str) -> dict | None:
+    r = c.execute("SELECT data, cut_off FROM model_outputs WHERE key=?", (key,)).fetchone()
+    return {"data": json.loads(r["data"]), "cut_off": bool(r["cut_off"])} if r else None
+
+
+def save_model_output(c: sqlite3.Connection, key: str, article_id: int, data: dict, cut_off: bool) -> None:
+    """Nothing is saved for an article deleted while the model was reading it."""
+    c.execute("INSERT OR REPLACE INTO model_outputs(key, article_id, data, cut_off, at) "
+              "SELECT ?, id, ?, ?, ? FROM articles WHERE id=?",
+              (key, J(data), int(cut_off), to_iso(utc_now()), article_id))
+
+
 def last_fetch_started(c: sqlite3.Connection) -> datetime | None:
-    """When the latest finished run that fetched at least one feed began."""
-    r = c.execute("SELECT started_at FROM runs WHERE json_extract(stats, '$.fetched') > 0 ORDER BY id DESC LIMIT 1").fetchone()
+    """When the latest finished run that fetched at least half of the feeds that aren't paused began. One that
+    fetched only a few (a new feed, a faster folder's) leaves the rest due."""
+    r = c.execute("SELECT started_at FROM runs WHERE json_extract(stats, '$.fetched') > 0 AND "
+                  "json_extract(stats, '$.fetched') * 2 >= (SELECT COUNT(*) FROM feeds WHERE paused = 0) "
+                  "ORDER BY id DESC LIMIT 1").fetchone()
     return parse_iso(r["started_at"]) if r else None
 
 
