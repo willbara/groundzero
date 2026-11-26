@@ -11,6 +11,7 @@ export const DEFAULTS = {
   theme: "dark", clock: "24h", hue: 32, sat: 92, grain: 0.08, glow: 1,
   provider: "local", ollamaUrl: "http://example.lan:11434", model: "qwen3:4b", numCtx: 2048, trunc: 1000,
   minSources: 5, ovTop: 10, cutoff: 5, cap: 10, v: 2, gate: "normalized", showDropped: true,
+  mySources: [],
   window: 72, keepSaved: true, deleteAfter: 0, furnitureDays: 14, sim: 0.922, embedder: "multilingual-e5-small", sanity: true,
   reader: "Built-in", readerUrl: "", fulltext: "own", schedule: "Hourly", ntfy: "",
   folderTones: {}, folderRules: {}, mute: [],
@@ -138,10 +139,21 @@ export const setDigestShut = (folder, shut) => {
   shut ? st.digestShut.add(folder) : st.digestShut.delete(folder);
   try { localStorage.setItem(SHUT_KEY, JSON.stringify([...st.digestShut])); } catch { /* private mode */ }
 };
+/* The two sides compared on Blindspots, per folder: lists of feed ids, or "rest" (every other source in the
+   folder). Kept in this browser only. */
+const SIDES_KEY = "gz-compare";
+function readSides() {
+  try { const v = JSON.parse(localStorage.getItem(SIDES_KEY)); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; }
+  catch { return {}; }  // private mode, or a damaged value
+}
+export const setSides = (folder, sides) => {
+  st.blSides[folder] = sides;
+  try { localStorage.setItem(SIDES_KEY, JSON.stringify(st.blSides)); } catch { /* private mode */ }
+};
 const initSt = () => Object.assign(st, {
   view: "overview", scope: "all", tab: "stories", filter: "all", reading: false, digestShut: readShut(),
-  read: new Set(), open: new Set(), covTab: "sources", blindTab: null, gateOpen: false, allHeads: false, allEdits: false, openEdits: new Set(), distinct: false,
-  cgN: 8, cgFolder: null, cgSel: null, ovOpen: new Set(), seenAt: NOW0 - 135, showMuted: false, ftTest: null, hlGroup: "story", hlQ: "", hlQual: "all",
+  read: new Set(), open: new Set(), covTab: "sources", blTab: "mine", blFolder: null, blBucket: null, blSides: readSides(), closest: new Map(), gateOpen: false, allHeads: false, allEdits: false, openEdits: new Set(), distinct: false,
+  cgN: 8, cgFolder: null, cgSel: null, ovOpen: new Set(), seenAt: NOW0 - 135, showMuted: false, ftTest: null, hlGroup: "story", hlQ: "", hlQual: "all", hlOne: false,
   wire: [], extracting: null, reveal: null, llm: null, llmChecked: false, offline: false,
   run: { active: false, stage: -1, prog: 0 }, log: [], lastRun: { n: 0, at: NOW0, stats: {} }, freshRun: false, conn: null,
 });
@@ -236,6 +248,7 @@ export function init(data) {
   Object.assign(S, D.settings || {});
   ["folderTones", "folderRules"].forEach(k => { if (!S[k] || typeof S[k] !== "object" || Array.isArray(S[k])) S[k] = {}; });
   if (!Array.isArray(S.mute)) S.mute = [];
+  if (!Array.isArray(S.mySources)) S.mySources = [];
   (D.paywallHint || []).forEach(f => PAYWALL_HINT.add(f));
   T0 = performance.now(); NOW0 = isoMin(D.nowIso);
   Object.assign(CLOCK, { origin: Date.parse(D.day0), tz: D.tzName, now: nowMin, h12: () => S.clock === "12h" });

@@ -16,10 +16,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
+import numpy as np
+
 from .. import repo
 from .. import settings as user_settings
 from ..config import Config, bench_file
 from ..ingest import icons
+from ..llm.embed import from_blob, normalize
 from ..models import Article, Edit, Feed, Story
 from ..pipeline.digest import DigestResult, Settings, derive
 from ..time import fmt_hhmm, local_day_start, long_date, to_iso, tz_abbrev
@@ -144,6 +147,36 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
         "paywallHint": json.loads(repo.meta_get(c, "paywall_hint") or "[]"),
         **ops_state(c, cfg),
     }
+
+
+def closest_articles(c: sqlite3.Connection, model: str, story_id: str, feeds: list[str],
+                     asof: datetime | None = None) -> dict[str, dict]:
+    """For each feed, its article in the window nearest to a story it isn't in: {feed: {"id", "sim"}}.
+
+    Nearest is not the same as related. Embeddings put articles on one topic close together, so the page shows
+    this only on request, says it may be unrelated, and counts nothing from it. A feed with nothing to compare
+    (or no stored vectors) is left out.
+    """
+    now, demo = clock(c)
+    asof = asof or now
+    since = "" if demo else to_iso(asof - timedelta(hours=float(user_settings.load(c).get("window", 72))))
+    own = [from_blob(r["vec"]) for r in c.execute(
+        "SELECT e.vec FROM story_articles s JOIN articles a ON a.id=s.article_id "
+        "JOIN embeddings e ON e.article_id=a.id AND e.model=? WHERE s.story_id=? AND a.published_at<=?",
+        (model, story_id, to_iso(asof)))]
+    if not own or not feeds:
+        return {}
+    centre = normalize(np.mean(own, axis=0))
+    best: dict[str, dict] = {}
+    for r in c.execute(
+            "SELECT a.id, a.feed_id, e.vec FROM articles a JOIN embeddings e ON e.article_id=a.id AND e.model=? "
+            f"WHERE a.feed_id IN ({','.join('?' * len(feeds))}) AND a.published_at>=? AND a.published_at<=? "
+            "AND a.id NOT IN (SELECT article_id FROM story_articles WHERE story_id=?)",
+            (model, *feeds, since, to_iso(asof), story_id)):
+        sim = float(centre @ from_blob(r["vec"]))
+        if r["feed_id"] not in best or sim > best[r["feed_id"]]["sim"]:
+            best[r["feed_id"]] = {"id": r["id"], "sim": round(sim, 3)}
+    return best
 
 
 def timing_split(c: sqlite3.Connection, n: int = 200) -> dict:

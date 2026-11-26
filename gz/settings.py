@@ -18,6 +18,7 @@ DEFAULTS: dict[str, Any] = {
     "reader": "Built-in", "readerUrl": "", "fulltext": "own", "schedule": "Hourly",
     "ntfy": "",  # off: topics on a public server such as ntfy.sh can be read by anyone who knows the name
     "folderTones": {}, "folderRules": {}, "mute": [],
+    "mySources": [],  # feeds you read; Blindspots lists what they missed
     "sideCollapsed": False, "syncRead": True, "syncStars": True, "ntfyChanges": True,
 }
 CHOICES = {

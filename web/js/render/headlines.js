@@ -1,7 +1,7 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { bmBtn, fav, ftag, linkClose, linkOpen, qBadge, seg, thumb } from "./common.js";
 import { input } from "./settings.js";
-import { FD, FM, FOLDERS, SM, articles, mutedBy, rankCmp, scopeOf, st, toneOf } from "../state.js";
+import { FD, FM, FOLDERS, SM, articles, indep, mutedBy, rankCmp, scopeOf, st, toneOf } from "../state.js";
 import { $, I, esc, fmt, fmtTime, plural, span } from "../util.js";
 
 /* ── headlines ── */
@@ -13,7 +13,8 @@ export function viewHeadlines() {
   const { k } = scopeOf();
   return `<div class="toolbar"><label class="search-box">${I("search")}<input type="search" id="hlSearch" placeholder="Filter headlines" value="${esc(st.hlQ)}" aria-label="Filter headlines"></label>
     ${k === "feed" ? `<button class="btn sm" data-act="feedcfg" data-f="${scopeOf().id}">${I("settings")}Feed settings</button>` : seg("hlgroup", st.hlGroup, [["story", "By story"], ["feed", "By feed"], ["hour", "By hour"]])}
-    ${seg("hlqual", st.hlQual, [["all", "All"], ["F", "Full"], ["P", "Partial"], ["T", "Teaser"]])}</div><div id="hlResults">${headlineResults()}</div>`;
+    ${seg("hlqual", st.hlQual, [["all", "All"], ["F", "Full"], ["P", "Partial"], ["T", "Teaser"]])}
+    ${seg("hlone", st.hlOne ? "one" : "any", [["any", "Any coverage"], ["one", "One source only"]])}</div><div id="hlResults">${headlineResults()}</div>`;
 }
 export function markText(text, q) {
   if (!q) return esc(text);
@@ -24,8 +25,8 @@ export function markText(text, q) {
 // What is listed, in order, as [group key, article] pairs (one feed's cards have no groups)
 function listed() {
   const q = st.hlQ.trim().toLowerCase(), { k, id } = scopeOf();
-  const arts = articles.filter(a => (k === "all" || (k === "folder" && FD[a.f].folder === id) || (k === "feed" && a.f === id)) && (st.hlQual === "all" || a.q === st.hlQual) && (!q || a.h.toLowerCase().includes(q)));
-  const view = [k, id, st.hlGroup, st.hlQual, q].join("|");
+  const arts = articles.filter(a => (k === "all" || (k === "folder" && FD[a.f].folder === id) || (k === "feed" && a.f === id)) && (st.hlQual === "all" || a.q === st.hlQual) && (!st.hlOne || indep(SM[a.story]) === 1) && (!q || a.h.toLowerCase().includes(q)));
+  const view = [k, id, st.hlGroup, st.hlQual, st.hlOne, q].join("|");
   if (k === "feed") return { q, view, cards: true, rows: arts.sort((a, b) => b.time - a.time).map(a => [null, a]) };
   const groups = new Map(), keyOf = a => st.hlGroup === "story" ? a.story : st.hlGroup === "feed" ? a.f : Math.floor(a.time / 60);
   arts.forEach(a => { const kk = keyOf(a); if (!groups.has(kk)) groups.set(kk, []); groups.get(kk).push(a); });

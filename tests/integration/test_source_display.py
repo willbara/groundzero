@@ -124,12 +124,7 @@ def test_screens_compare_in_source_words_only(sourced, live_server):
         assert "ZZVOICE roads." in voices.text_content() and NOTE in voices.text_content()
         assert "model's wording" in voices.text_content().lower()
         seen = page.locator("body").text_content().lower()
-        page.click('[data-act="view"][data-v="blind"]')
-        page.click('.bl-tabs [data-val="voices"]')
-        page.wait_for_selector(".bv-head")
-        blind = page.locator("body").text_content()
-        assert "Individual voices" in blind and NOTE in blind
-        assert not [w for w in BANNED if w in seen or w in blind.lower()]
+        assert not [w for w in BANNED if w in seen]
         ctx.close()
         browser.close()
     assert not errors, errors

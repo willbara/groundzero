@@ -2,13 +2,14 @@
 import { api } from "./api.js";
 import { extract } from "./extract.js";
 import { refresh } from "./live.js";
-import { addFeedModal, confirmRemove, confirmRemoveFolder, exportConfig, folderModal, importOPML, modal, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, removeFeed, removeFolder, saveFeed, saveFolder, testFeed } from "./modals.js";
+import { addFeedModal, confirmRemove, confirmRemoveFolder, exportConfig, folderModal, importOPML, modal, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickSet, pickSources, removeFeed, removeFolder, saveFeed, saveFolder, savePick, testFeed } from "./modals.js";
+import { closestKey } from "./render/blind.js";
 import { renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView } from "./render/chrome.js";
 import { drawList, readerHTML, shownStories } from "./render/digest.js";
 import { headlineResults, moreHeadlines } from "./render/headlines.js";
 import { refreshLLM, startRun } from "./render/pipeline.js";
 import { SHOW, applySettings, estimate, input, range, select, toggle } from "./render/settings.js";
-import { DEFAULTS, FD, FM, S, SM, cfgOf, hasSide, inScope, isStory, markRead, multi, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
+import { D, DEFAULTS, FD, FM, S, SM, cfgOf, hasSide, inScope, isStory, markRead, minIso, multi, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
 import { $ } from "./util.js";
 
@@ -25,6 +26,19 @@ export function selectStory(id) {
   $("#dRead").innerHTML = readerHTML(); $("#dRead").scrollTop = 0;
 }
 export function rerenderReader() { const rd = $("#dRead"); if (!rd) return; const y = rd.scrollTop; rd.innerHTML = readerHTML(); rd.scrollTop = y; }
+
+// Blindspots' "closest headline": asked for when opened, then kept until the page reloads.
+async function toggleClosest(sid, feeds) {
+  const key = closestKey(sid, feeds), again = () => { if (st.view === "blind") { renderView(true); $(`[data-act="blclose"][data-id="${CSS.escape(sid)}"]`)?.focus({ preventScroll: true }); } };
+  if (st.closest.has(key)) { st.closest.delete(key); again(); return; }
+  st.closest.set(key, "loading"); again();
+  const asof = D.demoClock ? `&asof=${encodeURIComponent(minIso(nowMin()))}` : "";
+  let got;
+  try { got = await api.get(`/api/stories/${encodeURIComponent(sid)}/closest?feeds=${encodeURIComponent(feeds.slice(0, 200).join(","))}${asof}`); }
+  catch (e) { got = { error: e.message }; }
+  if (st.closest.get(key) !== "loading") return;  // closed while it was looking
+  st.closest.set(key, got); again();
+}
 
 // A story's own spot on the Coverage page: its folder, a list long enough to hold it, picked and in view.
 function showInCoverage(id) {
@@ -64,9 +78,16 @@ export function bindActions() {
         $(`.sec-fold[data-f="${f}"]`).focus({ preventScroll: true });  // redrawing dropped it
         break;
       }
-      case "goblind": st.view = "blind"; st.blindTab = "singles"; st.scope = el.dataset.scope; renderAll(); break;
-      case "blindtab": st.blindTab = val; renderView(true); break;
-      case "blindvoice": { const k = el.dataset.k; st.open.has(k) ? st.open.delete(k) : st.open.add(k); renderView(true); break; }
+      case "gosingles": st.view = "headlines"; st.hlOne = true; st.scope = el.dataset.scope; renderAll(); break;
+      case "bltab": st.blTab = val; renderView(); break;
+      case "blfolder": st.blFolder = val; st.blBucket = null; renderView(true); break;
+      case "blbucket": st.blBucket = val; renderView(true); break;
+      case "blclose": toggleClosest(el.dataset.id, el.dataset.feeds.split(",")); break;
+      case "blsource": st.blTab = "mine"; st.blFolder = FD[el.dataset.f].folder; setScope("feed:" + el.dataset.f); break;
+      case "blpick": pickSources(el.dataset.for); break;
+      case "pickset": pickSet(el.dataset.type); break;
+      case "picksave": savePick(); break;
+      case "hlone": st.hlOne = val === "one"; renderView(true); break;
       case "scope-headlines": st.view = "headlines"; st.scope = el.dataset.scope; renderAll(); break;
       case "story": selectStory(el.dataset.id); break;
       case "gocoverage": showInCoverage(el.dataset.id); break;

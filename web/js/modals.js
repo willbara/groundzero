@@ -2,11 +2,12 @@
 import { selectStory } from "./actions.js";
 import { api } from "./api.js";
 import { reloadHere } from "./live.js";
-import { renderAll, setView } from "./render/chrome.js";
+import { blindFolder, mySourcesIn, sidesOf } from "./render/blind.js";
+import { renderAll, renderView, setView } from "./render/chrome.js";
 import { fav, outLink, qBadge, qLabel, seg, short, thumb } from "./render/common.js";
 import { markText } from "./render/headlines.js";
 import { field, input, select } from "./render/settings.js";
-import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SM, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, hasSide, isStory, isoMin, loadText, multi, paywalled, savedShown, st, stories, toneOf, words } from "./state.js";
+import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SM, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, hasSide, isStory, isoMin, loadText, multi, paywalled, save, savedShown, setSides, st, stories, toneOf, typesIn, words } from "./state.js";
 import { tip, toast } from "./ui.js";
 import { $, I, esc, fmt, plural, safeHref, span } from "./util.js";
 
@@ -82,6 +83,45 @@ export async function testFeed(fid) {
     else { const ft = r.fulltext || {}; st.ftTest = { fid, q: ft.quality || r.latest.quality, chars: ft.chars ?? r.latest.chars, label: ft.method || "feed content", paywall: !!ft.paywall, latest: r.latest, preview: ft.preview || r.latest.preview, status: r.status, ms: r.ms, items: r.items, note: ft.note }; }
   } catch (e) { st.ftTest = { fid, error: e.message }; }
   if (modal.open && st.ftTest?.fid === fid) openFeed(fid);
+}
+
+/* ── choosing sources for Blindspots: yours (every folder), or one side of a comparison (one folder) ── */
+let picking = null;  // { for: "mine" | "a" | "b", folder }
+export function pickSources(what) {
+  const fo = blindFolder(), mine = what === "mine", sd = mine ? null : sidesOf(fo.id);
+  picking = { for: what, folder: fo.id };
+  const chosen = new Set(mine ? S.mySources : sd[what]);
+  const folders = mine ? [fo, ...FOLDERS.filter(f => f !== fo && feedsIn(f.id).length)] : [fo];
+  const box = f => `<label><input type="checkbox" value="${f.id}" data-type="${esc(f.type)}" ${chosen.has(f.id) ? "checked" : ""}>${fav(f.id, "sm")}<span>${esc(short(f.name))}</span></label>`;
+  const set = (type, label) => `<button class="btn sm" data-act="pickset" data-type="${esc(type)}">${label}</button>`;
+  const quick = mine ? "" : `<div class="pick-tools">${mySourcesIn(fo.id).length ? set(":mine", "My sources") : ""}${what === "b" ? set(":rest", "Everyone else") : ""}${typesIn(fo.id).filter(t => feedsIn(fo.id).filter(f => f.type === t).length > 1).map(t => set(t, `All ${esc(t)}`)).join("")}${set(":none", "Clear")}</div>`;
+  openModal(`<div class="m-head"><h3>${mine ? "Which sources do you read?" : `Side ${what.toUpperCase()} · ${esc(fo.name)}`}</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+    <div class="m-body pick">${quick}${folders.map(f => `<h4>${esc(f.name)}</h4><div class="pick-grid">${[...feedsIn(f.id)].sort((a, b) => short(a.name).replace(/^The /, "").localeCompare(short(b.name).replace(/^The /, ""))).map(box).join("")}</div>`).join("")}</div>
+    <div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="picksave">${I("check")}Save</button></div>`, "wide");
+}
+// A quick choice replaces what is ticked. "Everyone else" is remembered as such, so it follows the other side.
+export function pickSet(type) {
+  const mine = mySourcesIn(picking.folder), other = picking.for === "mine" ? [] : sidesOf(picking.folder)[picking.for === "a" ? "b" : "a"];
+  modal.querySelectorAll(".pick input").forEach(i => {
+    i.checked = type === ":mine" ? mine.includes(i.value) : type === ":rest" ? !other.includes(i.value) : type !== ":none" && i.dataset.type === type;
+  });
+  picking.rest = type === ":rest";
+}
+export function savePick() {
+  const ids = [...modal.querySelectorAll(".pick input:checked")].map(i => i.value);
+  if (picking.for === "mine") { S.mySources = ids; save(); }
+  else {
+    const sd = sidesOf(picking.folder), cur = { a: sd.a, b: sd.rest ? "rest" : sd.b };
+    if (!ids.length) { toast("slate", "info", "Pick at least one source"); return; }
+    const rest = picking.for === "b" && picking.rest && ids.length === feedsIn(picking.folder).length - sd.a.length;
+    cur[picking.for] = rest ? "rest" : ids;
+    // a source is on one side only: the side just chosen keeps it
+    const other = picking.for === "a" ? "b" : "a";
+    if (Array.isArray(cur[other])) cur[other] = cur[other].filter(id => !ids.includes(id));
+    setSides(picking.folder, cur);
+    st.blBucket = null;
+  }
+  modal.close(); renderView(true);
 }
 
 /* ── compare two outlets: sentences aligned by word overlap (no LLM) ── */

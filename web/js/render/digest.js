@@ -47,7 +47,7 @@ export function listHTML() {
     return `<div class="list-sec">${head}
       ${list.filter(onShow).map(cardHTML).join("") || (st.filter !== "all" ? `<div class="empty">No ${st.filter} stories in ${esc(fo.name)}.<br><button class="btn sm" style="margin-top:12px" data-act="filter" data-val="all">Show all</button></div>` : `<div class="empty">No stories with ${S.minSources} or more sources yet.</div>`)}
       ${mutedRow(list)}
-      ${singles ? `<button class="more-card t-${tone}" data-act="goblind" data-scope="${k === "feed" ? st.scope : "folder:" + fo.id}"><b>${singles}</b><span>single-source ${singles === 1 ? "story" : "stories"} in ${esc(fo.name)}</span>${I("chevR")}</button>` : ""}
+      ${singles ? `<button class="more-card t-${tone}" data-act="gosingles" data-scope="${k === "feed" ? st.scope : "folder:" + fo.id}"><b>${singles}</b><span>single-source ${singles === 1 ? "story" : "stories"} in ${esc(fo.name)}</span>${I("chevR")}</button>` : ""}
     </div>`;
   }).join("");
 }

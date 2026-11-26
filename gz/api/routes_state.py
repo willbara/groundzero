@@ -15,7 +15,7 @@ from ..llm.client import LLMError
 from ..pipeline import facts_job
 from ..time import to_iso
 from . import deps
-from .state import demo_shape, derived_payload, full_state, full_texts, snapshot
+from .state import closest_articles, demo_shape, derived_payload, full_state, full_texts, snapshot
 
 router = APIRouter(prefix="/api")
 
@@ -73,6 +73,16 @@ def article_text(ids: str, c: sqlite3.Connection = Depends(deps.conn)):
 def derived(asof: str | None = None, c: sqlite3.Connection = Depends(deps.conn)):
     """Server-owned story values (indep, copyOf, tier, lead, post-gate facts) and totals, as of an instant."""
     return derived_payload(snapshot(c, deps.parse_asof(asof)))
+
+
+@router.get("/stories/{story_id}/closest")
+def closest(story_id: str, feeds: str, asof: str | None = None,
+            c: sqlite3.Connection = Depends(deps.conn), cfg: Config = Depends(deps.cfg)):
+    """`feeds`: up to 200 feed ids, comma-separated. Each one's nearest article to a story it isn't in."""
+    want = list(dict.fromkeys(f for f in feeds.split(",") if f))
+    if len(want) > 200:
+        raise HTTPException(422, "at most 200 feeds at a time")
+    return closest_articles(c, cfg.embed.name, story_id, want, deps.parse_asof(asof))
 
 
 @router.post("/stories/{story_id}/extract")
