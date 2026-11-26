@@ -112,6 +112,20 @@ def test_the_page_counts_what_a_source_missed_and_compares_two_sides(live_server
         page.wait_for_selector(".ov-sec")
         assert page.request.get(base + "/api/settings").json()["mySources"] == [mine]
 
+        # clearing empties the folder on show, stays on it, and leaves other folders' picks alone
+        elsewhere = next(f for f, x in feeds.items() if x["folder"] != folder)
+        assert page.request.put(base + "/api/settings", data={"mySources": [mine, elsewhere]}).ok
+        page.reload()
+        page.wait_for_selector(".ov-sec")
+        page.click('[data-act="view"][data-v="blind"]')
+        page.click(f'[data-act="blfolder"][data-val="{folder}"]')
+        page.click('[data-act="blclear"]')
+        assert page.get_attribute(f'[data-act="blfolder"][data-val="{folder}"]', "aria-pressed") == "true"
+        assert page.locator(".bs-row").count() == 0 and page.locator('[data-act="blclear"]').count() == 0
+        page.clock.run_for(1000)
+        page.wait_for_timeout(500)
+        assert page.request.get(base + "/api/settings").json()["mySources"] == [elsewhere]
+
         # compare: the four groups are the stories, each once
         page.click('[data-act="view"][data-v="blind"]')
         page.click('[data-act="bltab"][data-val="compare"]')

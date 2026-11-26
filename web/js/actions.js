@@ -85,6 +85,7 @@ export function bindActions() {
       case "blclose": toggleClosest(el.dataset.id, el.dataset.feeds.split(",")); break;
       case "blsource": st.blTab = "mine"; st.blFolder = FD[el.dataset.f].folder; setScope("feed:" + el.dataset.f); break;
       case "blpick": pickSources(el.dataset.for); break;
+      case "blclear": st.blFolder = el.dataset.f; S.mySources = S.mySources.filter(id => FD[id] && FD[id].folder !== el.dataset.f); save(); renderView(true); toast("slate", "x", `Cleared your ${FM[el.dataset.f].name} sources`); break;
       case "pickset": pickSet(el.dataset.type); break;
       case "picksave": savePick(); break;
       case "hlone": st.hlOne = val === "one"; renderView(true); break;

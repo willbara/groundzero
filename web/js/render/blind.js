@@ -47,8 +47,8 @@ const sideName = (folder, ids, rest, side) => rest ? "Everyone else" : ids.lengt
 const meta = s => `${s.feeds.size} of ${feedsIn(s.folder).length} sources ran it · first ${fmt(s.first)}`;
 const readFrom = (s, ids) => {
   const list = [...new Map(s.arts.filter(a => !ids || ids.includes(a.f)).map(a => [a.f, a])).keys()];
-  return list.slice(0, 6).map(f => `<button class="chip" data-act="article" data-s="${s.id}" data-o="${f}">${fav(f, "sm")}${esc(nm(f))}</button>`).join("")
-    + (list.length > 6 ? `<button class="chip plain" data-act="gocoverage" data-id="${s.id}">+${list.length - 6} more</button>` : "");
+  return list.slice(0, 8).map(f => `<button class="chip" data-act="article" data-s="${s.id}" data-o="${f}">${fav(f, "sm")}${esc(nm(f))}</button>`).join("")
+    + (list.length > 8 ? `<button class="chip plain" data-act="gocoverage" data-id="${s.id}">+${list.length - 8} more</button>` : "");
 };
 export const closestKey = (sid, ids) => `${sid}|${ids.join(",")}`;
 /* The nearest article a source has that isn't in the story. It may well be about something else, so it is shown
@@ -73,9 +73,10 @@ function storyRow(s, { from, near, nearLabel = "Closest headline", extra = "" } 
       <div class="bs-meta">${meta(s)}</div>
       ${extra}
       ${from === false ? "" : `<div class="bs-from"><span class="tag">Read it from</span>${readFrom(s, from)}</div>`}
-      <div class="bs-acts">${near?.length ? `<button class="btn sm" data-act="blclose" data-id="${s.id}" data-feeds="${near.join(",")}" aria-expanded="${open}">${I(open ? "chevD" : "chevR")}${nearLabel}</button>` : ""}<button class="btn sm ghost" data-act="gocoverage" data-id="${s.id}">${I("grid")}Who covered it</button></div>
-      ${near ? closestBox(s, near) : ""}
-    </div></article>`;
+    </div>
+    <div class="bs-acts">${near?.length ? `<button class="btn sm" data-act="blclose" data-id="${s.id}" data-feeds="${near.join(",")}" aria-expanded="${open}">${I(open ? "chevD" : "chevR")}${nearLabel}</button>` : ""}<button class="btn sm ghost" data-act="gocoverage" data-id="${s.id}">${I("grid")}Who covered it</button></div>
+    ${near ? closestBox(s, near) : ""}
+  </article>`;
 }
 function storyList(tone, list, opts, empty) {
   const shown = list.filter(s => st.showMuted || !mutedBy(s));
@@ -91,13 +92,15 @@ const chips = ids => ids.slice(0, 8).map(id => `<span class="chip">${fav(id, "sm
 function viewMine(fo, feed) {
   const tone = toneOf(fo.id), ids = feed ? [feed] : mySourcesIn(fo.id), total = multi(fo.id).length;
   const pick = `<button class="btn${ids.length ? "" : " primary"}" data-act="blpick" data-for="mine">${I("check")}Choose my sources</button>`;
+  const elsewhere = S.mySources.some(id => FD[id] && FD[id].folder !== fo.id);
+  const clear = `<button class="btn ghost" data-act="blclear" data-f="${fo.id}">${I("x")}Clear ${elsewhere ? `${esc(fo.name)} sources` : "my sources"}</button>`;
   if (!ids.length) return `<div class="callout t-${tone}">${I("user")}<div><h4>Which ${esc(fo.name)} sources do you read?</h4><p>Pick them to see the widely reported stories none of them had.</p></div><span class="act">${pick}</span></div>`;
-  if (!ids.some(hasData)) return `${noDataNote(ids)}<div class="empty">No data from ${feed ? esc(nm(feed)) : `your ${esc(fo.name)} sources`} right now, so nothing can be called missing.</div>`;
+  if (!ids.some(hasData)) return `${noDataNote(ids)}<div class="empty">No data from ${feed ? esc(nm(feed)) : `your ${esc(fo.name)} sources`} right now, so nothing can be called missing.${feed ? "" : `<div class="bs-head-acts">${clear}${pick}</div>`}</div>`;
   const list = missedBy(fo.id, ids), n = list.length;
   const headline = !total ? `No ${esc(fo.name)} story has ${S.minSources} or more sources yet.`
     : feed ? `${esc(nm(feed))}: <b>${n}</b> of ${plural(total, `${esc(fo.name)} story`, `${esc(fo.name)} stories`)} not found`
     : `You'd have missed <b>${n}</b> of ${plural(total, `${esc(fo.name)} story`, `${esc(fo.name)} stories`)}`;
-  return `<div class="bs-head t-${tone}"><div><h2>${headline}</h2>${feed ? "" : `<div class="chips">${chips(ids)}</div>`}</div>${feed ? "" : pick}</div>
+  return `<div class="bs-head t-${tone}"><div><h2>${headline}</h2>${feed ? "" : `<div class="chips">${chips(ids)}</div>`}</div>${feed ? "" : `<div class="bs-head-acts">${clear}${pick}</div>`}</div>
     ${noDataNote(ids)}
     ${total ? storyList(tone, list, { near: ids.filter(hasData) }, `Nothing missed: ${feed ? esc(nm(feed)) : "your sources"} had every one.`) : ""}`;
 }
