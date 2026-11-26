@@ -350,3 +350,42 @@ def test_folders_are_dragged_into_a_new_order_which_is_kept(live_server):
         assert listed() == [moved[-1], *moved[:-1]]
         browser.close()
     assert not errors, errors
+
+
+@pytest.mark.ui
+def test_sources_folders_collapse_and_stay_so(live_server):
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, live_server)
+        go = lambda: page.click('[data-act="view"][data-v="sources"]')  # noqa: E731
+        folds = lambda: {f: (open_ == "true", rows) for f, open_, rows in page.eval_on_selector_all(  # noqa: E731
+            "#view .sf", "all => all.map(s => [s.dataset.folder,"
+            " s.querySelector('.sf-fold').getAttribute('aria-expanded'), s.querySelectorAll('.src-row').length])")}
+        go()
+        start, column = folds(), side_folders(page)
+        first = list(start)[0]
+        assert len(start) > 1 and all(open_ and rows for open_, rows in start.values())
+        head = f'.sf[data-folder="{first}"] .sf-head'
+
+        # anywhere on the heading folds that folder only, and the keyboard stays on it
+        page.click(f"{head} .sf-meta")
+        assert folds() == start | {first: (False, 0)} and side_folders(page) == column
+        page.keyboard.press("Enter")
+        assert folds() == start
+        page.keyboard.press("Space")
+        page.reload()
+        page.wait_for_selector(".ov-sec")
+        go()
+        assert folds() == start | {first: (False, 0)}
+
+        # a heading's own buttons don't fold it
+        page.click(f'{head} [data-act="editfolder"]')
+        page.click('.modal [data-act="close"] >> nth=0')
+        assert folds()[first] == (False, 0)
+
+        every = page.locator('[data-act="srcfoldall"]')
+        every.click()
+        assert set(folds().values()) == {(False, 0)} and every.inner_text() == "Expand all"
+        every.click()
+        assert folds() == start and every.inner_text() == "Collapse all"
+        browser.close()
+    assert not errors, errors

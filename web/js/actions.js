@@ -11,7 +11,7 @@ import { headlineResults, moreHeadlines } from "./render/headlines.js";
 import { refreshLLM, startRun } from "./render/pipeline.js";
 import { SHOW, applySettings, estimate, range, select, toggle } from "./render/settings.js";
 import { applyRestore, paintRestore, previewRestore } from "./restore.js";
-import { D, DEFAULTS, FD, FM, S, SM, cfgOf, hasSide, inScope, isStory, markRead, minIso, multi, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
+import { D, DEFAULTS, FD, FM, FOLDERS, S, SM, cfgOf, hasSide, inScope, isStory, markRead, minIso, multi, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, setSourcesShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
 import { $ } from "./util.js";
 
@@ -88,6 +88,15 @@ export function bindActions() {
         $(`.sec-fold[data-f="${f}"]`).focus({ preventScroll: true });  // redrawing dropped it
         break;
       }
+      case "srcfold": {
+        const f = el.dataset.f, at = `.sf[data-folder="${CSS.escape(f)}"]`;
+        setSourcesShut([f], !st.sourcesShut.has(f));
+        hideTip(); renderView(true);
+        $(at).scrollIntoView({ block: "nearest" });  // folded from far down its list: stay at its heading
+        $(`${at} .sf-fold`).focus({ preventScroll: true });  // redrawing dropped it
+        break;
+      }
+      case "srcfoldall": setSourcesShut(FOLDERS.map(f => f.id), val === "shut"); renderView(true); $('[data-act="srcfoldall"]').focus({ preventScroll: true }); break;
       case "gosingles": st.view = "headlines"; st.hlOne = true; st.scope = el.dataset.scope; renderAll(); break;
       case "bltab": st.blTab = val; renderView(); break;
       case "blfolder": st.blFolder = val; st.blBucket = null; renderView(true); break;

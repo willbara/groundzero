@@ -259,9 +259,9 @@ def test_the_page_shows_the_icon_or_the_initials(world):
                       else (outside.append(r.request.url), r.abort()))
             tab.goto(url)
             tab.click('[data-act="view"][data-v="sources"]')
-            tab.wait_for_function("document.querySelectorAll('#view .card .fav img').length === 6 && "
-                                  "[...document.querySelectorAll('#view .card .fav img')].every(i => i.naturalWidth > 0)")
-            assert tab.locator('#view .card .fav[data-mono="ST"]:not(:has(img))').count() == 1  # the trap
+            tab.wait_for_function("document.querySelectorAll('#view .src-row .fav img').length === 6 && "
+                                  "[...document.querySelectorAll('#view .src-row .fav img')].every(i => i.naturalWidth > 0)")
+            assert tab.locator('#view .src-row .fav[data-mono="ST"]:not(:has(img))').count() == 1  # the trap
             browser.close()
     finally:
         next(server, None)

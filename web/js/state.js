@@ -147,14 +147,19 @@ export function setOps(N) {
 /* ── ui state ── */
 export const st = {};
 /* Folders collapsed in the digest's story list. Kept in this browser only, apart from the feeds column's. */
-const SHUT_KEY = "gz-digest-shut";
-const readShut = () => {
-  try { const ids = JSON.parse(localStorage.getItem(SHUT_KEY)); return new Set(Array.isArray(ids) ? ids : []); }
+const SHUT_KEY = "gz-digest-shut", SOURCES_KEY = "gz-sources-shut";
+const readShut = key => {
+  try { const ids = JSON.parse(localStorage.getItem(key)); return new Set(Array.isArray(ids) ? ids : []); }
   catch { return new Set(); }  // private mode, or a damaged value
 };
 export const setDigestShut = (folder, shut) => {
   shut ? st.digestShut.add(folder) : st.digestShut.delete(folder);
   try { localStorage.setItem(SHUT_KEY, JSON.stringify([...st.digestShut])); } catch { /* private mode */ }
+};
+/* Folders collapsed on the Sources page, also this browser's own. */
+export const setSourcesShut = (folders, shut) => {
+  folders.forEach(id => { shut ? st.sourcesShut.add(id) : st.sourcesShut.delete(id); });
+  try { localStorage.setItem(SOURCES_KEY, JSON.stringify([...st.sourcesShut])); } catch { /* private mode */ }
 };
 /* The two sides compared on Blindspots, per folder: lists of feed ids, or "rest" (every other source in the
    folder). Kept in this browser only. */
@@ -168,7 +173,7 @@ export const setSides = (folder, sides) => {
   try { localStorage.setItem(SIDES_KEY, JSON.stringify(st.blSides)); } catch { /* private mode */ }
 };
 const initSt = () => Object.assign(st, {
-  view: "overview", scope: "all", tab: "stories", filter: "all", reading: false, digestShut: readShut(),
+  view: "overview", scope: "all", tab: "stories", filter: "all", reading: false, digestShut: readShut(SHUT_KEY), sourcesShut: readShut(SOURCES_KEY),
   read: new Set(), open: new Set(), covTab: "sources", blTab: "mine", blFolder: null, blBucket: null, blSides: readSides(), closest: new Map(), gateOpen: false, allHeads: false, allEdits: false, openEdits: new Set(), distinct: false,
   cgN: 8, cgFolder: null, cgSel: null, ovOpen: new Set(), seenAt: NOW0 - 135, showMuted: false, ftTest: null, urlDraft: null, hlGroup: "story", hlQ: "", hlQual: "all", hlOne: false,
   wire: [], extracting: null, reveal: null, llm: null, llmChecked: false, offline: false,
