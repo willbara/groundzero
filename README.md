@@ -6,7 +6,7 @@ stories asks a small local model (llama.cpp) for facts. Every fact must quote th
 carry the quote's numbers and keep its attribution; plain code checks that, not another model. (One
 exception: a sentence quoted in two parts around "X said" and copied as one is kept as an attributed claim,
 shown whole.) The check does
-not cover the rest of the model's wording (see Status).
+not cover the rest of the model's wording, so the Facts groups show the articles' sentences instead (see Status).
 
 `demo/` is the original UI mock and test fixture (read-only, gitignored, so a fresh clone doesn't have it). The app
 runs without it; `scripts/dev.sh --fixture`, creating the database in `scripts/inbox.sh start` (the feed list comes from
@@ -71,7 +71,7 @@ on a schedule (hourly by default) or with **Run now**. Progress streams to every
 | tally | Independent sources (copy detection), ranking, tiers, lead headline | no |
 | extract | Tier B stories: one article per independent outlet, token-truncated, JSON-schema output | chat |
 | verify | Quote found verbatim, numbers match, attribution kept → verified / moved / dropped | no |
-| diff | Facts matched across outlets or kept per outlet, differing figures, each with its source sentence | embed |
+| diff | Facts matched across outlets or kept per outlet, each with its source sentence (differing-figure cards are off) | embed |
 
 ## Tests
 
@@ -130,15 +130,20 @@ check, the benchmark and the scoring tools are in place (`docs/EXTRACTION.md`; t
 The `-m llm` tests pass against running servers. One model call per article, with the output checked by plain
 code, is a design rule.
 
-Where outlets are compared (matched rows and figures that differ), the screens and the export show only each
-outlet's own sentences, copied from its article and re-checked before display. One-outlet facts ("Individual
-voices") and claims are still in the model's wording, and are labelled so.
+In the Facts groups (matched rows, individual voices, attributed claims), the screens and the export show only
+each outlet's own sentences, copied from its article and re-checked before display. The model still chooses which
+sentences are facts or claims, and matching compares its wording of them. The support check's panel shows that
+wording too.
 
 **Not trustworthy yet: the cross-outlet comparison.** On stories it was not built on, a "shared" row has
-credited an outlet with something that outlet never reported, and a fact sentence written by the model
-(individual voices, claims) can add words its source does not have: the support check tests the quote, numbers and attribution, not every word. It
+credited an outlet with something that outlet never reported. A fact sentence written by the model can add words its
+source does not have (the support check tests the quote, numbers and attribution, not every word); it is no longer
+shown as a fact, but matching relies on it. It
 also finds only a small share of the facts outlets have in common, and a row can hide a different fact merged
-into it. No false "figures differ" card has appeared on the test stories since the fix, at the cost of missing
+into it. Whether a sentence is a claim at all is the model's choice, so "Attributed" can sit on a plain statement.
+"Figures differ" cards are off: on fresh stories most were false. A claim names a speaker only when its own sentence
+shows that name speaking, and a matched sentence with nothing specific in common is taken out of the match. On 78
+unseen stories, 6.9% of matches were still off topic (`tests/golden/diff/HOLDOUT-REVIEW.md`). It misses
 most disagreements that outlets word differently. Story grouping was retuned on real articles: on a held-out
 batch, 94% of what it grouped belonged together, while about a third of each story's articles still landed
 elsewhere (`scripts/cluster_gold.py`). `scripts/diff_eval.py` scores the diff against hand labels. The

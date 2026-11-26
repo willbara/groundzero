@@ -15,7 +15,7 @@ from ..llm import prompts
 from ..llm.client import LLMError, LLMUnavailable
 from ..llm.services import LLM
 from ..models import Article, Feed
-from . import diff
+from . import diff, verify
 from .digest import Derived
 from .extract import ExtractOptions, StoryResult, extract_story, pick_articles, record_call, signature
 from .text import esc
@@ -182,8 +182,8 @@ async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, m
         tot["unique"] += len(shaped["unique"])
         tot["differ"] += len(shaped["numbers"])
         tot["claims"] += len(shaped["claims"])
-    log(f"fact-level embed + diff: {tot['shared']} shared, {tot['unique']} unique, {tot['differ']} figures differ, "
-        f"{tot['claims']} attributed claims")
+    differ = f"{tot['differ']} figures differ, " if verify.FIGURE_CARDS else ""
+    log(f"fact-level embed + diff: {tot['shared']} shared, {tot['unique']} unique, {differ}{tot['claims']} attributed claims")
     return tot
 
 

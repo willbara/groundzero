@@ -15,10 +15,12 @@ CSS = """body{font:16px/1.5 Georgia,serif;max-width:760px;margin:2em auto;paddin
 h1{font:600 26px system-ui}h2{font-size:20px;margin:1.6em 0 .2em}.m{font:13px system-ui;color:#666}
 ul{padding-left:1.2em}li{margin:.25em 0}.q{color:#555;font-style:italic}.k{font:600 12px system-ui;text-transform:uppercase;
 letter-spacing:.06em;color:#888;margin-top:.8em}a{color:#14569b}
-.match{list-style:none;padding:6px 10px;border:1px solid #ccc;border-radius:8px}.match .q{display:block;border-left:2px solid #bbb;padding-left:10px}"""
+.match{list-style:none;padding:6px 10px;border:1px solid #ccc;border-radius:8px}.own{list-style:none;padding:0}
+.match .q,.own .q{display:block;border-left:2px solid #bbb;padding-left:10px}"""
 
 MATCH_NOTE = "Judged to be about the same fact. The accounts can differ."
 VOICE_NOTE = "Each line is from one outlet. Others may report the same thing."
+SHOWN_IN = {"matched": "same sentence as in Matched, above", "voices": "same sentence as in Individual voices"}
 
 
 def _mark(text: str, value: str | None) -> str:
@@ -27,11 +29,30 @@ def _mark(text: str, value: str | None) -> str:
     return f"{esc(text[:m.start()])}<b>{esc(m[0])}</b>{esc(text[m.end():])}" if m else esc(text)
 
 
+def _source_line(x: dict, name, values: bool = False, head: str = "", where: str = "same sentence as above") -> str:
+    """One outlet's own words. A sentence already shown above is folded away, as on the screen."""
+    text = f"<span class='q'>{_mark(x['t'], x.get('v') if values else None)}</span>"
+    if x.get("again"):
+        text = f"<details><summary class='m'>{where}</summary>{text}</details>"
+    return f"<li><span class='m'>{head}{name(x['o'])}{' · headline' if x['f'] == 'title' else ''}</span>{text}</li>"
+
+
 def _source_lines(lines: list[dict], name, values: bool = False) -> str:
-    """One item per outlet, holding only that outlet's own words."""
-    return "<ul class='match'>" + "".join(
-        f"<li><span class='m'>{name(x['o'])}{' · headline' if x['f'] == 'title' else ''}</span>"
-        f"<span class='q'>{_mark(x['t'], x.get('v') if values else None)}</span></li>" for x in lines) + "</ul>"
+    """The lines of one comparison, boxed together."""
+    return "<ul class='match'>" + "".join(_source_line(x, name, values) for x in lines) + "</ul>"
+
+
+def _claim_head(r: dict) -> str:
+    """A speaker is named only when the support check confirmed one."""
+    kind = "direct quote" if r.get("kind") == "direct" else "attributed"
+    return f"<strong>{esc(r['who'])}</strong> ({kind}) · " if r.get("who") else "<strong>Attributed</strong> · "
+
+
+def _own_lines(rows: list[dict], name, head=lambda r: "") -> str:
+    """One-outlet rows, each in its source's words."""
+    return "<ul class='own'>" + "".join(
+        _source_line(r["lines"][0], name, head=head(r), where=SHOWN_IN.get(r["lines"][0].get("again"), ""))
+        for r in rows) + "</ul>"
 
 
 def _a(url: str | None, label: str) -> str:
@@ -58,26 +79,24 @@ def digest_html(c: sqlite3.Connection, cfg: Config, limit: int = 30) -> str:
                      f"{d.indep} independent of {len(d.feeds)} sources · first {clock(d.first)} by {name(d.arts[0].feed)}</p>")
         if f:
             sourced = bool(f.get("sourced"))  # a pipeline result; the demo fixture has no per-outlet quotes
-            wording = "model's wording" if sourced else "demo data"
-            for key, title, tag, note in (("shared", "Matched across outlets", "" if sourced else "demo data", MATCH_NOTE),
-                                          ("unique", "Individual voices", wording, VOICE_NOTE),
-                                          ("claims", "Attributed claims", wording, "")):
-                compared = sourced and key == "shared"  # source words only, never a model sentence
-                rows = [r for r in f.get(key, []) if compared or r.get("ok", True)]
+            tag = "" if sourced else " · demo data"
+            for key, title, note in (("shared", "Matched across outlets", MATCH_NOTE),
+                                     ("unique", "Individual voices", VOICE_NOTE), ("claims", "Attributed claims", "")):
+                rows = [r for r in f.get(key, []) if sourced or r.get("ok", True)]
                 if not rows:
                     continue
-                parts.append(f"<div class='k'>{title}{f' · {tag}' if tag else ''}</div>"
-                             + (f"<p class='m'>{note}</p>" if note else ""))
-                if compared:
-                    parts.extend(_source_lines(r["lines"], name) for r in rows)
+                parts.append(f"<div class='k'>{title}{tag}</div>" + (f"<p class='m'>{note}</p>" if note else ""))
+                if sourced:  # source words only, never a model sentence
+                    if key == "shared":
+                        parts.extend(_source_lines(r["lines"], name) for r in rows)
+                    else:
+                        parts.append(_own_lines(rows, name, *([_claim_head] if key == "claims" else [])))
                     continue
                 parts.append("<ul>")
                 for r in rows:
                     who = f"{esc(r['who'])}: " if r.get("who") else ""
-                    line = r.get("lines") or []
-                    source = esc(line[0]["t"]) if line else f"“{esc(r['q']['t'])}”"
                     parts.append(f"<li>{who}{esc(r['t'])} <span class='m'>({', '.join(name(o) for o in r['o'])})</span>"
-                                 f"<br><span class='q'>{source}</span></li>")
+                                 f"<br><span class='q'>“{esc(r['q']['t'])}”</span></li>")
                 parts.append("</ul>")
             for g in f.get("numbers", []):
                 if sourced:

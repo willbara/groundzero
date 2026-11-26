@@ -1,0 +1,2448 @@
+{
+ "about": "Holdout for the removal rules (HOLDOUT-METHOD.md). Article ids belong to data/cmp-fresh.db.",
+ "stories": [
+  {
+   "id": "s1482",
+   "indep": 4,
+   "picks": [
+    1936,
+    3473,
+    5244,
+    1482
+   ],
+   "articles": [
+    {
+     "id": 1482,
+     "feed": "uc5b26c",
+     "title_hash": "f94be01b7c1b3fb6"
+    },
+    {
+     "id": 1936,
+     "feed": "u102d16",
+     "title_hash": "f4ef3fd363f205f7"
+    },
+    {
+     "id": 3473,
+     "feed": "u4e9eec",
+     "title_hash": "5b15bdcba7f41ae4"
+    },
+    {
+     "id": 5244,
+     "feed": "techcrunch",
+     "title_hash": "b0e5e45f32bdcc26"
+    }
+   ]
+  },
+  {
+   "id": "s1564",
+   "indep": 4,
+   "picks": [
+    1564,
+    1667,
+    1729,
+    4175
+   ],
+   "articles": [
+    {
+     "id": 1564,
+     "feed": "u2dfbcf",
+     "title_hash": "108a9a12282febb4"
+    },
+    {
+     "id": 1667,
+     "feed": "u4e9eec",
+     "title_hash": "eea8cc4a073f00b9"
+    },
+    {
+     "id": 1729,
+     "feed": "u060174",
+     "title_hash": "6ec274c117a47b62"
+    },
+    {
+     "id": 4175,
+     "feed": "u95e053",
+     "title_hash": "51841a975c5f56e1"
+    }
+   ]
+  },
+  {
+   "id": "s1566",
+   "indep": 4,
+   "picks": [
+    1566,
+    1885,
+    1743,
+    2066
+   ],
+   "articles": [
+    {
+     "id": 1566,
+     "feed": "u2dfbcf",
+     "title_hash": "99170f66f62ec9e0"
+    },
+    {
+     "id": 1885,
+     "feed": "ua89851",
+     "title_hash": "40d32502fe7cc61c"
+    },
+    {
+     "id": 1743,
+     "feed": "u177ee0",
+     "title_hash": "9c9f4fbbfdda5685"
+    },
+    {
+     "id": 2066,
+     "feed": "uccd384",
+     "title_hash": "7b2e2fa82d90457b"
+    }
+   ]
+  },
+  {
+   "id": "s1584",
+   "indep": 4,
+   "picks": [
+    1584,
+    1714,
+    1858,
+    5251
+   ],
+   "articles": [
+    {
+     "id": 1584,
+     "feed": "u2dfbcf",
+     "title_hash": "692023872068206b"
+    },
+    {
+     "id": 1714,
+     "feed": "u4e9eec",
+     "title_hash": "09fcba59dc77cbd0"
+    },
+    {
+     "id": 1858,
+     "feed": "u12dfdf",
+     "title_hash": "06b39ac2944b80d7"
+    },
+    {
+     "id": 5251,
+     "feed": "techspot",
+     "title_hash": "a6bc7e8abaa012d5"
+    }
+   ]
+  },
+  {
+   "id": "s1698",
+   "indep": 4,
+   "picks": [
+    1565,
+    4335,
+    5644,
+    5630
+   ],
+   "articles": [
+    {
+     "id": 1698,
+     "feed": "u4e9eec",
+     "title_hash": "52f045a2bff07033"
+    },
+    {
+     "id": 1565,
+     "feed": "u2dfbcf",
+     "title_hash": "dbd99771c9c7df06"
+    },
+    {
+     "id": 1728,
+     "feed": "u060174",
+     "title_hash": "37081e2e020916a9"
+    },
+    {
+     "id": 3370,
+     "feed": "u4e9eec",
+     "title_hash": "1e6734557e93b134"
+    },
+    {
+     "id": 3615,
+     "feed": "u4e9eec",
+     "title_hash": "5e927dbec3b2940e"
+    },
+    {
+     "id": 3783,
+     "feed": "u4e9eec",
+     "title_hash": "2d9172588ec55efc"
+    },
+    {
+     "id": 4335,
+     "feed": "u4e9eec",
+     "title_hash": "72f6c729894ac6b4"
+    },
+    {
+     "id": 5644,
+     "feed": "u95e053",
+     "title_hash": "9aa3a99e928073bc"
+    },
+    {
+     "id": 5630,
+     "feed": "u060174",
+     "title_hash": "204e69671d67bc53"
+    }
+   ]
+  },
+  {
+   "id": "s1708",
+   "indep": 4,
+   "picks": [
+    1705,
+    1976,
+    1804,
+    2246
+   ],
+   "articles": [
+    {
+     "id": 1708,
+     "feed": "u4e9eec",
+     "title_hash": "517f9a4fe454e1b4"
+    },
+    {
+     "id": 1705,
+     "feed": "u4e9eec",
+     "title_hash": "81245e1ef106306e"
+    },
+    {
+     "id": 1976,
+     "feed": "u102d16",
+     "title_hash": "74cc7d7acc6d1264"
+    },
+    {
+     "id": 1804,
+     "feed": "ud35f3e",
+     "title_hash": "c41c16e8c71f7643"
+    },
+    {
+     "id": 2251,
+     "feed": "u24ccd5",
+     "title_hash": "78b46d8a3da58e48"
+    },
+    {
+     "id": 2246,
+     "feed": "u24ccd5",
+     "title_hash": "caa3c5bef94222e5"
+    }
+   ]
+  },
+  {
+   "id": "s1861",
+   "indep": 4,
+   "picks": [
+    1457,
+    2064,
+    4969,
+    5326
+   ],
+   "articles": [
+    {
+     "id": 1861,
+     "feed": "u12dfdf",
+     "title_hash": "94bda6e514b8483c"
+    },
+    {
+     "id": 1486,
+     "feed": "uc5b26c",
+     "title_hash": "af5b02a1ad74f2a1"
+    },
+    {
+     "id": 2085,
+     "feed": "uccd384",
+     "title_hash": "2ecde1e64d3d8b1b"
+    },
+    {
+     "id": 2054,
+     "feed": "uca80ea",
+     "title_hash": "f8b3861dd8848b7d"
+    },
+    {
+     "id": 1457,
+     "feed": "uc5b26c",
+     "title_hash": "7cf0b451fc22b0b3"
+    },
+    {
+     "id": 2064,
+     "feed": "uccd384",
+     "title_hash": "e6ae6bd584f5b5cc"
+    },
+    {
+     "id": 4778,
+     "feed": "uca80ea",
+     "title_hash": "9293aee021cea53c"
+    },
+    {
+     "id": 4969,
+     "feed": "uca80ea",
+     "title_hash": "6f6d39415d590255"
+    },
+    {
+     "id": 5326,
+     "feed": "u12dfdf",
+     "title_hash": "3457d1e0728f3e24"
+    }
+   ]
+  },
+  {
+   "id": "s2190",
+   "indep": 4,
+   "picks": [
+    2190,
+    1972,
+    1474,
+    1775
+   ],
+   "articles": [
+    {
+     "id": 2190,
+     "feed": "u95e053",
+     "title_hash": "e369f65888f43526"
+    },
+    {
+     "id": 1972,
+     "feed": "u102d16",
+     "title_hash": "5442b23b67723855"
+    },
+    {
+     "id": 1474,
+     "feed": "uc5b26c",
+     "title_hash": "4acc9d9c0c9a1d28"
+    },
+    {
+     "id": 1775,
+     "feed": "ud35f3e",
+     "title_hash": "2e5d5db242c5724f"
+    }
+   ]
+  },
+  {
+   "id": "s2456",
+   "indep": 4,
+   "picks": [
+    2456,
+    2465,
+    2553,
+    5698
+   ],
+   "articles": [
+    {
+     "id": 2456,
+     "feed": "u744fe6",
+     "title_hash": "3936d616ed8f3c34"
+    },
+    {
+     "id": 2465,
+     "feed": "u30c1c7",
+     "title_hash": "d44b3d8536d37efa"
+    },
+    {
+     "id": 2553,
+     "feed": "u78eb30",
+     "title_hash": "c23daaf658d43b10"
+    },
+    {
+     "id": 5698,
+     "feed": "ud9bf76",
+     "title_hash": "b4fa031b2100751e"
+    }
+   ]
+  },
+  {
+   "id": "s2484",
+   "indep": 4,
+   "picks": [
+    2484,
+    2987,
+    2528,
+    5175
+   ],
+   "articles": [
+    {
+     "id": 2484,
+     "feed": "u6b207a",
+     "title_hash": "88e89c1435859680"
+    },
+    {
+     "id": 2987,
+     "feed": "ud9bf76",
+     "title_hash": "44ee0a4d63e83a2d"
+    },
+    {
+     "id": 2528,
+     "feed": "ua6671c",
+     "title_hash": "89ac7b18b34507ee"
+    },
+    {
+     "id": 4387,
+     "feed": "u78eb30",
+     "title_hash": "2847734a76f8e772"
+    },
+    {
+     "id": 4588,
+     "feed": "u78eb30",
+     "title_hash": "11f9ee40745c495e"
+    },
+    {
+     "id": 5175,
+     "feed": "u78eb30",
+     "title_hash": "65a89b539f9dfb04"
+    }
+   ]
+  },
+  {
+   "id": "s2500",
+   "indep": 4,
+   "picks": [
+    2500,
+    4997,
+    5178,
+    5156
+   ],
+   "articles": [
+    {
+     "id": 2500,
+     "feed": "u6214c0",
+     "title_hash": "2e040f79abfab2ef"
+    },
+    {
+     "id": 4997,
+     "feed": "ua6671c",
+     "title_hash": "2e9cf4d727a9a8af"
+    },
+    {
+     "id": 5178,
+     "feed": "u78eb30",
+     "title_hash": "eeb513879b837e5a"
+    },
+    {
+     "id": 5156,
+     "feed": "u6b207a",
+     "title_hash": "eef25c4e4d9622a6"
+    }
+   ]
+  },
+  {
+   "id": "s2786",
+   "indep": 4,
+   "picks": [
+    2786,
+    2891,
+    2587,
+    2534
+   ],
+   "articles": [
+    {
+     "id": 2786,
+     "feed": "uf999b0",
+     "title_hash": "50097898d41d9cbb"
+    },
+    {
+     "id": 2891,
+     "feed": "u96daf6",
+     "title_hash": "e2051e7c7f1095f3"
+    },
+    {
+     "id": 2587,
+     "feed": "u4e3939",
+     "title_hash": "f4a6b9645878bd62"
+    },
+    {
+     "id": 2534,
+     "feed": "ua6671c",
+     "title_hash": "7501d7a896d15644"
+    }
+   ]
+  },
+  {
+   "id": "s2927",
+   "indep": 4,
+   "picks": [
+    2927,
+    2932,
+    5181,
+    5382
+   ],
+   "articles": [
+    {
+     "id": 2927,
+     "feed": "u1af361",
+     "title_hash": "720e7229c9b87853"
+    },
+    {
+     "id": 2932,
+     "feed": "ua4d312",
+     "title_hash": "1e494ec982db98a3"
+    },
+    {
+     "id": 5181,
+     "feed": "u78eb30",
+     "title_hash": "91e75a46624b1042"
+    },
+    {
+     "id": 5382,
+     "feed": "ua73065",
+     "title_hash": "298e68fd106d9556"
+    }
+   ]
+  },
+  {
+   "id": "s3327",
+   "indep": 4,
+   "picks": [
+    3327,
+    4054,
+    4526,
+    4558
+   ],
+   "articles": [
+    {
+     "id": 3327,
+     "feed": "u102d16",
+     "title_hash": "45ddcef3a136ede8"
+    },
+    {
+     "id": 3371,
+     "feed": "ud35f3e",
+     "title_hash": "8b64a762b78e76ab"
+    },
+    {
+     "id": 4054,
+     "feed": "verge",
+     "title_hash": "1fbe691dfd10f2c2"
+    },
+    {
+     "id": 4526,
+     "feed": "ud35f3e",
+     "title_hash": "c304bed8acfc39ec"
+    },
+    {
+     "id": 4527,
+     "feed": "ud35f3e",
+     "title_hash": "599aa073fe66a2d7"
+    },
+    {
+     "id": 4558,
+     "feed": "u95e053",
+     "title_hash": "bca0b9f7c37d460d"
+    }
+   ]
+  },
+  {
+   "id": "s3332",
+   "indep": 4,
+   "picks": [
+    3332,
+    3550,
+    3711,
+    4180
+   ],
+   "articles": [
+    {
+     "id": 3332,
+     "feed": "u56a308",
+     "title_hash": "e1ad431ff67c1bd3"
+    },
+    {
+     "id": 3550,
+     "feed": "bleeping",
+     "title_hash": "102cfe8ecfa10211"
+    },
+    {
+     "id": 3711,
+     "feed": "thn",
+     "title_hash": "224c7eaf17983917"
+    },
+    {
+     "id": 4180,
+     "feed": "u446aa2",
+     "title_hash": "8a68b8a71f0b874f"
+    }
+   ]
+  },
+  {
+   "id": "s3513",
+   "indep": 4,
+   "picks": [
+    4185,
+    4816,
+    5833,
+    6144
+   ],
+   "articles": [
+    {
+     "id": 3513,
+     "feed": "u56ef2f",
+     "title_hash": "3681a5f307c919b2"
+    },
+    {
+     "id": 4185,
+     "feed": "u30c1c7",
+     "title_hash": "f97c142efe24c5e3"
+    },
+    {
+     "id": 4816,
+     "feed": "u56ef2f",
+     "title_hash": "bfcc1cad5bb2f7e3"
+    },
+    {
+     "id": 5833,
+     "feed": "u8e1f2d",
+     "title_hash": "914dc7dcab57a4d5"
+    },
+    {
+     "id": 6144,
+     "feed": "u744fe6",
+     "title_hash": "3ccd9f918cb2af20"
+    }
+   ]
+  },
+  {
+   "id": "s3859",
+   "indep": 4,
+   "picks": [
+    3859,
+    3861,
+    5022,
+    5379
+   ],
+   "articles": [
+    {
+     "id": 3859,
+     "feed": "u1af361",
+     "title_hash": "9be500f212a60495"
+    },
+    {
+     "id": 3861,
+     "feed": "ua4d312",
+     "title_hash": "fd07de36bb1145ae"
+    },
+    {
+     "id": 5022,
+     "feed": "uf999b0",
+     "title_hash": "cdd0e21af2d89d11"
+    },
+    {
+     "id": 5379,
+     "feed": "u96daf6",
+     "title_hash": "ffea435836a9c05d"
+    }
+   ]
+  },
+  {
+   "id": "s3930",
+   "indep": 4,
+   "picks": [
+    3930,
+    4243,
+    5958
+   ],
+   "articles": [
+    {
+     "id": 3930,
+     "feed": "u70f2f3",
+     "title_hash": "b4c3c5e667d7bf63"
+    },
+    {
+     "id": 4243,
+     "feed": "guardianworld",
+     "title_hash": "c5f46dd9ee41f67d"
+    },
+    {
+     "id": 4868,
+     "feed": "reuters",
+     "title_hash": "5c2918940294755c"
+    },
+    {
+     "id": 5958,
+     "feed": "u062e7e",
+     "title_hash": "57728b94db7ceb38"
+    }
+   ]
+  },
+  {
+   "id": "s4612",
+   "indep": 4,
+   "picks": [
+    4612,
+    5497,
+    5501,
+    5525
+   ],
+   "articles": [
+    {
+     "id": 4612,
+     "feed": "uf581d9",
+     "title_hash": "64718ed1a7b4f531"
+    },
+    {
+     "id": 5497,
+     "feed": "u744fe6",
+     "title_hash": "d9b0bb56aa3d60bf"
+    },
+    {
+     "id": 5501,
+     "feed": "u30c1c7",
+     "title_hash": "a44d850b7a899571"
+    },
+    {
+     "id": 5525,
+     "feed": "u56ef2f",
+     "title_hash": "d5ff344243f38251"
+    }
+   ]
+  },
+  {
+   "id": "s4649",
+   "indep": 4,
+   "picks": [
+    5838,
+    4649
+   ],
+   "articles": [
+    {
+     "id": 4649,
+     "feed": "epoch",
+     "title_hash": "e535e2ebb37fbe2b"
+    },
+    {
+     "id": 5231,
+     "feed": "wapo",
+     "title_hash": "79b17e67053283cf"
+    },
+    {
+     "id": 5386,
+     "feed": "ap",
+     "title_hash": "92fca3e751263e4d"
+    },
+    {
+     "id": 5838,
+     "feed": "pbs",
+     "title_hash": "7918063904f52350"
+    }
+   ]
+  },
+  {
+   "id": "s5500",
+   "indep": 4,
+   "picks": [
+    5657,
+    5649,
+    5814,
+    5500
+   ],
+   "articles": [
+    {
+     "id": 5657,
+     "feed": "u7b7fef",
+     "title_hash": "21e1d12b3ab64d0a"
+    },
+    {
+     "id": 5500,
+     "feed": "u30c1c7",
+     "title_hash": "2c4b846ac690024e"
+    },
+    {
+     "id": 5649,
+     "feed": "u744fe6",
+     "title_hash": "7950f06e68fb4e4b"
+    },
+    {
+     "id": 5814,
+     "feed": "u78eb30",
+     "title_hash": "ccc06a4e2a49d5aa"
+    }
+   ]
+  },
+  {
+   "id": "s6042",
+   "indep": 4,
+   "picks": [
+    6026,
+    6022,
+    6092,
+    6159
+   ],
+   "articles": [
+    {
+     "id": 6042,
+     "feed": "u8e1f2d",
+     "title_hash": "ed85dc01b8ff418e"
+    },
+    {
+     "id": 6026,
+     "feed": "u30c1c7",
+     "title_hash": "9c22859853e9ef2f"
+    },
+    {
+     "id": 6022,
+     "feed": "u744fe6",
+     "title_hash": "4ec215e94f369ab6"
+    },
+    {
+     "id": 6092,
+     "feed": "u78eb30",
+     "title_hash": "35cf427b169225c0"
+    },
+    {
+     "id": 6159,
+     "feed": "u8e1f2d",
+     "title_hash": "44369eea9122f9c5"
+    }
+   ]
+  },
+  {
+   "id": "s1003",
+   "indep": 3,
+   "picks": [
+    1003,
+    968,
+    3570
+   ],
+   "articles": [
+    {
+     "id": 1003,
+     "feed": "uc8381f",
+     "title_hash": "d9317b1b74d0ac9f"
+    },
+    {
+     "id": 968,
+     "feed": "u325399",
+     "title_hash": "287bc0481ec00c52"
+    },
+    {
+     "id": 3570,
+     "feed": "u7c0d50",
+     "title_hash": "23b26b99406d0c90"
+    },
+    {
+     "id": 3743,
+     "feed": "u7c0d50",
+     "title_hash": "9e826d33e1f00cc5"
+    }
+   ]
+  },
+  {
+   "id": "s1107",
+   "indep": 3,
+   "picks": [
+    1107,
+    1143,
+    4722
+   ],
+   "articles": [
+    {
+     "id": 1107,
+     "feed": "u7a56ec",
+     "title_hash": "1787390bab21c3a6"
+    },
+    {
+     "id": 1150,
+     "feed": "u5eddaa",
+     "title_hash": "c9e734a622f08d40"
+    },
+    {
+     "id": 1144,
+     "feed": "u5eddaa",
+     "title_hash": "0e33783c09238b0b"
+    },
+    {
+     "id": 1143,
+     "feed": "u5eddaa",
+     "title_hash": "155ae685d1d1e7c9"
+    },
+    {
+     "id": 4722,
+     "feed": "u86f9e0",
+     "title_hash": "5326e62c7fb1a838"
+    }
+   ]
+  },
+  {
+   "id": "s1113",
+   "indep": 3,
+   "picks": [
+    1113,
+    3356,
+    3922
+   ],
+   "articles": [
+    {
+     "id": 1113,
+     "feed": "ua17b03",
+     "title_hash": "13b20bb61123728f"
+    },
+    {
+     "id": 3356,
+     "feed": "u325399",
+     "title_hash": "346321d9bcfa6efc"
+    },
+    {
+     "id": 3922,
+     "feed": "uc8381f",
+     "title_hash": "4b101fdca47df109"
+    }
+   ]
+  },
+  {
+   "id": "s1134",
+   "indep": 3,
+   "picks": [
+    1134,
+    4462,
+    4440
+   ],
+   "articles": [
+    {
+     "id": 1134,
+     "feed": "u86f9e0",
+     "title_hash": "0c46f832233eeaf0"
+    },
+    {
+     "id": 4462,
+     "feed": "u23e99d",
+     "title_hash": "729c58d317ed3889"
+    },
+    {
+     "id": 4440,
+     "feed": "u062e7e",
+     "title_hash": "dff141eef715bf7a"
+    }
+   ]
+  },
+  {
+   "id": "s1222",
+   "indep": 3,
+   "picks": [
+    1222,
+    3610,
+    5546
+   ],
+   "articles": [
+    {
+     "id": 1222,
+     "feed": "u237022",
+     "title_hash": "9bc466b86addfe98"
+    },
+    {
+     "id": 3610,
+     "feed": "u258a1a",
+     "title_hash": "cf661d30f49b751e"
+    },
+    {
+     "id": 5546,
+     "feed": "nyt",
+     "title_hash": "0d8691e29442aee8"
+    }
+   ]
+  },
+  {
+   "id": "s1293",
+   "indep": 3,
+   "picks": [
+    1293,
+    3937,
+    5300
+   ],
+   "articles": [
+    {
+     "id": 1293,
+     "feed": "ue8aab7",
+     "title_hash": "c0b891030097d28a"
+    },
+    {
+     "id": 3937,
+     "feed": "ua17b03",
+     "title_hash": "a0bedbf47b90ac07"
+    },
+    {
+     "id": 5300,
+     "feed": "u9c83b2",
+     "title_hash": "256071daedabef86"
+    }
+   ]
+  },
+  {
+   "id": "s1488",
+   "indep": 3,
+   "picks": [
+    1488,
+    1781,
+    1886
+   ],
+   "articles": [
+    {
+     "id": 1488,
+     "feed": "uc5b26c",
+     "title_hash": "8861120453964785"
+    },
+    {
+     "id": 1921,
+     "feed": "ua89851",
+     "title_hash": "b8632c9a9300b5c5"
+    },
+    {
+     "id": 1781,
+     "feed": "ud35f3e",
+     "title_hash": "575c502a47e24825"
+    },
+    {
+     "id": 1886,
+     "feed": "ua89851",
+     "title_hash": "9211e188d453cffa"
+    }
+   ]
+  },
+  {
+   "id": "s1495",
+   "indep": 3,
+   "picks": [
+    1462,
+    1771,
+    1997
+   ],
+   "articles": [
+    {
+     "id": 1495,
+     "feed": "uc5b26c",
+     "title_hash": "cd62e4133de9908e"
+    },
+    {
+     "id": 1466,
+     "feed": "uc5b26c",
+     "title_hash": "12fe1c239898e539"
+    },
+    {
+     "id": 1462,
+     "feed": "uc5b26c",
+     "title_hash": "d80abfac80d840ea"
+    },
+    {
+     "id": 1771,
+     "feed": "ud35f3e",
+     "title_hash": "908cf3605e1699bd"
+    },
+    {
+     "id": 1997,
+     "feed": "ue93672",
+     "title_hash": "b3dd09ffef59172e"
+    }
+   ]
+  },
+  {
+   "id": "s1503",
+   "indep": 3,
+   "picks": [
+    1487,
+    1843,
+    1661
+   ],
+   "articles": [
+    {
+     "id": 1503,
+     "feed": "uc5b26c",
+     "title_hash": "5271dbb52ccc42c2"
+    },
+    {
+     "id": 1487,
+     "feed": "uc5b26c",
+     "title_hash": "ecd349c609fef787"
+    },
+    {
+     "id": 1843,
+     "feed": "ud35f3e",
+     "title_hash": "69a903c8dca89f23"
+    },
+    {
+     "id": 1661,
+     "feed": "u4e9eec",
+     "title_hash": "57c9484884035608"
+    }
+   ]
+  },
+  {
+   "id": "s1553",
+   "indep": 3,
+   "picks": [
+    1553,
+    1946,
+    5130
+   ],
+   "articles": [
+    {
+     "id": 1553,
+     "feed": "u2dfbcf",
+     "title_hash": "c79ccdc2300f45e1"
+    },
+    {
+     "id": 1946,
+     "feed": "u102d16",
+     "title_hash": "5e94d4c3abd71504"
+    },
+    {
+     "id": 5130,
+     "feed": "ud35f3e",
+     "title_hash": "f8a15aaa9e40619a"
+    }
+   ]
+  },
+  {
+   "id": "s1594",
+   "indep": 3,
+   "picks": [
+    1594,
+    1724,
+    2031
+   ],
+   "articles": [
+    {
+     "id": 1594,
+     "feed": "u2dfbcf",
+     "title_hash": "e1e3c6eb35b787d0"
+    },
+    {
+     "id": 1724,
+     "feed": "u4e9eec",
+     "title_hash": "a0571e5115affb20"
+    },
+    {
+     "id": 2031,
+     "feed": "ue93672",
+     "title_hash": "1ad66ba49ab5a6f7"
+    }
+   ]
+  },
+  {
+   "id": "s1652",
+   "indep": 3,
+   "picks": [
+    1652,
+    3788,
+    4738
+   ],
+   "articles": [
+    {
+     "id": 1652,
+     "feed": "u4e9eec",
+     "title_hash": "3fd09f404e79285f"
+    },
+    {
+     "id": 3788,
+     "feed": "u060174",
+     "title_hash": "e98ebf79503f721f"
+    },
+    {
+     "id": 4738,
+     "feed": "u2dfbcf",
+     "title_hash": "5ba02696f6621c1e"
+    }
+   ]
+  },
+  {
+   "id": "s1674",
+   "indep": 3,
+   "picks": [
+    1950,
+    1458,
+    1674
+   ],
+   "articles": [
+    {
+     "id": 1674,
+     "feed": "u4e9eec",
+     "title_hash": "a3dcdb2953bdbef8"
+    },
+    {
+     "id": 1950,
+     "feed": "u102d16",
+     "title_hash": "315152cb3cc089e2"
+    },
+    {
+     "id": 1458,
+     "feed": "uc5b26c",
+     "title_hash": "7d181e5807e2735b"
+    }
+   ]
+  },
+  {
+   "id": "s1810",
+   "indep": 3,
+   "picks": [
+    1810,
+    1987,
+    1942
+   ],
+   "articles": [
+    {
+     "id": 1810,
+     "feed": "ud35f3e",
+     "title_hash": "287a58017a909956"
+    },
+    {
+     "id": 1987,
+     "feed": "ue93672",
+     "title_hash": "389681b58988e6a6"
+    },
+    {
+     "id": 1942,
+     "feed": "u102d16",
+     "title_hash": "9b0a72c3dd13f1e8"
+    }
+   ]
+  },
+  {
+   "id": "s1862",
+   "indep": 3,
+   "picks": [
+    1862,
+    4338,
+    5781
+   ],
+   "articles": [
+    {
+     "id": 1862,
+     "feed": "u12dfdf",
+     "title_hash": "729686a303b4f1ca"
+    },
+    {
+     "id": 1683,
+     "feed": "u4e9eec",
+     "title_hash": "1475b3fe3a5ef0ae"
+    },
+    {
+     "id": 1651,
+     "feed": "u4e9eec",
+     "title_hash": "a0b07154f58ef4a0"
+    },
+    {
+     "id": 4338,
+     "feed": "u060174",
+     "title_hash": "c927cf4def0c9a69"
+    },
+    {
+     "id": 5781,
+     "feed": "u4e9eec",
+     "title_hash": "65eb199a4ca5b341"
+    }
+   ]
+  },
+  {
+   "id": "s1923",
+   "indep": 3,
+   "picks": [
+    1889,
+    1947,
+    2001
+   ],
+   "articles": [
+    {
+     "id": 1923,
+     "feed": "ua89851",
+     "title_hash": "78fc7f38a13475a6"
+    },
+    {
+     "id": 1912,
+     "feed": "ua89851",
+     "title_hash": "58dabb43d5a69953"
+    },
+    {
+     "id": 1903,
+     "feed": "ua89851",
+     "title_hash": "5c40c63c08a75002"
+    },
+    {
+     "id": 1889,
+     "feed": "ua89851",
+     "title_hash": "63f9e8c971f7196e"
+    },
+    {
+     "id": 1947,
+     "feed": "u102d16",
+     "title_hash": "916d548276df1872"
+    },
+    {
+     "id": 2001,
+     "feed": "ue93672",
+     "title_hash": "8d16e42311ee22e2"
+    }
+   ]
+  },
+  {
+   "id": "s1925",
+   "indep": 3,
+   "picks": [
+    4144,
+    4163,
+    5637
+   ],
+   "articles": [
+    {
+     "id": 1925,
+     "feed": "ua89851",
+     "title_hash": "024385186142be74"
+    },
+    {
+     "id": 1894,
+     "feed": "ua89851",
+     "title_hash": "76c94d4216c1dead"
+    },
+    {
+     "id": 4144,
+     "feed": "u177ee0",
+     "title_hash": "4ba2571aea3e4fd8"
+    },
+    {
+     "id": 4163,
+     "feed": "u787055",
+     "title_hash": "bca16f58ac3e3153"
+    },
+    {
+     "id": 5637,
+     "feed": "ua89851",
+     "title_hash": "f0098d00af1deb06"
+    }
+   ]
+  },
+  {
+   "id": "s1928",
+   "indep": 3,
+   "picks": [
+    2179,
+    2007,
+    5792
+   ],
+   "articles": [
+    {
+     "id": 1928,
+     "feed": "ua89851",
+     "title_hash": "26320c9305c04375"
+    },
+    {
+     "id": 1915,
+     "feed": "ua89851",
+     "title_hash": "97e3eb114b94cac8"
+    },
+    {
+     "id": 2179,
+     "feed": "u95e053",
+     "title_hash": "a1501fdc7763afc1"
+    },
+    {
+     "id": 2007,
+     "feed": "ue93672",
+     "title_hash": "2478dd4b4f6f4505"
+    },
+    {
+     "id": 4751,
+     "feed": "ua89851",
+     "title_hash": "8392c00df30e3c61"
+    },
+    {
+     "id": 5792,
+     "feed": "ua89851",
+     "title_hash": "73bcaabe8ba9cbb2"
+    }
+   ]
+  },
+  {
+   "id": "s1969",
+   "indep": 3,
+   "picks": [
+    1969,
+    4159,
+    5638
+   ],
+   "articles": [
+    {
+     "id": 1969,
+     "feed": "u102d16",
+     "title_hash": "f1a33073b028350e"
+    },
+    {
+     "id": 1992,
+     "feed": "ue93672",
+     "title_hash": "72ca8c654d8f4b68"
+    },
+    {
+     "id": 4159,
+     "feed": "ue93672",
+     "title_hash": "26eda4c082df1f2c"
+    },
+    {
+     "id": 5638,
+     "feed": "ua89851",
+     "title_hash": "d03534e8c3fe6196"
+    }
+   ]
+  },
+  {
+   "id": "s2040",
+   "indep": 3,
+   "picks": [
+    2040,
+    1943,
+    1983
+   ],
+   "articles": [
+    {
+     "id": 2040,
+     "feed": "u787055",
+     "title_hash": "6ecafe965f8252bc"
+    },
+    {
+     "id": 1943,
+     "feed": "u102d16",
+     "title_hash": "a7da4dc2e639bdf7"
+    },
+    {
+     "id": 1983,
+     "feed": "ue93672",
+     "title_hash": "ea319358ed31f25d"
+    }
+   ]
+  },
+  {
+   "id": "s2196",
+   "indep": 3,
+   "picks": [
+    2196,
+    1555,
+    5401
+   ],
+   "articles": [
+    {
+     "id": 2196,
+     "feed": "u95e053",
+     "title_hash": "bcab7fd7177a402d"
+    },
+    {
+     "id": 1555,
+     "feed": "u2dfbcf",
+     "title_hash": "07eed7a6fbe25e81"
+    },
+    {
+     "id": 5401,
+     "feed": "ars",
+     "title_hash": "ec43f33e52167adb"
+    }
+   ]
+  },
+  {
+   "id": "s2414",
+   "indep": 3,
+   "picks": [
+    2414,
+    1736,
+    1940
+   ],
+   "articles": [
+    {
+     "id": 2414,
+     "feed": "uf782a2",
+     "title_hash": "0bb6c8a41b0d8867"
+    },
+    {
+     "id": 1736,
+     "feed": "u060174",
+     "title_hash": "5ce10e58df1dd0b1"
+    },
+    {
+     "id": 1940,
+     "feed": "u102d16",
+     "title_hash": "2b52a12dee97a0f4"
+    }
+   ]
+  },
+  {
+   "id": "s2471",
+   "indep": 3,
+   "picks": [
+    2471,
+    5696,
+    5519
+   ],
+   "articles": [
+    {
+     "id": 2471,
+     "feed": "u30c1c7",
+     "title_hash": "913ef9100e8a1101"
+    },
+    {
+     "id": 4383,
+     "feed": "u78eb30",
+     "title_hash": "a9853a9c1f83f549"
+    },
+    {
+     "id": 5696,
+     "feed": "ud9bf76",
+     "title_hash": "9855322ba42c6e09"
+    },
+    {
+     "id": 5519,
+     "feed": "u78eb30",
+     "title_hash": "a47cadeabc91abb8"
+    }
+   ]
+  },
+  {
+   "id": "s2543",
+   "indep": 3,
+   "picks": [
+    2543,
+    3049,
+    2491
+   ],
+   "articles": [
+    {
+     "id": 2543,
+     "feed": "ua6671c",
+     "title_hash": "cb4eebbad57d2f64"
+    },
+    {
+     "id": 3049,
+     "feed": "u92c405",
+     "title_hash": "c859f86264cdd5d8"
+    },
+    {
+     "id": 2491,
+     "feed": "u6b207a",
+     "title_hash": "91412fc939f37571"
+    }
+   ]
+  },
+  {
+   "id": "s2556",
+   "indep": 3,
+   "picks": [
+    2556,
+    4408,
+    4789
+   ],
+   "articles": [
+    {
+     "id": 2556,
+     "feed": "u78eb30",
+     "title_hash": "e16e4a51970e3a7a"
+    },
+    {
+     "id": 4408,
+     "feed": "u8e1f2d",
+     "title_hash": "7a5f37a1a46d165a"
+    },
+    {
+     "id": 4789,
+     "feed": "u744fe6",
+     "title_hash": "05b6fbd2741ea8f6"
+    }
+   ]
+  },
+  {
+   "id": "s2582",
+   "indep": 3,
+   "picks": [
+    2582,
+    2588,
+    5816
+   ],
+   "articles": [
+    {
+     "id": 2582,
+     "feed": "u4e3939",
+     "title_hash": "7ba6684eadb425d9"
+    },
+    {
+     "id": 2588,
+     "feed": "ua3946e",
+     "title_hash": "f72276a376c2602c"
+    },
+    {
+     "id": 5816,
+     "feed": "u3bcaf5",
+     "title_hash": "d2dcb4eee8072788"
+    }
+   ]
+  },
+  {
+   "id": "s2593",
+   "indep": 3,
+   "picks": [
+    2593,
+    2751,
+    3511
+   ],
+   "articles": [
+    {
+     "id": 2593,
+     "feed": "ua3946e",
+     "title_hash": "3b73223455bab340"
+    },
+    {
+     "id": 2751,
+     "feed": "uf581d9",
+     "title_hash": "8cf6de87cb2974ab"
+    },
+    {
+     "id": 3511,
+     "feed": "u4e3939",
+     "title_hash": "7eadcaa41c07ee74"
+    }
+   ]
+  },
+  {
+   "id": "s2720",
+   "indep": 3,
+   "picks": [
+    2720,
+    4212,
+    4401
+   ],
+   "articles": [
+    {
+     "id": 2720,
+     "feed": "udb7d40",
+     "title_hash": "5b2513887a3e03fa"
+    },
+    {
+     "id": 4212,
+     "feed": "u96daf6",
+     "title_hash": "0a19b2dcec643e70"
+    },
+    {
+     "id": 4401,
+     "feed": "ua4d312",
+     "title_hash": "8e68115d58dc0de4"
+    }
+   ]
+  },
+  {
+   "id": "s2748",
+   "indep": 3,
+   "picks": [
+    2748,
+    3678,
+    4837
+   ],
+   "articles": [
+    {
+     "id": 2748,
+     "feed": "uf581d9",
+     "title_hash": "76a8428b511108af"
+    },
+    {
+     "id": 3678,
+     "feed": "u1af361",
+     "title_hash": "838f8d2122951683"
+    },
+    {
+     "id": 4837,
+     "feed": "ub06d0b",
+     "title_hash": "fca8dd33be8a8e14"
+    }
+   ]
+  },
+  {
+   "id": "s2778",
+   "indep": 3,
+   "picks": [
+    2778,
+    5200,
+    5686
+   ],
+   "articles": [
+    {
+     "id": 2778,
+     "feed": "uf999b0",
+     "title_hash": "68218fd9664739f6"
+    },
+    {
+     "id": 5200,
+     "feed": "udb7d40",
+     "title_hash": "ec3ac46347146eb6"
+    },
+    {
+     "id": 5686,
+     "feed": "u96daf6",
+     "title_hash": "9df260bb593ac377"
+    }
+   ]
+  },
+  {
+   "id": "s2905",
+   "indep": 3,
+   "picks": [
+    2897,
+    2753,
+    4825
+   ],
+   "articles": [
+    {
+     "id": 2905,
+     "feed": "u96daf6",
+     "title_hash": "92877d29717a96de"
+    },
+    {
+     "id": 2897,
+     "feed": "u96daf6",
+     "title_hash": "c5992e6ce86da0ee"
+    },
+    {
+     "id": 2753,
+     "feed": "uf581d9",
+     "title_hash": "0f02e203fda059ce"
+    },
+    {
+     "id": 4825,
+     "feed": "udb7d40",
+     "title_hash": "a4050167d01615a0"
+    }
+   ]
+  },
+  {
+   "id": "s3406",
+   "indep": 3,
+   "picks": [
+    3928,
+    4083
+   ],
+   "articles": [
+    {
+     "id": 3406,
+     "feed": "wsj",
+     "title_hash": "be2510a5ae9d380d"
+    },
+    {
+     "id": 3928,
+     "feed": "uc8381f",
+     "title_hash": "3752a45b6584061c"
+    },
+    {
+     "id": 4083,
+     "feed": "u7c0d50",
+     "title_hash": "82bbecbc1eb04f17"
+    }
+   ]
+  },
+  {
+   "id": "s3423",
+   "indep": 3,
+   "picks": [
+    3423,
+    3807,
+    4525
+   ],
+   "articles": [
+    {
+     "id": 3423,
+     "feed": "techspot",
+     "title_hash": "111c897fb8179d73"
+    },
+    {
+     "id": 3812,
+     "feed": "ue93672",
+     "title_hash": "831d4cb0f5036156"
+    },
+    {
+     "id": 3807,
+     "feed": "ue93672",
+     "title_hash": "6e81a2e79c95434e"
+    },
+    {
+     "id": 4525,
+     "feed": "u177ee0",
+     "title_hash": "a1f91947a0793321"
+    }
+   ]
+  },
+  {
+   "id": "s3475",
+   "indep": 3,
+   "picks": [
+    3475,
+    4520,
+    5313
+   ],
+   "articles": [
+    {
+     "id": 3475,
+     "feed": "u4e9eec",
+     "title_hash": "39ec60d9809495b6"
+    },
+    {
+     "id": 4520,
+     "feed": "u2dfbcf",
+     "title_hash": "9f15c349fa856dfc"
+    },
+    {
+     "id": 5313,
+     "feed": "uc5b26c",
+     "title_hash": "21674e3309b6559b"
+    }
+   ]
+  },
+  {
+   "id": "s3559",
+   "indep": 3,
+   "picks": [
+    3559,
+    4481
+   ],
+   "articles": [
+    {
+     "id": 3559,
+     "feed": "u140dff",
+     "title_hash": "cdfd574b567a4671"
+    },
+    {
+     "id": 4038,
+     "feed": "reuters",
+     "title_hash": "57b5f8a6098b2fdf"
+    },
+    {
+     "id": 4481,
+     "feed": "u325399",
+     "title_hash": "dd1829559a028416"
+    }
+   ]
+  },
+  {
+   "id": "s3565",
+   "indep": 3,
+   "picks": [
+    3565,
+    5426,
+    6060
+   ],
+   "articles": [
+    {
+     "id": 3565,
+     "feed": "u73a74e",
+     "title_hash": "cf14004c61fc365b"
+    },
+    {
+     "id": 4076,
+     "feed": "u23e99d",
+     "title_hash": "c9735549c58e0522"
+    },
+    {
+     "id": 4682,
+     "feed": "u23e99d",
+     "title_hash": "1866b074f363e370"
+    },
+    {
+     "id": 4680,
+     "feed": "u23e99d",
+     "title_hash": "acaece0056c3eba3"
+    },
+    {
+     "id": 4678,
+     "feed": "u23e99d",
+     "title_hash": "477f02bedd02dddb"
+    },
+    {
+     "id": 4676,
+     "feed": "u23e99d",
+     "title_hash": "1461e3b4c17ed7ca"
+    },
+    {
+     "id": 4903,
+     "feed": "u23e99d",
+     "title_hash": "5c2e5486248239a7"
+    },
+    {
+     "id": 5274,
+     "feed": "u325399",
+     "title_hash": "5b16155df88540af"
+    },
+    {
+     "id": 5426,
+     "feed": "u23e99d",
+     "title_hash": "e794710ed7b56a7b"
+    },
+    {
+     "id": 5441,
+     "feed": "u325399",
+     "title_hash": "acbdb519fdefda30"
+    },
+    {
+     "id": 5891,
+     "feed": "u325399",
+     "title_hash": "e52db2e7a21670b1"
+    },
+    {
+     "id": 6060,
+     "feed": "u325399",
+     "title_hash": "7348a0afd8782dc2"
+    }
+   ]
+  },
+  {
+   "id": "s3705",
+   "indep": 3,
+   "picks": [
+    3705,
+    3888
+   ],
+   "articles": [
+    {
+     "id": 3705,
+     "feed": "guardianworld",
+     "title_hash": "c293004ac7508c64"
+    },
+    {
+     "id": 3888,
+     "feed": "u140dff",
+     "title_hash": "256a46fb958696ba"
+    },
+    {
+     "id": 4234,
+     "feed": "reuters",
+     "title_hash": "7e355cdd3e2a48dd"
+    },
+    {
+     "id": 4876,
+     "feed": "guardianworld",
+     "title_hash": "7814628f426e3879"
+    }
+   ]
+  },
+  {
+   "id": "s3784",
+   "indep": 3,
+   "picks": [
+    3784,
+    4521,
+    6080
+   ],
+   "articles": [
+    {
+     "id": 3784,
+     "feed": "u4e9eec",
+     "title_hash": "bbeaf8b2e1cfe2f5"
+    },
+    {
+     "id": 4521,
+     "feed": "u2dfbcf",
+     "title_hash": "e0c50e963d44331a"
+    },
+    {
+     "id": 6080,
+     "feed": "u95e053",
+     "title_hash": "aff9920b21df2ced"
+    }
+   ]
+  },
+  {
+   "id": "s3881",
+   "indep": 3,
+   "picks": [
+    3881,
+    3960,
+    6142
+   ],
+   "articles": [
+    {
+     "id": 3881,
+     "feed": "engadget",
+     "title_hash": "5a792c3d14cc6efc"
+    },
+    {
+     "id": 3960,
+     "feed": "uc5b26c",
+     "title_hash": "db05d64f7019befe"
+    },
+    {
+     "id": 6142,
+     "feed": "u95e053",
+     "title_hash": "bb1aea337dbc247e"
+    }
+   ]
+  },
+  {
+   "id": "s4287",
+   "indep": 3,
+   "picks": [
+    4287,
+    4907,
+    5777
+   ],
+   "articles": [
+    {
+     "id": 4287,
+     "feed": "u325399",
+     "title_hash": "8c8ee36afc4151a9"
+    },
+    {
+     "id": 5777,
+     "feed": "u92761b",
+     "title_hash": "01cf69e596a4be7a"
+    },
+    {
+     "id": 4907,
+     "feed": "u23e99d",
+     "title_hash": "ee3aad18c8735266"
+    }
+   ]
+  },
+  {
+   "id": "s4747",
+   "indep": 3,
+   "picks": [
+    4747,
+    5243,
+    5952
+   ],
+   "articles": [
+    {
+     "id": 4747,
+     "feed": "u177ee0",
+     "title_hash": "9aad45362266a65f"
+    },
+    {
+     "id": 5243,
+     "feed": "engadget",
+     "title_hash": "4fbc3ee585fc1097"
+    },
+    {
+     "id": 5952,
+     "feed": "cnet",
+     "title_hash": "4deabe406799746d"
+    }
+   ]
+  },
+  {
+   "id": "s4788",
+   "indep": 3,
+   "picks": [
+    4788,
+    5694,
+    5172
+   ],
+   "articles": [
+    {
+     "id": 4788,
+     "feed": "u744fe6",
+     "title_hash": "d585cef64c9ec4bc"
+    },
+    {
+     "id": 5694,
+     "feed": "ud9bf76",
+     "title_hash": "056da056ddc97e2f"
+    },
+    {
+     "id": 5172,
+     "feed": "u78eb30",
+     "title_hash": "5e324994db5f5292"
+    },
+    {
+     "id": 5510,
+     "feed": "u7b7fef",
+     "title_hash": "5bc926615baa8ca7"
+    }
+   ]
+  },
+  {
+   "id": "s4882",
+   "indep": 3,
+   "picks": [
+    4882,
+    5242,
+    5631
+   ],
+   "articles": [
+    {
+     "id": 4882,
+     "feed": "techcrunch",
+     "title_hash": "149b9b7c2ad38ef4"
+    },
+    {
+     "id": 5242,
+     "feed": "engadget",
+     "title_hash": "d86830547508417b"
+    },
+    {
+     "id": 5631,
+     "feed": "u177ee0",
+     "title_hash": "74801ea36b7b5ff9"
+    }
+   ]
+  },
+  {
+   "id": "s5003",
+   "indep": 3,
+   "picks": [
+    5360,
+    5678,
+    5920
+   ],
+   "articles": [
+    {
+     "id": 5003,
+     "feed": "u78eb30",
+     "title_hash": "e9e169a37a367039"
+    },
+    {
+     "id": 5177,
+     "feed": "u78eb30",
+     "title_hash": "90da05acc75fda91"
+    },
+    {
+     "id": 5360,
+     "feed": "u78eb30",
+     "title_hash": "bc211f78729c2625"
+    },
+    {
+     "id": 5678,
+     "feed": "udb7d40",
+     "title_hash": "ce710851b05af7d5"
+    },
+    {
+     "id": 5924,
+     "feed": "u6214c0",
+     "title_hash": "09668e038cdf3e46"
+    },
+    {
+     "id": 5925,
+     "feed": "u6214c0",
+     "title_hash": "d2f0011ac981ba9b"
+    },
+    {
+     "id": 5920,
+     "feed": "u6214c0",
+     "title_hash": "51da850bfa2d7cb2"
+    }
+   ]
+  },
+  {
+   "id": "s5032",
+   "indep": 3,
+   "picks": [
+    6010,
+    5032,
+    5393
+   ],
+   "articles": [
+    {
+     "id": 6010,
+     "feed": "u92761b",
+     "title_hash": "eb97443a04a753ed"
+    },
+    {
+     "id": 5032,
+     "feed": "nyt",
+     "title_hash": "29080e36f701e6e1"
+    },
+    {
+     "id": 5393,
+     "feed": "epoch",
+     "title_hash": "debe4103d51e6885"
+    }
+   ]
+  },
+  {
+   "id": "s5122",
+   "indep": 3,
+   "picks": [
+    5122,
+    5317,
+    5799
+   ],
+   "articles": [
+    {
+     "id": 5122,
+     "feed": "u2dfbcf",
+     "title_hash": "251a3508a097815a"
+    },
+    {
+     "id": 5317,
+     "feed": "u4e9eec",
+     "title_hash": "12cfaa76533b23aa"
+    },
+    {
+     "id": 5799,
+     "feed": "u95e053",
+     "title_hash": "4e4ab9cf7928711f"
+    }
+   ]
+  },
+  {
+   "id": "s5420",
+   "indep": 3,
+   "picks": [
+    5607,
+    5726,
+    5420
+   ],
+   "articles": [
+    {
+     "id": 5420,
+     "feed": "u23e99d",
+     "title_hash": "87b07092f2f86ea3"
+    },
+    {
+     "id": 5607,
+     "feed": "u325399",
+     "title_hash": "aa6d8d42a0daa7d4"
+    },
+    {
+     "id": 5726,
+     "feed": "guardianworld",
+     "title_hash": "83373a2f24ab1722"
+    }
+   ]
+  },
+  {
+   "id": "s5585",
+   "indep": 3,
+   "picks": [
+    5585,
+    5772,
+    6048
+   ],
+   "articles": [
+    {
+     "id": 5585,
+     "feed": "u23e99d",
+     "title_hash": "3e0432167e108cb0"
+    },
+    {
+     "id": 5772,
+     "feed": "u86f9e0",
+     "title_hash": "8729acf8b15a066b"
+    },
+    {
+     "id": 6048,
+     "feed": "epoch",
+     "title_hash": "b508ffbd0e5382a2"
+    }
+   ]
+  },
+  {
+   "id": "s5609",
+   "indep": 3,
+   "picks": [
+    5774,
+    5609,
+    5877
+   ],
+   "articles": [
+    {
+     "id": 5774,
+     "feed": "u92761b",
+     "title_hash": "3e31455e441052bf"
+    },
+    {
+     "id": 5609,
+     "feed": "u325399",
+     "title_hash": "0ed49f04e7beaaed"
+    },
+    {
+     "id": 5877,
+     "feed": "u23e99d",
+     "title_hash": "df78acdb5928110c"
+    },
+    {
+     "id": 5982,
+     "feed": "u23e99d",
+     "title_hash": "df78acdb5928110c"
+    }
+   ]
+  },
+  {
+   "id": "s5804",
+   "indep": 3,
+   "picks": [
+    5804,
+    5813,
+    5918
+   ],
+   "articles": [
+    {
+     "id": 5804,
+     "feed": "u744fe6",
+     "title_hash": "2ea39a29d24c3409"
+    },
+    {
+     "id": 5813,
+     "feed": "u78eb30",
+     "title_hash": "13f4dbc342f57f3d"
+    },
+    {
+     "id": 5918,
+     "feed": "u30c1c7",
+     "title_hash": "bed1078582dda9be"
+    }
+   ]
+  },
+  {
+   "id": "s695",
+   "indep": 3,
+   "picks": [
+    804,
+    695,
+    972
+   ],
+   "articles": [
+    {
+     "id": 804,
+     "feed": "u23e99d",
+     "title_hash": "864b1059a5017e24"
+    },
+    {
+     "id": 695,
+     "feed": "nyt",
+     "title_hash": "b78ee2730071d064"
+    },
+    {
+     "id": 972,
+     "feed": "u325399",
+     "title_hash": "4419d84d97cedaa8"
+    }
+   ]
+  },
+  {
+   "id": "s698",
+   "indep": 3,
+   "picks": [
+    3456,
+    5073
+   ],
+   "articles": [
+    {
+     "id": 829,
+     "feed": "u7c0d50",
+     "title_hash": "3d57955ec7b60317"
+    },
+    {
+     "id": 698,
+     "feed": "ap",
+     "title_hash": "44deaf6faae767c1"
+    },
+    {
+     "id": 3456,
+     "feed": "uc8381f",
+     "title_hash": "84c28d355f3a7c4c"
+    },
+    {
+     "id": 5073,
+     "feed": "u7c0d50",
+     "title_hash": "d9a67bd42341bda0"
+    }
+   ]
+  },
+  {
+   "id": "s720",
+   "indep": 3,
+   "picks": [
+    720,
+    4924,
+    5044
+   ],
+   "articles": [
+    {
+     "id": 720,
+     "feed": "u140dff",
+     "title_hash": "9b67b0ddcc177ccc"
+    },
+    {
+     "id": 4924,
+     "feed": "uc8381f",
+     "title_hash": "067e8ed29ec73266"
+    },
+    {
+     "id": 5044,
+     "feed": "epoch",
+     "title_hash": "f5a611792f71b3bb"
+    }
+   ]
+  },
+  {
+   "id": "s792",
+   "indep": 3,
+   "picks": [
+    5714,
+    5742,
+    5948
+   ],
+   "articles": [
+    {
+     "id": 792,
+     "feed": "u73a74e",
+     "title_hash": "d82975c6c667d695"
+    },
+    {
+     "id": 5714,
+     "feed": "pbs",
+     "title_hash": "21ef9bec2eead19d"
+    },
+    {
+     "id": 5742,
+     "feed": "u73a74e",
+     "title_hash": "2a0c0f0fb1a5de16"
+    },
+    {
+     "id": 5948,
+     "feed": "epoch",
+     "title_hash": "e36175df4753b19d"
+    }
+   ]
+  },
+  {
+   "id": "s810",
+   "indep": 3,
+   "picks": [
+    810,
+    4937,
+    5544
+   ],
+   "articles": [
+    {
+     "id": 810,
+     "feed": "u23e99d",
+     "title_hash": "98f951738954986a"
+    },
+    {
+     "id": 3293,
+     "feed": "u325399",
+     "title_hash": "60966c6ee38509cb"
+    },
+    {
+     "id": 4937,
+     "feed": "u92761b",
+     "title_hash": "dd39defc96ec6fa6"
+    },
+    {
+     "id": 5544,
+     "feed": "nyt",
+     "title_hash": "2d5909832bf40a5d"
+    }
+   ]
+  },
+  {
+   "id": "s834",
+   "indep": 3,
+   "picks": [
+    834,
+    1027,
+    3271
+   ],
+   "articles": [
+    {
+     "id": 834,
+     "feed": "u7c0d50",
+     "title_hash": "7642716c8ffc9bfa"
+    },
+    {
+     "id": 1027,
+     "feed": "uc8381f",
+     "title_hash": "77d020399b98f97f"
+    },
+    {
+     "id": 3271,
+     "feed": "npr",
+     "title_hash": "48f5adbbed346c04"
+    }
+   ]
+  }
+ ]
+}

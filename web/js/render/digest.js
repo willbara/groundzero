@@ -8,6 +8,8 @@ import { $, I, durStr, esc, fmt, fmtTick, pad2, pct, plural, span } from "../uti
 /* ── digest ── */
 export const MATCH_NOTE = "Judged to be about the same fact. The accounts can differ.";
 export const VOICE_NOTE = "Each line is from one outlet. Others may report the same thing.";
+// how a one-outlet row names where its sentence is already shown; the two lower groups can sit side by side
+const SHOWN_IN = { matched: "same sentence as in Matched, above", voices: "same sentence as in Individual voices" };
 const SINGLE_NOTE = "Other outlets may cover this in a story not grouped with it.";
 export const viewDigest = () => `<div class="d-col"><div id="dTools">${toolsHTML()}</div><div class="d-list" id="dList">${listHTML()}</div></div><div class="d-read" id="dRead">${readerHTML()}</div>`;
 export function visibleStories() {
@@ -98,7 +100,7 @@ export function readerHTML() {
   const glance = `<div class="glance">
     ${kpi("teal", "users", "Sources", `${n}<small>/${total}</small>`, ind < n ? `${ind} independent` : "")}
     ${kpi("indigo", "clock", "Pickup", span(s.last - s.first), `${fmt(s.first)} → ${fmt(s.last)}`)}
-    ${f ? kpi("green", "users", "Matched", f.shared.length, "across outlets") + kpi("amber", "neq", "Figures differ", f.numbers.length, f.numbers.length ? "see Facts" : "none found") + kpi("violet", "user", "Individual voices", f.unique.length)
+    ${f ? kpi("green", "users", "Matched", f.shared.length, "across outlets") + (f.numbers.length || !f.sourced ? kpi("amber", "neq", "Figures differ", f.numbers.length, f.numbers.length ? "see Facts" : "none found") : "") + kpi("violet", "user", "Individual voices", f.unique.length)
         : kpi("slate", "type", "Headlines", s.arts.length) + kpi("green", "layers", "Full text", pct(s.arts.filter(a => a.q === "F").length, s.arts.length) + "%")}
   </div>`;
   let factsPart;
@@ -149,15 +151,24 @@ export function factsPanel(s) {
   const open = k => st.open.has(k);
   const row = (k, r, inner) => `<div class="fact${open(k) ? " open" : ""}${rev ? " reveal" : ""}"${anim()}><button class="f-row" data-act="fact" data-k="${k}" aria-expanded="${open(k)}">${inner}</button>${open(k) ? factDetail(s, r) : ""}</div>`;
   const group = (tone, icon, title, list, html, { tag = "", note = "", wide = false } = {}) => list.length ? `<div class="fgroup t-${tone}${wide ? " wide" : ""}"><h4>${I(icon)}${title}${tag ? `<span class="gtag">${tag}</span>` : ""}<span class="count">${list.length}</span></h4>${note ? `<p class="why">${note}</p>` : ""}${html}</div>` : "";
-  // A pipeline result shows each outlet's own source text wherever outlets are compared. The demo fixture
-  // has no per-outlet quotes, so it keeps one sentence per row and says that it is demo data.
-  const src = !!f.sourced, demoTag = src ? "" : "demo data", wording = src ? "model's wording" : "demo data";
-  const lineRow = (k, l, value) => `<div class="fact${open(k) ? " open" : ""}"><button class="f-row f-line" data-act="fact" data-k="${k}" aria-expanded="${open(k)}">${lineBy(l)}<span class="quote f-src">${markExact(l.t, value)}</span></button>${open(k) ? lineDetail(s, l) : ""}</div>`;
+  // A pipeline result shows each outlet's own source text. The demo fixture has no per-outlet quotes, so it
+  // keeps one sentence per row and says that it is demo data.
+  const src = !!f.sourced, demoTag = src ? "" : "demo data";
+  // a sentence shown above is folded to one line, and shown in full once opened
+  const lineText = (k, l, value, where) => l.again && !open(k) ? `<span class="f-again">${I("chevR")}${where}</span>` : `<span class="quote f-src">${markExact(l.t, value)}</span>`;
+  const lineRow = (k, l, value, { head = "", cls = "", attrs = "", where = "same sentence as above" } = {}) => `<div class="fact${open(k) ? " open" : ""}${cls}"${attrs}><button class="f-row f-line" data-act="fact" data-k="${k}" aria-expanded="${open(k)}">${head}${lineBy(l)}${lineText(k, l, value, where)}</button>${open(k) ? lineDetail(s, l) : ""}</div>`;
   const shared = f.shared.map((r, k) => src
     ? `<div class="match${rev ? " reveal" : ""}"${anim()}>${r.lines.map((l, j) => lineRow(`${s.id}s${k}l${j}`, l)).join("")}</div>`
     : row(`${s.id}s${k}`, r, `<span class="f-text">${esc(r.t)}</span>${countPill(r.o)}`)).join("");
-  const unique = f.unique.map((r, k) => row(`${s.id}u${k}`, r, `<span class="f-text">${esc(r.t)}</span><span class="f-by">${esc(FD[r.o[0]].name)}</span>`)).join("");
-  const claims = f.claims.map((r, k) => row(`${s.id}c${k}`, r, `<span class="f-who">${esc(r.who)}<span class="k">${r.kind === "direct" ? "direct quote" : "attributed"}</span>${r.moved ? `<span class="moved" data-tip="${esc("<b>Re-attributed by the support check</b><span class='m'>The model stated this as fact, but the source attributes it. Moved here so attribution is kept.</span>")}">moved</span>` : ""}</span><span class="f-text${r.kind === "direct" ? " direct" : ""}">${esc(r.t)}</span>${countPill(r.o)}`)).join("");
+  const ownRow = (k, r, head = "") => lineRow(k, r.lines[0], undefined, { head, cls: rev ? " reveal" : "", attrs: anim(), where: SHOWN_IN[r.lines[0].again] });
+  const unique = f.unique.map((r, k) => src
+    ? ownRow(`${s.id}u${k}`, r)
+    : row(`${s.id}u${k}`, r, `<span class="f-text">${esc(r.t)}</span><span class="f-by">${esc(FD[r.o[0]].name)}</span>`)).join("");
+  // a pipeline claim names a speaker only when its sentence shows them speaking; otherwise it just says it is attributed
+  const claimHead = r => `<span class="f-who">${r.who ? `${esc(r.who)}<span class="k">${r.kind === "direct" ? "direct quote" : "attributed"}</span>` : "Attributed"}${r.moved ? `<span class="moved" data-tip="${esc("<b>Re-attributed by the support check</b><span class='m'>The model stated this as fact, but the source attributes it. Moved here so attribution is kept.</span>")}">moved</span>` : ""}</span>`;
+  const claims = f.claims.map((r, k) => src
+    ? ownRow(`${s.id}c${k}`, r, claimHead(r))
+    : row(`${s.id}c${k}`, r, `${claimHead(r)}<span class="f-text${r.kind === "direct" ? " direct" : ""}">${esc(r.t)}</span>${countPill(r.o)}`)).join("");
   const figs = f.numbers.map((nm, k) => {
     if (src) return `<div class="fig${rev ? " reveal" : ""}"${anim()}>${nm.vals.map((v, j) => `<div class="fig-group">${v.lines.map((l, m) => lineRow(`${s.id}n${k}v${j}l${m}`, l, l.v)).join("")}</div>`).join("")}</div>`;
     const vals = nm.vals.map(v => ({ ...v, t: Math.min(...v.o.map(o => s.arts.find(a => a.f === o)?.time ?? 1e9)) })).sort((a, b) => a.t - b.t);
@@ -169,7 +180,7 @@ export function factsPanel(s) {
   const movedList = f.claims.filter(c => c.moved);
   const checks = st.gateOpen ? `<div class="checks">
       <div class="check-legend"><span class="ok">${I("check")}quote found</span><span class="ok">${I("check")}numbers match</span><span class="ok">${I("check")}attribution kept</span><span class="tag">rules, no model</span></div>
-      ${movedList.map(c => `<div class="dropped t-sky"><div class="f-row" style="cursor:default"><span class="f-text">${esc(c.t)}</span><span class="f-by">was in “${c.moved === "shared" ? "Matched across outlets" : "Individual voices"}”</span></div><div class="f-detail"><blockquote class="quote">${esc(c.sentence)}</blockquote><div class="q-meta"><span class="mv-n">${I("msg")}moved to Attributed claims: ${esc(c.who)}</span><button data-act="article" data-s="${s.id}" data-o="${c.q.o}">Show in article</button></div></div></div>`).join("")}
+      ${movedList.map(c => `<div class="dropped t-sky"><div class="f-row" style="cursor:default"><span class="f-text">${esc(c.t)}</span><span class="f-by">${src ? "model's wording · " : ""}was in “${c.moved === "shared" ? "Matched across outlets" : "Individual voices"}”</span></div><div class="f-detail"><blockquote class="quote">${esc(c.sentence)}</blockquote><div class="q-meta"><span class="mv-n">${I("msg")}moved to Attributed claims${c.who ? `: ${esc(c.who)}` : ""}</span><button data-act="article" data-s="${s.id}" data-o="${c.q.o}">Show in article</button></div></div></div>`).join("")}
       ${S.showDropped ? f.dropped.map(d => `<div class="dropped t-rose"><div class="f-row" style="cursor:default"><span class="f-text">${esc(d.t)}</span><span class="f-by">model output for ${esc(FD[d.o].name)}</span></div>
       <div class="f-detail"><blockquote class="quote">“${esc(d.q.t)}”</blockquote><div class="q-meta">${why(d)}<button data-act="article" data-s="${s.id}" data-o="${d.o}">Show in article</button></div></div></div>`).join("") : ""}
       ${!movedList.length && !f.dropped.length ? `<p class="note">Every fact passed all three checks.</p>` : ""}</div>` : "";
@@ -180,8 +191,8 @@ export function factsPanel(s) {
     <div class="facts-grid">
       ${group("green", "users", "Matched across outlets", f.shared, shared, { tag: demoTag, note: MATCH_NOTE, wide: src })}
       ${group("amber", "neq", "Figures that differ", f.numbers, figs, { tag: demoTag, wide: src })}
-      ${group("violet", "user", "Individual voices", f.unique, unique, { tag: wording, note: VOICE_NOTE })}
-      ${group("sky", "msg", "Attributed claims", f.claims, claims, { tag: wording })}
+      ${group("violet", "user", "Individual voices", f.unique, unique, { tag: demoTag, note: VOICE_NOTE })}
+      ${group("sky", "msg", "Attributed claims", f.claims, claims, { tag: demoTag })}
     </div>${dropped}</section>`;
 }
 const lineBy = l => `<span class="f-by">${fav(l.o, "sm")}<b>${esc(FD[l.o].name)}</b>${l.f === "title" ? `<span class="tag">headline</span>` : ""}</span>`;

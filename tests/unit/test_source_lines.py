@@ -5,16 +5,23 @@ import copy
 from dataclasses import replace
 
 import numpy as np
+import pytest
 from test_diff import A, row, unit
 
 from gz.export import _mark
-from gz.pipeline import diff
+from gz.pipeline import diff, verify
 from gz.pipeline.verify import check_lines, source_line
 
 ARTS = [A(1, "a", "Storm kills 12 in the valley", "Rain fell all week. The storm killed 12 people on Sunday, "
           "and roads stayed shut. Damage reached $3 million.", 2),
         A(2, "b", "Valley storm", "At least 12 people died in the storm. Damage reached $5 million.", 1),
         A(3, "c", "Storm", "The storm killed 12 people near the river. Losses hit $3 million.", 3)]
+
+
+@pytest.fixture(autouse=True)
+def cards_on(monkeypatch):
+    """These tests cover the card's own removal rules, which still hold while the app leaves cards off."""
+    monkeypatch.setattr(verify, "FIGURE_CARDS", True)
 
 
 def built():
@@ -106,7 +113,7 @@ def test_a_match_saved_without_lines_is_never_shown_as_one():
     for r in facts["shared"]:
         del r["lines"]
     out = shown(ARTS, facts)
-    assert out["shared"] == [] and [r["o"] for r in out["unique"]] == [[facts["shared"][0]["q"]["o"]]]
+    assert out["shared"] == [] and out["unique"] == []  # nor as a voice: there is no source sentence to show
 
 
 def test_a_value_is_marked_only_where_the_text_has_exactly_it():

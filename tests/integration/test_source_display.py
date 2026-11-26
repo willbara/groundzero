@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from gz import repo
-from gz.pipeline import diff
+from gz.pipeline import diff, verify
 
 STORY = "n-libya"
 NPR = ("The agency listed what happened:\n- The storm killed 12 people in the town.\n- Roads stayed shut.\n"
@@ -23,7 +23,7 @@ def vec(i):
 
 
 @pytest.fixture
-def sourced(seeded_db):
+def sourced(seeded_db, monkeypatch):
     """Two articles of a fixture story get known text, then go through the real check and diff."""
     with seeded_db.tx() as c:
         for article, text in ((28, NPR), (30, PBS)):
@@ -34,6 +34,7 @@ def sourced(seeded_db):
         return {"kind": kind, "t": said, "o": [art.feed], "q": {"o": art.feed, "t": quote}, "article": art.id, **kw}
 
     npr, pbs = arts
+    monkeypatch.setattr(verify, "FIGURE_CARDS", True)  # off in the app; this covers how a card would show
     rows = [row("unique", "ZZMODEL alpha.", npr, "The storm killed 12 people in the town"),
             row("unique", "ZZMODEL beta.", pbs, "At least 12 people died in the town"),
             row("unique", "ZZVOICE roads.", npr, "Roads stayed shut"),
@@ -41,13 +42,21 @@ def sourced(seeded_db):
             row("figure", "$5 million", pbs, "Damage at the port reached $5 million", label="ZZLABEL port damage"),
             row("unique", "ZZDROP count.", npr, "Crews saw 29 boats"),
             row("unique", "ZZDROP joined.", npr, "The agency listed what happened: Damage at the port reached $3 million"),
-            row("unique", "ZZDROP absent.", pbs, "The paper blamed the weather")]
+            row("unique", "ZZDROP absent.", pbs, "The paper blamed the weather"),
+            row("claim", "ZZCLAIM count.", pbs, "The paper counted the dead", who="ZZNOBODY"),
+            row("claim", "ZZCLAIM toll.", pbs, "At least 12 people died in the town", who="ZZNOBODY"),
+            row("claim", "ZZCLAIM roads.", npr, "Roads stayed shut", who="ZZNOBODY"),
+            row("claim", "ZZCLAIM list.", npr, "The agency listed what happened", who="The agency")]
+    rows, claims = rows[:-4], rows[-4:]
     rows[-3]["t"] = "ZZDROP crews saw 31 boats."
     diff.verify_rows(rows, arts)
+    diff.verify_rows(claims, arts)
+    assert [r["status"] for r in claims] == ["verified"] * 4, claims
     assert [r["status"] for r in rows] == ["verified"] * 5 + ["dropped"] * 3, rows
     assert [(r["info"]["why"], bool(r["info"].get("joined"))) for r in rows[5:]] == \
         [("numbers", False), ("missing", True), ("missing", False)]
-    shaped = diff.build(rows, np.stack([vec(0), vec(0), vec(1)]), np.stack([vec(2), vec(2)]), arts, [npr.feed, pbs.feed])
+    shaped = diff.build([*rows, *claims], np.stack([vec(0), vec(0), vec(1)]), np.stack([vec(2), vec(2)]), arts,
+                        [npr.feed, pbs.feed])
     assert len(shaped["shared"]) == 1 and len(shaped["numbers"]) == 1
     with seeded_db.tx() as c:
         repo.save_story_facts(c, STORY, shaped, None, "test-model", "v4", None)
@@ -61,14 +70,22 @@ def lines_of(shaped):
 
 def test_export_compares_in_source_words_only(sourced, client):
     html = client.get("/api/digest.html").text
-    (story,) = [part for part in html.split("<h2>") if "ZZVOICE" in part]
+    (story,) = [part for part in html.split("<h2>") if "Roads stayed shut." in part]
     compared = story[story.index("Matched across outlets"):story.index("Individual voices")]
-    assert "demo data" not in story
+    assert "demo data" not in story and "model's wording" not in story
+    assert "ZZ" not in story  # nothing the model wrote is exported
     figures = story[story.index("Figures differ"):story.index("<ul><li><a")]
     assert "ZZ" not in compared and "ZZ" not in figures
     assert "The storm killed 12 people in the town." in compared and "At least 12 people died in the town." in compared
     assert "<b>$3 million</b>" in figures and "<b>$5 million</b>" in figures
-    assert "ZZVOICE roads." in html and NOTE in html and "model's wording" in html
+    voices = story[story.index("Individual voices"):story.index("Attributed claims")]
+    assert NOTE in voices and "- Roads stayed shut." in voices
+    claimed = story[story.index("Attributed claims"):story.index("<ul><li><a")]
+    # claims are the source's own sentences, name no unconfirmed speaker, and leave out the list's lead-in
+    assert "listed what happened" not in claimed
+    assert claimed.count("same sentence as in Individual voices") == 1  # the roads sentence is a voice too
+    assert "The paper counted the dead." in claimed and "<strong>Attributed</strong>" in claimed
+    assert claimed.count("same sentence as in Matched, above") == 1  # the toll sentence is already there
     assert not [p for p in BANNED if p in html.lower()]
 
 
@@ -121,8 +138,23 @@ def test_screens_compare_in_source_words_only(sourced, live_server):
             page.click('#modal [data-act="close"]')
         page.click('[data-act="gate"]')
         voices = page.locator(".fgroup.t-violet")
-        assert "ZZVOICE roads." in voices.text_content() and NOTE in voices.text_content()
-        assert "model's wording" in voices.text_content().lower()
+        assert "ZZ" not in voices.inner_html() and NOTE in voices.text_content()
+        assert "model's wording" not in voices.text_content().lower()
+        assert voices.locator(".f-src").all_text_contents() == ["- Roads stayed shut."]
+        voices.locator('[data-act="fact"]').click()  # a voice opens its paragraph too
+        assert voices.locator(".para mark").text_content() == "- Roads stayed shut."
+        said = page.locator(".fgroup.t-sky")
+        assert "ZZ" not in said.inner_html() and "model's wording" not in said.text_content().lower()
+        assert [t.strip() for t in said.locator(".f-who").all_text_contents()] == ["Attributed"] * 3
+        assert said.locator(".f-src").all_text_contents() == ["The paper counted the dead."]
+        folded = said.locator('[data-act="fact"]').filter(has_text="same sentence as in Matched, above")
+        assert folded.count() == 1
+        assert said.locator(".f-again").filter(has_text="same sentence as in Individual voices").count() == 1
+        folded.click()  # opening it shows the sentence, in its paragraph
+        opened = said.locator(".fact.open")
+        assert opened.locator(".f-src").text_content() == "At least 12 people died in the town."
+        assert opened.locator(".para mark").text_content() == "At least 12 people died in the town."
+        assert said.locator(".f-again").count() == 1  # the other folded row stays folded
         seen = page.locator("body").text_content().lower()
         assert not [w for w in BANNED if w in seen]
         ctx.close()

@@ -65,7 +65,7 @@ def test_extract_verify_diff(ex):
     d = client.get("/api/derived").json()["stories"]
     lib = d[case["figures_story"]]["facts"]
     assert lib["checked"] and lib["model"] == "qwen-test-1.7b" and lib["prompt"] == "v4"
-    assert lib["numbers"] and len(lib["numbers"][0]["vals"]) >= 2
+    assert lib["numbers"] == []  # "figures differ" cards are off (verify.FIGURE_CARDS)
     rows = [x for k in ("shared", "unique", "claims") for x in lib[k]]
     assert rows and all(x["ok"] for x in rows)
     assert any(line.startswith("support check") and "quotes verified" in line for line in lines(r))

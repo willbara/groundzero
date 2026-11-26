@@ -17,6 +17,7 @@ import re
 from collections.abc import Callable, Sequence
 from typing import Any
 
+from . import related
 from .tally import Art, placement_order
 from .text import JS_S, js_lower, js_trim
 
@@ -264,10 +265,61 @@ def line_ok(arts: Sequence[Art], line: dict) -> bool:
     return False
 
 
+# "Figures differ" cards are off: on 61 fresh stories 4 of 5 set figures about different things side by side
+# (three of them different products) and told the reader the outlets disagreed.
+FIGURE_CARDS = False
+
+
+def _has_content(row: dict) -> bool:
+    """A one-outlet row is shown as its source sentence, so it needs one that does more than introduce a list."""
+    return not all(x["t"].rstrip().endswith(":") for x in row["lines"])  # all() of no lines is true
+
+
+def _one_per_sentence(group: list[dict]) -> list[dict]:
+    """Rows of one group that show the same sentence of the same outlet, or part of it, become one row with the
+    whole sentence: shown in source words, they differ at most in a claim's speaker, so the row names every
+    speaker confirmed for it."""
+    groups: dict[tuple[str, str], list[dict]] = {}
+    for row in group:
+        longest = max((x["lines"][0] for x in group if related.holds(x["lines"][0], row["lines"][0])),
+                      key=lambda line: len(line["t"]))
+        groups.setdefault(related.seen_as(longest), []).append(row)
+    out = []
+    for k, rows in groups.items():
+        base = next(r for r in rows if related.seen_as(r["lines"][0]) == k)
+        names = dict.fromkeys(r["who"] for r in rows if r.get("who"))
+        # "Ruiz" beside "Ana Ruiz" is one person
+        base["who"] = " · ".join(n for n in names if not any(n != m and n in m for m in names)) or None
+        if len({r.get("kind") for r in rows}) > 1:
+            base["kind"] = "attributed"
+        moved = next((r for r in rows if r.get("moved")), None)
+        if moved and not base.get("moved"):  # the support check's panel lists the moved sentence
+            base.update({key: moved[key] for key in ("moved", "sentence", "t")})
+        out.append(base)
+    return out
+
+
+def _mark_repeats(groups: dict[str, list[dict]]) -> None:
+    """`again` on each line, going through the groups in reading order: False, or the name of the group where an
+    earlier row already shows that outlet's sentence."""
+    first: dict[tuple[str, str], str] = {}
+    for name, rows in groups.items():
+        for row in rows:
+            for x in row["lines"]:
+                x["again"] = first.get(related.seen_as(x), False)
+            for x in row["lines"]:
+                first.setdefault(related.seen_as(x), name)
+
+
 def check_lines(f: dict, arts: Sequence[Art]) -> dict:
-    """Re-check a pipeline result's source lines before it is shown. It only removes: a line that fails is
-    cut; a match left with one outlet becomes that outlet's individual voice (its own model sentence and
-    quote); a figures-differ card left with one value goes the same way. Mutates and returns `f`."""
+    """Re-check a pipeline result before it is shown. It adds no text and puts no two outlets' sentences together
+    that the pipeline didn't. A source line that fails is cut; a line with no specific point in common with the
+    rest of its match (related.py) leaves it; a match left with one outlet becomes that outlet's individual voice;
+    a figures-differ card left with one value goes the same way, and while FIGURE_CARDS is off no card is shown.
+    Matched rows showing the same sentence are combined when that is safe. Individual voices and claims are shown
+    as their source sentences: a row goes if it has none or the sentence only introduces a list, and rows on one
+    sentence become one. A claim's speaker is named only if its sentence shows them speaking. Sentences already
+    shown are marked. Mutates and returns `f`."""
     f["sourced"] = True
     voices: list[dict] = []
 
@@ -283,11 +335,20 @@ def check_lines(f: dict, arts: Sequence[Art]) -> dict:
 
     for key in ("unique", "claims"):
         for row in f.get(key, []):
-            if "lines" in row:
-                row["lines"] = good(row)
+            row["lines"] = good(row)
+    score = related.scorer(arts)
+    claims = []
+    for row in filter(_has_content, f.get("claims", [])):
+        if not any(says(row.get("who") or "", x["t"]) for x in row["lines"]):
+            row["who"] = None
+        claims.append(row)
+    f["claims"] = _one_per_sentence(claims)
+    f["moved"] = sum(bool(r.get("moved")) for r in f["claims"])
     shared = []
     for row in f.get("shared", []):
-        lines = good(row)
+        lines, apart = related.split(good(row), score)
+        for x in apart:
+            voice(alone(x))
         outlets = {x["o"] for x in lines}
         if len(outlets) >= 2:
             shared.append({**row, "o": [o for o in row["o"] if o in outlets], "lines": lines})
@@ -296,7 +357,7 @@ def check_lines(f: dict, arts: Sequence[Art]) -> dict:
         else:  # nothing to show as source text: at most the quoted outlet's own sentence
             voice({"t": row["t"], "o": [row["q"]["o"]], "q": row["q"], "lines": []})
     cards = []
-    for card in f.get("numbers", []):
+    for card in f.get("numbers", []) if FIGURE_CARDS else []:
         vals = []
         for v in card["vals"]:
             lines = good(v)
@@ -308,8 +369,9 @@ def check_lines(f: dict, arts: Sequence[Art]) -> dict:
         else:
             for x in (x for v in vals for x in v["lines"]):
                 voice(alone(x))
-    f["shared"], f["numbers"] = shared, cards
-    f["unique"] = [*f.get("unique", []), *voices]
+    f["shared"], f["numbers"] = related.combine(shared), cards
+    f["unique"] = _one_per_sentence(list(filter(_has_content, [*f.get("unique", []), *voices])))
+    _mark_repeats({"matched": f["shared"], "voices": f["unique"], "claims": f["claims"]})
     for row in f["unique"]:
         row["ok"] = verify_quote(arts, row["q"])
     return f
@@ -408,6 +470,61 @@ _SPK_SAID = re.compile(rf"((?:{_NAME}{JS_S}){{1,5}})(?:said|says|told)\b", re.AS
 def speaker(sent: str) -> str:
     m = _SPK_ACC.search(sent) or _SPK_SAID.search(sent)
     return re.sub(r"[.,]$", "", js_trim(m.group(1))) if m else "Unnamed source"
+
+
+_VERBS = ("said|says|told|tells|wrote|writes|added|adds|announced|announces|confirmed|confirms|stated|states|argued|"
+          "argues|claimed|claims|explained|explains|noted|notes|warned|warns|alleged|alleges|reported|reports|report|"
+          "denied|denies|insisted|insists|recalled|recalls|revealed|reveals|clarified|clarifies|urged|urges|accused|"
+          "accuses|called|calls|characterized|admitted|acknowledged|expressed|disclosed|responded|replied|concluded|"
+          "stressed|cautioned|testified")
+_VERBS_BEFORE = "said|says|wrote|writes|added|adds|explained|explains|noted|argued|stated"  # "told X": X is the listener
+# A name right after one of these is usually part of someone else's description: "Netanyahu of Israel said".
+_NOT_THE_SUBJECT = frozenset("of with to for from about on at against by than like in or not".split())
+_HONORIFICS = frozenset("Mr. Mrs. Ms. Dr. Sen. Rep. Gov. Cmdr. Col. Gen. Judge President Senator Governor Cardinal Pope".split())
+_ASIDE = r"(?:\s*\([^)]{1,30}\))?(?:\s*,[^;\"“”]{1,90}?,)?"  # "(D-Mich.)", ", the county engineer,"
+_ADVERBS = r"(?:(?:has|have|had|also|later|then|previously|reportedly|further)\s+){0,2}"
+
+
+def _surname(who: str) -> str | None:
+    """The last name of a person given in full, as later sentences use it: "Todd Blanche" -> "Blanche"."""
+    words = who.split()
+    if len(words) < 2 or not (words[-1][:1].isupper() and words[-2][:1].isupper() and len(words[-1]) > 2):
+        return None
+    return words[-1]
+
+
+def _heads_phrase(before: list[str], who: str, surname_only: bool) -> bool:
+    """Whether a name found after these words can be the subject of the verb that follows it."""
+    if not before:
+        return True
+    last = before[-1]
+    if last.lower() in _NOT_THE_SUBJECT:
+        return False
+    if last == "and" and len(before) > 1 and before[-2][:1].isupper():
+        return False  # "Roskosmos and NASA said": half of the speakers
+    # a surname after someone else's first name is someone else: "Meghan Markle said"
+    return not (surname_only and last[:1].isupper() and last[-1] not in ",.:;\"”)" and last not in who.split()
+                and last not in _HONORIFICS)
+
+
+def says(who: str, text: str) -> bool:
+    """Does this sentence itself show `who` as the speaker? Only three shapes count: "WHO (aside) said",
+    "said WHO" and "according to WHO", with the name whole, or a person's surname. A pattern or a model can pick
+    a name that is only mentioned, or half a name; when unsure, the answer is no."""
+    who = " ".join(who.split()).replace("’", "'")
+    if not who or who == "Unnamed source":
+        return False
+    t = " ".join(text.split()).replace("’", "'")
+    for form in filter(None, (who, _surname(who))):
+        name = r"(?<![\w'-])(?i:" + re.escape(form) + r")(?![\w'-])"
+        for m in re.finditer(name + _ASIDE + r"\s*,?\s*" + _ADVERBS + rf"(?:{_VERBS})\b", t):
+            if _heads_phrase(t[:m.start()].split(), who, form != who):
+                return True
+        ends = r"(?=\s*(?:[,.;:)\"”—–]|$|who\b|on\b|in\b))"  # the name ends the phrase: not "according to Russian data"
+        if (re.search(rf"\b(?:{_VERBS_BEFORE})\s+(?:the\s+)?{name}{ends}", t)
+                or re.search(rf"\b[Aa]ccording to\s+(?:the\s+)?{name}{ends}", t)):
+            return True
+    return False
 
 
 def check_row(r: dict, kind: str, arts: Sequence[Art]) -> tuple[str, dict]:
