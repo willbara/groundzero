@@ -68,10 +68,10 @@ def test_token_auth(cfg, any_db):
 
 
 # What a browser sends from a page that isn't the app's. Over plain HTTP beyond localhost there is only Origin.
-FOREIGN = [{"Origin": "https://evil.example"}, {"Origin": "null"}, {"Origin": "http://testserver:9999"},
-           {"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site", "Origin": "http://testserver:9999"}]
+FOREIGN = [{"Origin": "https://evil.example"}, {"Origin": "null"}, {"Origin": "http://localhost:9999"},
+           {"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site", "Origin": "http://localhost:9999"}]
 OWN = [{},  # scripts send neither
-       {"Origin": "http://testserver"}, {"Origin": "https://testserver"},  # the second: behind an HTTPS proxy
+       {"Origin": "http://localhost"}, {"Origin": "https://localhost"},  # the second: behind an HTTPS proxy
        {"Sec-Fetch-Site": "same-origin", "Origin": "https://news.example"},  # a proxy that rewrites Host
        {"Sec-Fetch-Site": "none"}]
 
@@ -100,8 +100,32 @@ def test_a_token_does_not_let_other_websites_in(cfg, any_db):
     cfg.server.auth_token = SecretStr("s3cret-token")
     with TestClient(create_app(cfg, any_db, resolver=offline_resolver)) as c:
         c.get("/?token=s3cret-token")
-        assert c.post("/api/folders", json={"name": "A"}, headers={"Origin": "http://testserver:9999"}).status_code == 403
-        assert c.post("/api/folders", json={"name": "B"}, headers={"Origin": "http://testserver"}).status_code == 200
+        assert c.post("/api/folders", json={"name": "A"}, headers={"Origin": "http://localhost:9999"}).status_code == 403
+        assert c.post("/api/folders", json={"name": "B"}, headers={"Origin": "http://localhost"}).status_code == 200
+
+
+# What a browser sends after another site's name has been pointed at this machine: to it, the page is the app's own.
+REBOUND = ["evil.example", "evil.example:8000", "localhost.evil.example", "127.0.0.1.evil.example", "192.168.1.5:8000",
+           "[::1", ""]
+LOCAL = ["localhost", "LocalHost:8000", "127.0.0.1", "127.0.0.1:8000", "[::1]", "[::1]:8000"]
+
+
+def test_without_a_token_only_local_names_are_answered(any_client):
+    for host in REBOUND:
+        own = {"Host": host, "Origin": f"http://{host}", "Sec-Fetch-Site": "same-origin"}
+        for path in ("/", "/api/state", "/api/export", "/api/backup", "/api/healthz"):
+            assert any_client.get(path, headers=own).status_code == 403, (host, path)
+        assert any_client.post("/api/folders", json={"name": "Theirs"}, headers=own).status_code == 403, host
+    assert "Theirs" not in any_client.get("/api/export").text
+    for host in LOCAL:
+        assert any_client.get("/api/state", headers={"Host": host}).status_code == 200, host
+
+
+def test_with_a_token_any_name_works(cfg, any_db):
+    cfg.server.auth_token = SecretStr("s3cret-token")
+    with TestClient(create_app(cfg, any_db, resolver=offline_resolver)) as c:
+        h = {"Host": "news.home.example", "Authorization": "Bearer s3cret-token"}
+        assert c.get("/api/state", headers=h).status_code == 200
 
 
 def test_static_digest(client):

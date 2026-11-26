@@ -1,5 +1,6 @@
-"""Who may talk to the server: changes asked for by other websites are refused, and an optional shared token is
-required when the server binds beyond localhost.
+"""Who may talk to the server. Changes asked for by other websites are refused. A shared token is optional on
+localhost and required when the server binds beyond it; without one, only requests addressed to a
+local name are answered.
 
 The token is accepted as `Authorization: Bearer <token>` (scripts, command-line clients) or as the
 `gz_token` cookie, which a browser gets by visiting `/?token=<token>` once. Without a token configured
@@ -56,6 +57,21 @@ def from_another_site(request: Request) -> bool:
 async def refuse_other_sites(request: Request, call_next) -> Response:
     if request.method not in READING and from_another_site(request):
         return JSONResponse({"detail": "refused: this request came from another website"}, status_code=403)
+    return await call_next(request)
+
+
+async def local_names_only(request: Request, call_next) -> Response:
+    """For use without a token. A site can point its own domain name at this machine (DNS rebinding), and its page
+    then passes for the app's own, free to read and change everything. The name it asked for gives it away. A token
+    needs no such check: the browser doesn't send the app's cookie to another name."""
+    try:
+        name = urlsplit("//" + request.headers.get("host", "")).hostname
+    except ValueError:
+        name = None
+    if not name or not is_loopback(name):
+        return JSONResponse({"detail": "refused: without an access token, Groundzero answers only to localhost, "
+                                       "127.0.0.1 or [::1]. To use another name, set GZ_SERVER__AUTH_TOKEN."},
+                            status_code=403)
     return await call_next(request)
 
 

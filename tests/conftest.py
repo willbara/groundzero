@@ -5,6 +5,7 @@ import socket
 import sys
 import threading
 import time
+from functools import partialmethod
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,10 @@ if not fixture.DEMO_DATA.is_file():
 def pytest_terminal_summary(terminalreporter):
     if not fixture.DEMO_DATA.is_file():
         terminalreporter.write_line("demo/data.js is not here, so the tests that read it were skipped (pytest -rs lists them).")
+
+
+# The test client calls the app "testserver", which an app without a token refuses; to the app it is on this machine.
+TestClient.__init__ = partialmethod(TestClient.__init__, base_url="http://localhost")
 
 
 async def offline_resolver(host: str, port: int) -> list[str]:

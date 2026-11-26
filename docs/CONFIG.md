@@ -39,6 +39,10 @@ The app refuses changes (anything but reading) that a browser says came from ano
 It goes by `Sec-Fetch-Site`, else compares `Origin` with `Host`. So behind a proxy serving plain HTTP, keep the
 original `Host` header, or the app's own page is refused too.
 
+Without a token the app answers only requests addressed to `localhost`, a `127.x` address or `[::1]`, so that a
+site can't reach it by pointing its own name at this machine (DNS rebinding). To open it by any other name, such as
+through a proxy or tunnel that keeps its own `Host`, set `server.auth_token`.
+
 ## config/models.toml
 
 | Section | Keys | Meaning |
