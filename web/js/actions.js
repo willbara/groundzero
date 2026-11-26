@@ -8,7 +8,7 @@ import { drawList, readerHTML, shownStories } from "./render/digest.js";
 import { headlineResults, moreHeadlines } from "./render/headlines.js";
 import { refreshLLM, startRun } from "./render/pipeline.js";
 import { SHOW, applySettings, estimate, input, range, select, toggle } from "./render/settings.js";
-import { DEFAULTS, FD, FM, S, SM, cfgOf, hasSide, inScope, isStory, markRead, nowMin, patchFeed, removeSaved, save, setCfg, setDigestShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
+import { DEFAULTS, FD, FM, S, SM, cfgOf, hasSide, inScope, isStory, markRead, multi, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
 import { $ } from "./util.js";
 
@@ -25,6 +25,20 @@ export function selectStory(id) {
   $("#dRead").innerHTML = readerHTML(); $("#dRead").scrollTop = 0;
 }
 export function rerenderReader() { const rd = $("#dRead"); if (!rd) return; const y = rd.scrollTop; rd.innerHTML = readerHTML(); rd.scrollTop = y; }
+
+// A story's own spot on the Coverage page: its folder, a list long enough to hold it, picked and in view.
+function showInCoverage(id) {
+  const s = SM[id], rank = multi(s.folder).indexOf(s);
+  if (rank < 0) return;
+  if (!scopeFolders().some(f => f.id === s.folder)) st.scope = "all";
+  st.cgFolder = s.folder; st.cgSel = id;
+  if (st.cgN !== "all" && rank >= st.cgN) st.cgN = rank < 12 ? 12 : "all";
+  setView("coverage");
+  const row = $(`.cv-story[data-id="${CSS.escape(id)}"]`);
+  // beside the detail pane the row sits mid-list; on narrow screens it goes to the top, its details below
+  row?.scrollIntoView({ block: $(".cv-side")?.offsetParent ? "center" : "start" });
+  row?.focus({ preventScroll: true });
+}
 
 export function bindActions() {
   $("#view").addEventListener("scroll", e => {
@@ -55,6 +69,7 @@ export function bindActions() {
       case "blindvoice": { const k = el.dataset.k; st.open.has(k) ? st.open.delete(k) : st.open.add(k); renderView(true); break; }
       case "scope-headlines": st.view = "headlines"; st.scope = el.dataset.scope; renderAll(); break;
       case "story": selectStory(el.dataset.id); break;
+      case "gocoverage": showInCoverage(el.dataset.id); break;
       case "ovtop": S.ovTop = +val; save(); renderView(true); break;
       case "markseen": st.seenAt = Math.floor(nowMin()); renderView(true); toast("accent", "eye", "Marked all seen"); break;
       case "showmuted": st.showMuted = !st.showMuted; renderView(true); break;

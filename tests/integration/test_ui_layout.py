@@ -216,3 +216,30 @@ def test_j_and_k_step_through_the_cards_as_they_are_listed(live_server):
         assert check() == every
         assert not errors, errors
         browser.close()
+
+
+@pytest.mark.ui
+@pytest.mark.parametrize("size", [{"width": 1440, "height": 900}, {"width": 390, "height": 844}], ids=["wide", "phone"])
+def test_a_storys_coverage_box_opens_its_spot_on_the_coverage_page(live_server, size):
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, live_server, size=size)
+        page.click('[data-act="view"][data-v="digest"]')
+        # the last card of the folder listing the most: past the Coverage page's first eight, in the demo's Tech
+        folder = page.eval_on_selector_all("#dList .list-sec", "secs => secs.sort((a, b) => b.querySelectorAll('.s-card')"
+                                           ".length - a.querySelectorAll('.s-card').length)[0].querySelector('.sec-fold').dataset.f")
+        cards = page.locator(f'#dList .list-sec:has(.sec-fold[data-f="{folder}"]) .s-card')
+        assert cards.count() > 8
+        last = cards.last.get_attribute("data-sid")
+        cards.last.click()
+        page.click('#dRead [data-act="gocoverage"]')
+        row = page.locator(f'.cv-story[data-id="{last}"]')
+        assert row.get_attribute("aria-pressed") == "true"
+        assert page.get_attribute(f'[data-act="cgfolder"][data-val="{folder}"]', "aria-pressed") == "true"
+        assert page.get_attribute('[data-act="cgn"][data-val="8"]', "aria-pressed") == "false"  # the list grew to hold it
+        box, view = row.bounding_box(), page.locator("#view").bounding_box()
+        assert box["y"] >= view["y"] - 1 and box["y"] + box["height"] <= view["y"] + view["height"] + 1, (box, view)
+        assert page.evaluate("() => [scrollY, document.querySelector('.app').scrollTop]") == [0, 0]
+        page.locator(".cv-title:visible").click()  # and back to the story
+        page.wait_for_selector(f'#dList .s-card.active[data-sid="{last}"]', state="attached")
+        assert not errors, errors
+        browser.close()

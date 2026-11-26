@@ -227,7 +227,8 @@ export function coveragePanel(s) {
       <div class="cov-rows">${rows.map(r => `<div class="cov-row"><span class="k">${esc(r.t)}</span>${squares(s, r.list, `${r.t}: covered by ${r.on} of ${r.list.length} sources`)}<span class="n">${r.on}/${r.list.length}</span></div>`).join("")}</div>
       <div class="legend"><span><i></i>covered</span><span><i class="off"></i>not covered</span><span><i class="nd"></i>no data</span></div>`;
   }
-  return `<section class="panel t-teal r-sec"><header><h3>${I("grid")}Coverage</h3><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-act="covtab" data-val="${k}" aria-selected="${st.covTab === k}">${l}</button>`).join("")}</div></header>${body}</section>`;
+  return `<section class="panel t-teal r-sec"><header><h3>${I("grid")}Coverage</h3><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-act="covtab" data-val="${k}" aria-selected="${st.covTab === k}">${l}</button>`).join("")}</div></header>${body}
+    ${isStory(s) ? `<button class="btn sm ghost show-more" data-act="gocoverage" data-id="${s.id}">Show on the Coverage page ${I("chevR")}</button>` : ""}</section>`;
 }
 export function timeline(s) {
   const W = 760, L = 108, R = 16, laneH = 24, top = 12, types = typesOf(s);
