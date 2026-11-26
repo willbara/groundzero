@@ -139,3 +139,24 @@ def test_a_title_opens_the_digest_and_the_right_side_lists_the_sources(live_serv
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert not errors, errors
         browser.close()
+
+
+@pytest.mark.ui
+def test_on_a_phone_every_rows_divider_lines_up_whatever_its_count(live_server):
+    """The right side was as wide as its source count, so a two-digit one moved that row's divider."""
+    lefts = "() => [...new Set([...document.querySelectorAll('.ov-more')].map(e => Math.round(e.getBoundingClientRect().left)))]"
+    spill = ("() => [...document.querySelectorAll('.ov-more .count')].filter(c => c.getBoundingClientRect().left < "
+             "c.closest('.ov-more').getBoundingClientRect().left || c.scrollWidth > c.clientWidth + 1).length")
+    with sync_api.sync_playwright() as p:
+        browser = p.chromium.launch()
+        ctx, page = new_page(browser, (live_server,))
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(live_server)
+        page.wait_for_selector(".ov-row")
+        # one, two and three digits side by side
+        page.evaluate("() => [...document.querySelectorAll('.ov-more .count')].slice(0, 3).forEach((c, i) => "
+                      "{ c.lastChild.textContent = ['7', '15', '100'][i]; })")
+        assert page.locator(".ov-more").count() >= 3
+        assert len(page.evaluate(lefts)) == 1, page.evaluate(lefts)
+        assert page.evaluate(spill) == 0
+        browser.close()

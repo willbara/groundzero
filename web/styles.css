@@ -919,7 +919,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .fcard .ft .ftag { font-size: 9px; }
 @media (max-width: 700px) {
   .ov-open { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding: 12px 2px; }
-  .ov-more { grid-template-columns: auto 14px; gap: 10px; padding: 5px 2px 5px 10px; }
+  .ov-more { grid-template-columns: 52px 14px; gap: 10px; padding: 5px 2px 5px 10px; }  /* one width for any count, so the dividers line up */
   .rkcol { flex-direction: column; align-items: flex-start; gap: 3px; }
   .ov-list { padding: 2px 12px; }
   .ov-exp { padding: 0 0 12px; }
