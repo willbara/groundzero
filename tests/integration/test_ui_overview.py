@@ -1,8 +1,6 @@
 """Overview: each category lists its top stories only, and a story suddenly picking up outlets ranks higher."""
 from __future__ import annotations
 
-import re
-
 import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
@@ -52,7 +50,6 @@ def test_surging_stories_rank_higher(live_server):
 @pytest.mark.ui
 def test_each_category_lists_its_top_stories_and_the_number_can_be_changed(live_server):
     shown = "() => [...document.querySelectorAll('.ov-sec')].map(s => s.querySelectorAll('.ov-lead, .ov-row').length)"
-    metas = "() => [...document.querySelectorAll('.ov-sec .sec-meta')].map(e => e.textContent)"
     with sync_api.sync_playwright() as p:
         browser = p.chromium.launch()
         ctx, page = new_page(browser, (live_server,))
@@ -69,7 +66,7 @@ def test_each_category_lists_its_top_stories_and_the_number_can_be_changed(live_
             page.clock.run_for(500)  # the page saves settings shortly after a change
         counts = page.evaluate(shown)
         assert max(counts) == 5, counts
-        assert any(re.fullmatch(r"5 of \d+", m) for m in page.evaluate(metas))
+        assert page.locator(".ov-sec .sec-meta").count() == 0  # the folder headings carry no count
         assert page.request.get(f"{live_server}api/settings").json()["ovTop"] == 5
         # clicking elsewhere, or Escape, closes it
         for close in (lambda: page.click("#top h1"), lambda: page.keyboard.press("Escape")):

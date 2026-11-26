@@ -29,7 +29,6 @@ export function renderRail() {
 export function renderSide() {
   $(".app").classList.toggle("no-side", !hasSide() || S.sideCollapsed);
   const cnt = fid => articles.filter(a => a.f === fid).length;
-  const failing = FEEDS.filter(f => f.health === "err").length, stale = FEEDS.filter(f => f.health === "warn").length;
   $("#side").innerHTML = `
     <div class="side-head"><h2>Feeds</h2><button class="icon-btn" data-act="sidetoggle" aria-label="Hide feeds" data-tip="${esc("<b>Hide feeds</b><span class='m'>[</span>")}">${I("sidebar")}</button><button class="icon-btn" data-act="addfeed" aria-label="Add feed" data-tip="${esc("<b>Add feed</b>")}">${I("plus")}</button></div>
     <div class="tree">
@@ -42,8 +41,7 @@ export function renderSide() {
           ${fo.open ? list.map(f => `<button class="row${st.scope === "feed:" + f.id ? " active" : ""}" style="--d:1${f.paused ? ";opacity:.5" : ""}" data-act="scope" data-scope="feed:${f.id}" data-tip="${esc(`<b>${esc(f.name)}</b><span class='m'>${esc(f.domain)} · ${esc(f.type)}${f.note ? " · " + esc(f.note) : ""}</span>`)}">${fav(f.id, "sm")}<span class="nm">${esc(f.name)}</span>${f.health !== "ok" ? `<span class="sdot ${f.health}"></span>` : `<span class="ct">${cnt(f.id)}</span>`}</button>`).join("") : ""}
         </div>`;
       }).join("")}
-    </div>
-    <div class="side-foot"><span>Built-in fetcher · ${st.lastRun.n ? `fetched <b>${fmt(st.lastRun.at)}</b>` : "<b>no runs yet</b>"}</span><span><b>${failing}</b> failing · <b>${stale}</b> stale · <b>${FEEDS.length}</b> feeds</span></div>`;
+    </div>`;
 }
 export function scopeLabel() {
   const { k, id } = scopeOf();
@@ -85,6 +83,7 @@ export function renderStrip() {
     <span>Feeds ok<b>${t.healthy}/${FEEDS.length}</b></span>
     <span class="opt">Quotes verified<b>${t.ok}</b></span>
     <span class="opt">Model<b>${esc(modelName())}</b></span>
+    <span class="opt">Fetcher<b>Built-in</b></span>
     ${r.active ? `<span class="state run"><span class="dot run"></span>Running #${r.id ?? st.lastRun.n + 1} · ${STAGES[r.stage]?.name || ""}</span>` : st.offline ? `<span class="state"><span class="dot err"></span>Live updates offline</span>` : st.lastRun.n ? `<span class="state"><span class="dot ${st.lastRun.stats?.error ? "err" : "ok"}"></span>Digest ready · ${fmt(st.lastRun.at)}</span>` : `<span class="state"><span class="dot off"></span>No runs yet</span>`}`;
   if (bump) setTimeout(() => $("#strip b.bump")?.classList.remove("bump"), 1200);
 }
