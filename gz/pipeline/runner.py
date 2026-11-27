@@ -424,14 +424,20 @@ async def stage_verify(ctx: RunContext) -> None:
 @stage("diff")
 async def stage_diff(ctx: RunContext) -> None:
     jobs = ctx.services.get("jobs") or []
-    if not jobs:
+    if jobs:
+        tot = await facts_job.do_diff(ctx.db, _llm(ctx), jobs, ctx.run_id, ctx.services.get("model", ""), ctx.log)
+        ctx.stats.update(shared=tot["shared"])
+    else:
         ctx.log("diff: nothing new")
-        return
-    tot = await facts_job.do_diff(ctx.db, _llm(ctx), jobs, ctx.run_id, ctx.services.get("model", ""), ctx.log)
-    ctx.stats.update(shared=tot["shared"])
+    updated: set[str] = set()
+    digest = ctx.services.get("digest")
+    if digest is not None and ctx.services.get("llm") is not None and ctx.settings.get("provider") != "off":
+        # a result saved before the group check, or whose check failed, shows no match until it has run on it
+        updated = await facts_job.check_saved(ctx.db, _llm(ctx), {sid: d.arts for sid, d in digest.stories.items()},
+                                              ctx.log)
     if ctx.emit:
-        for j in jobs:
-            ctx.emit("story.updated", {"id": j.story.id})
+        for sid in {j.story.id for j in jobs} | updated:
+            ctx.emit("story.updated", {"id": sid})
 
 
 # ── the run ─────────────────────────────────────────────────────────────────

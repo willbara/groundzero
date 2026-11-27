@@ -321,6 +321,45 @@ with limit and seed hidden; Claude judged, not spot-checked; a row is wrong if a
   entertainment, 21% each). Rule 11 allows 5% in the final test. These are not final-test data, and its 150 unseen
   links are still to be done, but this predicts a failure.
 
+## Is the matching method itself the limit? (user's question, 2026-11-26, night)
+Matching joins two sentences when their embeddings are close (0.88) or their numbers are equal. Embeddings measure
+how alike two sentences are, not whether they say the same thing.
+**Test, criterion set before running:** on the judged rows above, score each row by its weakest pair of model
+sentences. If some threshold leaves **at most 5% wrong rows while keeping at least two thirds of the right ones**,
+threshold tuning is worth pursuing (and would then need new stories). If none does, no threshold fixes this method.
+The same for the shown source lines. No product change either way.
+
+**Control, reported without a mark:** limit 5, three seeds, on the articles the old newest-first rule would have read,
+judged the same blind way, to see whether the new choice changed how many matches are right or wrong.
+
+## A second check on each matched pair (2026-11-26/27, night; user: "find the best strategy that provides a real upgrade")
+**Strategy:** keep today's matching to **propose** groups, then have a local chat model read each pair of two outlets'
+**shown source lines** and answer only "same point: yes or no". It can only remove links (rule 12) and writes nothing
+shown. It differs from the failed "model does the matching" test, which asked one call to group a whole story.
+**This breaks rule 2 (no model judges another), rule 7 (one call per article) and the section 4 decision "no model
+matching". They are set aside for offline measurement only. Putting it in the app is the user's decision.**
+
+**Gold labels:** the judged rows above, per pair (216 distinct pairs: 181 one point, 35 not; the 38 pairs found only
+in wrong rows were labelled one by one, before any new matcher ran). Stories are split in two by a hash of the id.
+
+**Pass marks, set before any run of the check:**
+- Prompt and model are chosen on the development half only; every one tried is reported. The chosen one is then run
+  **once** on the other half, and once on **fresh stories** never judged before (labelled before the check runs).
+- On both, separately: at most **5%** of the pairs it lets through are not one point; it keeps at least **two thirds**
+  of the right pairs; and after rows are cut to approved pairs, at most **5%** of rows are wrong.
+- Then, only if met: on the CPU emulation, the check adds at most **30%** to a story's extraction time.
+- Models: Qwen3.5-4B (already loaded) and the user's two Nemotron files. Temperature 0.
+- A row is cut the way the word rule does it: the line with the most refused pairs goes first.
+
+**Counting unit, to settle before the final test:** rule 11 says "links". Earlier reviews counted whole rows. Both are
+reported here, and the check must pass both.
+
+**User, same night, before any run of the check:** the rule against a model judging another and against extra calls
+existed only for fear it would be too heavy on a CPU/RAM-only machine: "If you can make it run quick enough and
+reliably... perhaps." Not an approval to ship. So the check has to show three things: **quick** (the 30% time mark),
+**light** (it must use the chat model already loaded; a model that only works as a second one beside the extractor
+does not qualify) and **reliable** (the wrong-pair, kept-pair and wrong-row marks).
+
 **3. Item limit, CPU timing** (emulated i5-8500T, 18 labelled articles, seed 42, each limit after a warm-up call):
 
 | Per article | Limit 5 | Limit 8 |
@@ -331,4 +370,182 @@ with limit and seed hidden; Claude judged, not spot-checked; a row is wrong if a
 
 ×1.33 time. At 10 stories of 6 articles, about 28 → 37 minutes of model time a day. No CPU mark was set. Memory not
 measured. **Not adopted:** the app stays at 5.
+
+### Similarity cutoff (criterion set before running)
+**Fails as set** (rows, weakest pair). On the model's sentences, what matching compares, **no** cutoff reaches 5% wrong
+rows. On the shown source lines, 5% wrong rows keeps only 53% of the right ones (two thirds needed). By pair, which
+was not the criterion, the shown lines do reach 4.0% wrong at 70% kept (cutoff about 0.89), a figure read off these
+rows. Chance that a right pair scores above a wrong one: 0.75 on the model's sentences, 0.82 on the shown lines.
+
+### The pair check, development half (141 pairs: 118 right, 23 wrong; 80 rows, 21 wrong). All 12 setups tried
+"Both" asks in both orders and needs two yeses. Prompts: `data/choice-test/limit/verify_pairs.py` (local); "examples"
+adds five invented examples. Marks: wrong pairs let through ≤5%, right pairs kept ≥67%, wrong rows after cutting ≤5%.
+
+| Model | Prompt | Order | Wrong of let through | Right kept | Wrong rows after | All three |
+|---|---|---|---|---|---|---|
+| Qwen3.5-4B | plain | one | 6.2% | 90% | 12.9% | no |
+| Qwen3.5-4B | examples | one | 5.3% | 76% | 10.0% | no |
+| Qwen3.5-4B | plain | both | 4.0% | 82% | 9.4% | no |
+| **Qwen3.5-4B** | **examples** | **both** | **0.0%** | **68%** | **0.0%** | **yes** |
+| Nemotron Q3 | plain / examples | one | 4.5% / 3.6% | 71% / 69% | 9.1% / 7.1% | no |
+| Nemotron Q4 | plain / examples | one | 4.6% / 2.4% | 70% / 68% | 9.1% / 5.3% | no |
+| Nemotron Q3 | plain / examples | both | 0.0% / 0.0% | 58% / 58% | 0.0% / 0.0% | no |
+| Nemotron Q4 | plain / examples | both | 0.0% / 0.0% | 59% / 59% | 0.0% / 0.0% | no |
+
+- **Chosen: Qwen3.5-4B, examples, both orders.** It is the only setup meeting all three, with the model already
+  loaded. It clears "kept" by one point, and choosing 1 of 12 on one half flatters it: the next two tests decide.
+- The cost in groups on this half: 80 rows (59 right, 21 wrong) became 37 (0 wrong).
+- **Nemotron setup note:** with the app's request settings it sometimes starts thinking although thinking is off, and
+  the output cap is spent before any answer. Fixed by launching with `--reasoning-budget 0` and leaving
+  `reasoning_format` out of the request. The benchmark's 3 failed calls per run may be the same thing; not checked.
+
+### The pair check on held-back and fresh stories (2026-11-27, just after midnight)
+**Held-back half, once: passed.** 0 of 44 let through wrong; 63 right pairs, 70% kept; 48 rows (10 wrong) → 33 (0 wrong).
+
+**Fresh stories: FAILED.** 30 stories never judged before (5 or 6 readable outlets), today's settings (limit 5, new
+choice, seed 42). 70 matched rows, 150 pairs, all labelled before the check ran. Same chosen setup, unchanged.
+
+| | Today's matching | After the check | Mark |
+|---|---|---|---|
+| Pairs not one point | 32 of 150 (21.3%) | 6 of 101 (**5.9%**); first run 5 of 100 (5.0%) | ≤5% |
+| Right pairs kept | all 118 | 95 (81%) | ≥67%: met |
+| Rows wrong | 22 of 70 (**31.4%**) | 5 of 46 (**10.9%**) | ≤5%: **failed** |
+| Lines shown in matches; stories with a match | 176; 28 | 112; 23 | |
+| Right rows (48): whole, trimmed, lost | | 33, 7, 8 | |
+
+- **The check ran twice here.** The first run printed the pair result, then my reporting code crashed on the row count.
+  One line of counting code was fixed; model, prompt and labels were unchanged. One pair's answer differed between the
+  runs at temperature 0, so the answers are not repeatable to the pair. The row mark fails either way.
+- Of the 6 wrong pairs let through, Claude would call **5 close calls**, most of one kind: what one sentence mainly
+  says appears in the other as a detail (GDP revised to 4.3%, inside "Trump's latest complaint concerns data..."). They
+  stay labelled "not one point": labels aren't changed after seeing answers. **Where this line falls is the user's call
+  and should be settled before more tuning.**
+- **The 0.889 shown-line cutoff** (written above before these stories were pulled): **failed**, 13.1% of pairs and
+  17.0% of rows wrong. **Cutoff and check together** (not chosen in advance, so exploratory): pairs 3 of 86 (3.5%),
+  rows 2 of 37 (5.4%), 70% of right pairs kept, 15 of 48 right rows lost. These stories are now used up.
+- **CPU cost of the check not measured** (only if the marks passed). Per call about 80 to 90 tokens read, 7 written, two
+  calls per pair; the fresh set has about 5 pairs per story.
+- **Nothing from the check is in the app.**
+
+**Accident (Claude's).** The first try at the fresh check imported the wrong `run.py` and restarted the item-limit
+test, overwriting 3 of its 6 result files (limit 5 seeds 42 and 43, limit 8 seed 42) before it was stopped. The fresh
+check had not run, and every score above was already computed. 14 of the 128 judged rows were then in no file; all
+128 were restored from the session transcript, each verified by the hash of its text, into `judged-rows.json`
+(the 216 pairs and both halves count as before). Answer keys and results are now read-only. The per-run files for
+those three runs are lost, so their per-run figures can't be recomputed from disk. The reruns differed from the
+originals: same seed, GPU, two slots, output not repeatable.
+
+**Not run yet:** the control (old newest-first choice, judged for matching). The labelling line above comes first.
+
+## Whole groups under the user's rule (2026-11-27)
+
+**Rejudged (direction only; all 198 saved groups had been seen).** Old verdicts and check answers were hidden. Today's
+matching: 31 of 198 groups wrong (15.7%); 10 of 70 (14.3%) on the 30 fresh stories, which the stricter pair labels had
+put at 31.4%. 25 groups moved from wrong to right and 3 the other way, mostly from the new rule. Claude added one
+condition: a line must tell the shared fact, not only use it to name the thing it means ("label", 7 groups; without
+it 24 of 198 wrong, 12.1%). **Judging noise:** on review Claude found two of its own blind verdicts inconsistent
+(`1e294b` too lenient, `155642` too strict; left as recorded), and the label condition is the hardest to apply evenly.
+Equal-number groups and similar-sentence groups were about equally wrong (16.7%, 14.7%), so neither rule can be cut.
+
+**Development on those groups** (targets set first: at most 5% wrong, at least 75% of right groups still shown).
+Prompts were written after reading these groups, so the scores flatter them. All removal-only, loaded Qwen3.5-4B.
+
+| Check | Calls | Wrong shown, all seen | Right groups kept |
+|---|---|---|---|
+| none (today) | 0 | 31/198 = 15.7% | 100% |
+| whole group, asked once | 198 | 9/163 = 5.5% | 90% |
+| **whole group, asked twice, lines reversed the second time** | 396 | 6/154 = 3.9% | 87% |
+| pair check, prompt rewritten, both orders | 850 | 8/160 = 5.0% | 90% |
+
+**Test on never-judged stories: marks written before any of its groups existed.**
+- Candidate: whole group asked twice (`group2`), frozen in `data/choice-test/regroup/check.py`. Only it can pass; the
+  once-only and pair checks are reported beside it.
+- Stories: every one left in the Nov 26 inbox copy with 3 or more readable outlets that no earlier test used. Only 7
+  with 5 or 6 are left, so these are **smaller stories** than before.
+- Judging: Claude judges every group whole, with a reason, before the check runs (`regroup/rubric.md`). A trimmed
+  right group counts as right; trimmed wrong groups are judged afterward.
+- **Pass:** wrong shown groups at most 5%; right groups still shown at least 75%; no shown group mixing different
+  stories. Fewer than 80 shown groups is inconclusive. The label condition applies (also reported without it).
+- A pass doesn't put it in the app: CPU time comes next (adds at most 30% to a story's extraction time), then the
+  user's approval.
+
+**CPU marks (written before the CPU run):** on the i5-8500T emulation, one request at a time, (a) the same accuracy
+marks on all 179 test groups, and (b) 8 test stories with a group, each read and then checked, take at most 30% longer
+than reading them with no check (server restarted between the two passes, so neither reuses the other's cache).
+
+### Result on never-judged stories (2026-11-27, about 1:00 AM): passed
+
+123 eligible stories, 419 articles, 0 read errors, 179 groups. All judged before any check ran (2 first left out by
+mistake were judged after the script stopped on the gap, before any model call). Four trimmed wrong groups were judged
+after their runs.
+
+**Today's matching:** 26 of 179 groups wrong (14.5%); 2 mix different stories. Without the label condition 19 (10.6%).
+
+| Check (only the first row could pass) | Shown | Wrong shown | Right groups still shown | Different stories shown |
+|---|---|---|---|---|
+| **Whole group, asked twice** | 133 | 4 = **3.0%** (≤5%) | 127/153 = **83.0%** (≥75%) | 0 |
+| Same, without the label condition | 133 | 3.0% | 80.0% | 0 |
+| Whole group, once | 144 | 4.9% | 87.6% | 0 |
+| Pair check | 136 | 5.1% | 83.7% | 0 |
+
+- **Repeat runs (GPU):** 7 of 179 groups differed each time; wrong 3.7% and 3.0%, right shown 84.3% and 83.7%.
+- **Uncertainty:** 4 wrong of 133 is a small count; a true rate somewhat above 5% can't be ruled out. One judge, who
+  also wrote the prompt. Smaller stories (3+ readable outlets) than earlier tests.
+- **Cost in matches:** stories with a right match 85 → 71 (14 lose all). A removed line stays under Individual voices
+  once wired in as the word rule does it; that wiring is not built.
+- **Still shown wrong:** mostly bare deal lines ("$59.99", "(save $710)") that name no product. Noted, not fixed: a
+  rule for it would now be tuned on test stories.
+- Stories used here are now seen. Spot-check sample for the user: `data/choice-test/final2/spot-check.md`.
+
+**CPU emulation: passed both marks.** Accuracy on all 179 groups: 6/140 wrong (4.3%), right shown 132/153 (86.3%).
+Time, 8 stories (28 articles, 17 groups): reading alone 726 s; reading with the check after each story 777 s + 102 s
+= 879 s, **+21.0%** (at most 30%; single stories 14% to 32%). 6.0 s per group. A first baseline pass that overlapped
+a test run on other cores read 729 s. The same loaded model; no second model. **Not in the app: needs the user's
+approval.**
+
+## All servers stopped (2026-11-27, 2:29 AM)
+
+At the user's request, to start the next session fresh: app, chat server, embed server and usage sampler stopped with
+`scripts/inbox.sh stop` (no run in progress; database check ok; ports free; no model on the GPU). **The trial was not
+ended**: its setting is kept, and `scripts/inbox.sh start` resumes it. Nothing is collected or read while stopped, so
+there is a **gap in the trial from 2:29 AM**; feeds may drop older items before the restart. Allow for the gap in the
+one-day report and in anything measured per hour or per day.
+
+## The group check goes live (2026-11-27, 2:55 AM; user: "make any changes ... all is fair game")
+
+**Restarted 2:55 AM** with `scripts/inbox.sh start` (backup `data/backups/gz-20261127-025505.db` first). The trial's
+gap ran 2:29 to 2:55 AM. From then on a match is shown only once the group check has approved it:
+
+- **The frozen check** (`gz/pipeline/groupcheck.py`; prompt, schema and settings byte-identical to
+  `data/choice-test/regroup/check.py`, the one that passed on 179 never-judged groups). It runs in the facts job after
+  grouping, on the lines the page would show. Its answers are saved with the result (`group_check`), so a page doesn't
+  change between builds. A later read reuses them for the same lines. One change: when the first ask leaves fewer than
+  two outlets, the second isn't sent, because it couldn't bring a line back.
+- **Fails closed:** a match with no verdict (call failed, or saved before the check) shows its lines as individual
+  voices. Each run checks saved results whose page would show an unchecked match.
+- **Two rules that only remove**, measured on the 377 practice groups with the saved answers. These groups are all
+  seen, so this shows direction only:
+  - *One line per outlet in a match.* Rows sharing one outlet's sentence no longer combine. All 4 combined rows of
+    that shape were wrong, and no right group had an outlet with two lines. The repeat shows as "same sentence as
+    above", an existing display.
+  - *A line that is little more than a price leaves a match.* This is the price-line rule from refinement round 1.
+  - Frozen check 3.8% wrong, 85.3% of right groups shown. With both rules: 2.1% wrong (6 of 280), 84.4% shown, the
+    same in both saved runs. The price rule there ran after the check; in the app it runs before.
+- Tried and dropped, on the same groups: requiring the two asks to name the same fact (no cutoff removes any of the
+  6 left), a named fact with "or" (13 right, 1 wrong), and lines naming different weekdays (9 right lost, 1 wrong
+  caught).
+
+**First live run (#69, 2:55 to 2:59 AM):** 3 new matches, 3 shown. On saved results: 41 matches, 32 shown, 27 lines
+to individual voices, 12.9 s (GPU). Previewed on a copy first (Claude's reading; these stories were seen before, so
+this is not a test):
+- Hidden as it should be: s162 "five tons" (the named fact was the blast, which only CBS's line states), s204
+  "re-air last year's parade Thursday" beside "postponed to Saturday".
+- **Still shown wrong:** s90 "The suspects were taken into custody": Monday's arrest beside Wednesday's return to
+  custody after court (rule 14).
+- Right matches lost: the Bears-Lions and Chiefs-Bills games (s3513), the earlier Miami overrun's five deaths and "the
+  second overrun" (s706), Hasan's sentence (s350), the FinCEN breach (s452). This is the known cost of the check, the
+  two-line groups the "second chance" candidate aims at.
+
+App restarted again at 3:04 AM, between runs: any failure inside the group check (not only a model error) now hides
+that match instead of failing the run's diff stage. No change to what is asked or shown.
 

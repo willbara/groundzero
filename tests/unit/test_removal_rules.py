@@ -84,13 +84,19 @@ def matched(*lines: dict) -> dict:
     return {"t": "model", "o": list(dict.fromkeys(x["o"] for x in lines)), "lines": list(lines)}
 
 
-def test_rows_sharing_a_sentence_combine_when_no_new_pair_of_sentences_is_shown():
+def test_rows_sharing_one_outlets_sentence_stay_apart_so_each_line_states_the_rows_one_fact():
+    # combined, no one fact would be in all three lines: a's bullets each give one, b's sentence both (rule 11)
     ram, storage = line("a", "- 12GB of memory", at=40), line("a", "- 256GB of storage", at=90)
     both = line("b", "Memory goes to 12GB and storage to 256GB.", 2)
+    rows = [matched(storage, both), matched(ram, dict(both))]
+    assert related.combine(copy.deepcopy(rows)) == rows
+
+
+def test_rows_showing_the_same_sentences_become_one():
+    a, b = line("a", "The bridge shut on Monday."), line("b", "The bridge is shut.", 2)
     other = matched(line("a", "It ships Friday.", at=200), line("b", "Sales open Friday.", 2, at=60))
-    # the later bullet comes first, to show that the combined row follows the article's order
-    one, two = related.combine([matched(storage, both), other, matched(ram, dict(both))])
-    assert [x["t"] for x in one["lines"]] == [ram["t"], storage["t"], both["t"]] and one["o"] == ["a", "b"]
+    one, two = related.combine([matched(a, b), other, matched(dict(a), dict(b))])
+    assert [x["t"] for x in one["lines"]] == [a["t"], b["t"]] and one["o"] == ["a", "b"]
     assert two == other
 
 

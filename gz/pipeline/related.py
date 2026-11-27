@@ -53,6 +53,17 @@ def split(lines: list[dict], score: Callable[[str, str], float]) -> tuple[list[d
         out.append(kept.pop(worst))
 
 
+# A line that is little more than a price or a discount ("$59.99", "(save $100)", "Buy now for $24.99") says
+# nothing on its own, so it can't show that two outlets make one point. As frozen in refinement round 1
+# (data/choice-test/refine/variants.py, 2026-11-27): fewer than 3 words of two or more letters, leaving out these.
+_FILL = frozenset("save buy rent off now only just on at the a for to of was with".split())
+_WORD = re.compile(r"[A-Za-z][A-Za-z'’]+")
+
+
+def names_nothing(text: str) -> bool:
+    return sum(w.lower() not in _FILL for w in _WORD.findall(text)) < 3
+
+
 def seen_as(line: dict) -> tuple[str, str]:
     """What the reader sees as one line: an outlet and its sentence."""
     return line["o"], line["t"]
@@ -70,8 +81,13 @@ def holds(outer: dict, inner: dict) -> bool:
 
 def combine(rows: list[dict]) -> list[dict]:
     """Matched rows that show the same sentence become one, but only when that puts no two outlets' sentences
-    side by side that no row already did. The result takes the first row's place and shows each sentence once,
-    an outlet's own sentences next to each other and in the article's order."""
+    side by side that no row already did, and each outlet is left with one line. The result takes the first
+    row's place and shows each sentence once.
+
+    One line per outlet, because a match means every line states one fact (rule 11, judged whole). Rows that
+    share only one outlet's sentence (it states two facts, another outlet gives each in its own line) stay apart,
+    and the repeat is marked: combined, no one fact was in all of their lines. On 377 judged matches, all 4 such
+    combined rows were wrong, and no right match had an outlet with two lines."""
     shown = {link for r in rows for link in _links(r["lines"])}
     out = list(rows)
     while True:
@@ -82,6 +98,8 @@ def combine(rows: list[dict]) -> list[dict]:
                 both.setdefault(seen_as(x), x)
             if len(both) < len(a["lines"]) + len(b["lines"]) and _links(both.values()) <= shown:
                 whole = [x for k, x in both.items() if not any(holds(y, x) for j, y in both.items() if j != k)]
+                if len({x["o"] for x in whole}) < len(whole):
+                    continue
                 outlets = list(dict.fromkeys(x["o"] for x in both.values()))
                 lines = sorted(whole, key=lambda x: (outlets.index(x["o"]), x["a"], x["f"] != "title", x["s"]))
                 out[i] = {**a, "o": list(dict.fromkeys([*a["o"], *b["o"]])), "lines": lines}

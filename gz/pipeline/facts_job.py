@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -16,7 +17,7 @@ from ..llm import embed, prompts
 from ..llm.client import LLMError, LLMUnavailable
 from ..llm.services import LLM
 from ..models import Article, Feed
-from . import diff, trial
+from . import diff, groupcheck, trial
 from .digest import Derived
 from .extract import ExtractOptions, StoryResult, extract_story, pick_articles, record_call, signature
 from .text import esc
@@ -165,10 +166,70 @@ async def _embed(llm: LLM, texts: list[str]) -> np.ndarray | None:
     return await llm.embedder.embed_texts(texts)
 
 
+async def _slots(llm: LLM) -> asyncio.Semaphore:
+    try:
+        st = await llm.chat.status()
+        n = (st.slots or 1) if st.ok else 1
+    except LLMError:
+        n = 1
+    return asyncio.Semaphore(max(1, n))
+
+
+async def check_groups(llm: LLM, f: dict, arts, sem: asyncio.Semaphore, saved: dict | None = None) -> bool:
+    """Give `f` the group check's verdict on every match its page would show (groupcheck.py), reusing `saved`
+    verdicts for the same lines. Returns whether `f` changed."""
+    asked = groupcheck.asked_about(f, arts)
+    if "group_check" in f and not groupcheck.needs(f, asked):
+        return False
+    f["group_check"] = await groupcheck.check(llm.chat, asked, sem, f.get("group_check") or saved)
+    return True
+
+
+def _log_check(log: Log, verdicts: list[dict], seconds: float, what: str) -> None:
+    n = groupcheck.summary(verdicts)
+    if not n["asked"]:
+        return
+    log(f"group check{what} · {n['asked']} {'match' if n['asked'] == 1 else 'matches'} · "
+        f'<span class="ok">{n["shown"]} shown</span> · {n["out"]} {"line" if n["out"] == 1 else "lines"} '
+        f"to individual voices · {seconds:.1f}s"
+        + (f' · <span class="e">{n["errors"]} failed, not shown</span>' if n["errors"] else ""),
+        "warn" if n["errors"] else "info")
+
+
+async def check_saved(db: Database, llm: LLM, arts_of: dict[str, list], log: Log) -> set[str]:
+    """Check saved results whose page would show a match the group check has no verdict on: saved before the
+    check existed, its call failed, or the page now shows a match it wasn't asked about. `arts_of` gives each
+    story's articles as the page has them. Returns the stories whose result was updated."""
+    todo = {sid: v for sid, v in repo.story_facts_raw(db.conn, list(arts_of)).items()
+            if groupcheck.needs(v[0], groupcheck.asked_about(v[0], arts_of[sid]))}
+    if not todo:
+        return set()
+    try:
+        st = await llm.chat.status()
+    except LLMError as e:
+        st = None
+        why = str(e)[:120]
+    if st is None or not st.ok:
+        log(f'<span class="w">group check skipped</span> on {len(todo)} saved '
+            f'{"result" if len(todo) == 1 else "results"}: chat server {esc(st.state if st else why)}; '
+            "their matches stay hidden until it runs", "warn")
+        return set()
+    sem, verdicts, done, t0 = asyncio.Semaphore(max(1, st.slots or 1)), [], set(), time.perf_counter()
+    for sid, (f, made) in todo.items():
+        await check_groups(llm, f, arts_of[sid], sem)
+        with db.tx() as c:
+            if repo.update_story_facts(c, sid, f, made):
+                done.add(sid)
+        verdicts.append(f["group_check"])
+    _log_check(log, verdicts, time.perf_counter() - t0, " on saved results")
+    return done
+
+
 async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, model: str, log: Log,
                   on_demand: bool = False) -> dict[str, int]:
     tot = {"shared": 0, "unique": 0, "claims": 0}
     embed_ok = True
+    sem, verdicts, t0 = await _slots(llm), [], time.perf_counter()
     for j in list(jobs):
         facts = [r for r in j.rows if r["kind"] == "unique" and r["status"] == "verified"]
         figs = [r for r in j.rows if r["kind"] == "figure" and r["status"] == "verified"]
@@ -183,6 +244,9 @@ async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, m
                     "not grouped", "warn")
                 fv = lv = None
         shaped = diff.build(j.rows, fv, lv, j.story.arts, j.story.feeds)
+        before = repo.story_facts_raw(db.conn, [j.story.id]).get(j.story.id, ({}, None))[0]
+        await check_groups(llm, shaped, j.story.arts, sem, saved=before.get("group_check"))
+        verdicts.append(shaped["group_check"])
         with db.tx() as c:
             if saved := _still_there(c, j):  # again: comparing waits on the embedding server
                 repo.save_story_facts(c, j.story.id, shaped, run_id, model, prompts.active().VERSION, j.sig, on_demand)
@@ -196,6 +260,7 @@ async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, m
         tot["shared"] += len(shaped["shared"])
         tot["unique"] += len(shaped["unique"])
         tot["claims"] += len(shaped["claims"])
+    _log_check(log, verdicts, time.perf_counter() - t0, "")
     log(f"fact-level embed + diff: {tot['shared']} shared, {tot['unique']} unique, {tot['claims']} attributed claims")
     return tot
 

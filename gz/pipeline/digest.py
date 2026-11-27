@@ -124,7 +124,7 @@ def derive(stories: Sequence[Story], articles: Iterable[Article], feeds: Sequenc
         if d.facts and check_facts:
             support_check(d.facts, d.arts)
             if by_id[d.id].checked:  # a pipeline result: its source lines must still match the articles
-                check_lines(d.facts, d.arts)
+                check_lines(d.facts, d.arts, require_check=True)
             annotate_ok(d.facts, d.arts, settings.gate)
         st = fact_stats(d.facts, d.arts, d.show_facts, settings.gate)
         for k in tot:

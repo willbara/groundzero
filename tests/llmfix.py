@@ -11,6 +11,8 @@ import json
 
 from feedfix import FX
 
+from gz.pipeline import groupcheck
+
 
 @functools.cache
 def _recorded():
@@ -73,6 +75,9 @@ def router(overrides: dict[int, list[dict]] | None = None):
     by_outlet = _recorded()[2]  # read now, so a copy without demo/ skips here, not inside a fake server
 
     def reply(body: dict) -> str:
+        if body["messages"][0]["content"] == groupcheck.PROMPT:  # the group check: every line states the fact
+            n = len(body["messages"][-1]["content"].splitlines())
+            return json.dumps({"fact": "(test)", "state_it": list(range(1, n + 1))})
         a = article_of(body)
         if a is None:
             items = []

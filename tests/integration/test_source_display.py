@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from gz import repo
-from gz.pipeline import diff
+from gz.pipeline import diff, groupcheck
 
 STORY = "n-libya"
 NPR = ("The agency listed what happened:\n- The storm killed 12 people in the town.\n- Roads stayed shut.\n"
@@ -57,6 +57,9 @@ def sourced(seeded_db):
     shaped = diff.build([*rows, *claims], np.stack([vec(0), vec(0), vec(1)]), np.stack([vec(2), vec(2)]), arts,
                         [npr.feed, pbs.feed])
     assert len(shaped["shared"]) == 1 and "numbers" not in shaped  # $3 million and $5 million stay apart
+    # the group check approved the match (its own tests are in tests/unit/test_groupcheck.py)
+    shaped["group_check"] = {"v": groupcheck.VERSION, "groups": {
+        groupcheck.key(g): groupcheck.record(g, g) for g in groupcheck.asked_about(shaped, arts)}}
     with seeded_db.tx() as c:
         repo.save_story_facts(c, STORY, shaped, None, "test-model", "v4", None)
     return shaped
@@ -83,6 +86,16 @@ def test_export_compares_in_source_words_only(sourced, client):
     assert "The paper counted the dead." in claimed and "<strong>Attributed</strong>" in claimed
     assert claimed.count("same sentence as in Matched, above") == 1  # the toll sentence is already there
     assert not [p for p in BANNED if p in html.lower()]
+
+
+def test_a_match_the_group_check_has_not_approved_is_not_shown(sourced, seeded_db, client):
+    unchecked = {k: v for k, v in sourced.items() if k != "group_check"}
+    with seeded_db.tx() as c:
+        repo.save_story_facts(c, STORY, unchecked, None, "test-model", "v4", None)
+    (story,) = [part for part in client.get("/api/digest.html").text.split("<h2>") if "Roads stayed shut." in part]
+    assert "Matched across outlets" not in story
+    voices = story[story.index("Individual voices"):story.index("Attributed claims")]
+    assert "The storm killed 12 people in the town." in voices and "At least 12 people died in the town." in voices
 
 
 @pytest.mark.ui
@@ -142,7 +155,9 @@ def test_screens_compare_in_source_words_only(sourced, live_server):
         voices = page.locator('.fact-list[data-group="unique"]')
         assert "ZZ" not in voices.inner_html() and NOTE in voices.text_content()
         assert "model's wording" not in voices.text_content().lower()
-        assert sorted(voices.locator(".f-src").all_text_contents()) == [
+        names = voices.locator(".f-by b").all_text_contents()
+        assert names == sorted(names, key=str.lower)  # by outlet, A to Z; then each outlet's lines in article order
+        assert voices.locator(".f-src").all_text_contents() == [
             "- Roads stayed shut.", "Damage at the port reached $3 million.", "Damage at the port reached $5 million."]
         voices.locator('[data-act="fact"]').filter(has_text="Roads stayed shut").click()  # a voice opens its paragraph too
         assert voices.locator(".para mark").text_content() == "- Roads stayed shut."
@@ -164,3 +179,27 @@ def test_screens_compare_in_source_words_only(sourced, live_server):
         ctx.close()
         browser.close()
     assert not errors, errors
+
+
+@pytest.mark.ui
+def test_matched_tab_stays_when_empty(sourced, seeded_db, live_server):
+    with seeded_db.tx() as c:
+        repo.save_story_facts(c, STORY, {**sourced, "shared": []}, None, "test-model", "v4", None)
+    sync_api = pytest.importorskip("playwright.sync_api")
+    from shots import new_page
+    with sync_api.sync_playwright() as p:
+        browser = p.chromium.launch()
+        ctx, page = new_page(browser, (live_server,))
+        page.goto(live_server)
+        page.wait_for_selector(".ov-sec")
+        page.click('[data-act="view"][data-v="digest"]')
+        page.click(f'.s-card[data-id="{STORY}"]')
+        page.wait_for_selector(".fact-tabs")
+        tabs = page.locator(".fact-tabs button")
+        assert tabs.first.get_attribute("data-val") == "shared" and tabs.first.text_content().endswith("0")
+        assert page.locator('.fact-list[data-group="unique"]').count() == 1  # opens on the first group with lines
+        tabs.first.click()
+        shown = page.locator('.fact-list[data-group="shared"]')
+        assert shown.text_content().strip() == "No matching lines found in this story."
+        ctx.close()
+        browser.close()

@@ -650,6 +650,19 @@ def load_story_facts_all(c: sqlite3.Connection, ids: Collection[str] | None = No
                       c.execute(f"SELECT * FROM story_facts WHERE story_id IN {_THESE}", (J(list(ids)),)))}
 
 
+def story_facts_raw(c: sqlite3.Connection, ids: Collection[str]) -> dict[str, tuple[dict, str]]:
+    """{story: (saved result as stored, when it was saved)} for those of `ids` that have one."""
+    return {r["story_id"]: (json.loads(r["facts"]), r["created_at"])
+            for r in c.execute(f"SELECT story_id, facts, created_at FROM story_facts WHERE story_id IN {_THESE}",
+                               (J(list(ids)),))}
+
+
+def update_story_facts(c: sqlite3.Connection, story_id: str, facts: dict, created_at: str) -> int:
+    """Rewrite a saved result in place, unless the story was extracted again since it was read. Returns 1 if it was."""
+    return c.execute("UPDATE story_facts SET facts=? WHERE story_id=? AND created_at=?",
+                     (J(facts), story_id, created_at)).rowcount
+
+
 def story_fact_meta(c: sqlite3.Connection) -> dict[str, sqlite3.Row]:
     return {r["story_id"]: r for r in c.execute("SELECT story_id, sig, on_demand, created_at, model FROM story_facts")}
 

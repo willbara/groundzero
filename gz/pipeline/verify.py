@@ -17,7 +17,7 @@ import re
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from . import related
+from . import groupcheck, related
 from .tally import Art, placement_order
 from .text import JS_S, js_lower, js_trim
 
@@ -384,13 +384,16 @@ def _mark_repeats(groups: dict[str, list[dict]]) -> None:
                 first.setdefault(related.seen_as(x), name)
 
 
-def check_lines(f: dict, arts: Sequence[Art]) -> dict:
+def check_lines(f: dict, arts: Sequence[Art], *, require_check: bool = False) -> dict:
     """Re-check a pipeline result before it is shown. It adds no text and puts no two outlets' sentences together
-    that the pipeline didn't. A source line that fails is cut; a line with no specific point in common with the
-    rest of its match (related.py) leaves it; a match left with one outlet becomes that outlet's individual voice,
-    as does each line of a "figures differ" card, which an older saved result may still hold.
-    A line all in capitals is a link headline, not the article, and is never shown.
-    Matched rows showing the same sentence are combined when that is safe. Individual voices and claims are shown
+    that the pipeline didn't. A source line that fails is cut; a line that is little more than a price, or has
+    no specific point in common with the rest of its match (related.py), leaves it; a match left with one outlet
+    becomes that outlet's individual voice, as does each line of a "figures differ" card, which an older saved
+    result may still hold. A line all in capitals is a link headline, not the article, and is never shown.
+    Matched rows showing the same sentence are combined when that is safe. Then the group check's saved verdict
+    (groupcheck.py) keeps only lines it approved together; with `require_check`, a result it has not checked
+    shows no match (the page passes it; the check itself needs the matches as they were before it).
+    Individual voices and claims are shown
     as their source sentences: a row goes if it has none or the sentence only introduces a list, and rows on one
     sentence become one. A claim's speaker is named only if its sentence shows them speaking and nobody else beside them; where the model
     gave no such name, one the sentence names outright is used. Sentences already
@@ -423,7 +426,10 @@ def check_lines(f: dict, arts: Sequence[Art]) -> dict:
     f["moved"] = sum(bool(r.get("moved")) for r in f["claims"])
     shared = []
     for row in f.get("shared", []):
-        lines, apart = related.split(good(row), score)
+        lines = good(row)
+        for x in (x for x in lines if related.names_nothing(x["t"])):
+            voice(alone(x))
+        lines, apart = related.split([x for x in lines if not related.names_nothing(x["t"])], score)
         for x in apart:
             voice(alone(x))
         outlets = {x["o"] for x in lines}
@@ -437,6 +443,10 @@ def check_lines(f: dict, arts: Sequence[Art]) -> dict:
         for x in (x for value in card["vals"] for x in good(value)):
             voice(alone(x))
     f["shared"] = related.combine(shared)
+    if require_check or "group_check" in f:
+        f["shared"], apart = groupcheck.approve(f["shared"], f.get("group_check"))
+        for x in apart:
+            voice(alone(x))
     f["unique"] = _one_per_sentence(list(filter(_has_content, [*f.get("unique", []), *voices])))
     _mark_repeats({"matched": f["shared"], "voices": f["unique"], "claims": f["claims"]})
     for row in f["unique"]:
