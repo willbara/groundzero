@@ -159,7 +159,11 @@ export function factsPanel(s) {
     ? `<div class="match${rev ? " reveal" : ""}"${anim()}>${r.lines.map((l, j) => lineRow(`${s.id}s${k}l${j}`, l)).join("")}</div>`
     : row(`${s.id}s${k}`, r, `<span class="f-text">${esc(r.t)}</span>${countPill(r.o)}`)).join("");
   const ownRow = (k, r, head = "") => lineRow(k, r.lines[0], { head, cls: rev ? " reveal" : "", attrs: anim(), where: SHOWN_IN[r.lines[0].again] });
-  const unique = f.unique.map((r, k) => src
+  // individual voices read by outlet, A to Z; one outlet's lines keep their order in its articles
+  const at = r => r.lines?.[0] || {};
+  const byOutlet = [...f.unique].sort((x, y) => FD[x.o[0]].name.localeCompare(FD[y.o[0]].name)
+    || at(x).a - at(y).a || (at(x).f !== "title") - (at(y).f !== "title") || at(x).s - at(y).s);
+  const unique = byOutlet.map((r, k) => src
     ? ownRow(`${s.id}u${k}`, r)
     : row(`${s.id}u${k}`, r, `<span class="f-text">${esc(r.t)}</span><span class="f-by">${esc(FD[r.o[0]].name)}</span>`)).join("");
   // a pipeline claim names a speaker only when its sentence shows them speaking; otherwise it just says it is attributed
@@ -190,15 +194,18 @@ export function factsPanel(s) {
     ${checkCur ? tabBar(s, "checktab", checkGroups, checkCur) + `<div class="fact-list t-${checkCur.tone}" data-group="${checkCur.k}">${checkCur.list.map(checkCur.item).join("")}</div>` : ""}
     ${!movedList.length && !f.dropped.length ? `<p class="note">Every fact passed all three checks.</p>` : ""}</section>` : "";
   const empty = !f.shared.length && !f.unique.length && !f.claims.length;
-  // one group at a time, behind tabs; each story keeps its own pick and starts on its first group with lines
+  // one group at a time, behind tabs; each story keeps its own pick and starts on its first group with lines.
+  // Matched stays when it has none, and says so
   const groups = [
     { k: "shared", tone: "green", icon: "users", title: "Matched across outlets", list: f.shared, html: shared, note: MATCH_NOTE },
     { k: "unique", tone: "violet", icon: "user", title: "Individual voices", list: f.unique, html: unique, note: VOICE_NOTE },
     { k: "claims", tone: "sky", icon: "msg", title: "Attributed claims", list: f.claims, html: claims, note: "" },
-  ].filter(g => g.list.length);
-  const cur = groups.find(g => g.k === st.factTab[s.id]) || groups[0];
+  ].filter(g => g.list.length || (!empty && g.k === "shared"));
+  const cur = groups.find(g => g.k === st.factTab[s.id]) || groups.find(g => g.list.length);
+  const body = cur && !cur.list.length ? `<p class="why">No matching lines found in this story.</p>`
+    : cur && `${cur.note || demoTag ? `<p class="why">${cur.note}${demoTag ? `<span class="tag">${demoTag}</span>` : ""}</p>` : ""}${cur.html}`;
   const tabs = cur ? tabBar(s, "facttab", groups, cur) : "";
-  const shown = cur ? `<div class="fact-list t-${cur.tone}" data-group="${cur.k}">${cur.note || demoTag ? `<p class="why">${cur.note}${demoTag ? `<span class="tag">${demoTag}</span>` : ""}</p>` : ""}${cur.html}</div>` : "";
+  const shown = cur ? `<div class="fact-list t-${cur.tone}" data-group="${cur.k}">${body}</div>` : "";
   return `<section class="panel t-green r-sec"><header><h3>${I("shield")}Facts</h3>${gate}</header>
     ${empty ? `<p class="note" style="margin:0">Nothing to extract: these feeds only carry headlines and a line of text. A full-text method for these feeds would help (Sources → feed settings).</p>` : ""}
     ${tabs}${shown}</section>${checks}`;
