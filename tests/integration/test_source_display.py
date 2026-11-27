@@ -99,14 +99,18 @@ def test_screens_compare_in_source_words_only(sourced, live_server):
         page.click('[data-act="view"][data-v="digest"]')
         page.click(f'.s-card[data-id="{STORY}"]')
         page.wait_for_selector(".match")
-        matched = page.locator(".fgroup.t-green")
+
+        def tab(k):  # one group is on screen at a time
+            page.click(f'.fact-tabs [data-val="{k}"]')
+
+        matched = page.locator('.fact-list[data-group="shared"]')
         # every quoted line is a stored source line, and nothing the model wrote is shown
         texts = matched.locator(".f-src").all_text_contents()
         assert sorted(texts) == sorted(x["t"] for x in lines_of(sourced)) and len(texts) == 2
         assert "ZZ" not in matched.inner_html()
         # different figures are each outlet's own line: no "differ" card or count anywhere on the page
-        assert page.locator(".fgroup.t-amber").count() == 0 and "Figures differ" not in page.locator("body").inner_text()
-        assert page.locator(".fgroup.t-green .count").count() == 1  # the group's count: no shared outlet pill
+        assert page.locator(".fact-list.t-amber").count() == 0 and "Figures differ" not in page.locator("body").inner_text()
+        assert matched.locator(".count").count() == 0  # no shared outlet pill; the tab carries the group's count
         # a line opens its paragraph, with the list and the lead-in it belongs to
         first = page.locator('.match [data-act="fact"]').filter(has_text="The storm killed 12 people")
         first.click()
@@ -119,32 +123,35 @@ def test_screens_compare_in_source_words_only(sourced, live_server):
         assert any("The storm killed 12 people" in m for m in marked), marked
         page.click('#modal [data-act="close"]')
         page.click('[data-act="gate"]')
+        assert page.locator(".checks .fact-tabs button").all_text_contents() == ["Dropped3"]  # no empty tab
         reasons = {e.locator(".sc-wrote").text_content(): e.locator(".sc-why").text_content()
-                   for e in page.locator(".checks .t-rose .sc-item").all()}
+                   for e in page.locator('.checks [data-group="dropped"] .sc-item').all()}
         assert "not in the quote: 31" in reasons["ZZDROP crews saw 31 boats."]
         assert "joins separate passages" in reasons["ZZDROP joined."]
         assert "not found in the article" in reasons["ZZDROP absent."]
         says = {"ZZDROP crews saw 31 boats.": "lacks a number", "ZZDROP joined.": "in separate parts",
                 "ZZDROP absent.": "no exact copy"}
         for text, expected in says.items():  # the article window opens, and explains each drop truthfully
-            entry = page.locator(".checks .t-rose .sc-item").filter(has_text=text)
+            entry = page.locator('.checks [data-group="dropped"] .sc-item').filter(has_text=text)
             entry.locator('[data-act="article"]').click()
             page.wait_for_selector("#modal[open]", timeout=3000)
             assert page.locator("#modal .warnbox").filter(has_text=text).inner_text().count(expected) == 1, text
             page.click('#modal [data-act="close"]')
         page.click('[data-act="gate"]')
-        voices = page.locator(".fgroup.t-violet")
+        tab("unique")
+        voices = page.locator('.fact-list[data-group="unique"]')
         assert "ZZ" not in voices.inner_html() and NOTE in voices.text_content()
         assert "model's wording" not in voices.text_content().lower()
         assert sorted(voices.locator(".f-src").all_text_contents()) == [
             "- Roads stayed shut.", "Damage at the port reached $3 million.", "Damage at the port reached $5 million."]
         voices.locator('[data-act="fact"]').filter(has_text="Roads stayed shut").click()  # a voice opens its paragraph too
         assert voices.locator(".para mark").text_content() == "- Roads stayed shut."
-        said = page.locator(".fgroup.t-sky")
+        tab("claims")
+        said = page.locator('.fact-list[data-group="claims"]')
         assert "ZZ" not in said.inner_html() and "model's wording" not in said.text_content().lower()
         assert [t.strip() for t in said.locator(".f-who").all_text_contents()] == ["Attributed"] * 3
         assert said.locator(".f-src").all_text_contents() == ["The paper counted the dead."]
-        folded = said.locator('[data-act="fact"]').filter(has_text="same sentence as in Matched, above")
+        folded = said.locator('[data-act="fact"]').filter(has_text="same sentence as in Matched")
         assert folded.count() == 1
         assert said.locator(".f-again").filter(has_text="same sentence as in Individual voices").count() == 1
         folded.click()  # opening it shows the sentence, in its paragraph

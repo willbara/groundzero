@@ -146,6 +146,8 @@ export function bindActions() {
         else { const fig = k.match(/^(.*n\d+v)\d+$/); if (fig) [...st.open].filter(x => x.startsWith(fig[1])).forEach(x => st.open.delete(x)); st.open.add(k); }
         rerenderReader(); break;
       }
+      case "facttab": st.factTab[el.dataset.id] = el.dataset.val; rerenderReader(); break;
+      case "checktab": st.checkTab[el.dataset.id] = el.dataset.val; rerenderReader(); break;
       case "gate": st.gateOpen = !st.gateOpen; rerenderReader(); break;
       case "covtab": st.covTab = val; rerenderReader(); break;
       case "distinct": st.distinct = !st.distinct; rerenderReader(); break;

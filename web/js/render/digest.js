@@ -9,7 +9,7 @@ import { $, I, durStr, esc, fmt, fmtTick, pad2, pct, plural, span } from "../uti
 export const MATCH_NOTE = "Judged to be about the same fact. The accounts can differ.";
 export const VOICE_NOTE = "Each line is from one outlet. Others may report the same thing.";
 // how a one-outlet row names where its sentence is already shown; the two lower groups can sit side by side
-const SHOWN_IN = { matched: "same sentence as in Matched, above", voices: "same sentence as in Individual voices" };
+const SHOWN_IN = { matched: "same sentence as in Matched", voices: "same sentence as in Individual voices" };
 const SINGLE_NOTE = "Other outlets may cover this in a story not grouped with it.";
 export const viewDigest = () => `<div class="d-col"><div id="dTools">${toolsHTML()}</div><div class="d-list" id="dList">${listHTML()}</div></div><div class="d-read" id="dRead">${readerHTML()}</div>`;
 export function visibleStories() {
@@ -149,13 +149,12 @@ export function factsPanel(s) {
   const anim = () => rev ? ` style="animation-delay:${(i++) * 60}ms"` : "";
   const open = k => st.open.has(k);
   const row = (k, r, inner) => `<div class="fact${open(k) ? " open" : ""}${rev ? " reveal" : ""}"${anim()}><button class="f-row" data-act="fact" data-k="${k}" aria-expanded="${open(k)}">${inner}</button>${open(k) ? factDetail(s, r) : ""}</div>`;
-  const group = (tone, icon, title, list, html, { tag = "", note = "", wide = false } = {}) => list.length ? `<div class="fgroup t-${tone}${wide ? " wide" : ""}"><h4>${I(icon)}${title}${tag ? `<span class="gtag">${tag}</span>` : ""}<span class="count">${list.length}</span></h4>${note ? `<p class="why">${note}</p>` : ""}${html}</div>` : "";
   // A pipeline result shows each outlet's own source text. The demo fixture has no per-outlet quotes, so it
   // keeps one sentence per row and says that it is demo data.
   const src = !!f.sourced, demoTag = src ? "" : "demo data";
   // a sentence shown above is folded to one line, and shown in full once opened
   const lineText = (k, l, where) => l.again && !open(k) ? `<span class="f-again">${I("chevR")}${where}</span>` : `<span class="quote f-src">${esc(l.t)}</span>`;
-  const lineRow = (k, l, { head = "", cls = "", attrs = "", where = "same sentence as above" } = {}) => `<div class="fact${open(k) ? " open" : ""}${cls}"${attrs}><button class="f-row f-line" data-act="fact" data-k="${k}" aria-expanded="${open(k)}">${head}${lineBy(l)}${lineText(k, l, where)}</button>${open(k) ? lineDetail(s, l) : ""}</div>`;
+  const lineRow = (k, l, { head = "", cls = "", attrs = "", where = "same sentence as above" } = {}) => `<div class="fact${open(k) ? " open" : ""}${cls}"${attrs}><button class="f-row f-line" data-act="fact" data-k="${k}" aria-expanded="${open(k)}"><span class="f-side">${lineBy(l)}${head}</span>${lineText(k, l, where)}</button>${open(k) ? lineDetail(s, l) : ""}</div>`;
   const shared = f.shared.map((r, k) => src
     ? `<div class="match${rev ? " reveal" : ""}"${anim()}>${r.lines.map((l, j) => lineRow(`${s.id}s${k}l${j}`, l)).join("")}</div>`
     : row(`${s.id}s${k}`, r, `<span class="f-text">${esc(r.t)}</span>${countPill(r.o)}`)).join("");
@@ -173,28 +172,38 @@ export function factsPanel(s) {
     : d.joined ? "Quote joins separate passages" : "Quote not found in the article";
   const movedList = f.claims.filter(c => c.moved), droppedList = S.showDropped ? f.dropped : [];
   const part = (label, body) => `<div class="sc-label">${label}</div>${body}`;
-  const checked = (o, tag, body) => `<div class="sc-item"><div class="sc-top"><span class="f-by">${fav(o, "sm")}<b>${esc(FD[o].name)}</b></span>${tag}</div>${body}
-    <button class="btn sm" data-act="article" data-s="${s.id}" data-o="${o}">Show in article</button></div>`;
-  const checkGroup = (tone, icon, title, list, html) => list.length ? `<div class="fgroup t-${tone}"><h4>${I(icon)}${title}<span class="count">${list.length}</span></h4><div class="sc-list">${list.map(html).join("")}</div></div>` : "";
+  const checked = (o, tag, body) => `<div class="sc-item"><div class="sc-top"><span class="f-by">${fav(o, "sm")}<b>${esc(FD[o].name)}</b></span>${tag}</div>${body}</div>`;
+  const opens = (o, text) => `<button type="button" class="quote sc-open" data-act="article" data-s="${s.id}" data-o="${o}" title="Show in article">${text}</button>`;
   const movedItem = c => checked(c.q.o, `<span class="f-who">${c.who ? esc(c.who) : "Attributed"}<span class="k">was in ${c.moved === "shared" ? "Matched across outlets" : "Individual voices"}</span></span>`,
-    part("Article says", `<blockquote class="quote">${esc(c.sentence)}</blockquote>`) +
+    part("Article says", opens(c.q.o, esc(c.sentence))) +
     (src ? `<details class="sc-more"><summary>Model's wording</summary><div class="sc-plain">${esc(c.t)}</div></details>` : ""));
   // "Quote it gave", not "Article says": a dropped row's quote may not be in the article at all
   const droppedItem = d => checked(d.o, `<span class="sc-why">${why(d)}</span>`,
-    part("Model wrote", `<div class="sc-plain sc-wrote">${esc(d.t)}</div>`) + part("Quote it gave", `<blockquote class="quote">“${esc(d.q.t)}”</blockquote>`) +
+    part("Model wrote", `<div class="sc-plain sc-wrote">${esc(d.t)}</div>`) + part("Quote it gave", opens(d.o, `“${esc(d.q.t)}”`)) +
     (d.closest ? part("Closest in the article", `<div class="sc-plain">${esc(d.closest)}</div>`) : ""));
-  const checks = st.gateOpen ? `<section class="panel t-green r-sec checks"><header><h3>${I("shield")}Support Check</h3><span class="pmeta">rules, not the model</span></header>
-    <div class="sc-cards">${checkGroup("sky", "msg", "Re-attributed", movedList, movedItem)}${checkGroup("rose", "x", "Dropped", droppedList, droppedItem)}</div>
+  const checkGroups = [
+    { k: "moved", tone: "sky", icon: "msg", title: "Re-attributed", list: movedList, item: movedItem },
+    { k: "dropped", tone: "rose", icon: "x", title: "Dropped", list: droppedList, item: droppedItem },
+  ].filter(g => g.list.length);
+  const checkCur = checkGroups.find(g => g.k === st.checkTab[s.id]) || checkGroups[0];
+  const checks = st.gateOpen ? `<section class="panel t-green r-sec checks"><header><h3>${I("shield")}Support Check</h3></header>
+    ${checkCur ? tabBar(s, "checktab", checkGroups, checkCur) + `<div class="fact-list t-${checkCur.tone}" data-group="${checkCur.k}">${checkCur.list.map(checkCur.item).join("")}</div>` : ""}
     ${!movedList.length && !f.dropped.length ? `<p class="note">Every fact passed all three checks.</p>` : ""}</section>` : "";
   const empty = !f.shared.length && !f.unique.length && !f.claims.length;
+  // one group at a time, behind tabs; each story keeps its own pick and starts on its first group with lines
+  const groups = [
+    { k: "shared", tone: "green", icon: "users", title: "Matched across outlets", list: f.shared, html: shared, note: MATCH_NOTE },
+    { k: "unique", tone: "violet", icon: "user", title: "Individual voices", list: f.unique, html: unique, note: VOICE_NOTE },
+    { k: "claims", tone: "sky", icon: "msg", title: "Attributed claims", list: f.claims, html: claims, note: "" },
+  ].filter(g => g.list.length);
+  const cur = groups.find(g => g.k === st.factTab[s.id]) || groups[0];
+  const tabs = cur ? tabBar(s, "facttab", groups, cur) : "";
+  const shown = cur ? `<div class="fact-list t-${cur.tone}" data-group="${cur.k}">${cur.note || demoTag ? `<p class="why">${cur.note}${demoTag ? `<span class="tag">${demoTag}</span>` : ""}</p>` : ""}${cur.html}</div>` : "";
   return `<section class="panel t-green r-sec"><header><h3>${I("shield")}Facts</h3>${gate}</header>
     ${empty ? `<p class="note" style="margin:0">Nothing to extract: these feeds only carry headlines and a line of text. A full-text method for these feeds would help (Sources → feed settings).</p>` : ""}
-    <div class="facts-grid">
-      ${group("green", "users", "Matched across outlets", f.shared, shared, { tag: demoTag, note: MATCH_NOTE, wide: src })}
-      ${group("violet", "user", "Individual voices", f.unique, unique, { tag: demoTag, note: VOICE_NOTE })}
-      ${group("sky", "msg", "Attributed claims", f.claims, claims, { tag: demoTag })}
-    </div></section>${checks}`;
+    ${tabs}${shown}</section>${checks}`;
 }
+const tabBar = (s, act, groups, cur) => `<div class="seg fact-tabs" role="group">${groups.map(g => `<button type="button" class="t-${g.tone}" data-act="${act}" data-id="${s.id}" data-val="${g.k}" aria-pressed="${g === cur}">${I(g.icon)}${g.title}<span class="n">${g.list.length}</span></button>`).join("")}</div>`;
 const lineBy = l => `<span class="f-by">${fav(l.o, "sm")}<b>${esc(FD[l.o].name)}</b>${l.f === "title" ? `<span class="tag">headline</span>` : ""}</span>`;
 /* the paragraph around a source line, with the lead-in or list it belongs to, so a cut-out sentence can be read in place */
 function context(a, l) {
