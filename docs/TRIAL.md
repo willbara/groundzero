@@ -503,6 +503,19 @@ Time, 8 stories (28 articles, 17 groups): reading alone 726 s; reading with the 
 a test run on other cores read 729 s. The same loaded model; no second model. **Not in the app: needs the user's
 approval.**
 
+## Words missing from saved CBS text (found and fixed 2026-11-27)
+
+CBS wraps in-text links in `<span class="link">`; the reader's precision mode drops such elements, words and all.
+27 of 73 CBS full texts in the Nov 26 copy show visible gaps; on 14 re-downloaded pages, 10 had lost words (101
+words). It can reverse meaning: "The Student List party [ousted Serbia's longtime strongman leader Aleksandar
+Vucic], an ally of Russia's Vladimir Putin" was saved without the bracketed words. This breaks the release mark that
+an outlet's words are copied exactly. **Fix:** that wrapper is unwrapped inside paragraphs (`gz/ingest/fulltext.py`,
+with a test). On the 30 re-downloaded pages: all 6 gaps gone, no words lost, 16 pages from other outlets unchanged.
+Those were about 2 pages per outlet, so other causes at other sites aren't ruled out.
+**Articles already saved keep the broken text** (not rewritten).
+
+App restarted 2:04 AM Nov 27 (no run in progress; page 200): CBS articles read from then on use the fix.
+
 ## All servers stopped (2026-11-27, 2:29 AM)
 
 At the user's request, to start the next session fresh: app, chat server, embed server and usage sampler stopped with
@@ -549,3 +562,86 @@ this is not a test):
 App restarted again at 3:04 AM, between runs: any failure inside the group check (not only a model error) now hides
 that match instead of failing the run's diff stage. No change to what is asked or shown.
 
+**Can matches be shown with none wrong?** (user's question, 2026-11-27, 3 AM; saved answers, no new calls; groups all seen)
+- Asking more doesn't help: both prompts, every line order, +2 rules: 2.3% wrong, 80% of right groups shown. The same 5
+  or 6 wrong groups survive every setup.
+- All 6 left by the shipped setup are two-outlet groups. Showing only matches that **3 or more outlets** state gives 0
+  wrong of 78 shown (377 groups) and 0 of 25 (the 179), but only 24% and 16% of right groups. On the live saved
+  results, 13 matches instead of 33. Read off these groups, so it needs its own test on new stories. Zero found isn't
+  zero: 0 of 78 still allows a true rate up to about 4% (95%), and 0 of 25 about 12%.
+
+**A second model as checker** (user's question, 2026-11-27, about 3:20 AM; practice groups, all seen; one GPU run each
+with the frozen prompt, both line orders, + the 2 rules; files in `data/choice-test/second-model/`). Wrong shown,
+right shown, on the 377 (the 179 in brackets):
+
+| Setup | Wrong shown | Right shown |
+|---|---|---|
+| Qwen 4B only (live) | 2.1% (1.5%) | 84.4% (83.0%) |
+| Qwen3.5-9B only | 2.6% (0.7%) | 92.2% (91.5%) |
+| Gemma 4 E4B only / Nemotron E4B Q3 only | 1.5% / 1.9% | 82.5% / 81.6% |
+| **4B and 9B must both approve** | **0.4% (0%)**: 1 of 271, a "label" case | **83.1% (81.0%)** |
+| 9B decides, 4B listed the line once | 1.7% (0.7%) | 90.0% (89.5%) |
+| 9B reviews what the 4B hid | 3.3% (2.1%) | 91.2% (91.5%) |
+| All four must approve | 0% (0%) | 71.9% (71.9%) |
+
+- The models are wrong on different groups with the same prompt, so the wrong ones that are left come from each
+  model's blind spots more than from the wording.
+- A reviewer that can only bring matches back adds its own mistakes. Requiring both to approve removed 5 of the 6
+  wrong groups and cost 4 right ones.
+- Cost: both fit on the dev GPU (10.5 of 16 GB). On the i5-8500T, 2.7 + 6 GB of models plus embed and app is at the
+  10 GB hard limit, so it would mean swapping models within a run; not measured, nor is the 9B's CPU time.
+
+**A team of small models?** (user's question, same night; LFM3 1.7B added, same method; `second-model/teams.py`).
+Model sizes added together, wrong / right shown on the 377:
+- LFM3 1.7B alone, 1.8 GB: 7.9% / 80.0%. With the 4B, both approving, 4.5 GB: 1.7% / 70.9%.
+- 4B + LFM + Nemotron, 8.7 GB: all approve 0.9% / 64.4%; 2 of 3, 1.8% / 85.6%.
+- 4B + Nemotron 6.9 GB: 0.8% / 75.0%. 4B + Gemma 7.7 GB: 0.4% / 77.5%. 4B + 9B 8.7 GB: 0.4% / 83.1%.
+- So for the same memory, one stronger partner beat two small ones. A weak checker that must approve also refuses
+  many right groups, and voting keeps the right ones without cutting the wrong ones.
+
+## The pairs, tested (marks written 2026-11-27, 3:58 AM, before any of these runs)
+User: "Run the reigning pairs through tests. Find the one that wins." The 4B (Qwen3.5-4B, the live check) with one of:
+**Qwen3.5-9B** (Unsloth UD Q4_K_XL), **Gemma 4 E4B** (Q4_K_M) or **Nemotron 3.5 Bolt E4B** (UD Q3_K_XL). A line is shown
+only if both models list it in both line orders (frozen prompt, temperature 0). The second model is asked only about
+matches the 4B approved, so its decisions are the same with fewer calls. Every other model on the CPU gets
+`--reasoning-budget 0`, as on the GPU.
+
+**New stories, the deciding test:** at 3:55 AM there were none (311 articles since the Nov 26 copy, no story with 3+
+readable outlets made only of them). It stays as written in notes.md (at most 5% wrong in every run, at least 75% of right
+groups shown, none mixing stories, at least 80 shown), with the three pairs added beside the 4B and "second chance".
+
+**Marks for tonight; a pair must meet all three:**
+1. *Reliable* (GPU, the 377 practice groups, 3 runs of each second model against the 4B's 2 saved runs; groups seen,
+   so direction only): in every run at most 5% wrong and at least 75% of right groups shown.
+2. *Quick* (i5-8500T emulation: cores 0-5, 10 GB, one request at a time; the 8 timing stories): reading, the 4B check,
+   one switch to the second model, its check and one switch back add at most 30% to reading alone, the same mark the
+   4B check met (+21.0%). Reading alone and the 4B check are tonight's earlier timings (726 s; 879 s with the check).
+   A run reads every story, then checks; the switch happens once per run, not per story.
+3. *Light:* only one chat model loaded at a time. The bigger chat model's peak memory plus the embed server and the
+   app (1.54 GiB, the trial's highest) stays within 8 GB (soft); 10 GB is the hard limit.
+
+**Winner:** of the pairs that meet all three, the one with the most right groups shown when the second model's
+answers come from the CPU, on the 179 test groups (the 4B's answers from its CPU run). Within 2 points: fewer wrong,
+then faster. If none is quick enough, none wins for the homelab; the best on the GPU marks is reported for the dev
+machine only. Either way, only the new-story test makes a pair the one in the app.
+
+### Results (2026-11-27, 4:00 to 4:15 AM; files in `data/choice-test/second-model/`)
+
+| Pair | 1. Reliable (3 runs, the 377) | 2. Quick (≤30%) | 3. Light (≤8 GB) |
+|---|---|---|---|
+| 4B + Qwen3.5-9B | **met**: 0.4, 0.4, 0.7% wrong; 83.1% right each run (the 179: 0% wrong, 81.0%) | **missed**: +38.1% | **missed**: 9.51 GB |
+| 4B + Gemma 4 E4B | **met**: 0.4% wrong each run; 77.5 to 78.1% right (the 179: 0%, 76.5 to 77.1%) | **missed**: +30.2% | **missed**: 8.98 GB |
+| 4B + Nemotron E4B | **missed**: 75.0, 75.3, **74.7%** right (0.8% wrong) | not run | not run |
+
+- CPU check on the 12 matches the 4B approved in the 8 timing stories: 9B 24 calls, 118.9 s (4.95 s a call); Gemma
+  22 calls, 62.1 s (2.82 s). Loading took 2.2 to 2.7 s, with the model files already in the page cache. Both figures
+  are kind to the pairs: the first call after a switch was not counted, and a homelab short of RAM will usually
+  load from disk.
+- Peak memory of the second model's server: 9B 7.66 GB, Gemma 7.13 GB. The 4B's was 4.4 GB. Add the embed server
+  (0.20 GB) and the app (1.54 GiB).
+- **No pair wins for the homelab.** By the rule written beforehand, the best on the GPU marks is reported for the dev
+  machine only: **4B + 9B** (0.4% wrong, 83% of right groups, against 2.1% and 84% for the 4B alone). On the homelab
+  the 4B's check alone stays.
+- Not tried, and it would need marks set first: running the second model with a smaller context. The check needs
+  under 1,000 tokens, and the server was given the extraction's 4,096; that may be much of the extra memory.
+  Gemma would still be at the time limit.
