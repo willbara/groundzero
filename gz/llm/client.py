@@ -174,9 +174,10 @@ class LlamaClient:
         if schema is not None:
             body["response_format"] = {"type": "json_schema", "json_schema": {"name": "facts", "strict": True,
                                                                               "schema": schema}}
-        if schema is not None:
+        if schema is not None and no_think:
             # llama.cpp (b1+, Nov 2026) otherwise files the model's text under `reasoning_content`
             # and returns empty `content` for schema requests (seen with Qwen3-4B-Instruct-2507).
+            # With thinking on, the thinking must stay in `reasoning_content`, so `content` is the JSON alone.
             body["reasoning_format"] = "none"
         if no_think:
             body["chat_template_kwargs"] = {"enable_thinking": False}

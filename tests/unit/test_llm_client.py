@@ -96,6 +96,14 @@ async def test_schema_requests_disable_reasoning_split(fake, client):
     assert fake.calls[-1][1]["reasoning_format"] == "none"
 
 
+async def test_with_thinking_on_the_thinking_stays_apart_from_the_answer(fake, client):
+    """A thinking model's `content` is then the JSON alone; its thinking goes to `reasoning_content`."""
+    fake.chat_replies = ['{"a": 1}']
+    res = await client.chat([{"role": "user", "content": "x"}], schema={"type": "object"}, no_think=False)
+    body = fake.calls[-1][1]
+    assert "reasoning_format" not in body and "chat_template_kwargs" not in body and res.data == {"a": 1}
+
+
 def test_clean_items_clip_dedupe_cap():
     long = "word " * 80
     items = clean_items({"facts": [

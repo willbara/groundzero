@@ -30,6 +30,10 @@ _FOLD = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-
 _PRONOUN = re.compile(r"^(he|she|they|it|his|her|their|its|this|these|those|that)\b|"
                       r"^the (company|firm|incident|report|article|study|agency|group|man|woman|president|"
                       r"revelation|attack|decision|move|measure)\b", re.I)
+# Starts the pronoun check matches that still name their subject: a time ("This year's El Nino ...") or a noun
+# the same phrase pins down ("The attack on Iran by the U.S. and Israel ..."). The rule counts only bare ones.
+_NAMED = re.compile(r"^(this|that|these|those) (year|week|month|season|weekend|morning|afternoon|evening|night|"
+                    r"spring|summer|fall|autumn|winter)\b|^the \w+ (of|on|by|against|at|from|between|into|in)\b", re.I)
 _MONTH = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
 _DATEISH = re.compile(rf"^\W*((early|mid|late)[- ])?({_MONTH}\s*)?(\d{{1,2}}(st|nd|rd|th)?)?,?\s*(\d{{4}})?"
                       rf"(\s*(to|-|and)\s*({_MONTH}\s*)?(\d{{1,2}})?,?\s*(\d{{4}})?)?\W*$", re.I)
@@ -55,11 +59,16 @@ def is_date_only(text: str) -> bool:
     return bool(_DATEISH.match(t)) and bool(re.search(_MONTH + r"|\b(19|20)\d\d\b", t, re.I))
 
 
+def pronoun_led(text: str) -> bool:
+    t = text.strip()
+    return bool(_PRONOUN.match(t)) and not _NAMED.match(t)
+
+
 def shape(facts: list[dict]) -> dict:
     kept = [f for f in facts if f["status"] in KEPT]
     return {
         "kept": len(kept),
-        "pronoun_led": sum(1 for f in kept if _PRONOUN.match(f["text"].strip())),
+        "pronoun_led": sum(1 for f in kept if pronoun_led(f["text"])),
         "date_as_figure": sum(1 for f in kept if f["kind"] == "figure" and is_date_only(f["text"])),
         "claim_no_who": sum(1 for f in kept if f["kind"] == "claim" and (f.get("who") or "") in ("", "Unnamed source")),
     }

@@ -56,6 +56,16 @@ def test_shape_checks_count_kept_facts_only():
     assert sh == {"kept": 8, "pronoun_led": 2, "date_as_figure": 1, "claim_no_who": 2}
 
 
+@pytest.mark.parametrize("text,want", [
+    ("He resigned on Monday.", True), ("The group hacked a dozen companies.", True),
+    ("The report found Whitfield made unwelcome advances.", True), ("This decision ends the pool.", True),
+    ("This year's El Niño has topped previous records.", False), ("This week, Congress voted.", False),
+    ("The attack on Iran by the U.S. and Israel halted traffic.", False), ("Orvane named Quint CEO.", False),
+])
+def test_pronoun_led_counts_only_bare_starts(text, want):
+    assert cov.pronoun_led(text) is want
+
+
 def test_gold_file_is_well_formed():
     g = json.loads(cov.GOLD.read_text())
     ids = [a["id"] for a in g["articles"]]
