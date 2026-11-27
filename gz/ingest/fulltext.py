@@ -22,6 +22,7 @@ import httpx
 with warnings.catch_warnings():  # trafilatura's urllib3 import warns about optional SOCKS support
     warnings.simplefilter("ignore")
     import trafilatura
+from lxml import etree
 from lxml import html as lhtml
 
 from . import clean, quality
@@ -104,9 +105,28 @@ def _page_text(page: str, url: str, method: str, sel: str) -> str:
         return "\n".join(clean.html_to_text(lhtml.tostring(n, encoding="unicode")) for n in nodes)
     # deduplicate=False: trafilatura's dedup cache spans documents and would strip paragraphs it has seen
     # in *other* articles, gutting syndicated wire copy (the copies we need to compare).
-    out = trafilatura.extract(page, url=url, include_comments=False, include_tables=False, favor_precision=True,
-                              deduplicate=False)
+    out = trafilatura.extract(_unwrap_inline_links(page), url=url, include_comments=False, include_tables=False,
+                              favor_precision=True, deduplicate=False)
     return clean.html_to_text(out or "", 60000)
+
+
+# CBS wraps each in-text link in <span class="link">. Precision mode drops any element so classed, words and all
+# ("The Justice Department has , and ..."), which can turn a sentence around.
+_INLINE_LINK = "//p//span[contains(concat(' ', normalize-space(@class), ' '), ' link ')]"
+
+
+def _unwrap_inline_links(page: str) -> str:
+    """Remove that wrapper inside paragraphs, keeping its words. Any other page is returned as it came."""
+    if "link" not in page:
+        return page
+    try:
+        doc = lhtml.fromstring(page.encode("utf-8", "replace"), parser=lhtml.HTMLParser(encoding="utf-8"))
+    except (ValueError, etree.ParserError):
+        return page
+    spans = doc.xpath(_INLINE_LINK)
+    for el in spans:
+        el.drop_tag()
+    return lhtml.tostring(doc, encoding="unicode") if spans else page
 
 
 async def fetch_fulltext(client: httpx.AsyncClient, limiter: HostRateLimit, url: str, method: str, sel: str,

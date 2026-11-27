@@ -94,6 +94,21 @@ PAYWALL = "<html><body><article><p>The first paragraph only.</p></article>" \
           "<div class='paywall'>Subscribe to continue reading.</div></body></html>"
 
 
+def test_reader_keeps_the_words_of_links_classed_as_link():
+    """CBS wraps in-text links in <span class="link">; precision mode dropped them, words and all."""
+    link = '<span class="link"><a href="https://news.example/x">{}</a></span>'
+    para = ("The Justice Department has " + link.format("appealed that decision") + ", and arguments before "
+            "the appeals court are scheduled for February.")
+    other = ("The party " + link.format("ousted the country's longtime leader") + ", an ally of a foreign "
+             "president, in an October election.")
+    filler = "".join(f"<p>Paragraph {n} of the report gives more detail about what happened in court that day.</p>"
+                     for n in range(8))
+    page = f"<html><body><article><h1>Court case</h1><p>{para}</p><p>{other}</p>{filler}</article></body></html>"
+    text = fulltext.extract_text(page, "https://news.example/a", "reader")
+    assert "has appealed that decision, and arguments" in text
+    assert "The party ousted the country's longtime leader, an ally" in text
+
+
 @respx.mock
 async def test_fulltext_reader_selector_and_paywall():
     respx.get("https://news.example/a").mock(return_value=httpx.Response(200, text=ARTICLE))
