@@ -204,6 +204,9 @@ the model's output and whether it was reused; `samples.jsonl` has memory and GPU
 Calls, runs, run logs and feed edits come from the database. Keep "Delete old articles" at Never during the trial.
 
 ## Known limits
+- At 11:12 PM on Nov 26 the app was restarted again, between runs, onto the new article-choice rules (roundups not
+  read; closest-first, below). The trial's start time is unchanged. Results from before and after this restart read
+  articles chosen differently: don't pool them when judging the choice.
 - At 2:31 PM on Nov 26 the app was restarted onto new code (readable lines, `bb424ae`; "Figures differ" removed), with
   the 1:22 PM start kept. No extraction had run since that start, so all its records come from the new code.
 - At 10:38 PM on Nov 26 the app was restarted again, between runs, so dropped figures keep their label; the trial's
@@ -237,3 +240,95 @@ read off the one case it has to catch, so it was not adopted.
 **Also checked:** "stockpile of lead azide: 1" came from a result saved at 10:44 AM, before the current rule loaded;
 today's code reads that item as an ordinary sentence. "7" was a real bug: a dropped figure showed only its value.
 Fixed to "label: value" for results made from now on.
+
+## Which articles are read, and how many items each gives (2026-11-26, night; user approved all three)
+Why: on the user's Nvidia story (s848) the 6 articles read were mostly side pieces, one a morning briefing that put
+unrelated news on the page, and 66 of 72 saved answers held exactly the 5-item limit. Measured on a copy of the inbox
+(`data/choice-test/`, local). "Core": reports the story's main event or its newest development. "Side": opinion,
+analysis, profile, explainer, reaction only or a related follow-up. "Roundup": covers several separate stories.
+"Other": a different story. Claude labels; **not spot-checked.**
+
+**Pass marks, all set before measuring.**
+
+*1. Roundups are not read* (reading only; grouping is not changed). A headline rule.
+- It catches the "First Thing" briefing on s848.
+- Over every headline in the copy, each newly left-out one is judged: at most 1 in 10 is a piece about one story only.
+
+*2. Article choice* (a rule, no model call). Form chosen on development stories only, then run once on the check
+stories (every other story with more than 6 readable outlets). Today's picks and the new picks are pooled per story
+and labelled with their origin hidden.
+- The share of picks that are core rises by at least 10 points.
+- Picks that are roundups or another story: no more than today's.
+- At most 1 check story in 10 ends with 2 or more fewer core picks than today.
+- The number of articles picked falls by at most 5%.
+- Reported without a mark: how much older each story's newest pick is.
+
+*3. A limit of 8 items instead of 5* (same v4 prompt, only the number changes; output token cap raised to match).
+GPU, seeds 42, 43 and 44 for both limits, the same articles (chosen by the new rule) from check stories. A test only:
+adopting it is the user's decision.
+- Matched rows that are one point: the mean rises by at least 25%, and the two limits' seed ranges don't overlap.
+- Matched rows that are not one point: the share is at most 2 points above limit 5's, and none joins another story.
+- Dropped rows: the share is at most 2 points above limit 5's.
+- Answers cut off by the token cap: at most 1%.
+- Cost: output tokens per article at most 1.5 times limit 5's. If everything else passes, CPU time is then measured
+  before any adoption.
+- Must-have coverage on the 18 labelled articles (`scripts/coverage.py`): not lower than limit 5's beyond seed spread.
+
+### Results for 1 and 2 (2026-11-26, about 11 PM; Claude's labels, not spot-checked)
+**1. Roundups.** The first form added three headline formats to grouping's whole stand-alone rule. **It failed:** of 13
+headlines matched by the new formats, at least 3 covered one story ("as it happened" pages on a chess game, the Iowa
+blast and an EU summit), and the stand-alone rule's semicolon part caught a one-story obituary. The form built is
+narrower, **chosen after seeing those misses**: grouping's roundup headlines plus "| First Thing" and "Daily on X:".
+It **passed** on the same copy: 8,494 headlines, 29 left out, at most 1 about one story (a podcast page); only 4 sit in
+a story of 5+ articles, all several stories. Not fresh evidence for the narrower form. **Live pages are still read**,
+politics ones included.
+
+**2. Article choice. Passed on the check stories** (17, labelled with each pick's origin hidden; form unchanged from
+the development run, scored once). Claude wrote the rule and made the labels.
+
+| | Development (24 stories) | Check (17 stories) |
+|---|---|---|
+| Core share of picks, newest-first → closest-first | 59.0% → 75.7% | 57.8% → 70.6% (**+12.7**; needed +10) |
+| Roundup or other-story picks | 3 → 0 | 1 → 0 |
+| Stories with 2+ fewer / 2+ more core picks | 0 / 7 | 0 / 4 |
+| Picks kept | 100% | 100% |
+| Newest pick older than before: median, mean; over 3 h | 1.1 h, 3.5 h; 9 stories | 0.5 h, 3.2 h; 6 stories |
+
+- **Later developments can be missed.** On the Mississippi crash (development), three newer reports about the victims
+  are no longer read; two more stories each drop one newer core report.
+- **Side pieces still get in where a story has many.** The Nvidia story (s848, development) goes from 0 core reports
+  to 2 of 6; the other four are opinion, analysis and an interview, which restate the story and so sit near its average.
+- Measures which articles are picked, **not whether more facts match**.
+- Also found: articles are cut at 1,000 tokens (23 of 125 read in the trial). On s848, CBS was shown 57%, so its
+  Commerce Secretary passage was never seen. Not changed.
+
+
+**3. Item limit, GPU part** (17 check stories, 102 articles per run, seeds 42, 43, 44; 128 distinct matched rows judged
+with limit and seed hidden; Claude judged, not spot-checked; a row is wrong if any line in it is not the same point).
+
+| Mark | Limit 5 → 8 (per seed) | Result |
+|---|---|---|
+| One-point rows +25%, ranges apart | 28, 33, 33 → 38, 44, 36: mean +25.5% | Met, **barely**: one verdict could change it |
+| Wrong share at most +2 points; no other story | 22.3% → 19.9%; none | Met |
+| Dropped share at most +2 points | 9.7% → 8.1% | Met |
+| Cut off at most 1% | 0% | Met |
+| Output tokens at most ×1.5 | ×1.39 | Met |
+| Must-have coverage not lower (18 articles) | core 92.6% → 94.4%; all 82.3% → 83.9%; ranges overlap | Met (a tie) |
+
+- At limit 5, 97 to 99% of answers held exactly 5 items; at limit 8, 37 to 46% held 8.
+- Outside the marks: dates used as figures rose from 1, 0, 0 to 0, 4, 4. The old prompt-choice rule allowed 2.
+- **Wrong rows are about 1 in 5 at either limit** (56 of 268 rows over six runs; the same in news and in
+  entertainment, 21% each). Rule 11 allows 5% in the final test. These are not final-test data, and its 150 unseen
+  links are still to be done, but this predicts a failure.
+
+**3. Item limit, CPU timing** (emulated i5-8500T, 18 labelled articles, seed 42, each limit after a warm-up call):
+
+| Per article | Limit 5 | Limit 8 |
+|---|---|---|
+| Mean / median / longest | 27.8 / 27.3 / 33.7 s | 36.9 / 37.6 / 44.3 s |
+| Reading / writing | 6.7 / 21.1 s | 6.8 / 30.2 s |
+| Output tokens; errors; cut off | 356; 0; 0 | 509; 0; 0 |
+
+×1.33 time. At 10 stories of 6 articles, about 28 → 37 minutes of model time a day. No CPU mark was set. Memory not
+measured. **Not adopted:** the app stays at 5.
+

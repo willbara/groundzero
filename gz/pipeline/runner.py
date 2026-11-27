@@ -389,7 +389,8 @@ async def stage_extract(ctx: RunContext) -> None:
     chosen = extract.select(result, dset.cutoff_of, dset.cap, today)
     feeds = {f.id: f for f in repo.list_feeds(c)}
     hint = facts_job.paywall_hint(ctx.db)
-    need = [d for d in chosen if extract.signature(extract.pick_articles(d, feeds, hint)[0]) !=
+    need = [d for d in chosen
+            if extract.signature(facts_job.chosen_articles(ctx.db.conn, d, feeds, hint, ctx.cfg.embed.name)[0]) !=
             (meta[d.id]["sig"] if d.id in meta else None)]
     opt = await facts_job.options(llm, ctx.cfg, s)
     with ctx.db.tx() as t:

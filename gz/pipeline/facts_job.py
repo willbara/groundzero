@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -11,7 +12,7 @@ import numpy as np
 from .. import repo
 from ..config import Config
 from ..db import Database
-from ..llm import prompts
+from ..llm import embed, prompts
 from ..llm.client import LLMError, LLMUnavailable
 from ..llm.services import LLM
 from ..models import Article, Feed
@@ -54,7 +55,13 @@ async def options(llm: LLM, cfg: Config, settings: dict) -> ExtractOptions:
     return ExtractOptions(model=st.model or cfg.chat.name, trunc=int(settings.get("trunc", 1000)),
                           max_tokens=cfg.chat.max_tokens, temperature=cfg.chat.temperature, seed=cfg.chat.seed,
                           no_think=cfg.chat.no_think, slot_ctx=st.n_ctx or cfg.chat.ctx // max(1, parallel),
-                          parallel=parallel)
+                          parallel=parallel, embed_model=cfg.embed.name)
+
+
+def chosen_articles(c: sqlite3.Connection, d: Derived, feeds: dict[str, Feed], hint: set[str],
+                    embed_model: str) -> tuple[list[Article], list[str]]:
+    """What one extraction of `d` reads (extract.pick_articles), using the saved article vectors."""
+    return pick_articles(d, feeds, hint, embed.load(c, embed_model, [a.id for a in d.arts]))
 
 
 def paywall_hint(db: Database) -> set[str]:
@@ -71,7 +78,7 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
     jobs: list[Job] = []
     trunc = ctxcut = cutoff = 0
     for i, d in enumerate(stories):
-        picks, skipped = pick_articles(d, feeds, hint)
+        picks, skipped = chosen_articles(db.conn, d, feeds, hint, opt.embed_model)
         cid = cluster_label(d.id)
         title = esc(d.title[:44]) + ("…" if len(d.title) > 44 else "")
         if not picks:

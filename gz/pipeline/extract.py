@@ -4,9 +4,10 @@ Selection: stories with at least the folder's `cutoff` independent sources, best
 `cap` stories per local day (on-demand "extract now" does not count). A story is (re-)extracted only
 when its article set changed since the last extraction.
 
-Per story, one article per independent outlet (at most 6), best text first and then newest, all from the
-24 hours in which the most outlets published: a long story's earlier stages, or another event grouped with
-it, are not compared with its main one. Paywalled and video feeds are coverage-only and never sent. Each article
+Per story, one article per independent outlet (at most 6), all from the 24 hours in which the most outlets
+published: a long story's earlier stages, or another event grouped with it, are not compared with its main one.
+Best text comes first, then the articles closest to what that stretch is about, so side pieces wait their turn.
+Roundups and briefings are not read. Paywalled and video feeds are coverage-only and never sent. Each article
 is cut to `trunc` tokens (and further if the prompt would not fit the slot's context, which is logged as a
 warning), then extracted in one call.
 Calls run at the chat server's slot count; timings go to llm_calls. An article whose request is exactly one
@@ -19,20 +20,28 @@ import hashlib
 import json
 import re
 import sqlite3
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+
+import numpy as np
 
 from .. import repo
 from ..llm import prompts, schema
 from ..llm.client import LlamaClient, LLMError
+from ..llm.embed import normalize
 from ..models import Article, Feed
+from .cluster import ROUNDUP
 from .digest import Derived, DigestResult
 from .verify import nums_in
 
 MAX_ARTICLES = 6
 SPAN = timedelta(hours=24)  # how far apart the articles read for one story may be
 QUALITY_RANK = {"F": 0, "P": 1, "T": 2}
+# Briefings that run through several stories but that the grouping rule lets in. Not read: their items would show
+# other stories' news as facts about this one. Live pages ("as it happened") are not matched by wording: 3 of 13
+# checked covered one story only (docs/TRIAL.md).
+_BRIEFING = re.compile(r"\|\s*first thing\s*$|^daily on [a-z]+:", re.I)
 _NO_AMOUNT = re.compile(r"(?:0|zero|no|none)(?: [a-z]+)?", re.I)
 _SAYS_NONE = re.compile(r"\b(?:no|none|zero|nobody)\b", re.I)
 
@@ -65,13 +74,27 @@ def _one_development(arts: Sequence[Article]) -> list[Article]:
     return best
 
 
-def _best_first(a: Article) -> tuple[int, float]:
-    return QUALITY_RANK.get(a.quality, 3), -a.at.timestamp()
+def is_roundup(title: str) -> bool:
+    """A page about no single story: a roundup headline grouping keeps apart (older ones are still inside stories),
+    or a briefing."""
+    return bool(ROUNDUP.search(title) or _BRIEFING.search(title))
 
 
-def pick_articles(d: Derived, feeds: dict[str, Feed], paywall_hint: set[str]) -> tuple[list[Article], list[str]]:
-    """One article per independent outlet from one stretch of the story, best text first, then newest.
-    Returns (picks, coverage-only feed ids)."""
+def _closeness(arts: Sequence[Article], vecs: Mapping[int, np.ndarray]) -> dict[int, float]:
+    """How close each article's embedding is to the average of them all: a report of the story's main event sits
+    nearer than an analysis, a profile or a follow-up on one side of it. Articles with no vector are left out."""
+    have = [a.id for a in arts if a.id in vecs]
+    if not have:
+        return {}
+    centre = normalize(np.mean([vecs[i] for i in have], axis=0))
+    return {i: float(centre @ vecs[i]) for i in have}
+
+
+def pick_articles(d: Derived, feeds: dict[str, Feed], paywall_hint: set[str],
+                  vecs: Mapping[int, np.ndarray] | None = None) -> tuple[list[Article], list[str]]:
+    """One article per independent outlet from one stretch of the story, roundups left out: best text first, then
+    closest to what the stretch's articles are about (`vecs`, their saved embeddings), then newest. An article with
+    no vector comes after those with one. Returns (picks, coverage-only feed ids)."""
     readable, skipped = [], []
     for fid in d.feeds:
         if d.copy_of.get(fid):
@@ -82,9 +105,15 @@ def pick_articles(d: Derived, feeds: dict[str, Feed], paywall_hint: set[str]) ->
         if coverage_only(f, paywall_hint):
             skipped.append(fid)
             continue
-        readable += [a for a in d.arts if a.feed == fid]
+        readable += [a for a in d.arts if a.feed == fid and not is_roundup(a.title)]
     best: dict[str, Article] = {}
-    for a in sorted(_one_development(readable), key=_best_first):
+    stretch = _one_development(readable)
+    near = _closeness(stretch, vecs or {})
+
+    def order(a: Article) -> tuple[int, float, float]:
+        return QUALITY_RANK.get(a.quality, 3), -near.get(a.id, -2.0), -a.at.timestamp()
+
+    for a in sorted(stretch, key=order):
         best.setdefault(a.feed, a)
     return list(best.values())[:MAX_ARTICLES], skipped
 
@@ -178,6 +207,7 @@ class ExtractOptions:
     no_think: bool = True
     slot_ctx: int = 4096
     parallel: int = 1
+    embed_model: str = ""        # whose saved article vectors choose what is read; "" reads newest first
 
 
 def request_key(opt: ExtractOptions, messages: list[dict], facts_schema: dict) -> str:

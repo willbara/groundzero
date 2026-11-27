@@ -46,6 +46,43 @@ def test_one_article_per_outlet_and_at_most_six():
     assert len({i % 8 for i in got}) == len(got)
 
 
+def test_closeness_chooses_before_newest_and_side_pieces_wait():
+    # three reports point one way, a newer side piece points another; "a" has both kinds
+    arts = [art(1, "a", 0), art(2, "b", 1), art(3, "c", 2), art(4, "a", 9), art(5, "d", 8), art(6, "e", 3, quality="P")]
+    main, side = np.array([1.0, 0.0]), np.array([0.0, 1.0])
+    vecs = {1: main, 2: main, 3: main, 4: side, 5: np.array([0.28, 0.96]), 6: main}
+    d = Derived(id="s", folder="f", arts=arts, indep=5, copy_of={}, feeds=list("abcde"), first=arts[0].at,
+                last=arts[-1].at, lead=arts[0])
+    feeds = {f: Feed(id=f, folder="f", name=f) for f in "abcde"}
+    got = [a.id for a in extract.pick_articles(d, feeds, set(), vecs)[0]]
+    assert got == [3, 2, 1, 5, 6]  # full text first, then closest (equally close: newest); "a" reads its report
+    del vecs[3]
+    assert [a.id for a in extract.pick_articles(d, feeds, set(), vecs)[0]] == [2, 1, 5, 3, 6]  # no vector: last
+
+
+@pytest.mark.parametrize("title", [
+    "Councillors say Mayor Alder risked city security over Orvane as Quint apologises | First Thing",
+    "Daily on Energy: How the Alder Falls solvent detonation went",
+    "Alder Falls residents prepare for toxic solvent detonation: Morning Rundown",
+    "News Wrap: Inspectors report 'zero' airborne solvent in Alder Falls",
+])
+def test_a_briefing_is_not_read(title):
+    arts = [art(1, "a", 0), art(2, "b", 1)]
+    arts[1].title = title
+    assert picks(arts) == [1]
+
+
+@pytest.mark.parametrize("title", [
+    "The first thing to know about the Alder Falls detonation",
+    "Army calls Alder Falls solvent detonation a huge success – as it happened",  # live pages are still read
+    "Rafe Collins, guitarist, dies at 65; bandmates pay emotional tribute",
+])
+def test_one_story_headlines_are_still_read(title):
+    arts = [art(1, "a", 0)]
+    arts[0].title = title
+    assert picks(arts) == [1]
+
+
 def rows(*items):
     full = [{"who": "", "label": "", "value": "", "text": "", **x} for x in items]
     a = art(1, "a", 0)

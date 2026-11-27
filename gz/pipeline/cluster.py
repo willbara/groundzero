@@ -51,7 +51,7 @@ years week day days time may might get got make made like back""".split())
 _LEX = re.compile(r"[a-z0-9][a-z0-9\-]{1,}")
 
 # Headlines of pages that are about no single story. These only ever keep articles apart.
-_ROUNDUP = re.compile(r"\b(?:weekly (?:recap|roundup|digest)|(?:a )?week in (?:security|review|tech|photos)|news wrap|"
+ROUNDUP = re.compile(r"\b(?:weekly (?:recap|roundup|digest)|(?:a )?week in (?:security|review|tech|photos)|news wrap|"
                       r"morning (?:briefing|risk report|rundown)|evening news|full broadcast|day in photos|in photos:|world news)\b|"
                       r"\+ ?\d+ more stories\b", re.I)
 _COMMERCE = re.compile(r"\b(?:promo codes?|coupons?(?: codes?)?|discount codes?)\b", re.I)
@@ -88,7 +88,7 @@ _RECURRING = re.compile("|".join((
 def stands_alone(title: str) -> bool:
     """A roundup, a coupon or shopping post, a recurring puzzle or cast column, or two headlines joined by a
     semicolon (a digest of separate stories). These stay single items in the headline lists."""
-    if any(p.search(title) for p in (_ROUNDUP, _COMMERCE, _SHOPPING, _RECURRING)):
+    if any(p.search(title) for p in (ROUNDUP, _COMMERCE, _SHOPPING, _RECURRING)):
         return True
     return sum(len(part.split()) >= 4 for part in title.split(";")) >= 2
 
