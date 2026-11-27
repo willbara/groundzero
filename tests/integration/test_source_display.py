@@ -119,15 +119,15 @@ def test_screens_compare_in_source_words_only(sourced, live_server):
         assert any("The storm killed 12 people" in m for m in marked), marked
         page.click('#modal [data-act="close"]')
         page.click('[data-act="gate"]')
-        reasons = {e.locator(".f-text").text_content(): e.locator(".bad").first.text_content()
-                   for e in page.locator(".checks .dropped.t-rose").all()}
-        assert "numbers don't match" in reasons["ZZDROP crews saw 31 boats."]
-        assert "joins separate parts" in reasons["ZZDROP joined."]
-        assert "no exact copy of this quote" in reasons["ZZDROP absent."]
+        reasons = {e.locator(".sc-wrote").text_content(): e.locator(".sc-why").text_content()
+                   for e in page.locator(".checks .t-rose .sc-item").all()}
+        assert "not in the quote: 31" in reasons["ZZDROP crews saw 31 boats."]
+        assert "joins separate passages" in reasons["ZZDROP joined."]
+        assert "not found in the article" in reasons["ZZDROP absent."]
         says = {"ZZDROP crews saw 31 boats.": "lacks a number", "ZZDROP joined.": "in separate parts",
                 "ZZDROP absent.": "no exact copy"}
         for text, expected in says.items():  # the article window opens, and explains each drop truthfully
-            entry = page.locator(".checks .dropped.t-rose").filter(has_text=text)
+            entry = page.locator(".checks .t-rose .sc-item").filter(has_text=text)
             entry.locator('[data-act="article"]').click()
             page.wait_for_selector("#modal[open]", timeout=3000)
             assert page.locator("#modal .warnbox").filter(has_text=text).inner_text().count(expected) == 1, text

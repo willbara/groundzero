@@ -1,4 +1,4 @@
-// Pipeline view: live stage cards and run log (SSE), run history, workers, timing and the benchmark.
+// Pipeline view: live stage cards and run log (SSE), run history, models, timing and the benchmark.
 // Everything here is measured by the server; nothing is simulated.
 import { api } from "../api.js";
 import { extract } from "../extract.js";
@@ -47,21 +47,24 @@ export const historyRows = () => (D.runs || []).map(r => {
 
 function timingPanel() {
   const t = D.timing || { n: 0 };
-  if (!t.n) return `<div class="bench-metric" style="margin-top:14px"><h5><span style="color:var(--muted)">Where the time goes, per article</span><span>${esc(D.llm?.profile?.toUpperCase() || "CPU")}</span></h5><p class="note" style="margin:0">No extractions yet.</p></div>`;
-  const tot = t.prompt_ms + t.gen_ms || 1, p = Math.round(t.prompt_ms / tot * 100);
-  return `<div class="bench-metric" style="margin-top:14px"><h5><span style="color:var(--muted)">Where the time goes, per article</span><span>${esc(D.llm?.profile?.toUpperCase() || "CPU")}</span></h5>
-    <div class="split"><i class="a" style="flex:${p}">prompt processing ${p}%</i><i class="b" style="flex:${100 - p}">gen ${100 - p}%</i></div>
-    <p class="note" style="margin:0">${(t.avg_ms / 1000).toFixed(1)} s per article over the last ${plural(t.n, "call")}.</p></div>`;
+  if (!t.n) return `<div class="model-speed"><p class="note" style="margin:0">No extractions yet.</p></div>`;
+  const tot = t.prompt_ms + t.gen_ms || 1, p = Math.round(t.prompt_ms / tot * 100), secs = ms => (ms / t.n / 1000).toFixed(1);
+  return `<div class="model-speed"><div class="model-avg"><b>${(t.avg_ms / 1000).toFixed(1)} s</b><span>average per article · last ${plural(t.n, "call")}</span></div>
+    <div class="split"><i class="a" style="flex:${p}"></i><i class="b" style="flex:${100 - p}"></i></div>
+    <div class="split-key"><span><i class="a"></i>Reading the article ${secs(t.prompt_ms)} s</span><span><i class="b"></i>Writing the facts ${secs(t.gen_ms)} s</span></div></div>`;
 }
 
-function workersPanel() {
-  const chat = st.llm?.chat;
-  const rows = (D.workers || []).map(w => {
-    const state = chat ? chat.state : "unknown", dot = state === "ok" ? "ok" : state === "loading" ? "warn" : state === "unknown" ? "off" : "err";
-    const what = chat?.ok ? `${esc(chat.model || "model")} · n_ctx ${chat.n_ctx ?? "?"} · ${plural(chat.slots ?? 1, "slot")}` : state === "unknown" ? "checking…" : `chat server ${esc(state)}${chat?.error ? ` · ${esc(chat.error)}` : ""}`;
-    return `<div class="worker t-green">${I(w.kind === "gpu" ? "monitor" : "server")}<div class="meta"><div class="name">${esc(w.name)}</div><div class="desc">${esc(w.info?.desc || w.url)} · ${what}</div></div><span class="dot ${dot}"></span></div>`;
-  }).join("");
-  return rows;
+// The two model servers as they answer now. Whether one runs on a CPU or a GPU isn't known here, so it isn't said.
+function modelsPanel() {
+  const row = (srv, name, role, off) => {
+    const state = off ? "off" : srv ? srv.state : "unknown";
+    const [dot, word] = { ok: ["ok", "Ready"], loading: ["warn", "Loading"], off: ["off", "Off"], unknown: ["off", "Checking…"] }[state] || ["err", "Unavailable"];
+    const more = !off && !srv?.ok && srv?.error ? ` · ${esc(srv.error)}` : "";
+    return `<div class="model-row"><span class="dot ${dot}"></span><b>${esc(name)}</b><span class="model-state ${dot}">${word}</span><small>${role}${more}</small></div>`;
+  };
+  const chat = st.llm?.chat, ctx = chat?.ok ? ` · ${(chat.n_ctx ?? "?").toLocaleString()}-token context · ${plural(chat.slots ?? 1, "slot")}` : "";
+  return row(chat, (chat?.ok && chat.model) || D.llm?.chat_name || "Chat model", `Extracts facts${ctx}`, !llmOn())
+    + row(st.llm?.embed, (D.llm?.embed_name || "Embedding model").replace(/-spm$/, ""), "Groups similar articles and facts");
 }
 
 function benchPanel() {
@@ -80,7 +83,7 @@ export function viewPipeline() {
   return `<div class="stages" id="stages">${stagesHTML()}</div>
     <div class="p-grid">
       <section class="panel t-sky s7"><header><h3>${I("pipeline")}Run log</h3><span class="pmeta">${st.run.active ? "live" : st.lastRun.n ? `run #${st.lastRun.n}` : "no runs yet"}</span></header><div class="log" id="log">${logHTML()}</div></section>
-      <section class="panel t-indigo s5"><header><h3>${I("server")}Workers</h3></header>${workersPanel()}${timingPanel()}</section>
+      <section class="panel t-teal s5 models"><header><h3>${I("server")}Models</h3></header>${modelsPanel()}${timingPanel()}</section>
       <section class="panel t-teal s7"><header><h3>${I("clock")}Run history</h3></header>
         ${hist.length ? `<div style="overflow:auto"><table class="tbl"><thead><tr><th>Run</th><th>At</th><th class="r">New</th><th class="r">Stories</th><th class="r">Extracted</th><th class="r">Quotes</th><th class="r">Dropped</th><th>Model</th><th>Prompt</th><th class="r">Took</th></tr></thead>
         <tbody>${hist.map((r, i) => `<tr class="${i === 0 && st.freshRun ? "fresh" : ""}"><td><span class="dot ${r.status}" style="display:inline-block;margin-right:8px;width:6px;height:6px" ${r.note ? `data-tip="${esc(`<b>${esc(r.note)}</b>`)}"` : ""}></span><b>#${r.n}</b></td><td>${r.at}</td><td class="r">${r.newItems}</td><td class="r">${r.stories}</td><td class="r">${r.extracted}</td><td class="r">${r.facts}</td><td class="r">${r.dropped}</td><td>${esc(r.model)}</td><td>${esc(r.prompt)}</td><td class="r">${r.dur}</td></tr>`).join("")}</tbody></table></div>` : `<p class="note" style="margin:0">No runs yet.</p>`}</section>
@@ -91,7 +94,7 @@ export function paintRun() {
   renderStrip(); renderTop();
   if (st.view === "pipeline") { const s = $("#stages"); if (s) s.innerHTML = stagesHTML(); const l = $("#log"); if (l) { l.innerHTML = logHTML(); l.scrollTop = l.scrollHeight; } }
 }
-// Live status of the model servers (GET /api/llm/status) for the Workers panel and "Test connection".
+// Live status of the model servers (GET /api/llm/status) for the Models panel and "Test connection".
 export async function refreshLLM() {
   try { st.llm = await api.get("/api/llm/status"); } catch (e) { st.llm = { chat: { ok: false, state: "down", error: e.message } }; }
   if (st.view === "pipeline") { const v = $("#view"); if (v) { const y = v.scrollTop; v.innerHTML = viewPipeline(); v.scrollTop = y; } }

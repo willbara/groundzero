@@ -137,7 +137,7 @@ export const totals = () => ({ ...D.totals });
 
 /* ── run history, last run, workers, benchmark: all from the server (setOps) ── */
 export function setOps(N) {
-  Object.assign(D, { runs: N.runs || [], lastRun: N.lastRun || null, workers: N.workers || [], llm: N.llm || {}, bench: N.bench || { rows: [] },
+  Object.assign(D, { runs: N.runs || [], lastRun: N.lastRun || null, llm: N.llm || {}, bench: N.bench || { rows: [] },
     timing: N.timing || { n: 0 }, nextRun: N.nextRun || null, activeRun: N.activeRun ?? null, nowIso: N.nowIso, demoClock: N.demoClock });
   st.rankAt = (N.rankRuns || []).map(isoMin);
   const r = D.lastRun;

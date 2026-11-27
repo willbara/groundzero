@@ -112,8 +112,7 @@ export function readerHTML() {
     factsPart = `<div class="callout t-orange r-sec">${I("zap")}<div><h4>Tally only</h4>${why ? `<p>${why}</p>` : ""}</div><button class="btn tone act" data-act="extract" data-id="${s.id}">${I("zap")}Extract facts</button></div>`;
   }
 
-  return `<article class="reader t-${tone}">${head}${glance}${headlinesPanel(s)}${editsPanel(s)}${factsPart}${coveragePanel(s)}
-    ${f?.model ? `<div class="run-foot"><span>${esc(f.model)}</span></div>` : ""}</article>`;
+  return `<article class="reader t-${tone}">${head}${glance}${headlinesPanel(s)}${editsPanel(s)}${factsPart}${coveragePanel(s)}</article>`;
 }
 export function editsPanel(s) {
   const ed = editsOf(s);
@@ -170,15 +169,23 @@ export function factsPanel(s) {
     ? ownRow(`${s.id}c${k}`, r, claimHead(r))
     : row(`${s.id}c${k}`, r, `${claimHead(r)}<span class="f-text${r.kind === "direct" ? " direct" : ""}">${esc(r.t)}</span>${countPill(r.o)}`)).join("");
   const gate = `<button class="gate-pill" data-act="gate" aria-expanded="${st.gateOpen}" data-tip="${esc("<b>Support check</b><span class='m'>Every quote must exist in the stored text, carry the fact's numbers and keep its attribution. Click for details.</span>")}"><span class="ok">${I("check")}${fs.ok} verified</span>${fs.moved ? `<span class="mv-n">${I("msg")}${fs.moved} re-attributed</span>` : ""}${fs.bad ? `<span class="bad">${I("x")}${fs.bad} dropped</span>` : ""}</button>`;
-  const why = d => d.why === "numbers" ? `<span class="bad">${I("x")}numbers don't match: fact says ${esc(d.miss.join(", "))}, quote says ${esc(d.have.join(", ") || "none")}</span>` : `<span class="bad">${I("x")}${d.joined ? "not one passage: the quote joins separate parts of the article" : "no exact copy of this quote in the article"}</span>${d.closest ? `<span>closest: “${esc(d.closest)}” · sim ${d.sim.toFixed(2)}</span>` : ""}`;
-  const movedList = f.claims.filter(c => c.moved);
-  const checks = st.gateOpen ? `<div class="checks">
-      <div class="check-legend"><span class="ok">${I("check")}quote found</span><span class="ok">${I("check")}numbers match</span><span class="ok">${I("check")}attribution kept</span><span class="tag">rules, no model</span></div>
-      ${movedList.map(c => `<div class="dropped t-sky"><div class="f-row" style="cursor:default"><span class="f-text">${esc(c.t)}</span><span class="f-by">${src ? "model's wording · " : ""}was in “${c.moved === "shared" ? "Matched across outlets" : "Individual voices"}”</span></div><div class="f-detail"><blockquote class="quote">${esc(c.sentence)}</blockquote><div class="q-meta"><span class="mv-n">${I("msg")}moved to Attributed claims${c.who ? `: ${esc(c.who)}` : ""}</span><button data-act="article" data-s="${s.id}" data-o="${c.q.o}">Show in article</button></div></div></div>`).join("")}
-      ${S.showDropped ? f.dropped.map(d => `<div class="dropped t-rose"><div class="f-row" style="cursor:default"><span class="f-text">${esc(d.t)}</span><span class="f-by">model output for ${esc(FD[d.o].name)}</span></div>
-      <div class="f-detail"><blockquote class="quote">“${esc(d.q.t)}”</blockquote><div class="q-meta">${why(d)}<button data-act="article" data-s="${s.id}" data-o="${d.o}">Show in article</button></div></div></div>`).join("") : ""}
-      ${!movedList.length && !f.dropped.length ? `<p class="note">Every fact passed all three checks.</p>` : ""}</div>` : "";
-  const dropped = checks;
+  const why = d => d.why === "numbers" ? `${d.miss.length > 1 ? "Numbers" : "Number"} not in the quote: ${esc(d.miss.join(", "))}`
+    : d.joined ? "Quote joins separate passages" : "Quote not found in the article";
+  const movedList = f.claims.filter(c => c.moved), droppedList = S.showDropped ? f.dropped : [];
+  const part = (label, body) => `<div class="sc-label">${label}</div>${body}`;
+  const checked = (o, tag, body) => `<div class="sc-item"><div class="sc-top"><span class="f-by">${fav(o, "sm")}<b>${esc(FD[o].name)}</b></span>${tag}</div>${body}
+    <button class="btn sm" data-act="article" data-s="${s.id}" data-o="${o}">Show in article</button></div>`;
+  const checkGroup = (tone, icon, title, list, html) => list.length ? `<div class="fgroup t-${tone}"><h4>${I(icon)}${title}<span class="count">${list.length}</span></h4><div class="sc-list">${list.map(html).join("")}</div></div>` : "";
+  const movedItem = c => checked(c.q.o, `<span class="f-who">${c.who ? esc(c.who) : "Attributed"}<span class="k">was in ${c.moved === "shared" ? "Matched across outlets" : "Individual voices"}</span></span>`,
+    part("Article says", `<blockquote class="quote">${esc(c.sentence)}</blockquote>`) +
+    (src ? `<details class="sc-more"><summary>Model's wording</summary><div class="sc-plain">${esc(c.t)}</div></details>` : ""));
+  // "Quote it gave", not "Article says": a dropped row's quote may not be in the article at all
+  const droppedItem = d => checked(d.o, `<span class="sc-why">${why(d)}</span>`,
+    part("Model wrote", `<div class="sc-plain sc-wrote">${esc(d.t)}</div>`) + part("Quote it gave", `<blockquote class="quote">“${esc(d.q.t)}”</blockquote>`) +
+    (d.closest ? part("Closest in the article", `<div class="sc-plain">${esc(d.closest)}</div>`) : ""));
+  const checks = st.gateOpen ? `<section class="panel t-green r-sec checks"><header><h3>${I("shield")}Support Check</h3><span class="pmeta">rules, not the model</span></header>
+    <div class="sc-cards">${checkGroup("sky", "msg", "Re-attributed", movedList, movedItem)}${checkGroup("rose", "x", "Dropped", droppedList, droppedItem)}</div>
+    ${!movedList.length && !f.dropped.length ? `<p class="note">Every fact passed all three checks.</p>` : ""}</section>` : "";
   const empty = !f.shared.length && !f.unique.length && !f.claims.length;
   return `<section class="panel t-green r-sec"><header><h3>${I("shield")}Facts</h3>${gate}</header>
     ${empty ? `<p class="note" style="margin:0">Nothing to extract: these feeds only carry headlines and a line of text. A full-text method for these feeds would help (Sources → feed settings).</p>` : ""}
@@ -186,7 +193,7 @@ export function factsPanel(s) {
       ${group("green", "users", "Matched across outlets", f.shared, shared, { tag: demoTag, note: MATCH_NOTE, wide: src })}
       ${group("violet", "user", "Individual voices", f.unique, unique, { tag: demoTag, note: VOICE_NOTE })}
       ${group("sky", "msg", "Attributed claims", f.claims, claims, { tag: demoTag })}
-    </div>${dropped}</section>`;
+    </div></section>${checks}`;
 }
 const lineBy = l => `<span class="f-by">${fav(l.o, "sm")}<b>${esc(FD[l.o].name)}</b>${l.f === "title" ? `<span class="tag">headline</span>` : ""}</span>`;
 /* the paragraph around a source line, with the lead-in or list it belongs to, so a cut-out sentence can be read in place */
