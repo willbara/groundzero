@@ -99,7 +99,9 @@ def build(rows: list[dict], fact_vecs: np.ndarray | None, label_vecs: np.ndarray
     figs = [r for r in rows if r["kind"] == "figure" and r["status"] == "verified"]
     for r in rows:
         if r["status"] == "dropped":
-            out["dropped"].append({"t": r["t"], "o": r["q"]["o"], "q": r["q"], **r["info"]})
+            # a figure's text is its bare value ("7"): its label says what the number counts
+            said = f"{r['label']}: {r['t']}" if r["kind"] == "figure" and r.get("label") else r["t"]
+            out["dropped"].append({"t": said, "o": r["q"]["o"], "q": r["q"], **r["info"]})
         elif r["status"] == "moved":
             out["claims"].append({"who": r["info"]["who"], "t": r["t"], "kind": "attributed", "o": r["o"], "q": r["q"],
                                   "moved": "unique", "sentence": r["info"]["sentence"], "lines": _lines([(r, r["t"])], arts)})

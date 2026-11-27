@@ -100,3 +100,9 @@ def test_a_pair_always_shows_its_first_sentence():
     """Two vectors are equally close to their midpoint; float noise used to pick which sentence was shown."""
     v = np.stack([angle(3), angle(0)])
     assert diff._rep([0, 1], v) == 0 and diff._rep([0, 1], v[::-1]) == 0
+
+
+def test_a_dropped_number_says_what_it_counts():
+    rows = diff.verify_rows([row("figure", "7", "a", "a quote the article lacks", label="adult symptoms"),
+                             row("unique", "A dam broke.", "c", "a dam broke")], ARTS)
+    assert [r["t"] for r in diff.build(rows, None, None, ARTS, ["a", "c"])["dropped"]] == ["adult symptoms: 7", "A dam broke."]

@@ -206,6 +206,8 @@ Calls, runs, run logs and feed edits come from the database. Keep "Delete old ar
 ## Known limits
 - At 2:31 PM on Nov 26 the app was restarted onto new code (readable lines, `bb424ae`; "Figures differ" removed), with
   the 1:22 PM start kept. No extraction had run since that start, so all its records come from the new code.
+- At 10:38 PM on Nov 26 the app was restarted again, between runs, so dropped figures keep their label; the trial's
+  start time is unchanged.
 - Results saved before 1:22 PM stay on the page, made with the old rules (19 stories at the restart), until a story
   is read again; the royal-estate page still shows its wrong match. The report counts only results since the latest
   start. Earlier reports and code are in `data/inbox-trial/` (`report-second-run.txt`, `report-third-run.txt`,
@@ -215,3 +217,23 @@ Calls, runs, run logs and feed edits come from the database. Keep "Delete old ar
 - A story's facts come from its new articles only, so an outlet in "Individual voices" may share a point in an
   article the model never read.
 - Edits to a page's body are not noticed: only feed headlines and summaries are compared.
+
+## Equal numbers joining different points (2026-11-26, night; user asked for a fix)
+The wrong "five tons" match (s162) was made by the equal-number rule, which never reads the sentences.
+**Candidate (one form only, threshold not tuned):** two figure rows join only if the model's two sentences also reach
+`FACT_SIM` (0.88), the bar plain facts already meet. It can only remove links (rule 12).
+**Pass mark, set before measuring**, over the saved model output of the 19 test-set stories and of every later saved
+extraction:
+1. Every "five tons" match that is not one point goes.
+2. No main point matched today in the test set is lost (21 of 43).
+3. At most 1 other removed match is one that shows one point.
+One known kind of bad match can't show the rule works in general; a pass would still need new stories.
+
+**Result: failed mark 1, not built.** Over 30 saved results (19 test set, 11 later), the two "five tons" sentences
+score **0.886**, just over 0.88, so no shown link changed (45 test-set rows, 21 of 43 main points, as before). Every
+other equal-number group scored at least 0.91. A bar of about 0.90 would remove it here, but that figure would be
+read off the one case it has to catch, so it was not adopted.
+
+**Also checked:** "stockpile of lead azide: 1" came from a result saved at 10:44 AM, before the current rule loaded;
+today's code reads that item as an ordinary sentence. "7" was a real bug: a dropped figure showed only its value.
+Fixed to "label: value" for results made from now on.
