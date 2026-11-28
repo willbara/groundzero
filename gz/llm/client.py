@@ -97,6 +97,9 @@ class LlamaClient:
         self.base = base_url.rstrip("/")
         self.timeout = timeout_s
         self.http = httpx.AsyncClient(base_url=self.base, timeout=timeout_s, transport=transport)
+        # Benchmark-only switch (scripts/bench.py --no-reasoning-format). With it off, schema calls omit
+        # reasoning_format; LFM2.5 fails its grammar sampler when the field is sent (see docs/MODEL_BENCHMARKS.md).
+        self.reasoning_format_none = True
 
     async def aclose(self) -> None:
         await self.http.aclose()
@@ -174,7 +177,7 @@ class LlamaClient:
         if schema is not None:
             body["response_format"] = {"type": "json_schema", "json_schema": {"name": "facts", "strict": True,
                                                                               "schema": schema}}
-        if schema is not None and no_think:
+        if schema is not None and no_think and self.reasoning_format_none:
             # llama.cpp (b1+, Nov 2026) otherwise files the model's text under `reasoning_content`
             # and returns empty `content` for schema requests (seen with Qwen3-4B-Instruct-2507).
             # With thinking on, the thinking must stay in `reasoning_content`, so `content` is the JSON alone.

@@ -220,7 +220,7 @@ async def measure(chat: LlamaClient, name: str, file: str, no_think: bool, profi
 
 
 async def bench_one(cand, profile: str, cap: int, corpus: Path | None = None, per_feed: int = 3,
-                    port: int = BENCH_PORT) -> dict:
+                    port: int = BENCH_PORT, no_reasoning_format: bool = False) -> dict:
     """Start the candidate on a spare port (CPU profile + target emulation), measure, stop it."""
     cfg = get_config()
     tag = "-bench" if port == BENCH_PORT else f"-bench{port}"  # own pid and log files per parallel run
@@ -229,6 +229,7 @@ async def bench_one(cand, profile: str, cap: int, corpus: Path | None = None, pe
            "GZ_EMULATE_CPUS": cfg.emulate.cpus, "GZ_EMULATE_MEMORY_MAX_GB": str(cfg.emulate.memory_max_gb)}
     subprocess.run([str(ROOT / "scripts" / "llama.sh"), "start", "chat"], env=env, check=True)
     chat = LlamaClient(f"http://127.0.0.1:{port}", cfg.chat.timeout_s)
+    chat.reasoning_format_none = not no_reasoning_format
     try:
         await wait_ready(chat)
         return await measure(chat, cand.name, model_path(cand.path).name, cand.no_think, profile, cap, server_pid(tag),
@@ -252,6 +253,9 @@ def main():
     ap.add_argument("--cpus", help="taskset core list for this run (default [emulate] cpus); give parallel runs disjoint sets, e.g. 6-11")
     ap.add_argument("--port", type=int, default=BENCH_PORT, help="port for this run's server; parallel runs need different ports")
     ap.add_argument("--mem-gb", type=float, help="memory cap for this run (default [emulate] memory_max_gb); the cap is shared by runs in parallel")
+    ap.add_argument("--no-reasoning-format", action="store_true",
+                    help="omit reasoning_format: none on schema calls; needed for LFM2.5 (grammar sampler fails with it). "
+                         "Pair with GZ_CHAT_EXTRA_ARGS='--reasoning-budget 0' so the forced thinking block closes at once")
     args = ap.parse_args()
     cfg = get_config()
     if args.prompt:
@@ -280,7 +284,8 @@ def main():
     for c in cands:
         for profile in (["gpu"] if args.gpu_only else ["cpu"] + (["gpu"] if args.gpu else [])):
             print(f"… {c.name} [{profile}]", flush=True)
-            rows.append(asyncio.run(bench_one(c, profile, args.cap, corpus, args.per_feed, args.port)))
+            rows.append(asyncio.run(bench_one(c, profile, args.cap, corpus, args.per_feed, args.port,
+                                                  args.no_reasoning_format)))
     stamp = time.strftime("%Y%m%d-%H%M")
     latest = OUT / f"latest{vsuffix('gpu' if args.gpu_only else 'cpu')}.json"
     if args.only and latest.exists():

@@ -89,6 +89,33 @@ name = "unsloth-qwen3.5-9b-ud-q4_k_xl"
 path = "models/Unsloth-Qwen3.5-9B-UD-Q4_K_XL.gguf"
 no_think = true
 
+[[candidates]]
+name = "lfm2.5-2.6b-q8_0"
+path = "models/LFM2.5-2.6B-Q8_0.gguf"
+no_think = true
+
+[[candidates]]
+name = "lfm3-1.7b-f16"
+path = "models/LFM3-1.7B-F16.gguf"
+no_think = true
+
+[[candidates]]
+name = "granite-4.2-3b-q8_0"
+path = "models/granite-4.2-3b-Q8_0.gguf"
+no_think = true
+
+# The two LFMs with thinking on, 1,024 thinking tokens (2026-11-27 benchmark only). Run with
+# GZ_CHAT_EXTRA_ARGS="--reasoning-budget 1024" and --max-tokens 2048, as the Qwen think1k runs.
+[[candidates]]
+name = "lfm2.5-2.6b-q8_0-think1k"
+path = "models/LFM2.5-2.6B-Q8_0.gguf"
+no_think = false
+
+[[candidates]]
+name = "lfm3-1.7b-f16-think1k"
+path = "models/LFM3-1.7B-F16.gguf"
+no_think = false
+
 # The 4B with thinking on (2026-11-27 benchmark only; the app runs with thinking off). The thinking budget is a
 # server flag: run these (think512, think1k, think4k) with GZ_CHAT_EXTRA_ARGS="--reasoning-budget N" and room for it in --max-tokens.
 [[candidates]]
