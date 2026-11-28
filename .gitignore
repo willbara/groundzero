@@ -25,3 +25,5 @@ models/
 tests/golden/bench/
 # generated sheet for reviewing the labelled set (scripts/coverage.py --review); coverage counts come from local runs
 tests/golden/coverage/REVIEW.md
+# personal todo list with local directory links: never commit
+notes.md
