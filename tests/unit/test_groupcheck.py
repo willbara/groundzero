@@ -55,7 +55,7 @@ def asked() -> list[list[dict]]:
 
 
 def test_the_prompt_is_the_one_tested_on_new_stories():
-    # change it only with a new test on new stories (docs/TRIAL.md, 2026-11-27)
+    # change it only with a new test on new stories (docs/GROUP_CHECK.md)
     assert hashlib.sha256(groupcheck.PROMPT.encode()).hexdigest() == \
         "2440de7d21dd7b0ecdf1de67ab336d376b596391f70789d32e2df6c2a8e96839"
 

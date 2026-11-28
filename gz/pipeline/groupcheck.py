@@ -7,7 +7,7 @@ list the lines that state it. A line stays only if it was listed both times. A m
 shown and its lines become individual voices. The fact the model names is saved, to check its work, and never shown.
 
 Prompt, schema and request settings are the ones frozen for the test on never-judged stories, 2026-11-27
-("group2", `data/choice-test/regroup/check.py`, SHA-256 07ec722c…; docs/TRIAL.md): 3.0% of shown matches wrong
+("group2", `data/choice-test/regroup/check.py`, SHA-256 07ec722c…; docs/GROUP_CHECK.md): 3.0% of shown matches wrong
 (at most 5%), 83% of right ones still shown, none mixing stories; +21% time per story on the emulated CPU.
 Change any of them only with a new test on new stories. The one difference: when the first ask already leaves
 fewer than two outlets, the second is not sent, as it could not bring a line back.

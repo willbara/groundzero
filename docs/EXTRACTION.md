@@ -4,9 +4,9 @@ What the model should pull from one article, and how each fact must be shaped. T
 versions are written against and benchmarks are scored against. It is a baseline: add to it only once there
 is a repeatable way to measure a change (see "How it is measured").
 
-The pipeline decides what is useful. The diff stage matches facts across outlets (a fact two outlets both
-report is corroborated), compares figures that share a label, and keeps attributed claims apart from facts.
-Publishing dates and bylines come from the RSS feed, not from extraction.
+The pipeline decides what is useful. Grouping matches facts across outlets, groups figures only when they are
+equal, and keeps attributed claims apart from facts. Publishing dates and bylines come from the RSS feed, not from
+extraction.
 
 ## What to extract
 
@@ -79,9 +79,8 @@ Scores (Qwen3.5 4B Q4_K_M, GPU runs, 58 articles, 18 hand-labelled, mean over se
 | v8 lean + shape lines | 98% | 81% | 89.9% | 2.8% | 273 | no (1.8 pronoun-led, 2.2 date figures) |
 | v9 lean + shape lines, 8 facts | 94% | 88% | 87.9% | 3.8% | 418 | no, and 60% more output |
 
-A second check, on how well each prompt's facts match across outlets (`scripts/diff_eval.py`, 10 stories),
-found no prompt that beats v4; the table is under section 6, "Done", item 4 of an older `notes.md`
-(`git show 64d2455:notes.md`).
+A second check, on how well each prompt's facts match across outlets (`scripts/diff_eval.py`, 10 stories), found
+no prompt that beats v4. Details are in the older `notes.md` (`git show 64d2455:notes.md`).
 
 Results are from one 18-article labelled set, so a gap smaller than the spread across seeds is a tie. v9's
 extra coverage is real (its seed range does not overlap v4's) but costs 60% more output, which is CPU time.
