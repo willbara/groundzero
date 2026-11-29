@@ -311,6 +311,11 @@ async def stage_embed(ctx: RunContext) -> None:
 
 @stage("cluster")
 async def stage_cluster(ctx: RunContext) -> None:
+    # Sync SQLite and vector work: in a worker thread so the event loop keeps serving pages and events.
+    await asyncio.to_thread(_cluster, ctx)
+
+
+def _cluster(ctx: RunContext) -> None:
     llm = _llm(ctx)
     p = cluster.Params.from_settings(ctx.settings)
     c = ctx.db.conn
@@ -337,6 +342,11 @@ async def stage_cluster(ctx: RunContext) -> None:
 
 @stage("tally")
 async def stage_tally(ctx: RunContext) -> None:
+    # derive() is CPU-heavy over the whole window: keep it off the event loop.
+    await asyncio.to_thread(_tally, ctx)
+
+
+def _tally(ctx: RunContext) -> None:
     c = ctx.db.conn
     arts = repo.list_articles(c, since=_window_start(ctx), until=ctx.now)
     listed = {a.story for a in arts if a.story}
@@ -368,6 +378,30 @@ async def stage_extract(ctx: RunContext) -> None:
         ctx.log("LLM off · skipping extraction (tally-only mode)")
         return
     llm = _llm(ctx)
+    # Planning reads and derives over the window (sync): in a worker thread, not on the event loop.
+    dset, chosen, need, feeds = await asyncio.to_thread(_extract_plan, ctx)
+    opt = await facts_job.options(llm, ctx.cfg, s)
+    with ctx.db.tx() as t:
+        repo.run_set_model(t, ctx.run_id, opt.model, prompts.active().VERSION)
+    ctx.log(f"Extraction today: {len(chosen)} of {dset.cap} · {len(need)} to extract (new or changed article set) · "
+            f"{esc(opt.model)} · prompt {prompts.active().VERSION} · trunc {opt.trunc} tokens · ctx {opt.slot_ctx} · "
+            f"{opt.parallel} {'slot' if opt.parallel == 1 else 'slots'}")
+    jobs = await facts_job.do_extract(ctx.db, llm, opt, need, feeds, ctx.run_id, ctx.log, ctx.progress)
+    ctx.services["jobs"] = jobs
+    ctx.services["model"] = opt.model
+    failed = len(need) - len(jobs)
+    secs = sum(j.result.seconds for j in jobs)
+    n_art = sum(len(j.result.picks) for j in jobs)
+    ctx.stats.update(tier_b=len(chosen), extracted=len(jobs), extract_failed=failed, extract_articles=n_art,
+                     extract_s=round(secs, 1))
+    if failed:
+        ctx.warnings.append(f"{failed} clusters failed extraction")
+        ctx.status = "warn" if ctx.status == "ok" else ctx.status
+
+
+def _extract_plan(ctx: RunContext):
+    """The synchronous part of extraction: which stories and articles need a model call. No model call here."""
+    s = ctx.settings
     c = ctx.db.conn
     dset = DigestSettings.from_dict(s)
     meta = repo.story_fact_meta(c)
@@ -392,27 +426,15 @@ async def stage_extract(ctx: RunContext) -> None:
     need = [d for d in chosen
             if extract.signature(facts_job.chosen_articles(ctx.db.conn, d, feeds, hint, ctx.cfg.embed.name)[0]) !=
             (meta[d.id]["sig"] if d.id in meta else None)]
-    opt = await facts_job.options(llm, ctx.cfg, s)
-    with ctx.db.tx() as t:
-        repo.run_set_model(t, ctx.run_id, opt.model, prompts.active().VERSION)
-    ctx.log(f"Extraction today: {len(chosen)} of {dset.cap} · {len(need)} to extract (new or changed article set) · "
-            f"{esc(opt.model)} · prompt {prompts.active().VERSION} · trunc {opt.trunc} tokens · ctx {opt.slot_ctx} · "
-            f"{opt.parallel} {'slot' if opt.parallel == 1 else 'slots'}")
-    jobs = await facts_job.do_extract(ctx.db, llm, opt, need, feeds, ctx.run_id, ctx.log, ctx.progress)
-    ctx.services["jobs"] = jobs
-    ctx.services["model"] = opt.model
-    failed = len(need) - len(jobs)
-    secs = sum(j.result.seconds for j in jobs)
-    n_art = sum(len(j.result.picks) for j in jobs)
-    ctx.stats.update(tier_b=len(chosen), extracted=len(jobs), extract_failed=failed, extract_articles=n_art,
-                     extract_s=round(secs, 1))
-    if failed:
-        ctx.warnings.append(f"{failed} clusters failed extraction")
-        ctx.status = "warn" if ctx.status == "ok" else ctx.status
+    return dset, chosen, need, feeds
 
 
 @stage("verify")
 async def stage_verify(ctx: RunContext) -> None:
+    await asyncio.to_thread(_verify, ctx)
+
+
+def _verify(ctx: RunContext) -> None:
     jobs = ctx.services.get("jobs") or []
     if not jobs:
         ctx.log("support check: nothing new to check")
