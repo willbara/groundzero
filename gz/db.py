@@ -22,6 +22,11 @@ def connect(path: str | Path) -> sqlite3.Connection:
     if str(path) != ":memory:":
         conn.execute("PRAGMA journal_mode = WAL")
         conn.execute("PRAGMA synchronous = NORMAL")
+        # Reads walk the whole 72-hour window on every page load: keep the hot pages in this connection and let
+        # the OS map the file instead of copying it. Temp sorts stay in memory rather than spilling to disk.
+        conn.execute("PRAGMA cache_size = -32768")     # 32 MB per connection
+        conn.execute("PRAGMA mmap_size = 134217728")   # 128 MB
+        conn.execute("PRAGMA temp_store = MEMORY")
     return conn
 
 

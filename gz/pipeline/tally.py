@@ -7,6 +7,7 @@ feed that only ran wire copy, even if the wire's item arrived later.
 """
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -48,6 +49,30 @@ class Sources:
 
 
 def sources_of(arts: Sequence[Art], feed_type: Mapping[str, str]) -> Sources:
+    """Independent sources for one story, cached by the article text it was worked out from.
+
+    Copy detection builds word trigrams for every article and compares every pair; on a page load the same
+    stories are judged again and again. The cache key is the content itself, so a revised article misses."""
+    order = placement_order(arts)
+    if len({a.feed for a in order}) <= 1:
+        return Sources(copy_of={}, indep=len({a.feed for a in order}), order=list(dict.fromkeys(a.feed for a in order)))
+    key = (tuple((a.id, a.feed, hash(a.title), hash(a.text or ""), a.at) for a in order),
+           tuple(sorted(feed_type.items())))
+    hit = _SOURCES.get(key)
+    if hit is not None:
+        _SOURCES.move_to_end(key)
+        return Sources(copy_of=dict(hit.copy_of), indep=hit.indep, order=list(hit.order))
+    out = _sources_of(order, feed_type)
+    _SOURCES[key] = out
+    if len(_SOURCES) > 2048:
+        _SOURCES.popitem(last=False)
+    return Sources(copy_of=dict(out.copy_of), indep=out.indep, order=list(out.order))
+
+
+_SOURCES: OrderedDict[tuple, Sources] = OrderedDict()
+
+
+def _sources_of(arts: Sequence[Art], feed_type: Mapping[str, str]) -> Sources:
     arts = placement_order(arts)
     # an article is compared with many others: its trigrams are worked out once, and let go with the story
     seen: dict[int, Grams] = {}

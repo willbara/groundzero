@@ -6,6 +6,8 @@ lead headline, independent sources (copy detection), tiers, the support check an
 from __future__ import annotations
 
 import copy
+import json
+from collections import OrderedDict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -89,6 +91,30 @@ class DigestResult:
                       key=lambda s: (-s.indep, -len(s.feeds), s.first))
 
 
+_FACTS_CACHE: OrderedDict[tuple, dict] = OrderedDict()
+
+
+def _checked_facts(facts: dict, arts: Sequence[Article], gate: str, checked: bool) -> dict:
+    """Run the gate, source-line check and `ok` marks once per (facts, article text, gate).
+
+    The result is keyed by the content it was computed from, so a revised article or new facts miss the cache.
+    A page load re-checks the same stories; this makes the second and later loads skip the work."""
+    key = (json.dumps(facts, sort_keys=True, ensure_ascii=False), gate, checked,
+           tuple((a.id, hash(a.title), hash(a.text or "")) for a in placement_order(arts)))
+    hit = _FACTS_CACHE.get(key)
+    if hit is not None:
+        _FACTS_CACHE.move_to_end(key)
+        return copy.deepcopy(hit)
+    support_check(facts, arts)
+    if checked:  # a pipeline result: its source lines must still match the articles
+        check_lines(facts, arts, require_check=True, verify_rows=False)
+    annotate_ok(facts, arts, gate)
+    _FACTS_CACHE[key] = copy.deepcopy(facts)
+    if len(_FACTS_CACHE) > 512:
+        _FACTS_CACHE.popitem(last=False)
+    return facts
+
+
 def derive(stories: Sequence[Story], articles: Iterable[Article], feeds: Sequence[Feed], settings: Settings,
            extracted: set[str] | frozenset[str] = frozenset(), edits_count: int = 0,
            check_facts: bool = True) -> DigestResult:
@@ -122,11 +148,9 @@ def derive(stories: Sequence[Story], articles: Iterable[Article], feeds: Sequenc
     tot = {"ok": 0, "bad": 0, "moved": 0}
     for d in out.values():
         if d.facts and check_facts:
-            support_check(d.facts, d.arts)
-            if by_id[d.id].checked:  # a pipeline result: its source lines must still match the articles
-                check_lines(d.facts, d.arts, require_check=True)
-            annotate_ok(d.facts, d.arts, settings.gate)
-        st = fact_stats(d.facts, d.arts, d.show_facts, settings.gate)
+            d.facts = _checked_facts(d.facts, d.arts, settings.gate, bool(by_id[d.id].checked))
+        st = fact_stats(d.facts, d.arts, d.show_facts, settings.gate,
+                        prechecked=bool(d.facts and check_facts))
         for k in tot:
             tot[k] += st[k]
     healthy = sum(1 for f in feeds if f.health == "ok")

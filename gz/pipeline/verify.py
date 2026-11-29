@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Sequence
+from functools import lru_cache
 from typing import Any
 
 from . import groupcheck, related
@@ -77,27 +78,59 @@ def _locate(Tf: str, qf: str) -> tuple[int, int] | None:
     return best
 
 
+# Everything `_fold` treats one character at a time: whitespace, quote marks, and the typography `_FOLD` rewrites.
+# Matching only these lets whole runs of ordinary text be lowercased in one C call instead of per character.
+_SPECIAL = re.compile(f"(?:{JS_S}|[{re.escape(_QUOTES)}…–—])")
+
+
+@lru_cache(maxsize=4096)
 def _fold(s: str) -> tuple[str, list[int]]:
-    """`norm`, plus the index in `s` each folded character came from (for mapping a match back)."""
+    """`norm`, plus the index in `s` each folded character came from (for mapping a match back).
+
+    The result is cached by the text itself: a story's article text is folded once per request for every quote
+    it carries, and again on the next request. The cached value is never mutated."""
     out: list[str] = []
     idx: list[int] = []
     prev_space = False
-    for i, ch in enumerate(s):
+    n = len(s)
+    pos = 0
+    for m in _SPECIAL.finditer(s):
+        i = m.start()
+        if i > pos:
+            run = s[pos:i]
+            low = js_lower(run)
+            out.append(low)
+            if len(low) == len(run):
+                idx.extend(range(pos, i))
+            else:  # a character whose lower case is longer, such as İ
+                for k, ch in enumerate(run):
+                    idx.extend([pos + k] * len(js_lower(ch)))
+            prev_space = False
+        ch = m.group()
         if ch in _QUOTES:
-            if 0 < i < len(s) - 1 and s[i - 1].isalnum() and s[i + 1].isalnum():
+            if 0 < i < n - 1 and s[i - 1].isalnum() and s[i + 1].isalnum():
                 out.append("'")  # an apostrophe: don't, Newsom's
                 idx.append(i)
-            continue
-        if re.fullmatch(JS_S, ch):
+        elif ch in _FOLD:
+            low = js_lower(_FOLD[ch])
+            out.append(low)
+            idx.extend([i] * len(low))
+            prev_space = False
+        else:  # whitespace: one space, however it was written or repeated
             if not prev_space:
                 out.append(" ")
                 idx.append(i)
             prev_space = True
-            continue
-        prev_space = False
-        for c in js_lower(_FOLD.get(ch, ch)):
-            out.append(c)
-            idx.append(i)
+        pos = m.end()
+    if pos < n:
+        run = s[pos:]
+        low = js_lower(run)
+        out.append(low)
+        if len(low) == len(run):
+            idx.extend(range(pos, n))
+        else:
+            for k, ch in enumerate(run):
+                idx.extend([pos + k] * len(js_lower(ch)))
     return "".join(out), idx
 
 
@@ -163,10 +196,16 @@ def nums_in(t: str, a_is_one: bool = False) -> list[str]:
     return list(out)
 
 
+@lru_cache(maxsize=512)
+def _a_thing_rx(t: str) -> re.Pattern:
+    return re.compile(rf"\b(?:a|an) {re.escape(t)}\b")
+
+
 def _one_is_a(text: str, quote: str) -> bool:
     """Every 1 in the text counts a thing the quote counts with "a": "1 clock" beside "a clock"."""
     things = [m[1] for m in _ONE.finditer(js_lower(str(text)))]
-    return bool(things) and all(t and re.search(rf"\b(?:a|an) {t}\b", js_lower(quote)) for t in things)
+    q = js_lower(quote)
+    return bool(things) and all(t and _a_thing_rx(t).search(q) for t in things)
 
 
 def expanded(t: str) -> dict[str, str]:
@@ -265,6 +304,9 @@ def _paired(s: str) -> bool:
     return not depth and s.count('"') % 2 == 0
 
 
+_MARK_RX = {m: re.compile(f"[{m}]") for m in ('”"', "”", "“")}
+
+
 def _whole_quotation(T: str, a: int, b: int) -> tuple[int, int]:
     """A sentence from inside a longer quotation, widened to the sentences that hold the whole quotation, so the
     reader sees where it starts and ends and often who is speaking. Only within one paragraph and only up to
@@ -277,8 +319,8 @@ def _whole_quotation(T: str, a: int, b: int) -> tuple[int, int]:
     end = T.find("\n", max(a, b - 1))
     end = len(T) if end < 0 else end
     marks = "”\"" if "“" not in seg and "”" not in seg else ("”" if left > 0 else "“")
-    found = ([m.start() for m in re.finditer(f"[{marks}]", T[:end]) if m.start() >= b] if left > 0
-             else [m.start() for m in re.finditer(f"[{marks}]", T[:a]) if m.start() >= start][::-1])
+    found = ([m.start() for m in _MARK_RX[marks].finditer(T[:end]) if m.start() >= b] if left > 0
+             else [m.start() for m in _MARK_RX[marks].finditer(T[:a]) if m.start() >= start][::-1])
     if not found:
         return a, b
     x, y = _sentence_span(T, min(a, found[0]), max(b - 1, found[0] + 1))
@@ -330,7 +372,12 @@ def line_ok(arts: Sequence[Art], line: dict) -> bool:
     if art is None or line["f"] not in ("title", "text") or not line["t"]:
         return False
     T, t = getattr(art, line["f"]) or "", line["t"]
-    for s in (line["s"], *(m.start() for m in re.finditer(re.escape(t), T))):
+    starts = [line["s"]]
+    k = T.find(t)
+    while k >= 0:
+        starts.append(k)
+        k = T.find(t, k + 1)
+    for s in starts:
         e = s + len(t)
         if s >= 0 and T[s:e] == t and js_trim(T[slice(*_sentence_span(T, s, e))]) == t:
             line["s"], line["e"] = s, e
@@ -384,7 +431,7 @@ def _mark_repeats(groups: dict[str, list[dict]]) -> None:
                 first.setdefault(related.seen_as(x), name)
 
 
-def check_lines(f: dict, arts: Sequence[Art], *, require_check: bool = False) -> dict:
+def check_lines(f: dict, arts: Sequence[Art], *, require_check: bool = False, verify_rows: bool = True) -> dict:
     """Re-check a pipeline result before it is shown. It adds no text and puts no two outlets' sentences together
     that the pipeline didn't. A source line that fails is cut; a line that is little more than a price, or has
     no specific point in common with the rest of its match (related.py), leaves it; a match left with one outlet
@@ -449,8 +496,9 @@ def check_lines(f: dict, arts: Sequence[Art], *, require_check: bool = False) ->
             voice(alone(x))
     f["unique"] = _one_per_sentence(list(filter(_has_content, [*f.get("unique", []), *voices])))
     _mark_repeats({"matched": f["shared"], "voices": f["unique"], "claims": f["claims"]})
-    for row in f["unique"]:
-        row["ok"] = verify_quote(arts, row["q"])
+    if verify_rows:
+        for row in f["unique"]:
+            row["ok"] = verify_quote(arts, row["q"])
     return f
 
 
@@ -519,6 +567,11 @@ _PRONOUN_SUBJECTS = frozenset("He She They It I We You".split())
 _PIECES = 3  # most separate parts a rejected quote may be built from and still be called "joined"
 
 
+@lru_cache(maxsize=256)
+def _piece_rx(piece: str) -> re.Pattern:
+    return re.compile(rf"(?<!\w){re.escape(piece)}(?!\w)")
+
+
 def joined(arts: Sequence[Art], q: dict) -> bool:
     """Is a quote that failed made only of words copied from the outlet's article, in order, in a few separate
     parts? Used to word the reason it was dropped; it changes no verdict."""
@@ -528,7 +581,7 @@ def joined(arts: Sequence[Art], q: dict) -> bool:
     while i < len(words) and parts < _PIECES:
         for j in range(len(words), i, -1):
             piece = " ".join(words[i:j]).strip(_EDGE + "[]-")
-            hit = len(piece) >= _MIN_PIECE and re.compile(rf"(?<!\w){re.escape(piece)}(?!\w)").search(Tf, pos)
+            hit = len(piece) >= _MIN_PIECE and _piece_rx(piece).search(Tf, pos)
             if hit:
                 pos, parts, i = hit.end(), parts + 1, j
                 break
@@ -584,6 +637,16 @@ def _heads_phrase(before: list[str], who: str, surname_only: bool) -> bool:
                 and last not in _HONORIFICS)
 
 
+@lru_cache(maxsize=1024)
+def _says_rx(form: str) -> tuple[re.Pattern, re.Pattern, re.Pattern]:
+    """The three patterns `says` uses for one name, compiled once: the same names recur in every story."""
+    name = r"(?<![\w'-])(?i:" + re.escape(form) + r")(?![\w'-])"
+    ends = r"(?=\s*(?:[,.;:)\"”—–]|$|who\b|on\b|in\b))"  # the name ends the phrase: not "according to Russian data"
+    return (re.compile(name + _ASIDE + r"\s*,?\s*" + _ADVERBS + rf"(?:{_VERBS})\b"),
+            re.compile(rf"\b(?:{_VERBS_BEFORE})\s+(?:the\s+)?{name}{ends}"),
+            re.compile(rf"\b[Aa]ccording to\s+(?:the\s+)?{name}{ends}"))
+
+
 def says(who: str, text: str) -> bool:
     """Does this sentence itself show `who` as the speaker? Only three shapes count: "WHO (aside) said",
     "said WHO" and "according to WHO", with the name whole, or a person's surname. A pattern or a model can pick
@@ -593,13 +656,11 @@ def says(who: str, text: str) -> bool:
         return False
     t = " ".join(text.split()).replace("’", "'")
     for form in filter(None, (who, _surname(who))):
-        name = r"(?<![\w'-])(?i:" + re.escape(form) + r")(?![\w'-])"
-        for m in re.finditer(name + _ASIDE + r"\s*,?\s*" + _ADVERBS + rf"(?:{_VERBS})\b", t):
+        said, before, according = _says_rx(form)
+        for m in said.finditer(t):
             if _heads_phrase(t[:m.start()].split(), who, form != who):
                 return True
-        ends = r"(?=\s*(?:[,.;:)\"”—–]|$|who\b|on\b|in\b))"  # the name ends the phrase: not "according to Russian data"
-        if (re.search(rf"\b(?:{_VERBS_BEFORE})\s+(?:the\s+)?{name}{ends}", t)
-                or re.search(rf"\b[Aa]ccording to\s+(?:the\s+)?{name}{ends}", t)):
+        if before.search(t) or according.search(t):
             return True
     return False
 
@@ -620,23 +681,35 @@ def _outside_quotes(t: str) -> str:
     return re.sub(r"“[^“”]*$|^[^“”]*”", " ", t)
 
 
+@lru_cache(maxsize=512)
+def _mine_rx(n: str) -> re.Pattern:
+    return re.compile(rf"(?<![\w-]){re.escape(n)}(?![\w-])")
+
+
+@lru_cache(maxsize=512)
+def _lead_rx(n: str) -> re.Pattern:
+    # right after the verb ("said Mayor X"), not merely further on ("Y said, while Moscow said")
+    return re.compile(rf"\s*(?:the\s+)?{re.escape(n)}(?![\w-])")
+
+
 def other_speaker(who: str, text: str) -> bool:
     """Whether the sentence also has someone else speaking, so that one name over it would give them all of it:
     "..., Mayor Klitschko said, while Moscow said ...". A pronoun, or "and added", carries the same speaker on."""
     t = " ".join(_outside_quotes(text).split()).replace("’", "'")
     who = " ".join(who.split()).replace("’", "'")
     names = [n.lower() for n in (who, _surname(who), re.sub(r"^(?:the|an?) ", "", who, flags=re.I)) if n]
-    mine = lambda s: any(re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", s.lower()) for n in names)  # noqa: E731
-    # right after the verb ("said Mayor X"), not merely further on ("Y said, while Moscow said")
-    leads = lambda s: any(re.match(rf"\s*(?:the\s+)?{re.escape(n)}(?![\w-])", s.lower()) for n in names)  # noqa: E731
+    mine = [_mine_rx(n) for n in names]
+    leads = [_lead_rx(n) for n in names]
     last = 0
     for m in _SAID.finditer(t):
         clause = _NEW_CLAUSE.split(t[last:m.start()])[-1].rstrip()  # where this verb's own subject is
         last = m.end()
+        after = t[m.end():].lower()
         if m[0].lower() == "according to":
-            if not leads(t[m.end():]):
+            if not any(rx.match(after) for rx in leads):
                 return True
-        elif not (mine(clause) or _SAME_SPEAKER.search(clause) or leads(t[m.end():])):
+        elif not (any(rx.search(clause.lower()) for rx in mine) or _SAME_SPEAKER.search(clause)
+                  or any(rx.match(after) for rx in leads)):
             return True
     return False
 
@@ -665,13 +738,19 @@ _NOT_A_NAME = frozenset(
     "Judge Secretary Chairman Minister Spokesperson Spokesman Spokeswoman Company Agency".split())
 
 
+@lru_cache(maxsize=1024)
+def _proper_rx(word: str) -> tuple[re.Pattern, re.Pattern]:
+    return (re.compile(rf"[a-z,;] {re.escape(word)}\b"),
+            re.compile(rf"\b{re.escape(word.lower())}\b"))
+
+
 def _proper_noun(word: str, article: str) -> bool:
     """A one-word name: an acronym, or a word the article also capitalises in mid-sentence and never writes in
     lower case. A first word alone proves nothing ("Neighbors said")."""
     if len(word) > 1 and word.isupper():
         return True
-    return (bool(re.search(rf"[a-z,;] {re.escape(word)}\b", article))
-            and not re.search(rf"\b{re.escape(word.lower())}\b", article))
+    capitalised, lower = _proper_rx(word)
+    return bool(capitalised.search(article)) and not lower.search(article)
 
 
 def named_speaker(text: str, article: str) -> str | None:
@@ -789,13 +868,18 @@ def fact_rows(f: dict) -> list[dict]:
     return [*f["shared"], *f["unique"], *f["claims"], *(v for n in f.get("numbers", []) for v in n["vals"])]
 
 
-def fact_stats(f: dict | None, arts: Sequence[Art], shown: bool, gate: str = "normalized") -> dict:
-    """demo factStats: quote-source pairs verified, dropped and moved for a story whose facts are shown."""
+def fact_stats(f: dict | None, arts: Sequence[Art], shown: bool, gate: str = "normalized",
+               *, prechecked: bool = False) -> dict:
+    """demo factStats: quote-source pairs verified, dropped and moved for a story whose facts are shown.
+
+    `prechecked` says `annotate_ok` has just marked every row, so its verdict is reused instead of checking
+    the same quotes a second time."""
     if not shown or not f:
         return {"ok": 0, "bad": 0, "moved": 0, "n": 0}
     arts = placement_order(arts)
     rows = fact_rows(f)
-    ok = sum(len(r["o"]) for r in rows if verify_quote(arts, r["q"], gate))
+    ok = sum(len(r["o"]) for r in rows if r.get("ok")) if prechecked else \
+        sum(len(r["o"]) for r in rows if verify_quote(arts, r["q"], gate))
     return {"ok": ok, "bad": len(f["dropped"]), "moved": f.get("moved", 0), "n": len(rows)}
 
 
