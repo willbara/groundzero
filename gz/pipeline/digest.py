@@ -15,7 +15,7 @@ from typing import Any
 from ..models import Article, Feed, Story
 from .cache import BoundedCache
 from .tally import Ranked, assign_tiers, placement_order, sources_of
-from .text import lead_index, lead_order
+from .text import lead_order
 from .verify import annotate_ok, check_lines, fact_stats, support_check
 
 
@@ -60,6 +60,7 @@ class Derived:
     tier: str = "C"
     facts: dict | None = None
     extracted: bool = False
+    order: tuple[int, ...] = ()  # lead_order of the articles, computed once by derive()
 
     @property
     def title(self) -> str:
@@ -69,7 +70,7 @@ class Derived:
     def pictured(self) -> list[Article]:
         """The articles with a stored picture, in the order that picks the title: the story shows the first, which
         is the title's own article where that has one, else the next in line for the title that does."""
-        order = lead_order([a.title for a in self.arts])
+        order = self.order or lead_order([a.title for a in self.arts])
         return [self.arts[i] for i in order if self.arts[i].image]
 
     @property
@@ -129,10 +130,11 @@ def derive(stories: Sequence[Story], articles: Iterable[Article], feeds: Sequenc
         if not arts:
             continue
         src = sources_of(arts, feed_type)
+        order = lead_order([a.title for a in arts])
         d = Derived(id=s.id, folder=s.folder, arts=arts, indep=src.indep, copy_of=src.copy_of, feeds=src.order,
-                    first=arts[0].at, last=max(a.at for a in arts), lead=arts[lead_index([a.title for a in arts])],
+                    first=arts[0].at, last=max(a.at for a in arts), lead=arts[order[0]],
                     facts=copy.deepcopy(s.checked or s.facts) if (s.checked or s.facts) else None,
-                    extracted=s.id in extracted)
+                    extracted=s.id in extracted, order=tuple(order))
         out[s.id] = d
         ranked.append(Ranked(id=s.id, folder=s.folder, indep=d.indep, n_feeds=len(d.feeds), first=d.first,
                              has_facts=bool(s.facts or s.checked)))

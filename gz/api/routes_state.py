@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from .. import repo
 from ..config import Config
@@ -59,7 +59,9 @@ def state(request: Request, asof: str | None = None, shape: str | None = None,
     runner = getattr(request.app.state, "runner", None)
     out["nextRun"] = to_iso(sch.next_at) if sch and sch.task and sch.next_at else None
     out["activeRun"] = runner.active if runner else None
-    return out
+    # Returned as is: FastAPI would first walk all ~6 MB of the dict to make it JSON-safe, which costs more than the
+    # encoding itself, and nothing here needs that (every value is already a str, number, bool, list or dict).
+    return JSONResponse(out)
 
 
 @router.get("/articles/text")
