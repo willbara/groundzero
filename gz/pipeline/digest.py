@@ -7,13 +7,13 @@ from __future__ import annotations
 
 import copy
 import json
-from collections import OrderedDict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
 from ..models import Article, Feed, Story
+from .cache import BoundedCache
 from .tally import Ranked, assign_tiers, placement_order, sources_of
 from .text import lead_index, lead_order
 from .verify import annotate_ok, check_lines, fact_stats, support_check
@@ -91,7 +91,7 @@ class DigestResult:
                       key=lambda s: (-s.indep, -len(s.feeds), s.first))
 
 
-_FACTS_CACHE: OrderedDict[tuple, dict] = OrderedDict()
+_FACTS_CACHE = BoundedCache(max_entries=512)
 
 
 def _checked_facts(facts: dict, arts: Sequence[Article], gate: str, checked: bool) -> dict:
@@ -103,15 +103,12 @@ def _checked_facts(facts: dict, arts: Sequence[Article], gate: str, checked: boo
            tuple((a.id, hash(a.title), hash(a.text or "")) for a in placement_order(arts)))
     hit = _FACTS_CACHE.get(key)
     if hit is not None:
-        _FACTS_CACHE.move_to_end(key)
         return copy.deepcopy(hit)
     support_check(facts, arts)
     if checked:  # a pipeline result: its source lines must still match the articles
         check_lines(facts, arts, require_check=True, verify_rows=False)
     annotate_ok(facts, arts, gate)
-    _FACTS_CACHE[key] = copy.deepcopy(facts)
-    if len(_FACTS_CACHE) > 512:
-        _FACTS_CACHE.popitem(last=False)
+    _FACTS_CACHE.put(key, copy.deepcopy(facts))
     return facts
 
 

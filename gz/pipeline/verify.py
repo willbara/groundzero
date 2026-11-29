@@ -14,11 +14,13 @@ groups {label, vals:[{v, o, q}]}, dropped rows {t, o, q, why, ...}. The check mu
 from __future__ import annotations
 
 import re
+from array import array
 from collections.abc import Callable, Sequence
 from functools import lru_cache
 from typing import Any
 
 from . import groupcheck, related
+from .cache import BoundedCache
 from .tally import Art, placement_order
 from .text import JS_S, js_lower, js_trim
 
@@ -83,12 +85,22 @@ def _locate(Tf: str, qf: str) -> tuple[int, int] | None:
 _SPECIAL = re.compile(f"(?:{JS_S}|[{re.escape(_QUOTES)}…–—])")
 
 
-@lru_cache(maxsize=4096)
-def _fold(s: str) -> tuple[str, list[int]]:
-    """`norm`, plus the index in `s` each folded character came from (for mapping a match back).
+# Folded text is cached by the text itself: a story's article text is folded once per request for every quote it
+# carries, and again on the next request. The index map costs 4 bytes a character in an array, so the budget is in
+# characters (about 4 M, roughly 20 MB with the folded strings); a text longer than that is folded each time.
+_FOLD_CACHE = BoundedCache(max_entries=4096, max_weight=4_000_000)
 
-    The result is cached by the text itself: a story's article text is folded once per request for every quote
-    it carries, and again on the next request. The cached value is never mutated."""
+
+def _fold(s: str) -> tuple[str, array]:
+    hit = _FOLD_CACHE.get(s)
+    if hit is None:
+        hit = _fold_uncached(s)
+        _FOLD_CACHE.put(s, hit, weight=len(s))
+    return hit  # shared: callers only read it
+
+
+def _fold_uncached(s: str) -> tuple[str, array]:
+    """`norm`, plus the index in `s` each folded character came from (for mapping a match back)."""
     out: list[str] = []
     idx: list[int] = []
     prev_space = False
@@ -131,7 +143,7 @@ def _fold(s: str) -> tuple[str, list[int]]:
         else:
             for k, ch in enumerate(run):
                 idx.extend([pos + k] * len(js_lower(ch)))
-    return "".join(out), idx
+    return "".join(out), array("I", idx)
 
 
 def stored_text(arts: Sequence[Art], feed: str) -> str:

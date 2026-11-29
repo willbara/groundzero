@@ -7,11 +7,11 @@ feed that only ran wire copy, even if the wire's item arrived later.
 """
 from __future__ import annotations
 
-from collections import OrderedDict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from .cache import BoundedCache
 from .text import overlap, tri
 
 
@@ -59,17 +59,13 @@ def sources_of(arts: Sequence[Art], feed_type: Mapping[str, str]) -> Sources:
     key = (tuple((a.id, a.feed, hash(a.title), hash(a.text or ""), a.at) for a in order),
            tuple(sorted(feed_type.items())))
     hit = _SOURCES.get(key)
-    if hit is not None:
-        _SOURCES.move_to_end(key)
-        return Sources(copy_of=dict(hit.copy_of), indep=hit.indep, order=list(hit.order))
-    out = _sources_of(order, feed_type)
-    _SOURCES[key] = out
-    if len(_SOURCES) > 2048:
-        _SOURCES.popitem(last=False)
-    return Sources(copy_of=dict(out.copy_of), indep=out.indep, order=list(out.order))
+    if hit is None:
+        hit = _sources_of(order, feed_type)
+        _SOURCES.put(key, hit)
+    return Sources(copy_of=dict(hit.copy_of), indep=hit.indep, order=list(hit.order))
 
 
-_SOURCES: OrderedDict[tuple, Sources] = OrderedDict()
+_SOURCES = BoundedCache(max_entries=2048)
 
 
 def _sources_of(arts: Sequence[Art], feed_type: Mapping[str, str]) -> Sources:
