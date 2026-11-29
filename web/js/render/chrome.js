@@ -1,5 +1,6 @@
 // Rail, sidebar, header and status strip. Split from demo/app.js in phase 3.
 import { refresh } from "../live.js";
+import { syncAddress } from "../nav.js";
 import { palette } from "../modals.js";
 import { viewBlind } from "./blind.js";
 import { fav, modelName } from "./common.js";
@@ -122,6 +123,7 @@ export function renderView(keep = false) {
   if (st.view === "coverage") panes.forEach((q, i) => { const el = $(q); if (el) el.scrollTop = at[i]; });
   if (st.view === "pipeline") { const l = $("#log"); if (l) l.scrollTop = l.scrollHeight; }
   if (st.view === "settings") paintPick();
+  syncAddress();
 }
 export function renderAll(keep = false) { renderRail(); renderSide(); renderTop(); renderStrip(); renderView(keep); }
 export function setView(id) { if (st.view === id) return; st.view = id; st.reading = false; hideTip(); renderAll(); }

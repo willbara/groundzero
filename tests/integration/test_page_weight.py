@@ -82,14 +82,14 @@ def test_the_page_reads_whole_articles_where_they_are_read(live_server, seeded_d
         open_story(single)  # a one-source story shows the article itself
         shows("#dRead", tails[aid])
         page.reload()  # nothing fetched yet: "Show in article" must fetch for itself
-        page.wait_for_selector(".ov-sec")
+        page.wait_for_selector("#top h1")  # the address bar brings back the view it was on
         feed = seeded_db.conn.execute("SELECT feed_id FROM articles WHERE id=?", (pair[1],)).fetchone()[0]
         page.evaluate("""([s, f]) => { const b = document.createElement('button'); Object.assign(b.dataset, { act: 'article', s, o: f });
                          document.body.append(b); b.click(); b.remove(); }""", [multi, feed])
         shows("#modal", tails[pair[1]])
         page.click('#modal .m-foot [data-act="close"]')
         page.reload()  # nothing fetched yet: comparing must fetch both sides itself
-        page.wait_for_selector(".ov-sec")
+        page.wait_for_selector("#top h1")  # the address bar brings back the view it was on
         page.evaluate("""s => { const b = document.createElement('button'); Object.assign(b.dataset, { act: 'compare', s });
                          document.body.append(b); b.click(); b.remove(); }""", multi)
         for a in pair:

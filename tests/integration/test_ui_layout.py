@@ -78,12 +78,13 @@ def test_digest_folders_collapse_apart_from_the_feeds_column_and_stay_so(live_se
         assert digest_folders(page) == start | {first: (False, 0)}
         page.click(f'#side [data-act="fold"][data-f="{second}"]')
 
-        # kept across a reload, where the story opened for reading is one on show
+        # kept across a reload, with the story that was open for reading still open
+        reading = page.locator("#dRead .r-title").inner_text()
         page.reload()
-        page.wait_for_selector(".ov-sec")
+        page.wait_for_selector("#top h1")  # the address bar brings back the view it was on
+        assert page.locator("#dRead .r-title").inner_text() == reading
         go_digest()
         assert digest_folders(page) == start | {first: (False, 0)} and side_folders(page) == column
-        assert page.locator("#dList .s-card.active").count() == 1
 
         # j and k stay among the cards on show, from one end to the other
         shown = set(page.eval_on_selector_all("#dList .s-card", "c => c.map(e => e.dataset.sid)"))
@@ -114,7 +115,7 @@ def test_a_damaged_list_of_collapsed_folders_does_no_harm(live_server, saved):
         browser, page, errors = open_page(p, live_server, size={"width": 390, "height": 844})
         page.evaluate("v => localStorage.setItem('gz-digest-shut', v)", saved)
         page.reload()
-        page.wait_for_selector(".ov-sec")
+        page.wait_for_selector("#top h1")  # the address bar brings back the view it was on
         page.click('[data-act="view"][data-v="digest"]')
         assert all(open_ for open_, _ in digest_folders(page).values())
         page.locator(".sec-fold").first.click()
@@ -152,7 +153,7 @@ def test_j_and_k_step_through_the_cards_as_they_are_listed(live_server):
         title = page.locator(f'#dList .s-card[data-sid="{every[1]}"] h3').inner_text()
         assert page.request.put(live_server.rstrip("/") + "/api/settings", data={"mute": [title]}).ok
         page.reload()
-        page.wait_for_selector(".ov-sec")
+        page.wait_for_selector("#top h1")  # the address bar brings back the view it was on
         go_digest()
         assert check() == [c for c in every if c != every[1]]
         page.click('#dList [data-act="showmuted"]')
@@ -333,7 +334,7 @@ def test_folders_are_dragged_into_a_new_order_which_is_kept(live_server):
         page.click('[data-act="view"][data-v="overview"]')
         assert beside() == moved
         page.reload()
-        page.wait_for_selector(".ov-sec")
+        page.wait_for_selector("#top h1")  # the address bar brings back the view it was on
         assert beside() == moved
 
         # the keyboard does the same, and the handle keeps the focus
@@ -373,7 +374,7 @@ def test_sources_folders_collapse_and_stay_so(live_server):
         assert folds() == start
         page.keyboard.press("Space")
         page.reload()
-        page.wait_for_selector(".ov-sec")
+        page.wait_for_selector("#top h1")  # the address bar brings back the view it was on
         go()
         assert folds() == start | {first: (False, 0)}
 
