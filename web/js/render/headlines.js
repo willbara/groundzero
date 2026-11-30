@@ -1,7 +1,7 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { bmBtn, fav, ftag, linkClose, linkOpen, qBadge, seg, thumb } from "./common.js";
 import { observePreviews, previewHTML } from "../previews.js";
-import { FD, FM, FOLDERS, SM, articles, indep, mutedBy, rankCmp, scopeOf, st, toneOf } from "../state.js";
+import { FD, FOLDERS, SM, articles, indep, mutedBy, rankCmp, scopeOf, st, storyDataVersion, toneOf } from "../state.js";
 import { $, I, esc, fmt, fmtTime, plural, span } from "../util.js";
 
 /* ── headlines ── */
@@ -23,15 +23,26 @@ export function markText(text, q) {
   return out + esc(text.slice(i));
 }
 // What is listed, in order, as [group key, article] pairs (one feed's cards have no groups)
+let listVersion, lastList;
 function listed() {
   const q = st.hlQ.trim().toLowerCase(), { k, id } = scopeOf();
-  const arts = articles.filter(a => (k === "all" || (k === "folder" && FD[a.f].folder === id) || (k === "feed" && a.f === id)) && (st.hlQual === "all" || a.q === st.hlQual) && (!st.hlOne || indep(SM[a.story]) === 1) && (!q || a.h.toLowerCase().includes(q)));
   const view = [k, id, st.hlGroup, st.hlQual, st.hlOne, q].join("|");
+  if (listVersion === storyDataVersion && lastList?.view === view) return lastList;
+  lastList = buildList(q, k, id, view);
+  listVersion = storyDataVersion;
+  return lastList;
+}
+
+function buildList(q, k, id, view) {
+  const arts = articles.filter(a => (k === "all" || (k === "folder" && FD[a.f].folder === id) || (k === "feed" && a.f === id)) && (st.hlQual === "all" || a.q === st.hlQual) && (!st.hlOne || indep(SM[a.story]) === 1) && (!q || a.h.toLowerCase().includes(q)));
   if (k === "feed") return { q, view, cards: true, rows: arts.sort((a, b) => b.time - a.time).map(a => [null, a]) };
   const groups = new Map(), keyOf = a => st.hlGroup === "story" ? a.story : st.hlGroup === "feed" ? a.f : Math.floor(a.time / 60);
   arts.forEach(a => { const kk = keyOf(a); if (!groups.has(kk)) groups.set(kk, []); groups.get(kk).push(a); });
-  let entries = [...groups.entries()];
-  if (st.hlGroup === "story") entries.sort((a, b) => FOLDERS.indexOf(FM[SM[a[0]].folder]) - FOLDERS.indexOf(FM[SM[b[0]].folder]) || rankCmp(SM[a[0]], SM[b[0]]));
+  const entries = [...groups.entries()];
+  if (st.hlGroup === "story") {
+    const order = new Map(FOLDERS.map((f, i) => [f.id, i]));
+    entries.sort((a, b) => (order.get(SM[a[0]].folder) ?? -1) - (order.get(SM[b[0]].folder) ?? -1) || rankCmp(SM[a[0]], SM[b[0]]));
+  }
   else if (st.hlGroup === "feed") entries.sort((a, b) => FD[a[0]].idx - FD[b[0]].idx);
   else entries.sort((a, b) => b[0] - a[0]);
   return { q, view, size: new Map(entries.map(([kk, list]) => [kk, list.length])),

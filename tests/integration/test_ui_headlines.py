@@ -77,3 +77,26 @@ def test_one_feeds_cards_load_as_you_scroll(live_server, seeded_db):
         page.wait_for_function("document.querySelectorAll('.fcard').length > 100")
         assert page.locator(".fcard").count() == total and page.locator(".feed-cards").count() == 1
         browser.close()
+
+
+@pytest.mark.ui
+def test_headlines_and_sidebar_update_after_snapshot_refresh(live_server, seeded_db):
+    with sync_api.sync_playwright() as p:
+        browser = p.chromium.launch()
+        _, page = new_page(browser, (live_server,))
+        page.goto(live_server + "#headlines?scope=feed:npr")
+        search = page.locator("#hlSearch")
+        search.fill("Live cache refresh test")
+        sync_api.expect(page.locator("#hlResults")).to_have_text("No headlines match.")
+        count = page.locator('.tree [data-scope="feed:npr"] .ct')
+        before = int(count.text_content())
+        with seeded_db.tx() as c:
+            old = c.execute("SELECT * FROM articles WHERE feed_id='npr' ORDER BY published_at LIMIT 1").fetchone()
+            row = {**dict(old), "url": "https://example.test/refresh", "title": "Live cache refresh test"}
+            del row["id"]
+            row.update({k: f"{row[k]}-refresh" for k in ("guid", "url_canon", "uid") if row.get(k)})
+            c.execute(f"INSERT INTO articles ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", list(row.values()))
+        page.evaluate("async () => (await import('/js/live.js')).refresh()")
+        sync_api.expect(page.locator("#hlResults .fcard .h")).to_have_text("Live cache refresh test")
+        sync_api.expect(count).to_have_text(str(before + 1))
+        browser.close()

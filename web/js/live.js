@@ -4,7 +4,7 @@ import { api } from "./api.js";
 import { resetPreviews } from "./previews.js";
 import { renderAll } from "./render/chrome.js";
 import { short } from "./render/common.js";
-import { STAGES, paintRun } from "./render/pipeline.js";
+import { STAGES, scheduleRunPaint } from "./render/pipeline.js";
 import { FD, FEEDS, FOLDERS, SM, STATE_URL, addFeeds, applyDerived, articles, copyOf, isStory, isoMin, mkStory, place, setOps, st, toneOf } from "./state.js";
 import { toast } from "./ui.js";
 import { $, plural } from "./util.js";
@@ -16,11 +16,11 @@ export function connect() {
   if (!window.EventSource) return;
   const es = new EventSource("/api/events");
   const on = (ev, fn) => es.addEventListener(ev, e => { try { fn(JSON.parse(e.data)); } catch (err) { console.warn(ev, err); } });
-  on("run.stage", d => { st.run = { active: true, stage: d.index, prog: d.progress, id: d.run_id }; paintRun(); });
+  on("run.stage", d => { st.run = { active: true, stage: d.index, prog: d.progress, id: d.run_id }; scheduleRunPaint(); });
   on("run.log", d => {
     if (!st.run.active || st.run.id !== d.run_id) { st.run = { active: true, stage: Math.max(0, STAGES.findIndex(s => s.k === d.stage)), prog: 0, id: d.run_id }; st.log = []; }
     st.log.push({ at: isoMin(d.ts), html: d.html }); if (st.log.length > 300) st.log.shift();
-    paintRun();
+    scheduleRunPaint();
   });
   on("run.done", async d => {
     st.run = { active: false, stage: -1, prog: 0 }; st.freshRun = true; st.storage = null;

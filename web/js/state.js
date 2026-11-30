@@ -45,16 +45,17 @@ export const feedsIn = folder => FEEDS.filter(f => f.folder === folder);
 /* The Feeds sidebar lists folders in the order they were dragged into (Settings → Folders), any not yet placed
    following A to Z, and each folder's sources in the order its own rule gives, A to Z unless set. "Active" is how many articles are in the window, the number the sidebar shows. */
 export const SOURCE_SORTS = [["", "Name, A to Z"], ["za", "Name, Z to A"], ["most", "Most active first"], ["least", "Least active first"]];
+const articleCounts = new Map();
+const articleCount = id => articleCounts.get(id) || 0;
 export function sideTree() {
-  const n = {}; articles.forEach(a => { n[a.f] = (n[a.f] || 0) + 1; });
-  const count = id => n[id] || 0, byName = (a, b) => a.name.localeCompare(b.name);
+  const byName = (a, b) => a.name.localeCompare(b.name);
   const orders = {
     za: (a, b) => byName(b, a),
-    most: (a, b) => count(b.id) - count(a.id) || byName(a, b),
-    least: (a, b) => count(a.id) - count(b.id) || byName(a, b),
+    most: (a, b) => articleCount(b.id) - articleCount(a.id) || byName(a, b),
+    least: (a, b) => articleCount(a.id) - articleCount(b.id) || byName(a, b),
   };
   const place = fo => { const i = S.folderOrder.indexOf(fo.id); return i < 0 ? S.folderOrder.length : i; };
-  return { count, folders: [...FOLDERS].sort((a, b) => place(a) - place(b) || byName(a, b)).map(fo => ({ fo, feeds: [...feedsIn(fo.id)].sort(orders[ruleOf(fo.id, "sort")] || byName) })) };
+  return { count: articleCount, folders: [...FOLDERS].sort((a, b) => place(a) - place(b) || byName(a, b)).map(fo => ({ fo, feeds: feedsIn(fo.id).sort(orders[ruleOf(fo.id, "sort")] || byName) })) };
 }
 export const typesIn = folder => [...new Set(feedsIn(folder).map(f => f.type))];
 export const orderedFeeds = folder => { const t = typesIn(folder); return feedsIn(folder).sort((a, b) => t.indexOf(a.type) - t.indexOf(b.type) || a.idx - b.idx); };
@@ -66,6 +67,8 @@ export const orderedFeedsOf = s => { const t = typesOf(s); return feedsOf(s).sor
 export const folderNames = s => foldersOf(s).map(f => FM[f].name).join(" + ");
 
 export const stories = [], SM = {}, articles = [];
+// Rankings and headline lists reuse their results until article or story data changes.
+export let storyDataVersion = 0;
 export function mkStory(id, folder, topic, facts) {
   const s = { id, folder, topic, facts, arts: [], feeds: new Set(), first: 1e9, last: -1e9, extracted: false, live: 0, tier: "C", indep: 0, copyOf: {}, leadId: null, pics: [] };
   stories.push(s); SM[id] = s; return s;
@@ -77,6 +80,8 @@ export function place(a) {
   // oldest first, even when an older article arrives later: arts[0] is "first reported by"
   const i = s.arts.findIndex(x => x.time > a.time);
   s.arts.splice(i < 0 ? s.arts.length : i, 0, a); articles.push(a); s.feeds.add(a.f);
+  articleCounts.set(a.f, articleCount(a.f) + 1);
+  storyDataVersion++;
   s.first = Math.min(s.first, a.time); s.last = Math.max(s.last, a.time);
   return s;
 }
@@ -113,6 +118,7 @@ export function applyDerived(d) {
     setTitle(s);
   });
   D.totals = d.totals;
+  storyDataVersion++;
 }
 // Re-read derived values as of the (demo) clock, e.g. after new articles or a settings change.
 export async function syncDerived() {
@@ -253,7 +259,15 @@ export const editsOf = s => s.arts.filter(a => a.edits).flatMap(a => a.edits.map
 export const PAYWALL_HINT = new Set();   // sources whose recent pages mostly hit a subscribe wall (from the server)
 // Per-feed fetch profile, stored on the feed (PATCH /api/feeds/{id}).
 export const cfgOf = fid => ({ ua: "default", cond: true, interval: "inherit", ft: "reader", sel: "", paywall: "auto", tags: [], ...(FD[fid]?.cfg || {}) });
-export const patchFeed = (fid, body) => api.patch(`/api/feeds/${encodeURIComponent(fid)}`, body).then(f => { Object.assign(FD[fid], { video: false, ...f, idx: FD[fid].idx }); return FD[fid]; });
+export function patchFeed(fid, body) {
+  if (body.folder !== undefined) storyDataVersion++; // the caller may already have moved the feed locally
+  return api.patch(`/api/feeds/${encodeURIComponent(fid)}`, body).then(f => {
+    const feed = FD[fid];
+    if (feed.folder !== f.folder) storyDataVersion++;
+    Object.assign(feed, { video: false, ...f, idx: feed.idx });
+    return feed;
+  });
+}
 export const setCfg = (fid, k, v) => { FD[fid].cfg = { ...cfgOf(fid), [k]: v }; return patchFeed(fid, { cfg: { [k]: v } }).catch(e => toast("rose", "alert", e.message)); };
 // Feeds added or imported on the server join the client's lists.
 export function addFeeds(list, folders = []) {

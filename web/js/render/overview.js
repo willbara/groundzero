@@ -1,7 +1,7 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { bmBtn, fav, linkClose, linkOpen, names, qBadge, sThumb, secHead, seg, short, srcLine } from "./common.js";
 import { range } from "./settings.js";
-import { FD, S, SM, articles, copyOf, editsOf, feedsOf, inScope, indep, isStory, live, mutedBy, nowMin, scopeFolders, scopeOf, st, stories, toneOf } from "../state.js";
+import { FD, S, SM, articles, copyOf, editsOf, feedsOf, inScope, indep, isStory, live, mutedBy, nowMin, scopeFolders, scopeOf, st, stories, storyDataVersion, toneOf } from "../state.js";
 import { tip } from "../ui.js";
 import { I, esc, fmt, pad2, plural, span } from "../util.js";
 
@@ -40,7 +40,25 @@ export function hotAt(s, t, seen = Infinity) {
   if (S.ovRank === "newest") return first;
   return trend;
 }
-export const hotRank = (folder, t, seen) => live().filter(s => s.folder === folder).map(s => ({ s, h: hotAt(s, t, seen) })).filter(x => x.h != null).sort((a, b) => b.h - a.h).map(x => x.s);
+const rankedRuns = new Map();
+let rankInputs;
+function hotRanks(t, seen) {
+  if (seen !== undefined && rankedRuns.has(t)) return rankedRuns.get(t);
+  const folders = new Map();
+  for (const s of stories) {
+    if (!s.arts.length || s.feeds.size < S.minSources) continue;
+    const h = hotAt(s, t, seen);
+    if (h == null) continue;
+    if (!folders.has(s.folder)) folders.set(s.folder, []);
+    folders.get(s.folder).push({ s, h });
+  }
+  for (const [folder, scored] of folders) {
+    folders.set(folder, scored.sort((a, b) => b.h - a.h).map(x => x.s));
+  }
+  // Before the first run the ranking follows the clock, so only reuse rankings pinned to a run.
+  if (seen !== undefined) rankedRuns.set(t, folders);
+  return folders;
+}
 export function growth(s, w = 100, h = 26) {
   const now = nowMin(), t0 = Math.floor(s.first / 60) * 60, range = Math.max(30, now - t0);
   const seen = new Set(), steps = [];
@@ -65,6 +83,10 @@ export function moveTag(s, i, base) {
 }
 export function viewOverview() {
   const now = nowMin(), { k, id } = scopeOf();
+  const [at, prev] = st.rankAt;
+  const inputs = JSON.stringify([storyDataVersion, S.ovRank, S.minSources, at, prev]);
+  if (inputs !== rankInputs) { rankedRuns.clear(); rankInputs = inputs; }
+  const ranks = hotRanks(at ?? now, at), previous = prev == null ? null : hotRanks(prev, prev);
   const recentN = s => new Set(s.arts.filter(a => a.time > now - 60).map(a => a.f)).size;
   const sinceN = s => { const seen = new Set(s.arts.filter(a => a.time <= st.seenAt).map(a => a.f)); return new Set(s.arts.filter(a => a.time > st.seenAt && !seen.has(a.f)).map(a => a.f)).size; };
   const sinceTag = s => { const n = sinceN(s), ed = editsOf(s).filter(x => x.e.at > st.seenAt).length; return (s.first > st.seenAt ? `<span class="since">new since you looked</span>` : n ? `<span class="since">+${n} since you looked</span>` : "") + (ed ? `<span class="edtag">${I("edit")}edited</span>` : ""); };
@@ -75,8 +97,8 @@ export function viewOverview() {
   const who = s => `data-act="ovexp" data-id="${s.id}" aria-expanded="${st.ovOpen.has(s.id)}"`;
   const main = scopeFolders().map(fo => {
     // The order and each story's movement are fixed as of the last run; both change when the next one finishes.
-    const tone = toneOf(fo.id), [at, prev] = st.rankAt, ranked = hotRank(fo.id, at ?? now, at);
-    const base = prev == null ? null : hotRank(fo.id, prev, prev);
+    const tone = toneOf(fo.id), ranked = ranks.get(fo.id) || [];
+    const base = previous ? previous.get(fo.id) || [] : null;
     const move = s => moveTag(s, ranked.indexOf(s), base);  // by its place in the whole folder, whatever is filtered out
     let list = ranked, muted = list.filter(mutedBy);
     if (!st.showMuted) list = list.filter(s => !mutedBy(s));

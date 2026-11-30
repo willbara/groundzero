@@ -145,3 +145,38 @@ def test_run_now_in_browser_two_clients(fake_server):
     from gz.llm import prompts
     assert prompts.active().VERSION in hist and "digest ready" in strip.lower()  # the run history names the prompt used
     assert "\t97\t" in hist, "stories as of the run clock (the fixture's later items are not published yet)"
+
+
+@pytest.mark.ui
+def test_run_events_share_one_browser_paint(live_server):
+    from playwright.sync_api import sync_playwright
+    from shots import new_page
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        _, page = new_page(browser, (live_server,))
+        page.add_init_script("""window.EventSource = class extends EventTarget {
+            constructor() { super(); window.testEvents = this; }
+        };""")
+        page.goto(live_server)
+        page.click('[data-act="view"][data-v="pipeline"]')
+        result = page.evaluate("""() => {
+            const paints = [], raf = window.requestAnimationFrame;
+            window.requestAnimationFrame = cb => paints.push(cb);
+            const emit = (name, data) => window.testEvents.dispatchEvent(
+                new MessageEvent(name, { data: JSON.stringify(data) }));
+            const stage = { run_id: 999, stage: 'embed', index: 1 };
+            try {
+                emit('run.stage', { ...stage, progress: 0 });
+                for (let i = 0; i < 5; i++) emit('run.log', {
+                    ...stage, ts: '2026-11-23T23:15:00Z', html: `test-line-${i}`
+                });
+                emit('run.stage', { ...stage, progress: 0.5 });
+                const log = document.querySelector('#log'), before = log.textContent;
+                for (const paint of paints) paint();
+                return [paints.length, before, log.textContent.match(/test-line-\\d/g)];
+            } finally { window.requestAnimationFrame = raf; }
+        }""")
+        assert result[0] == 1 and "test-line-" not in result[1]
+        assert result[2] == [f"test-line-{i}" for i in range(5)]
+        browser.close()

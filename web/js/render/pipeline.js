@@ -94,6 +94,14 @@ export function paintRun() {
   renderStrip(); renderTop();
   if (st.view === "pipeline") { const s = $("#stages"); if (s) s.innerHTML = stagesHTML(); const l = $("#log"); if (l) { l.innerHTML = logHTML(); l.scrollTop = l.scrollHeight; } }
 }
+let paintFrame = null;
+export function scheduleRunPaint() {
+  if (paintFrame !== null) return;
+  paintFrame = requestAnimationFrame(() => {
+    paintFrame = null;
+    paintRun();
+  });
+}
 // Live status of the model servers (GET /api/llm/status) for the Models panel and "Test connection".
 export async function refreshLLM() {
   try { st.llm = await api.get("/api/llm/status"); } catch (e) { st.llm = { chat: { ok: false, state: "down", error: e.message } }; }
