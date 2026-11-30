@@ -36,10 +36,11 @@ GPU means over seeds 42, 1, 2 and 3. CPU is solo, seed 42. Peak RSS is the model
 | LFM2.5-2.6B Q8_0 | 84.0% | 81.7% | 69.3% | fails every run | 29.4 | 3.21 GB | not better than Qwen |
 | LFM3-1.7B F16 | 83.5% | 85.0% | 69.3% | fails every run | 29.3 | 3.72 GB | not the fast fallback |
 | Granite 4.2 3B Q8_0 | 76.3% | 80.0% | 69.8% | meets every limit in 3 of 5 | 40.0 | 4.26 GB | lowest verified; slow |
+| GPT-oss 20B Q4_K_M, v4, reasoning budget 0 | 75.0% (one run, seed 42) | not run | not run | not checked | 25.1 | 9.98 GB | not a candidate; lower verified, more dropped, over the 10 GB cap |
 
 Dropped share (facts the quote gate rejected) on GPU: Qwen 4.3%, Qwen 9B 3.0%, Nemotron Q3 2.9%, Nemotron Q4 2.8%,
-Granite 16.3%, LFM2.5 7.1%, LFM3 12.0%. Failed calls over 57 articles: none for Qwen, Qwen 9B, LFM and Granite; 3 each for
-the Nemotron Q3 and Q4 quants; 2 for the deleted Nvidia Nemotron Q4.
+Granite 16.3%, LFM2.5 7.1%, LFM3 12.0%, GPT-oss 17.5% (CPU). Failed calls over 57 articles: none for Qwen, Qwen 9B, LFM, Granite
+and GPT-oss; 3 each for the Nemotron Q3 and Q4 quants; 2 for the deleted Nvidia Nemotron Q4.
 
 Speed: on GPU, Qwen is 1.9 s per article; the 9B 4.0. On CPU, Qwen is 26 s per article, and Q4 is about 24% slower than
 Qwen. Q4 is about 18% slower than Q3. Q4 uses about 1.0 GB more resident memory than Qwen, but about 1.2 GB less
@@ -69,6 +70,11 @@ anonymous memory.
   that as a likely edge, not a settled one. Q4 is the best quant on verified rate, but only by 0.4 points over Q3 (a tie
   under the project's rule), for about 20% more GPU time. The Nvidia Nemotron Q4 was deleted: lowest verified of the
   Nemotron quants, 7.9 GB resident on CPU, and two failed calls per run.
+- **GPT-oss 20B does not beat the default.** It verifies 10 points fewer facts than Qwen, drops 17.5% at the gate, and
+  finds 3.0 facts per article against Qwen's 4.0. Speed on CPU is about the same, but its 11.6 GB file gives a 9.98 GB peak
+  RSS, over the 8 GB soft and 10 GB hard limits. It always opens a harmony reasoning block, so it was run with
+  `--reasoning-budget 0` (no reasoning, as the app requires). Its harmony wrapper tokens land in `content`, which the
+  client does not strip, so every call failed on the first run. A local parser fix (not kept) made the calls parse.
 - **Quality differences are small relative to seed noise.** Each model's verified range is about 1 to 3 points wide.
   Facts per article are about 4.1 for all of them.
 - **What this does not show:** whether the extra verified facts are good facts, or whether the labels are complete.
