@@ -29,6 +29,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from functools import cached_property
 from itertools import combinations
 
 import numpy as np
@@ -150,17 +151,24 @@ class _Story:
     ents: set[str]
     lex: dict[str, float] = field(default_factory=dict)  # sum of the members' unit TF-IDF vectors
 
+    @cached_property
     def centroid(self) -> np.ndarray | None:
         if self.vsum is None or self.n == 0:
             return None
         nrm = np.linalg.norm(self.vsum)
         return self.vsum / nrm if nrm else None
 
+    @cached_property
+    def word_norm(self) -> float:
+        return math.sqrt(sum(x * x for x in self.lex.values()))
+
     def word_cosine(self, doc: Mapping[str, float]) -> float:
-        norm = math.sqrt(sum(x * x for x in self.lex.values()))
+        norm = self.word_norm
         return sum(x * self.lex.get(w, 0.0) for w, x in doc.items()) / norm if norm else 0.0
 
     def add(self, v: np.ndarray | None, at: datetime, ents: set[str], doc: Mapping[str, float]) -> None:
+        self.__dict__.pop("centroid", None)
+        self.__dict__.pop("word_norm", None)
         for w, x in doc.items():
             self.lex[w] = self.lex.get(w, 0.0) + x
         if v is not None:
@@ -188,7 +196,7 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: Par
                 article_ids: Iterable[int] | None = None) -> Result:
     """Assign every unassigned article (or those in `article_ids`) to a story. Writes to the DB."""
     q = ("SELECT a.id, a.title, a.text, a.summary, a.published_at, f.folder_id FROM articles a JOIN feeds f ON f.id=a.feed_id "
-         "LEFT JOIN story_articles sa ON sa.article_id=a.id WHERE sa.story_id IS NULL ORDER BY a.published_at, a.id")
+         "WHERE a.waiting=1 ORDER BY a.published_at, a.id")
     todo = c.execute(q).fetchall()
     if article_ids is not None:
         keep = set(article_ids)
@@ -198,10 +206,10 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: Par
         return res
     window = timedelta(hours=p.window_h)
     t0 = parse_iso(todo[0]["published_at"]) - window
-    # existing stories with articles in the window
+    # Start with recent stories; a join in output order would scan the article archive.
     stories: dict[str, _Story] = {}
     rows = c.execute("SELECT s.id, s.folder_id, a.id aid, a.title, a.text, a.summary, a.published_at FROM stories s "
-                     "JOIN story_articles sa ON sa.story_id=s.id JOIN articles a ON a.id=sa.article_id "
+                     "CROSS JOIN story_articles sa ON sa.story_id=s.id CROSS JOIN articles a ON a.id=sa.article_id "
                      "WHERE s.last_at >= ? ORDER BY a.published_at, a.id", (to_iso(t0),)).fetchall()
     # word weights are relative to the articles in play now: those of recent stories and those waiting
     docs = tfidf({**{r["aid"]: words(r["title"], r["text"] or r["summary"]) for r in rows},
@@ -233,10 +241,14 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: Par
                 continue
             if s.last < at - window or s.first > at + window:
                 continue
-            cen = s.centroid()
+            cen = s.centroid
             if cen is None:
                 continue
-            sim = float(np.dot(v, cen)) + LEX_WEIGHT * s.word_cosine(doc)
+            sim = float(np.dot(v, cen))
+            # The word cosine is at most one. Allow slack for floating-point rounding.
+            if sim + LEX_WEIGHT * 1.000001 <= best_sim:
+                continue
+            sim += LEX_WEIGHT * s.word_cosine(doc)
             if sim > best_sim:
                 best, best_sim = s, sim
         join = best is not None and best_sim >= p.sim

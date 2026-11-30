@@ -138,7 +138,8 @@ export function singleBody(s) {
   const a = s.arts[0];
   return `<section class="panel t-violet r-sec"><header><h3>${I("user")}One source here: ${esc(FD[a.f].name)}</h3></header>
       <p class="note" style="margin:0 0 14px">${SINGLE_NOTE}</p>
-      ${a.text ? `<p class="serif" style="font-size:17px;line-height:1.6;margin:0 0 14px">${esc(a.text)}${a.cut ? " …" : ""}</p>${a.cut ? `<p class="note" style="margin:0 0 14px">Loading the rest of the text…</p>` : ""}` : `<p class="note" style="margin:0 0 14px">The feed gave a headline only.</p>`}
+      ${a.text ? `<p class="serif" style="font-size:17px;line-height:1.6;margin:0 0 14px">${esc(a.text)}${a.cut ? " …" : ""}</p>` : ""}
+      ${a.cut ? `<p class="note" style="margin:0 0 14px">Loading article text…</p>` : !a.text ? `<p class="note" style="margin:0 0 14px">The feed gave a headline only.</p>` : ""}
       <div class="chips">${qBadge(a.q, a.f)}<span class="tag">${fmt(a.time)}</span>${outLink(a, `${I("ext")}Read at ${esc(short(FD[a.f].name))}`, "btn sm")}</div>
     </section>${coveragePanel(s)}`;
 }
@@ -214,7 +215,7 @@ const tabBar = (s, act, groups, cur) => `<div class="seg fact-tabs" role="group"
 const lineBy = l => `<span class="f-by">${fav(l.o, "sm")}<b>${esc(FD[l.o].name)}</b>${l.f === "title" ? `<span class="tag">headline</span>` : ""}</span>`;
 /* the paragraph around a source line, with the lead-in or list it belongs to, so a cut-out sentence can be read in place */
 function context(a, l) {
-  const text = l.f === "title" ? a.h : a.text, at = text.indexOf(l.t);
+  const text = l.f === "title" ? a.h : a.text ?? "", at = text.indexOf(l.t);
   if (at < 0) return "";
   const rows = text.split("\n"), rowOf = i => text.slice(0, i).split("\n").length - 1;
   const item = i => /^\s*[-•*] /.test(rows[i] || ""), prev = i => { let j = i - 1; while (j >= 0 && !rows[j].trim()) j--; return j; };

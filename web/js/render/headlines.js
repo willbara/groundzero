@@ -1,5 +1,6 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { bmBtn, fav, ftag, linkClose, linkOpen, qBadge, seg, thumb } from "./common.js";
+import { observePreviews, previewHTML } from "../previews.js";
 import { FD, FM, FOLDERS, SM, articles, indep, mutedBy, rankCmp, scopeOf, st, toneOf } from "../state.js";
 import { $, I, esc, fmt, fmtTime, plural, span } from "../util.js";
 
@@ -37,7 +38,7 @@ function listed() {
     rows: entries.flatMap(([kk, list]) => list.sort((a, b) => a.time - b.time).map(a => [kk, a])) };
 }
 function card(a, q) {
-  const s = SM[a.story]; return `<div class="fcard t-${toneOf(s.folder)}">${thumb(a.img)}<div class="body">${linkOpen(a.link, "h")}${markText(a.h, q)}${linkClose(a.link)}${a.text ? `<div class="sn">${esc(a.text)}</div>` : ""}<div class="ft"><span>${fmt(a.time)}</span>${qBadge(a.q, a.f)}${s.feeds.size > 1 ? `<button class="chip plain" data-act="story" data-id="${s.id}">In a ${s.feeds.size}-source story</button>` : "<span>only here</span>"}<span style="margin-left:auto">${bmBtn(a)}</span></div></div></div>`;
+  const s = SM[a.story]; return `<div class="fcard t-${toneOf(s.folder)}">${thumb(a.img)}<div class="body">${linkOpen(a.link, "h")}${markText(a.h, q)}${linkClose(a.link)}${previewHTML(a)}<div class="ft"><span>${fmt(a.time)}</span>${qBadge(a.q, a.f)}${s.feeds.size > 1 ? `<button class="chip plain" data-act="story" data-id="${s.id}">In a ${s.feeds.size}-source story</button>` : "<span>only here</span>"}<span style="margin-left:auto">${bmBtn(a)}</span></div></div></div>`;
 }
 function groupHead(kk) {
   if (st.hlGroup === "story") { const s = SM[kk]; return [toneOf(s.folder), `${ftag(s.folder)}<button data-act="story" data-id="${s.id}"><h3>${esc(s.title)}</h3></button>`]; }
@@ -70,7 +71,7 @@ export function moreHeadlines() {
   st.hlShown += PAGE;
   const box = $("#hlResults"), next = document.createElement("template");
   next.innerHTML = drawn(l, from, st.hlShown);
-  if (l.cards) { box.firstElementChild.append(next.content); return; }
+  if (l.cards) { box.firstElementChild.append(next.content); observePreviews(); return; }
   const last = box.lastElementChild, first = next.content.firstElementChild;
   if (last.dataset.g === first.dataset.g) {  // the group the last lot cut continues
     last.append(...first.querySelectorAll(".hl-row"));

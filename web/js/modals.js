@@ -7,7 +7,7 @@ import { renderAll, renderView, setView } from "./render/chrome.js";
 import { fav, outLink, qBadge, qLabel, seg, short, thumb } from "./render/common.js";
 import { markText } from "./render/headlines.js";
 import { field, select } from "./render/settings.js";
-import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SM, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, hasSide, isStory, isoMin, loadText, multi, patchFeed, paywalled, save, savedShown, setSides, st, stories, toneOf, typesIn, words } from "./state.js";
+import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SM, STATE_URL, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, hasSide, isStory, isoMin, loadText, multi, patchFeed, paywalled, save, savedShown, setSides, st, stories, toneOf, typesIn, words } from "./state.js";
 import { tip, toast } from "./ui.js";
 import { $, I, esc, fmt, plural, safeHref, span } from "./util.js";
 
@@ -164,7 +164,7 @@ export function openCompare(sid, fa, fb) {
 export async function importOPML(text) {
   try {
     const r = await api.postRaw("/api/opml", text, "text/xml");
-    const st2 = await api.get("/api/state");
+    const st2 = await api.get(STATE_URL);
     addFeeds(st2.feeds.filter(f => r.feeds.includes(f.id)), st2.folders);
     renderAll(true);
     toast("indigo", "upload", `Imported ${plural(r.added, "feed")}${r.new_folders.length ? ` · ${plural(r.new_folders.length, "new folder")}` : ""}${r.skipped ? ` · ${r.skipped} already here` : ""}${r.invalid ? ` · ${r.invalid} invalid` : ""}`);
@@ -195,7 +195,7 @@ export async function saveFeed() {
   const d = Object.fromEntries(new FormData(form));
   try {
     const f = await api.post("/api/feeds", d);
-    addFeeds([f], FM[f.folder] ? [] : (await api.get("/api/state")).folders);
+    addFeeds([f], FM[f.folder] ? [] : (await api.get(STATE_URL)).folders);
     modal.close(); renderAll(true);
     toast(toneOf(f.folder), "rss", `${f.name} added to ${FM[f.folder].name} · first fetch on the next run`);
   } catch (e) { toast("rose", "alert", e.message.replace(/^POST \S+: /, "")); }

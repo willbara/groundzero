@@ -7,11 +7,11 @@ import { applyAddress, bindAddress } from "./nav.js";
 import { renderAll, renderStrip, renderTop } from "./render/chrome.js";
 import { refreshLLM } from "./render/pipeline.js";
 import { applySettings } from "./render/settings.js";
-import { init, st } from "./state.js";
+import { STATE_URL, init, st } from "./state.js";
 import { bindUI, toast } from "./ui.js";
 import { $ } from "./util.js";
 
-init(await api.get("/api/state"));
+init(await api.get(STATE_URL));
 bindUI();
 bindActions();
 bindAddress();

@@ -5,6 +5,7 @@ import { toast } from "./ui.js";
 import { $, CLOCK, span } from "./util.js";
 
 export let D;
+export const STATE_URL = "/api/state?defer_previews=true";
 
 /* ── settings: stored on the server (GET/PUT /api/settings). Only the theme is cached locally, for no-flash paint. ── */
 export const DEFAULTS = {
@@ -207,7 +208,7 @@ export const scopeFolders = () => {
   return used.length ? used : FOLDERS;
 };
 
-/* ── article text: the snapshot holds only the start of a long article (`cut`) ── */
+/* ── article text: `cut` means the whole text has to be fetched ── */
 const loading = new Map();
 // Fetch the whole text of those still cut. Resolves false, and says why, if the server can't be reached.
 export function loadText(arts) {
@@ -217,7 +218,7 @@ export function loadText(arts) {
   if (!loading.has(key)) loading.set(key, (async () => {
     for (let i = 0; i < need.length; i += 500) {
       const some = need.slice(i, i + 500), full = await api.get(`/api/articles/text?ids=${some.map(a => a.id).join(",")}`);
-      some.forEach(a => { if (a.id in full) a.text = full[a.id]; delete a.cut; });
+      some.forEach(a => { a.text = full[a.id] ?? ""; delete a.cut; });
     }
     return true;
   })().catch(e => { toast("rose", "alert", `Couldn't load the article text: ${e.message}`); return false; }).finally(() => loading.delete(key)));

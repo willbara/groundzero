@@ -3,6 +3,7 @@ import { api } from "./api.js";
 import { extract } from "./extract.js";
 import { refresh } from "./live.js";
 import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickSet, pickSources, removeFeed, removeFolder, renameFolder, saveFeed, saveFeedURL, saveFolder, savePick, testFeed } from "./modals.js";
+import { observePreviews } from "./previews.js";
 import { closestKey } from "./render/blind.js";
 import { renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView } from "./render/chrome.js";
 import { drawList, readerHTML, shownStories } from "./render/digest.js";
@@ -212,7 +213,7 @@ export function bindActions() {
   });
   document.addEventListener("input", e => {
     const el = e.target;
-    if (el.id === "hlSearch") { st.hlQ = el.value; $("#hlResults").innerHTML = headlineResults(); return; }
+    if (el.id === "hlSearch") { st.hlQ = el.value; $("#hlResults").innerHTML = headlineResults(); observePreviews(); return; }
     if (el.id === "palIn") { palSearch(el.value); return; }
     if (el.id === "furlIn") {
       const changed = el.value.trim() !== el.dataset.was;

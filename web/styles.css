@@ -574,6 +574,7 @@ button.cv-src:hover { border-color: var(--tone-line); background: var(--tone-sof
 .fcard .body > .ft:last-child { margin-top: auto; padding-top: 6px; }
 .fcard .h { font: 600 15.5px/1.32 var(--serif); color: var(--text-strong); }
 .fcard .sn { font-size: 12.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fcard .sn[data-preview] { min-height: 3lh; }
 .fcard .ft { display: flex; align-items: center; gap: 8px; font: 10.5px var(--mono); color: var(--faint); margin-top: 2px; }
 .empty { padding: 40px 10px; text-align: center; font: 12px var(--mono); color: var(--faint); }
 

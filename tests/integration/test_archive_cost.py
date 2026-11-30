@@ -155,10 +155,6 @@ def test_everyday_steps_do_not_grow_with_the_archive(live):
     with live.tx() as c:
         archive(c, 1500, start=40)
     big = {name: work(live, step) for name, step in steps(live).items()}
-    # Grouping still looks through the archive for articles without a story (in cluster.py, which is frozen for the
-    # grouping tests): through an index, so each old article costs little, but not nothing.
-    waiting = big.pop("stories still open to join") - small.pop("stories still open to join")
-    assert waiting * 100 / 1500 < 25, f"{waiting * 100 / 1500:.0f} steps per old article"
     grew = {k: (small[k], big[k]) for k in big if big[k] > 1.5 * small[k] + 20}
     assert not grew, f"work grew with the archive (before, after): {grew}"
 

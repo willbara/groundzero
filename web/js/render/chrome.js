@@ -2,6 +2,7 @@
 import { refresh } from "../live.js";
 import { syncAddress } from "../nav.js";
 import { palette } from "../modals.js";
+import { observePreviews } from "../previews.js";
 import { viewBlind } from "./blind.js";
 import { fav, modelName } from "./common.js";
 import { viewCoverage } from "./coverage.js";
@@ -117,6 +118,7 @@ export function renderView(keep = false) {
   const panes = [".cv-list ol", ".cv-side"], at = panes.map(q => keep ? $(q)?.scrollTop || 0 : 0);  // Coverage's two scrolling panes
   v.className = "view" + (st.view === "digest" ? " digest" + (st.reading ? " reading" : "") : st.view === "coverage" ? " coverage" : "") + (keep ? "" : " fade-in");
   v.innerHTML = ({ saved: viewSaved, overview: viewOverview, digest: viewDigest, blind: viewBlind, coverage: viewCoverage, headlines: viewHeadlines, sources: viewSources, pipeline: viewPipeline, settings: viewSettings })[st.view]();
+  observePreviews();
   v.scrollTop = y;
   if (held) hold(v, held);
   if (st.view === "digest") { $("#dList").scrollTop = ly; $("#dRead").scrollTop = ry; }

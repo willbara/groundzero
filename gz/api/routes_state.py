@@ -15,7 +15,16 @@ from ..llm.client import LLMError
 from ..pipeline import facts_job
 from ..time import to_iso
 from . import deps
-from .state import closest_articles, demo_shape, derived_payload, full_state, full_texts, snapshot, storage
+from .state import (
+    PREVIEW_CHARS,
+    closest_articles,
+    demo_shape,
+    derived_payload,
+    full_state,
+    full_texts,
+    snapshot,
+    storage,
+)
 
 router = APIRouter(prefix="/api")
 
@@ -51,10 +60,10 @@ def storage_use(c: sqlite3.Connection = Depends(deps.conn), db: Database = Depen
 
 @router.get("/state")
 def state(request: Request, asof: str | None = None, shape: str | None = None,
-          c: sqlite3.Connection = Depends(deps.conn), cfg: Config = Depends(deps.cfg)):
+          c: sqlite3.Connection = Depends(deps.conn), cfg: Config = Depends(deps.cfg), defer_previews: bool = False):
     if shape == "demo":
         return demo_shape(c, cfg)
-    out = full_state(c, cfg, deps.parse_asof(asof))
+    out = full_state(c, cfg, deps.parse_asof(asof), defer_previews=defer_previews)
     sch = getattr(request.app.state, "scheduler", None)
     runner = getattr(request.app.state, "runner", None)
     out["nextRun"] = to_iso(sch.next_at) if sch and sch.task and sch.next_at else None
@@ -65,15 +74,16 @@ def state(request: Request, asof: str | None = None, shape: str | None = None,
 
 
 @router.get("/articles/text")
-def article_text(ids: str, c: sqlite3.Connection = Depends(deps.conn)):
-    """`ids`: up to 500 article ids, comma-separated. Returns {id: text}."""
+def article_text(ids: str, c: sqlite3.Connection = Depends(deps.conn), preview: bool = False):
+    """Return {id: text} for up to 500 article IDs. `preview` limits each to the snapshot preview length."""
     try:
         want = [int(x) for x in ids.split(",")]
     except ValueError:
         raise HTTPException(422, "ids must be article numbers") from None
     if len(want) > 500:
         raise HTTPException(422, "at most 500 ids at a time")
-    return full_texts(c, want)
+    texts = full_texts(c, want)
+    return {aid: text[:PREVIEW_CHARS] for aid, text in texts.items()} if preview else texts
 
 
 @router.get("/derived")

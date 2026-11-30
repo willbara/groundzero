@@ -100,7 +100,7 @@ def image_path(a: Article) -> str | None:
     return f"api/images/{a.image}" if a.image else None
 
 
-def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None) -> dict:
+def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None, *, defer_previews: bool = False) -> dict:
     tz = cfg.time.display_tz
     snap = snapshot(c, asof)
     now = snap.now
@@ -119,10 +119,12 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None)
         return d
 
     def art(a: Article) -> dict:
+        deferred = defer_previews and bool(a.text)
         d = {"id": a.id, "f": a.feed, "t": fmt_hhmm(a.at, tz), "at": to_iso(a.at), "seen": to_iso(a.first_seen_at or a.at),
              "h": a.title, "link": a.url,
-             "img": image_path(a), "q": a.quality, "text": a.text[:PREVIEW_CHARS], "s": a.story, "sim": a.sim}
-        if len(a.text) > PREVIEW_CHARS:
+             "img": image_path(a), "q": a.quality, "text": None if deferred else a.text[:PREVIEW_CHARS],
+             "s": a.story, "sim": a.sim}
+        if deferred or len(a.text) > PREVIEW_CHARS:
             d["cut"] = True
         if a.id in applied_by:
             d["ed"] = applied_by[a.id]

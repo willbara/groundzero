@@ -1,11 +1,18 @@
-"""The page's snapshot carries only the start of each article. Where the whole text is read (a one-source story,
-"Show in article", comparing two outlets, a quoted sentence in its paragraph) the page fetches it. API answers
-are compressed; the live-updates stream is not."""
+"""The page fetches article previews and full text on demand. API answers are compressed; the live stream is not."""
 from __future__ import annotations
 
-import pytest
+from contextlib import contextmanager
+from datetime import timedelta
+from urllib.parse import parse_qs, urlparse
 
+import pytest
+from conftest import serve_app
+
+from gz import repo
 from gz.api.state import PREVIEW_CHARS
+from gz.models import Article, Feed, Folder
+from gz.server import create_app
+from gz.time import utc_now
 
 FILLER = "Officials described the sequence of events at some length. " * 40  # well past any preview
 
@@ -39,6 +46,16 @@ def test_snapshot_sends_previews_and_the_rest_on_request(client, seeded_db):
     full = client.get(f"/api/articles/text?ids={aid},{short['id']},999999").json()
     assert full[str(aid)].startswith(sent[aid]["text"]) and full[str(aid)].endswith(tail)
     assert full[str(short["id"])] == short["text"] and set(full) == {str(aid), str(short["id"])}
+    normal = client.get("/api/state").json()
+    deferred = client.get("/api/state?defer_previews=true").json()
+    assert deferred["derived"] == normal["derived"]
+    assert [a["h"] for a in deferred["articles"]] == [a["h"] for a in normal["articles"]]
+    by_id = {a["id"]: a for a in deferred["articles"]}
+    assert by_id[aid]["text"] is None and by_id[aid]["cut"]
+    if short["text"]:
+        assert by_id[short["id"]]["text"] is None and by_id[short["id"]]["cut"]
+    previews = client.get(f"/api/articles/text?preview=true&ids={aid},{short['id']},999999").json()
+    assert previews == {str(aid): sent[aid]["text"], str(short["id"]): short["text"]}
     assert client.get("/api/articles/text?ids=x").status_code == 422
     assert client.get("/api/articles/text?ids=" + ",".join(map(str, range(501)))).status_code == 422
     assert tail in client.get("/api/state?shape=demo").text  # the full export keeps everything
@@ -52,6 +69,59 @@ def test_answers_are_compressed_but_the_live_stream_is_not(any_server):
     with httpx.stream("GET", any_server + "api/events", headers={"Accept-Encoding": "gzip"}, timeout=10) as s:
         assert "content-encoding" not in s.headers
         assert next(s.iter_lines()).startswith("retry:")  # arrives at once, not held back by a compressor
+
+
+@pytest.mark.ui
+def test_feed_previews_follow_the_viewport_and_retry(empty_db, cfg):
+    sync_api = pytest.importorskip("playwright.sync_api")
+    now = utc_now()
+    with empty_db.tx() as c:
+        repo.upsert_folder(c, Folder(id="news", name="News"))
+        repo.upsert_feed(c, Feed(id="f", folder="news", name="Feed"))
+        ids = [
+            str(repo.insert_article(c, Article(id=0, feed="f", title=f"Headline {i}", text=f"Preview {i}",
+                                                quality="F", at=now - timedelta(minutes=i + 1),
+                                                url=f"https://f.test/{i}")))
+            for i in range(40)
+        ]
+
+    with contextmanager(serve_app)(create_app(cfg, empty_db)) as base, sync_api.sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 390, "height": 800})
+        calls = []
+
+        def previews(route):
+            query = parse_qs(urlparse(route.request.url).query)
+            if query.get("preview") != ["true"]:
+                return route.continue_()
+            calls.append((route, query["ids"][0].split(",")))
+            if len(calls) > 1:
+                route.continue_()
+
+        page.route("**/api/articles/text?*", previews)
+        page.route("**/api/llm/status", lambda route: route.fulfill(json={}))
+        page.goto(base)
+        page.locator(".ov-sec").first.wait_for()
+        assert not calls
+        with page.expect_request(lambda r: "preview=true" in r.url):
+            page.goto(base + "?test=previews#headlines?scope=feed:f")
+        first = page.locator(".fcard .sn").first
+        sync_api.expect(first).to_have_attribute("aria-busy", "true")
+        # Redraw while the controlled request is pending.
+        search = page.locator("#hlSearch")
+        search.fill("Headline 0")
+        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        assert len(calls) == 1 and ids[0] in calls[0][1]
+        calls[0][0].fulfill(status=503)
+        sync_api.expect(page.locator("#toast")).to_contain_text("Couldn't load article previews")
+        search.fill("")
+        sync_api.expect(first).to_have_text("Preview 0")
+        assert all(ids[-1] not in batch for _, batch in calls)
+        last = page.locator(".fcard .sn").last
+        last.scroll_into_view_if_needed()
+        sync_api.expect(last).to_have_text("Preview 39")
+        assert any(ids[-1] in batch for _, batch in calls)
+        browser.close()
 
 
 @pytest.mark.ui

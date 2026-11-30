@@ -1,10 +1,11 @@
 // Live updates: server-sent events from /api/events, and merging a fresh /api/state into the page.
 // Replaces the demo's simulated wire, held queue and client-side run.
 import { api } from "./api.js";
+import { resetPreviews } from "./previews.js";
 import { renderAll } from "./render/chrome.js";
 import { short } from "./render/common.js";
 import { STAGES, paintRun } from "./render/pipeline.js";
-import { FD, FEEDS, FOLDERS, SM, addFeeds, applyDerived, articles, copyOf, isStory, isoMin, mkStory, place, setOps, st, toneOf } from "./state.js";
+import { FD, FEEDS, FOLDERS, SM, STATE_URL, addFeeds, applyDerived, articles, copyOf, isStory, isoMin, mkStory, place, setOps, st, toneOf } from "./state.js";
 import { toast } from "./ui.js";
 import { $, plural } from "./util.js";
 
@@ -54,7 +55,7 @@ export function takeReload() {
 export async function refresh() {
   if (refreshing) return refreshing;
   refreshing = (async () => {
-    const N = await api.get("/api/state");
+    const N = await api.get(STATE_URL);
     // A removed source takes its articles with it. The page only ever adds, so start over from the server.
     const here = new Set(N.feeds.map(f => f.id));
     if (FEEDS.some(f => !here.has(f.id))) { reloadHere(); return; }
@@ -73,6 +74,9 @@ export async function refresh() {
       a.time = isoMin(a.at); a.seenMin = isoMin(a.seen);
       const eds = (a.ed || []).map(e => ({ field: e.field, was: e.was, now: e.now, at: isoMin(e.seen) }));
       if (!old) { a.edits = eds.length ? eds : undefined; place(a); a.arrived = true; fresh.push(a); return; }
+      if (old.q !== a.q || Boolean(old.cut || old.text) !== Boolean(a.cut || a.text)) {
+        Object.assign(old, { q: a.q, text: a.text, cut: a.cut });
+      }
       if (eds.length > (old.edits?.length || 0)) {
         const added = eds.slice(old.edits?.length || 0);
         old.edits = eds; old.h = a.h; old.text = a.text; old.cut = a.cut;
@@ -88,6 +92,7 @@ export async function refresh() {
     });
     edited.forEach(({ a, e }) => st.wire.unshift({ a, edit: e, fresh: true }));
     if (st.wire.length > 80) st.wire.length = 80;
+    resetPreviews();
     renderAll(true);
     st.wire.forEach(w => { w.fresh = false; });
     if (fresh.length === 1 && !edited.length) {
