@@ -5,10 +5,25 @@ article cannot fill it. A value heavier than the whole budget is not kept at all
 """
 from __future__ import annotations
 
+import hashlib
 import threading
 from collections import OrderedDict
 from collections.abc import Hashable
 from typing import Any
+
+
+def content_key(*parts: str) -> str:
+    """A stable cache-key component for text, safe across processes and against collisions.
+
+    Python's `hash()` is salted per process and only 64 bits wide: a collision would silently return
+    another story's copy verdict or support-check verdict. Length-prefix each part so two different
+    sequences of text cannot produce the same digest."""
+    h = hashlib.sha256()
+    for part in parts:
+        b = part.encode()
+        h.update(f"{len(b)}:".encode())
+        h.update(b)
+    return h.hexdigest()
 
 
 class BoundedCache:

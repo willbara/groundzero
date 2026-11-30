@@ -1,7 +1,9 @@
 # Groundzero app (systemd --user). Installed by scripts/install_units.sh, which fills in @ROOT@ and @UV@.
 [Unit]
 Description=Groundzero news digest
-After=network-online.target groundzero-llama-chat.service groundzero-llama-embed.service
+# The model servers are template units; the installer enables the @chat and @embed instances.
+# Naming plain groundzero-llama-chat.service here would order after a unit that never exists.
+After=network-online.target groundzero-llama@chat.service groundzero-llama@embed.service
 Wants=network-online.target
 
 [Service]

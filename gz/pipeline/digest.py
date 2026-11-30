@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Any
 
 from ..models import Article, Feed, Story
-from .cache import BoundedCache
+from .cache import BoundedCache, content_key
 from .tally import Ranked, assign_tiers, placement_order, sources_of
 from .text import lead_order
 from .verify import annotate_ok, check_lines, fact_stats, support_check
@@ -101,7 +101,7 @@ def _checked_facts(facts: dict, arts: Sequence[Article], gate: str, checked: boo
     The result is keyed by the content it was computed from, so a revised article or new facts miss the cache.
     A page load re-checks the same stories; this makes the second and later loads skip the work."""
     key = (json.dumps(facts, sort_keys=True, ensure_ascii=False), gate, checked,
-           tuple((a.id, hash(a.title), hash(a.text or "")) for a in placement_order(arts)))
+           tuple((a.id, content_key(a.title, a.text or "")) for a in placement_order(arts)))
     hit = _FACTS_CACHE.get(key)
     if hit is not None:
         return copy.deepcopy(hit)

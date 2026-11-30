@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from .cache import BoundedCache
+from .cache import BoundedCache, content_key
 from .text import overlap, tri
 
 
@@ -56,7 +56,7 @@ def sources_of(arts: Sequence[Art], feed_type: Mapping[str, str]) -> Sources:
     order = placement_order(arts)
     if len({a.feed for a in order}) <= 1:
         return Sources(copy_of={}, indep=len({a.feed for a in order}), order=list(dict.fromkeys(a.feed for a in order)))
-    key = (tuple((a.id, a.feed, hash(a.title), hash(a.text or ""), a.at) for a in order),
+    key = (tuple((a.id, a.feed, content_key(a.title, a.text or ""), a.at) for a in order),
            tuple(sorted(feed_type.items())))
     hit = _SOURCES.get(key)
     if hit is None:
