@@ -7,13 +7,12 @@
 The copy is taken with sqlite3.backup(), so the inbox may keep writing. Each round unassigns the sampled
 articles (a trigger marks them waiting) and drops the stories left empty, then times cluster.cluster_new
 with the app's live settings and already stored vectors: no embed server and no model call is needed.
-The numbers are wall time for dev machine unless the script is run on the i5-8500T; report them with the
-article count, parameters and peak RSS. Cluster work on a real run is usually 20-60 new articles.
+The numbers are wall time on whichever machine runs it (the dev machine is not the i5-8500T); report them with
+the article count, parameters and peak RSS. Cluster work on a real run is usually 20-60 new articles.
 """
 from __future__ import annotations
 
 import argparse
-import resource
 import sqlite3
 import statistics
 import sys
@@ -96,7 +95,7 @@ def main() -> None:
                           f"no_vector={len(res.no_vector)} peak_rss={peak_rss_mb():.0f}MB", flush=True)
                 print(f"  median {statistics.median(times):.3f}s | cold {times[0]:.3f}s", flush=True)
 
-    print(f"\nprocess peak RSS {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:.0f} MB")
+    print(f"\nprocess peak RSS {peak_rss_mb():.0f} MB")
 
 
 if __name__ == "__main__":
