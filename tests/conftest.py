@@ -58,6 +58,15 @@ def make_cfg(tmp_path: Path, **over) -> Config:
     return cfg
 
 
+@pytest.fixture(autouse=True)
+def no_real_model_servers(request, monkeypatch):
+    """A model server running on this computer must not change what a test sees (extract-now would work, the
+    Models panel would show it up), so every test but the opt-in `llm` ones is pointed at a closed port."""
+    if not request.node.get_closest_marker("llm"):
+        for var in ("GZ_CHAT__URL", "GZ_EMBED__URL"):
+            monkeypatch.setenv(var, "http://127.0.0.1:1")
+
+
 @pytest.fixture
 def needs_demo():
     """For a test that reads demo/ in another process, where the skip above would only look like a crash."""
