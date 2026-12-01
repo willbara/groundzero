@@ -121,6 +121,18 @@ def test_feed_previews_follow_the_viewport_and_retry(empty_db, cfg):
         last.scroll_into_view_if_needed()
         sync_api.expect(last).to_have_text("Preview 39")
         assert any(ids[-1] in batch for _, batch in calls)
+
+        # A refresh reuses loaded previews, and fetches again only those of changed articles.
+        refresh = "async () => (await import('/js/live.js')).refresh()"
+        fetched = len(calls)
+        page.evaluate(refresh)
+        sync_api.expect(page.locator(".fcard .sn").last).to_have_text("Preview 39")
+        assert len(calls) == fetched
+        with empty_db.tx() as c:
+            c.execute("UPDATE articles SET text='Fuller text 39', text_quality='P' WHERE id=?", (ids[-1],))
+        page.evaluate(refresh)
+        sync_api.expect(page.locator(".fcard .sn").last).to_have_text("Fuller text 39")
+        assert [i for _, batch in calls[fetched:] for i in batch] == [ids[-1]]
         browser.close()
 
 

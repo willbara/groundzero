@@ -1,7 +1,7 @@
 // Live updates: server-sent events from /api/events, and merging a fresh /api/state into the page.
 // Replaces the demo's simulated wire, held queue and client-side run.
 import { api } from "./api.js";
-import { resetPreviews } from "./previews.js";
+import { forgetPreviews } from "./previews.js";
 import { renderAll } from "./render/chrome.js";
 import { short } from "./render/common.js";
 import { STAGES, scheduleRunPaint } from "./render/pipeline.js";
@@ -67,7 +67,7 @@ export async function refresh() {
     N.feeds.forEach(f => { if (FD[f.id]) Object.assign(FD[f.id], { health: f.health, note: f.note, fetch: f.fetch, next_try_at: f.next_try_at, paused: !!f.paused, icon: f.icon }); });
     // a story moves folder when its sources do
     N.stories.forEach(r => { if (SM[r.id]) SM[r.id].folder = r.folder; else mkStory(r.id, r.folder, r.topic, null); });
-    const known = new Map(articles.map(a => [a.id, a])), fresh = [], edited = [];
+    const known = new Map(articles.map(a => [a.id, a])), fresh = [], edited = [], stale = [];
     N.articles.forEach(a => {
       const old = known.get(a.id);
       if (old) old.img = a.img;  // the app may have fetched its copy since
@@ -76,10 +76,12 @@ export async function refresh() {
       if (!old) { a.edits = eds.length ? eds : undefined; place(a); a.arrived = true; fresh.push(a); return; }
       if (old.q !== a.q || Boolean(old.cut || old.text) !== Boolean(a.cut || a.text)) {
         Object.assign(old, { q: a.q, text: a.text, cut: a.cut });
+        stale.push(a.id);
       }
       if (eds.length > (old.edits?.length || 0)) {
         const added = eds.slice(old.edits?.length || 0);
         old.edits = eds; old.h = a.h; old.text = a.text; old.cut = a.cut;
+        stale.push(a.id);
         added.forEach(e => edited.push({ a: old, e }));
       }
     });
@@ -92,7 +94,7 @@ export async function refresh() {
     });
     edited.forEach(({ a, e }) => st.wire.unshift({ a, edit: e, fresh: true }));
     if (st.wire.length > 80) st.wire.length = 80;
-    resetPreviews();
+    forgetPreviews(stale);
     renderAll(true);
     st.wire.forEach(w => { w.fresh = false; });
     if (fresh.length === 1 && !edited.length) {

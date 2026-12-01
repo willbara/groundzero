@@ -54,7 +54,10 @@ export function observePreviews() {
   view.querySelectorAll("[data-preview]").forEach(el => observer.observe(el));
 }
 
-export function resetPreviews() {
-  previews = new Map();
+// Drop the previews of articles whose text changed; the rest are reused across redraws.
+export function forgetPreviews(ids) {
+  if (!ids.length) return;
+  previews = new Map(previews); // a new map, so an answer still on its way can't bring the old text back
+  ids.forEach(id => previews.delete(String(id)));
   pending = new Set();
 }
