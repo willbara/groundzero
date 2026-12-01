@@ -311,10 +311,18 @@ def test_gate_still_drops_a_different_figure():
     ("since the late '60s", "since the late 1960s"),
     ("since the late 1960s", "since the late '60s"),
     ("throughout the ’80s", "throughout the 1980s"),
+    ("throughout the ‘90s", "throughout the 1990s"),
+    ("throughout the '20s", "throughout the 2020s"),
+    ("throughout the 2020s", "throughout the '20s"),
 ])
 def test_gate_equates_a_clipped_decade_with_its_full_form(quote, text):
     f, _ = _gate(f"Officials described the period {quote}.", quote, text=text)
     assert f["dropped"] == [], f
+
+
+def test_expanded_reads_an_ambiguous_decade_both_ways_but_a_later_one_as_the_past():
+    assert verify.expanded("the '20s") == {"20": {"1920", "2020"}}
+    assert verify.expanded("the '30s") == {"30": {"1930"}}
 
 
 def test_gate_still_drops_a_different_decade():
@@ -323,13 +331,25 @@ def test_gate_still_drops_a_different_decade():
     assert f["dropped"] and f["dropped"][0]["why"] == "numbers"
 
 
+def test_expanded_keeps_a_magnitude_and_a_decade_under_the_same_digits():
+    # The digits 60 are a decade and a magnitude in one sentence; neither reading may overwrite the other.
+    assert verify.expanded("in the '60s the fund lost 60 million") == {"60": {"1960", "60000000"}}
+
+
+def test_gate_keeps_a_magnitude_beside_a_decade_with_the_same_digits():
+    # The decade expansion must not lose the quote's 60 million, so a model writing 60,000,000 still passes.
+    src = "In the '60s the fund lost 60 million dollars."
+    f, _ = _gate(src, src, text="In the 1960s the fund lost 60,000,000 dollars.")
+    assert f["dropped"] == [], f
+
+
 def test_3m_is_three_million_but_3_m_is_three_metres():
     # A model writing "3 million" against a quote saying "3M" must not be dropped as a different figure.
     f, _ = _gate("The fund lost $3M last year.", "lost $3M last year", text="The fund lost 3 million dollars.")
     assert f["dropped"] == [], f
-    assert verify.expanded("3M") == {"3": "3000000"}
-    assert verify.expanded("$3m") == {"3": "3000000"}
-    assert verify.expanded("3 million") == {"3": "3000000"}
+    assert verify.expanded("3M") == {"3": {"3000000"}}
+    assert verify.expanded("$3m") == {"3": {"3000000"}}
+    assert verify.expanded("3 million") == {"3": {"3000000"}}
     assert verify.expanded("3 m") == {} and verify.expanded("3 metres") == {}
     assert figures.parse("a reward", "3M").number == 3_000_000
     assert figures.parse("a length", "3 m").number == 3

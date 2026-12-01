@@ -220,22 +220,29 @@ def _one_is_a(text: str, quote: str) -> bool:
     return bool(things) and all(t and _a_thing_rx(t).search(q) for t in things)
 
 
-# A clipped decade ("'60s", including the typographic apostrophe) names the 1960s. The gate compares both
-# the quote and the model's wording through expanded(), so this accepts either spelling without changing
-# what the page shows. Unclipped decades ("1960s") already read as 1960.
-_DECADE = re.compile(r"['’](\d{2})s\b", re.ASCII)
+# A clipped decade ("'60s", including the typographic apostrophes ’ and ‘) names the 1960s. The gate
+# compares both the quote and the model's wording through expanded(), so this accepts either spelling
+# without changing what the page shows. Unclipped decades ("1960s") already read as 1960.
+_DECADE = re.compile(r"['’‘](\d{2})s\b", re.ASCII)
+# '00s, '10s and '20s can mean either century: "'20s" is the 1920s or the 2020s. Both readings are kept so a
+# modern story is not dropped for writing 2020s; a later decade ('30s and up) is past-century only.
+_AMBIGUOUS_DECADES = frozenset({"00", "10", "20"})
 
 
-def expanded(t: str) -> dict[str, str]:
+def expanded(t: str) -> dict[str, set[str]]:
     """A figure written with a magnitude or a clipped decade, spelled out in full: "1.5 million" ->
-    {"1.5": "1500000"}, "$5m" -> {"5": "5000000"}, "'60s" -> {"60": "1960"}. A model often writes
-    5,000,000 where the source says $5m; both are the same number."""
-    out: dict[str, str] = {}
+    {"1.5": {"1500000"}}, "$5m" -> {"5": {"5000000"}}, "'60s" -> {"60": {"1960"}}. A model often writes
+    5,000,000 where the source says $5m; both are the same number. The digits can mean more than one thing
+    in one text ("the '60s ... 60 million"), so each key keeps every reading instead of the last one."""
+    out: dict[str, set[str]] = {}
     low = _THOUSANDS.sub(r"\1\2", js_lower(str(t)))
     for m in _MAG_RX.finditer(low):
-        out[m[1]] = str(round(float(m[1]) * _MAG[m[2] or m[3]]))
+        out.setdefault(m[1], set()).add(str(round(float(m[1]) * _MAG[m[2] or m[3]])))
     for m in _DECADE.finditer(low):
-        out[m[1]] = "19" + m[1]
+        readings = {"19" + m[1]}
+        if m[1] in _AMBIGUOUS_DECADES:
+            readings.add("20" + m[1])
+        out.setdefault(m[1], set()).update(readings)
     return out
 
 
@@ -818,11 +825,11 @@ def check_row(r: dict, kind: str, arts: Sequence[Art]) -> tuple[str, dict]:
         r["q"] = {**r["q"], "t": split[0]}  # the evidence is the source's own sentence, speaker words and all
         ctx = {"sentence": split[0], "near": split[0]}
     have = nums_in(r["q"]["t"], kind == "fig")
-    have_all = set(have) | set(expanded(r["q"]["t"]).values())
+    have_all = set(have) | {v for vals in expanded(r["q"]["t"]).values() for v in vals}
     text_exp = expanded(text)
     names = name_numbers(text, stored_text(arts, r["q"]["o"]))
     miss = [n for n in nums_in(text, kind == "fig")
-            if n not in have_all and text_exp.get(n) not in have_all and n not in names]
+            if n not in have_all and not (text_exp.get(n, set()) & have_all) and n not in names]
     if miss and len(ctx["sentence"]) <= _SENT_MAX:
         # The quote is verbatim but stops short of the number (models cut a clause where it feels complete).
         # If the source sentence it sits in carries every missing number, that sentence is the evidence.

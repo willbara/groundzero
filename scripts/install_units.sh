@@ -13,8 +13,13 @@ print(f"CPUS={c.get('cpus', '0-5')}; MEMMAX={c.get('memory_max_gb', 8)}")
 PY
 )"
 mkdir -p "$DEST"
+# sed replacement text: a backslash or & in a checkout path (e.g. "R&D") would otherwise be read as an
+# escape or as the matched placeholder. Escaping both keeps the installed unit pointing at the real path.
+sed_esc() { printf '%s' "$1" | sed -e 's/[\\&]/\\&/g'; }
+ROOT_ESC="$(sed_esc "$ROOT")"
+UV_ESC="$(sed_esc "$UV")"
 for f in "$ROOT"/deploy/systemd/*.service; do
-  sed -e "s|@ROOT@|$ROOT|g" -e "s|@UV@|$UV|g" -e "s|@CPUS@|$CPUS|g" -e "s|@MEMMAX@|$MEMMAX|g" "$f" > "$DEST/$(basename "$f")"
+  sed -e "s|@ROOT@|$ROOT_ESC|g" -e "s|@UV@|$UV_ESC|g" -e "s|@CPUS@|$CPUS|g" -e "s|@MEMMAX@|$MEMMAX|g" "$f" > "$DEST/$(basename "$f")"
   echo "installed $DEST/$(basename "$f")"
 done
 systemctl --user daemon-reload
