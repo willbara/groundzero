@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 import pytest
 
 from gz import time as gzt
-from gz.pipeline import tally, text, verify
+from gz.pipeline import figures, tally, text, verify
 
 
 @dataclass
@@ -305,6 +305,35 @@ def test_gate_still_drops_a_different_figure():
     f, _ = _gate("The breach exposed more than 1.5 million individuals.", "exposed more than 1.5 million individuals",
                  text="The breach exposed 15,000,000 people.")
     assert f["shared"] == [] and f["dropped"][0]["why"] == "numbers"
+
+
+@pytest.mark.parametrize("quote,text", [
+    ("since the late '60s", "since the late 1960s"),
+    ("since the late 1960s", "since the late '60s"),
+    ("throughout the ’80s", "throughout the 1980s"),
+])
+def test_gate_equates_a_clipped_decade_with_its_full_form(quote, text):
+    f, _ = _gate(f"Officials described the period {quote}.", quote, text=text)
+    assert f["dropped"] == [], f
+
+
+def test_gate_still_drops_a_different_decade():
+    f, _ = _gate("Officials described the period since the late '60s.", "since the late '60s",
+                 text="since the late 1970s")
+    assert f["dropped"] and f["dropped"][0]["why"] == "numbers"
+
+
+def test_3m_is_three_million_but_3_m_is_three_metres():
+    # A model writing "3 million" against a quote saying "3M" must not be dropped as a different figure.
+    f, _ = _gate("The fund lost $3M last year.", "lost $3M last year", text="The fund lost 3 million dollars.")
+    assert f["dropped"] == [], f
+    assert verify.expanded("3M") == {"3": "3000000"}
+    assert verify.expanded("$3m") == {"3": "3000000"}
+    assert verify.expanded("3 million") == {"3": "3000000"}
+    assert verify.expanded("3 m") == {} and verify.expanded("3 metres") == {}
+    assert figures.parse("a reward", "3M").number == 3_000_000
+    assert figures.parse("a length", "3 m").number == 3
+    assert figures.parse("a length", "3 metres").number == 3
 
 
 def test_gate_no_one_is_not_a_number():

@@ -220,12 +220,22 @@ def _one_is_a(text: str, quote: str) -> bool:
     return bool(things) and all(t and _a_thing_rx(t).search(q) for t in things)
 
 
+# A clipped decade ("'60s", including the typographic apostrophe) names the 1960s. The gate compares both
+# the quote and the model's wording through expanded(), so this accepts either spelling without changing
+# what the page shows. Unclipped decades ("1960s") already read as 1960.
+_DECADE = re.compile(r"['’](\d{2})s\b", re.ASCII)
+
+
 def expanded(t: str) -> dict[str, str]:
-    """A figure written with a magnitude, spelled out in full: "1.5 million" -> {"1.5": "1500000"}, "$5m" ->
-    {"5": "5000000"}. A model often writes 5,000,000 where the source says $5m; both are the same number."""
+    """A figure written with a magnitude or a clipped decade, spelled out in full: "1.5 million" ->
+    {"1.5": "1500000"}, "$5m" -> {"5": "5000000"}, "'60s" -> {"60": "1960"}. A model often writes
+    5,000,000 where the source says $5m; both are the same number."""
     out: dict[str, str] = {}
-    for m in _MAG_RX.finditer(_THOUSANDS.sub(r"\1\2", js_lower(str(t)))):
+    low = _THOUSANDS.sub(r"\1\2", js_lower(str(t)))
+    for m in _MAG_RX.finditer(low):
         out[m[1]] = str(round(float(m[1]) * _MAG[m[2] or m[3]]))
+    for m in _DECADE.finditer(low):
+        out[m[1]] = "19" + m[1]
     return out
 
 
