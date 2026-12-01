@@ -353,6 +353,53 @@ def test_gate_needs_support_for_every_mention_of_the_same_digits(quote, text):
     assert f["dropped"] and f["dropped"][0]["why"] == "numbers", f
 
 
+@pytest.mark.parametrize("quote,text", [
+    ("It cost 5 million dollars", "It cost 5 billion dollars"),
+    ("It cost $5 million", "It cost $5bn"),
+    ("It cost five million dollars", "It cost 5 billion dollars"),
+    ("It cost 5 million dollars", "It cost five billion dollars"),
+    ("It cost $5 billion", "It cost $5 trillion"),
+    ("It cost 5 million dollars", "It cost 5 million dollars across 5 sites, or 5 billion"),
+    ("It has 5 sites", "It raised 5 million dollars"),
+    ("It has 5 sites and 8 million users", "It has 5 million users"),
+    ("It rose from 900 to 2 million", "It rose from 900 million"),
+])
+def test_gate_needs_the_whole_figure_not_only_its_digits(quote, text):
+    f, _ = _gate(f"{quote}.", quote, text=text)
+    assert f["dropped"] and f["dropped"][0]["why"] == "numbers", f
+
+
+@pytest.mark.parametrize("quote,text", [
+    ("It cost $5 million", "It cost 5m dollars"),
+    ("It cost $5m", "It cost 5,000,000 dollars"),
+    ("It cost 5,000,000 dollars", "It cost $5 million"),
+    ("It cost five million dollars", "It cost $5 million"),
+    ("It cost $1,500 million", "It cost $1.5 billion"),
+    ("It was a $5-million deal", "It was a $5 million deal"),
+    ("It cost 5 mln euros", "It cost 5 million euros"),
+    ("It cost $3 to $5 billion", "It cost at least $3 billion"),
+    ("It cost $3-$5bn", "It cost at least $3 billion"),
+    ("It cost between 1.5 and 2 million", "It cost at least 1.5 million"),
+    ("It cost 3 or 4 million", "It may have cost 3 million"),
+    ("It cost a million dollars", "It cost 1 million dollars"),
+    ("The B2B firm lost $7 million", "The B2B firm lost $7 million"),
+    ("The firm lost $7 million", "The B2B firm lost $7 million"),
+])
+def test_gate_accepts_the_same_figure_written_another_way(quote, text):
+    src = f"{quote} at the B2B firm."  # the name stands in the article, as it would
+    f, _ = _gate(src, quote, text=text)
+    assert f["dropped"] == [], f
+
+
+def test_gate_widens_to_the_sentence_only_when_it_gives_the_whole_figure():
+    f, _ = _gate("The firm, with 5 sites, raised $5 billion.", "The firm, with 5 sites",
+                 text="The firm raised $5 billion.")
+    assert f["dropped"] == [] and f["shared"][0]["q"]["t"].endswith("$5 billion."), f
+    f, _ = _gate("The firm, with 5 sites, raised $5 million.", "The firm, with 5 sites",
+                 text="The firm raised $5 billion.")
+    assert f["dropped"] and f["dropped"][0]["why"] == "numbers", f
+
+
 def test_3m_is_three_million_but_3_m_is_three_metres():
     # A model writing "3 million" against a quote saying "3M" must not be dropped as a different figure.
     f, _ = _gate("The fund lost $3M last year.", "lost $3M last year", text="The fund lost 3 million dollars.")

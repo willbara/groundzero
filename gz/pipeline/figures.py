@@ -16,7 +16,7 @@ from itertools import combinations
 
 import numpy as np
 
-from .verify import _COMPOUND, _NUMW_RX, _TENS, _THOUSANDS, _UNITS
+from .verify import _THOUSANDS, as_digits
 
 DISTINCT = 100  # an equal number this large is unlikely to be a coincidence
 
@@ -60,15 +60,6 @@ class Quantity:
     unit: str = ""        # percent | times | money:<sign> | a measure | count
 
 
-def _digits(s: str) -> str:
-    """Lower case, thousands commas removed, number words written as digits."""
-    s = _THOUSANDS.sub(r"\1\2", s.lower())
-    s = _COMPOUND.sub(lambda m: str(_TENS[m[1]] + _UNITS[m[2]]), s)
-    for rx, v in _NUMW_RX:
-        s = rx.sub(v, s)
-    return s
-
-
 def parse(label: str, value: str, quote: str = "", sentence: str = "") -> Quantity | None:
     """The figure as a number and a unit, or None if it is not a quantity at all (date, address, identifier,
     name). The unit often isn't in the value ("68"), so the quote and then the fact sentence are searched."""
@@ -77,7 +68,7 @@ def parse(label: str, value: str, quote: str = "", sentence: str = "") -> Quanti
         return None
     if re.fullmatch(r"(?:19|20)\d\d", raw.strip()) and re.search(r"date|year|deadline", label.lower()):
         return None
-    v = _digits(value)
+    v = as_digits(value)
     nums = _NUM.findall(v)
     if _VAGUE.search(raw) and (not nums or nums == ["100"]):  # "a dozen", "half a year", "hundreds"
         return Quantity(None)
@@ -87,7 +78,7 @@ def parse(label: str, value: str, quote: str = "", sentence: str = "") -> Quanti
         return Quantity(None)
     here = re.compile(rf"(?:([$£€¥₹])\s?)?(?<![\d.]){re.escape(nums[0])}(?!\d|\.\d)({_MAG_RX})[\s-]*")
     scale, unit = 1.0, ""
-    for text in (v, _digits(quote), _digits(sentence)):
+    for text in (v, as_digits(quote), as_digits(sentence)):
         for m in here.finditer(text):
             if scale == 1.0 and m[2]:
                 scale = _MAG[m[2].strip()]

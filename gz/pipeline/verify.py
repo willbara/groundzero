@@ -175,8 +175,16 @@ _NOT_ONE = re.compile(r"\b(?:no|any|every) one\b|\bone another\b|\bone's\b"
                       r"|\b(?:a|an) [a-z]+ one(?=\s*(?:[.,;:!?)\"'”’]|$))", re.ASCII)
 _ONE = re.compile(r"\b(?:1|one)\b(?![.,]\d)(?: ([a-z]+))?", re.ASCII)
 _DAY = re.compile(r"\b(mon|tues|wednes|thurs|fri|satur|sun)day\b", re.I | re.ASCII)
-_MAG = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mn": 1e6, "million": 1e6, "b": 1e9, "bn": 1e9, "billion": 1e9}
-_MAG_RX = re.compile(r"(\d+(?:\.\d+)?)(?:\s?(thousand|million|billion|bn|mn)|(k|m|b))\b", re.ASCII)
+_MAG = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mn": 1e6, "mln": 1e6, "million": 1e6, "b": 1e9, "bn": 1e9,
+        "bln": 1e9, "billion": 1e9, "tn": 1e12, "trillion": 1e12}
+# A lone letter after one digit that follows a letter is part of a name ("B2B"), not a size.
+# shortcut: other spellings ("5 mil", "$5 M" with a space) aren't read as sizes, so a fact spelling one out is
+# dropped; add them here if real rows show them.
+_MAG_RX = re.compile(r"(\d+(?:\.\d+)?)(?:[\s-]?(thousand|million|billion|trillion|bn|mn|bln|mln|tn)|(?<![a-z]\d)(k|m|b))\b",
+                     re.ASCII)
+# The first number of a range shares the second one's size: "$3 to $5 billion", "between 3 and 5 million".
+_RANGE_FIRST = re.compile(r"(?:\bbetween (?:us)?[$£€¥₹]?(\d+(?:\.\d+)?) and|(?<![\d.])(\d+(?:\.\d+)?) ?(?:to|or|-|–|—))"
+                          r" ?(?:us)?[$£€¥₹]? ?$")
 # A capitalised word with digits, like "Xiaomi 18", "Microsoft 365", "Platform9": a name, not a quantity.
 # Months and weekdays are left out on purpose: "November 12" is a date a quote must carry.
 # A hyphen counts only after capitals alone ("MD-11", "F-35"): "Under-18" and "Mid-2026" hold real numbers.
@@ -191,6 +199,15 @@ _NAME_NUM = re.compile(r"\b(?!(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|de
 _DIGIT_NAME = re.compile(r"\b(?:7-Eleven|\d{1,2}(?![A-Za-z]*(?:bps|Bytes?)\b)"
                          r"(?:[A-Z]*[A-Z][a-z]{3,}|[A-Z][a-z]+[A-Z][a-z]*|[a-z]{2,}[A-Z][a-z]+)[A-Za-z]*)\b",
                          re.ASCII)
+
+
+def as_digits(t: str) -> str:
+    """Lower case, thousands commas removed, number words written as digits."""
+    t = _THOUSANDS.sub(r"\1\2", js_lower(str(t)))
+    t = _COMPOUND.sub(lambda m: str(_TENS[m[1]] + _UNITS[m[2]]), t)
+    for rx, v in _NUMW_RX:
+        t = rx.sub(v, t)
+    return t
 
 
 def nums_in(t: str, a_is_one: bool = False) -> list[str]:
@@ -229,21 +246,49 @@ _DECADE = re.compile(r"['’‘](\d{2})s\b", re.ASCII)
 _AMBIGUOUS_DECADES = frozenset({"00", "10", "20"})
 
 
+def _full(number: str, size: str) -> str:
+    return str(round(float(number) * _MAG[size]))
+
+
+def _sizes(low: str) -> list[tuple[str, str, re.Match]]:
+    """Each figure written with a size, as (digits, spelled out in full, match). `low` is from as_digits."""
+    return [(m[1], _full(m[1], m[2] or m[3]), m) for m in _MAG_RX.finditer(low)]
+
+
 def expanded(t: str) -> dict[str, list[set[str]]]:
     """A figure written with a magnitude or a clipped decade, spelled out in full: "1.5 million" ->
     {"1.5": [{"1500000"}]}, "$5m" -> {"5": [{"5000000"}]}, "'60s" -> {"60": [{"1960"}]}. A model often writes
     5,000,000 where the source says $5m; both are the same number. The digits can mean more than one thing
     in one text ("the '60s ... 60 million"), so each key holds one set per mention: the ways to read it."""
     out: dict[str, list[set[str]]] = {}
-    low = _THOUSANDS.sub(r"\1\2", js_lower(str(t)))
-    for m in _MAG_RX.finditer(low):
-        out.setdefault(m[1], []).append({str(round(float(m[1]) * _MAG[m[2] or m[3]]))})
+    low = as_digits(t)
+    for digits, full, _ in _sizes(low):
+        out.setdefault(digits, []).append({full})
     for m in _DECADE.finditer(low):
         readings = {"19" + m[1]}
         if m[1] in _AMBIGUOUS_DECADES:
             readings.add("20" + m[1])
         out.setdefault(m[1], []).append(readings)
     return out
+
+
+def _lacking(text: str, evidence: str, fig: bool) -> list[str]:
+    """The numbers in `text` that `evidence` doesn't support. Matching digits are not enough where the text
+    gives a size: "5 billion" needs the evidence to say that figure, not "5 million" or a bare 5."""
+    have = set(nums_in(evidence, fig)).union(*(m for mentions in expanded(evidence).values() for m in mentions))
+    low = as_digits(evidence)
+    for _, _, m in _sizes(low):
+        first = _RANGE_FIRST.search(low, max(0, m.start() - 40), m.start())
+        if first and float(first[1] or first[2]) < float(m[1]):
+            have.add(_full(first[1] or first[2], m[2] or m[3]))
+    spelled = expanded(text)
+    sized: dict[str, set[str]] = {}
+    for digits, full, _ in _sizes(as_digits(text)):
+        sized.setdefault(digits, set()).add(full)
+    # a number passes as written (with every size the text gives it), or with every mention of it spelled out
+    return [n for n in nums_in(text, fig)
+            if not (n in have and sized.get(n, set()) <= have)
+            and not (n in spelled and all(m & have for m in spelled[n]))]
 
 
 # Digits with letters on both sides are spelling, not a quantity: the group "n0n". Magnitude endings are left
@@ -825,17 +870,12 @@ def check_row(r: dict, kind: str, arts: Sequence[Art]) -> tuple[str, dict]:
         r["q"] = {**r["q"], "t": split[0]}  # the evidence is the source's own sentence, speaker words and all
         ctx = {"sentence": split[0], "near": split[0]}
     have = nums_in(r["q"]["t"], kind == "fig")
-    have_all = set(have).union(*(m for mentions in expanded(r["q"]["t"]).values() for m in mentions))
-    text_exp = expanded(text)
     names = name_numbers(text, stored_text(arts, r["q"]["o"]))
-    # spelled out, a figure passes only if the quote supports every mention of those digits
-    miss = [n for n in nums_in(text, kind == "fig")
-            if n not in have_all and n not in names
-            and not (n in text_exp and all(m & have_all for m in text_exp[n]))]
+    miss = [n for n in _lacking(text, r["q"]["t"], kind == "fig") if n not in names]
     if miss and len(ctx["sentence"]) <= _SENT_MAX:
         # The quote is verbatim but stops short of the number (models cut a clause where it feels complete).
         # If the source sentence it sits in carries every missing number, that sentence is the evidence.
-        if set(miss) <= set(nums_in(ctx["sentence"], kind == "fig")):
+        if not set(miss) & set(_lacking(text, ctx["sentence"], kind == "fig")):
             r["q"] = {**r["q"], "t": ctx["sentence"]}
             ctx["near"] = ctx["sentence"]  # all of it is the quote now, so a "said" anywhere in it counts
             miss = []
