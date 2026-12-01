@@ -229,20 +229,20 @@ _DECADE = re.compile(r"['’‘](\d{2})s\b", re.ASCII)
 _AMBIGUOUS_DECADES = frozenset({"00", "10", "20"})
 
 
-def expanded(t: str) -> dict[str, set[str]]:
+def expanded(t: str) -> dict[str, list[set[str]]]:
     """A figure written with a magnitude or a clipped decade, spelled out in full: "1.5 million" ->
-    {"1.5": {"1500000"}}, "$5m" -> {"5": {"5000000"}}, "'60s" -> {"60": {"1960"}}. A model often writes
+    {"1.5": [{"1500000"}]}, "$5m" -> {"5": [{"5000000"}]}, "'60s" -> {"60": [{"1960"}]}. A model often writes
     5,000,000 where the source says $5m; both are the same number. The digits can mean more than one thing
-    in one text ("the '60s ... 60 million"), so each key keeps every reading instead of the last one."""
-    out: dict[str, set[str]] = {}
+    in one text ("the '60s ... 60 million"), so each key holds one set per mention: the ways to read it."""
+    out: dict[str, list[set[str]]] = {}
     low = _THOUSANDS.sub(r"\1\2", js_lower(str(t)))
     for m in _MAG_RX.finditer(low):
-        out.setdefault(m[1], set()).add(str(round(float(m[1]) * _MAG[m[2] or m[3]])))
+        out.setdefault(m[1], []).append({str(round(float(m[1]) * _MAG[m[2] or m[3]]))})
     for m in _DECADE.finditer(low):
         readings = {"19" + m[1]}
         if m[1] in _AMBIGUOUS_DECADES:
             readings.add("20" + m[1])
-        out.setdefault(m[1], set()).update(readings)
+        out.setdefault(m[1], []).append(readings)
     return out
 
 
@@ -825,11 +825,13 @@ def check_row(r: dict, kind: str, arts: Sequence[Art]) -> tuple[str, dict]:
         r["q"] = {**r["q"], "t": split[0]}  # the evidence is the source's own sentence, speaker words and all
         ctx = {"sentence": split[0], "near": split[0]}
     have = nums_in(r["q"]["t"], kind == "fig")
-    have_all = set(have) | {v for vals in expanded(r["q"]["t"]).values() for v in vals}
+    have_all = set(have).union(*(m for mentions in expanded(r["q"]["t"]).values() for m in mentions))
     text_exp = expanded(text)
     names = name_numbers(text, stored_text(arts, r["q"]["o"]))
+    # spelled out, a figure passes only if the quote supports every mention of those digits
     miss = [n for n in nums_in(text, kind == "fig")
-            if n not in have_all and not (text_exp.get(n, set()) & have_all) and n not in names]
+            if n not in have_all and n not in names
+            and not (n in text_exp and all(m & have_all for m in text_exp[n]))]
     if miss and len(ctx["sentence"]) <= _SENT_MAX:
         # The quote is verbatim but stops short of the number (models cut a clause where it feels complete).
         # If the source sentence it sits in carries every missing number, that sentence is the evidence.
