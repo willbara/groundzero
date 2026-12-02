@@ -56,10 +56,15 @@ function paintNotes(animate) {
   let box = $("#notes");
   if (!noteState.open) { if (box) box.remove(); return; }
   if (!box) { box = document.createElement("div"); box.id = "notes"; box.className = "notes"; box.setAttribute("role", "log"); box.setAttribute("aria-label", "Notifications"); document.body.appendChild(box); }
-  const r = $(".bell-pill")?.getBoundingClientRect();
-  if (r) { box.style.top = `${r.bottom + 8}px`; box.style.right = `${Math.max(16, innerWidth - r.right)}px`; }
   box.innerHTML = notes.length ? notes.map((n, i) => noteHTML(n, i, animate === true || (animate === "first" && i === 0))).join("")
     : `<div class="note-pill t-slate">${I("bell")}<span>No notifications yet</span></div>`;
+  // centred under the bell, kept 16px inside the window
+  const r = $(".bell-pill")?.getBoundingClientRect();
+  if (r) {
+    const half = box.offsetWidth / 2;
+    box.style.top = `${r.bottom + 8}px`;
+    box.style.left = `${Math.min(Math.max(r.left + r.width / 2, 16 + half), innerWidth - 16 - half)}px`;
+  }
 }
 function paintBell() { const b = $(".bell-pill"); if (b) b.outerHTML = bellHTML(); }
 export function toggleNotes() { noteState.open ? closeNotes() : (noteState.open = true, noteState.unread = 0, paintBell(), paintNotes(true)); }
