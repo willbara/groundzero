@@ -56,8 +56,9 @@ function paintNotes(animate) {
   let box = $("#notes");
   if (!noteState.open) { if (box) box.remove(); return; }
   if (!box) { box = document.createElement("div"); box.id = "notes"; box.className = "notes"; box.setAttribute("role", "log"); box.setAttribute("aria-label", "Notifications"); document.body.appendChild(box); }
-  box.innerHTML = notes.length ? notes.map((n, i) => noteHTML(n, i, animate === true || (animate === "first" && i === 0))).join("")
-    : `<div class="note-pill t-slate">${I("bell")}<span>No notifications yet</span></div>`;
+  // the outer box holds the feathered blur behind the stack; the list inside it scrolls
+  box.innerHTML = `<div class="notes-list">${notes.length ? notes.map((n, i) => noteHTML(n, i, animate === true || (animate === "first" && i === 0))).join("")
+    : `<div class="note-pill t-slate">${I("bell")}<span>No notifications yet</span></div>`}</div>`;
   // centred under the bell, kept 16px inside the window
   const r = $(".bell-pill")?.getBoundingClientRect();
   if (r) {
