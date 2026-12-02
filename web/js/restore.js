@@ -11,7 +11,7 @@ import { $, I, esc, plural } from "./util.js";
 const NAMES = {
   provider: "Model provider", trunc: "Input truncation", cutoff: "Importance cutoff", cap: "Stories per run",
   gate: "Quote matching", showDropped: "Show dropped facts", minSources: "Minimum sources", window: "Rolling window",
-  sim: "Similarity threshold", sanity: "Entity / time check", schedule: "Schedule", extractEvery: "Extract facts", staleAfter: "Mark a source stale after",
+  sim: "Similarity threshold", sanity: "Entity / time check", schedule: "Schedule", digestSort: "Digest order", extractEvery: "Extract facts", staleAfter: "Mark a source stale after",
   fetchTimeout: "Request timeout", fetchTotal: "Feeds at once", fetchPerHost: "Feeds at once per site",
   fetchGap: "Pause per site", fulltext: "Full text", fetchPages: "Article pages per run", furnitureDays: "Junk text check",
   headlineImages: "Headline pictures", fetchImages: "Pictures per run", folderTones: "Folder colours",

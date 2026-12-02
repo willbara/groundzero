@@ -163,6 +163,7 @@ export function bindActions() {
       case "run": startRun(); break;
       case "theme": S.theme = document.documentElement.dataset.theme === "light" ? "dark" : "light"; save(); applySettings(); renderRail(); if (st.view === "settings") renderView(true); break;
       case "palette": openPalette(); break;
+      case "dsort": S.digestSort = val; save(); drawList(true); break;
       case "notes": toggleNotes(); break;
       case "pal": palGo(+el.dataset.i); break;
       case "close": modal.close(); break;

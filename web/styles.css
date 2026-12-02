@@ -960,6 +960,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 
 /* ── overview ── */
 .ov-cfg { position: relative; }
+.d-sort { margin-left: auto; }
+.d-sort .ov-pop { left: auto; right: 0; }
+.d-sort summary.on { color: var(--accent-ink); border-color: var(--accent-line, var(--line-2)); }
 .ov-cfg summary { list-style: none; cursor: pointer; }
 .ov-cfg summary::-webkit-details-marker { display: none; }
 .ov-pop { position: absolute; left: 0; top: calc(100% + 8px); z-index: 20; display: grid; width: min(292px, calc(100vw - 24px)); border-radius: 14px; background: linear-gradient(var(--surface-hi), var(--surface-hi)) var(--bg); border: 1px solid var(--line-2); box-shadow: var(--shadow); text-align: left; }

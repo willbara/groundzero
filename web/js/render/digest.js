@@ -12,8 +12,21 @@ export const VOICE_NOTE = "Each line is from one outlet. Others may report the s
 const SHOWN_IN = { matched: "same sentence as in Matched", voices: "same sentence as in Individual voices" };
 const SINGLE_NOTE = "Other outlets may cover this in a story not grouped with it.";
 export const viewDigest = () => `<div class="d-col"><div id="dTools">${toolsHTML()}</div><div class="d-list" id="dList">${listHTML()}</div></div><div class="d-read" id="dRead">${readerHTML()}</div>`;
+// How each folder's stories are ordered (Settings key digestSort; the menu beside All / New / Unread). The number on a
+// card stays its rank by outlets.
+export const SORTS = [
+  ["outlets", "Most outlets", "Most independent outlets first.", "users", rankCmp],
+  ["fewest", "Fewest outlets", "Smallest stories first.", "users", (a, b) => indep(a) - indep(b) || a.feeds.size - b.feeds.size || b.last - a.last],
+  ["newest", "Newest", "Most recently started first.", "clock", (a, b) => b.first - a.first],
+  ["oldest", "Oldest", "Longest running first.", "clock", (a, b) => a.first - b.first],
+  ["updated", "Latest article", "Stories with the newest article first.", "trend", (a, b) => b.last - a.last || rankCmp(a, b)],
+];
+const sortOf = () => SORTS.find(x => x[0] === S.digestSort) || SORTS[0];
+const sortChoice = ([v, name, what, icon]) => `<button type="button" class="ov-rank" data-act="dsort" data-val="${v}" aria-pressed="${S.digestSort === v}"><span class="ico">${I(icon)}</span><span class="txt"><b>${name}</b><small>${what}</small></span>${I("check", "tick")}</button>`;
+const sortMenu = () => `<details class="ov-cfg d-sort"><summary class="icon-btn sm${S.digestSort !== "outlets" ? " on" : ""}" aria-label="Sort stories: ${sortOf()[1]}" data-tip="${esc(`<b>Sort · ${sortOf()[1]}</b>`)}">${I("sort")}</summary>
+  <div class="ov-pop"><section role="group" aria-label="Sort by"><h4>Sort by</h4>${SORTS.map(sortChoice).join("")}</section></div></details>`;
 export function visibleStories() {
-  let list = live().filter(s => isStory(s) && inScope(s)).sort(rankCmp);
+  let list = live().filter(s => isStory(s) && inScope(s)).sort(sortOf()[4]);
   if (st.filter === "new") list = list.filter(changeOf);
   if (st.filter === "unread") list = list.filter(s => !st.read.has(s.id));
   return list;
@@ -30,7 +43,7 @@ const foldHead = (folder, shut, tone, title, meta) => `<h2 class="fold-h"><butto
 function toolsHTML() {
   const base = live().filter(s => isStory(s) && inScope(s));
   const n = x => `<span class="n">${x}</span>`;
-  return `<div class="list-tools">${seg("tab", st.tab, [["stories", "Stories"], ["wire", `Wire ${n(st.wire.filter(w => inScope(SM[w.a.story])).length)}`]], "round")}${st.tab === "stories" ? seg("filter", st.filter, [["all", `All ${n(base.length)}`], ["new", `New ${n(base.filter(changeOf).length)}`], ["unread", `Unread ${n(base.filter(s => !st.read.has(s.id)).length)}`]]) : ""}</div>`;
+  return `<div class="list-tools">${seg("tab", st.tab, [["stories", "Stories"], ["wire", `Wire ${n(st.wire.filter(w => inScope(SM[w.a.story])).length)}`]], "round")}${st.tab === "stories" ? seg("filter", st.filter, [["all", `All ${n(base.length)}`], ["new", `New ${n(base.filter(changeOf).length)}`], ["unread", `Unread ${n(base.filter(s => !st.read.has(s.id)).length)}`]]) + sortMenu() : ""}</div>`;
 }
 export function drawList(top = false) {
   const list = $("#dList"), y = top ? 0 : list.scrollTop;

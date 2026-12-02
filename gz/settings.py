@@ -16,6 +16,7 @@ DEFAULTS: dict[str, Any] = {
     "minSources": 5,  # independent outlets before a group of articles is listed as a story
     "ovTop": 10,  # stories Overview lists in each category
     "ovRank": "trending",  # how Overview orders them (web/js/render/overview.js, OV_RANKS)
+    "digestSort": "outlets",  # how the Daily digest orders each folder's stories (web/js/render/digest.js, SORTS)
     "cutoff": 5, "cap": 10, "v": 2, "gate": "normalized", "showDropped": True,
     "summaryStyle": "written",  # how the Summary card reads: the model's checked sentences, or the lines they shorten
     "window": 72, "keepSaved": True, "deleteAfter": 0, "furnitureDays": 14, "sim": 0.922, "embedder": "multilingual-e5-small", "sanity": True,
@@ -41,6 +42,7 @@ CHOICES = {
     "window": {48, 72},
     "ovTop": {5, 10, 15, 20},
     "ovRank": {"trending", "covered", "rising", "newest"},
+    "digestSort": {"outlets", "fewest", "newest", "oldest", "updated"},
     "deleteAfter": {0, 14, 30, 90},  # days, for articles and run history; 0 keeps everything
     "furnitureDays": {7, 14, 30, 90},  # how far back the check for page furniture saved as article text compares
     "fetchTimeout": {0, 10, 20, 30, 60},  # seconds

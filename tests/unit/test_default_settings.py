@@ -31,3 +31,14 @@ def test_summary_style_is_written_or_lines():
     assert DEFAULTS["summaryStyle"] == "written" and validate({"summaryStyle": "lines"}) == {"summaryStyle": "lines"}
     with pytest.raises(SettingsError):
         validate({"summaryStyle": "headlines"})
+
+
+def test_digest_sort_choices():
+    import pytest
+
+    from gz.settings import SettingsError, validate
+    assert DEFAULTS["digestSort"] == "outlets"
+    for v in ("outlets", "fewest", "newest", "oldest", "updated"):
+        assert validate({"digestSort": v}) == {"digestSort": v}
+    with pytest.raises(SettingsError):
+        validate({"digestSort": "random"})
