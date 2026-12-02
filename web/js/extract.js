@@ -32,3 +32,26 @@ export async function extract(id) {
   const f = factStats(s);
   toast("green", "shield", `${plural(f.n, "fact")} extracted · ${f.bad ? `${f.bad} dropped by the gate` : "every quote verified"}`);
 }
+
+/* ── "has it moved?": download the story's articles again and read it afresh if anything changed ── */
+export async function refreshStory(id) {
+  const s = SM[id];
+  if (!s || st.extracting) return;
+  st.extracting = { id, refresh: true };
+  if (st.view === "digest" && st.sel === id) rerenderReader();
+  let out;
+  try { out = await api.post(`/api/stories/${encodeURIComponent(id)}/refresh?asof=${encodeURIComponent(minIso(nowMin()))}`); applyDerived(out); }
+  catch (e) { st.extracting = null; if (st.view === "digest" && st.sel === id) rerenderReader(); toast("rose", "alert", `Update check failed · ${e.message}`); return; }
+  st.extracting = null; st.reveal = out.refresh?.read ? id : null;
+  if (st.view === "digest" && st.sel === id) rerenderReader();
+  renderStrip();
+  if ($("#dList")) drawList();
+  st.reveal = null;
+  const r = out.refresh || {}, bits = [];
+  if (r.joined) bits.push(plural(r.joined, "new article"));
+  if (r.changed) bits.push(`${plural(r.changed, "article")} changed`);
+  const failed = r.failed ? ` · ${plural(r.failed, "page")} didn't load` : "";
+  if (r.read) toast("green", "refresh", `Story updated · ${bits.join(", ") || "articles re-read"} · facts and summary read again${r.moved ? " from its newest development" : ""}${failed}`);
+  else if (bits.length) toast("amber", "refresh", `${bits.join(", ")} · the model is off, so the facts weren't read again${failed}`);
+  else toast("slate", "check", `No changes · ${plural(r.tried || 0, "article")} downloaded again${failed}`);
+}

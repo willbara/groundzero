@@ -382,7 +382,7 @@ async def stage_extract(ctx: RunContext) -> None:
         return
     llm = _llm(ctx)
     # Planning reads and derives over the window (sync): in a worker thread, not on the event loop.
-    dset, chosen, need, waiting, feeds = await asyncio.to_thread(_extract_plan, ctx)
+    dset, chosen, need, waiting, feeds, follow = await asyncio.to_thread(_extract_plan, ctx)
     opt = await facts_job.options(llm, ctx.cfg, s)
     with ctx.db.tx() as t:
         repo.run_set_model(t, ctx.run_id, opt.model, prompts.active().VERSION)
@@ -391,7 +391,7 @@ async def stage_extract(ctx: RunContext) -> None:
             + (f", {waiting} new or changed left for the next run" if waiting else "") + " · "
             f"{esc(opt.model)} · prompt {prompts.active().VERSION} · trunc {opt.trunc} tokens · ctx {opt.slot_ctx} · "
             f"{opt.parallel} {'slot' if opt.parallel == 1 else 'slots'}")
-    jobs = await facts_job.do_extract(ctx.db, llm, opt, need, feeds, ctx.run_id, ctx.log, ctx.progress)
+    jobs = await facts_job.do_extract(ctx.db, llm, opt, need, feeds, ctx.run_id, ctx.log, ctx.progress, follow=follow)
     ctx.services["jobs"] = jobs
     ctx.services["model"] = opt.model
     failed = len(need) - len(jobs)
@@ -427,12 +427,14 @@ def _extract_plan(ctx: RunContext):
     chosen = extract.select(result, dset.cutoff_of)
     feeds = {f.id: f for f in repo.list_feeds(c)}
     hint = facts_job.paywall_hint(ctx.db)
+    follow = repo.followed(c)  # stories the user asked about ("has it moved?"): read from their newest development
     # the cap is per run: the best-ranked stories whose article set is new or changed; the rest wait for a later run
     changed = [d for d in chosen
-               if extract.signature(facts_job.chosen_articles(ctx.db.conn, d, feeds, hint, ctx.cfg.embed.name)[0]) !=
+               if extract.signature(facts_job.chosen_articles(ctx.db.conn, d, feeds, hint, ctx.cfg.embed.name,
+                                                              d.id in follow)[0]) !=
                (meta[d.id]["sig"] if d.id in meta else None)]
     need = changed[:dset.cap]
-    return dset, chosen, need, len(changed) - len(need), feeds
+    return dset, chosen, need, len(changed) - len(need), feeds, follow
 
 
 @stage("verify")

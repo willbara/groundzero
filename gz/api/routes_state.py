@@ -12,8 +12,8 @@ from ..config import Config
 from ..db import Database
 from ..ingest import icons, images
 from ..llm.client import LLMError
-from ..pipeline import facts_job
-from ..time import to_iso
+from ..pipeline import extract, facts_job, refresh
+from ..time import parse_iso, to_iso
 from . import deps
 from .state import (
     PREVIEW_CHARS,
@@ -137,6 +137,69 @@ async def extract_now(story_id: str, request: Request, asof: str | None = None):
         raise HTTPException(502, "; ".join(lines) or "extraction failed")
     out = derived_payload(snapshot(c, at))
     out["log"] = lines
+    return out
+
+
+# "Has this story moved?": the share of the bar each part takes
+DOWNLOAD_SHARE, READ_FROM = 0.35, 0.4
+
+
+@router.post("/stories/{story_id}/refresh")
+async def refresh_story(story_id: str, request: Request, asof: str | None = None):
+    """Download the story's articles again; if their text changed or articles joined since it was read, read it again
+    from its newest development and follow it from now on (pipeline/refresh.py). Returns the derived payload and
+    `refresh`: {tried, changed, failed, joined, moved, read}. With the model off it only downloads."""
+    db: Database = request.app.state.db
+    c = db.conn
+    at = deps.parse_asof(asof)
+    snap = snapshot(c, at)
+    d = snap.result.stories.get(story_id)
+    if d is None:
+        raise HTTPException(404, "no such story (or no articles yet)")
+    bus, cfg, llm = request.app.state.bus, request.app.state.cfg, request.app.state.llm
+
+    def progress(frac: float, step: str) -> None:  # the reader's bar (live.js extract.progress)
+        bus.publish("extract.progress", {"id": story_id, "progress": round(frac, 3), "step": step})
+
+    feeds = {f.id: f for f in repo.list_feeds(c)}
+    hint = facts_job.paywall_hint(db)
+    arts = refresh.readable(d.arts, feeds, snap.settings, hint)
+    got = await refresh.download_again(
+        db, cfg, snap.settings, request.app.state.runner.guard(), arts, feeds,
+        lambda done, total: progress(DOWNLOAD_SHARE * done / max(1, total), f"Downloading articles again · {done} of {total}"))
+    if got.changed:
+        progress(DOWNLOAD_SHARE, "Updating the story")
+        try:
+            await llm.embedder.ensure(db, got.changed)
+        except LLMError:
+            pass  # the next run makes them; the story is read from what is stored
+    snap = snapshot(c, at)
+    d = snap.result.stories.get(story_id) or d
+    meta = repo.story_fact_meta(c).get(story_id)
+    since = parse_iso(meta["created_at"]) if meta else None
+    joined = sum(1 for a in d.arts if since and a.first_seen_at and a.first_seen_at > since)
+    newest = facts_job.chosen_articles(c, d, feeds, hint, cfg.embed.name, latest=True)[0]
+    busiest = facts_job.chosen_articles(c, d, feeds, hint, cfg.embed.name)[0]
+    report = {"tried": got.tried, "changed": len(got.changed), "failed": got.failed, "joined": joined,
+              "moved": {a.id for a in newest} != {a.id for a in busiest}, "read": False}
+    if snap.settings.get("provider") != "off" and newest and extract.signature(newest) != (meta["sig"] if meta else None):
+        with db.tx() as t:
+            repo.follow(t, story_id)
+        lines: list[str] = []
+        try:
+            jobs = await facts_job.extract_now(
+                db, llm, cfg, snap.settings, d, list(feeds.values()), lambda html, level="info": lines.append(html),
+                lambda frac, step: progress(READ_FROM + (1 - READ_FROM) * frac, step), follow=True)
+        except LLMError as e:
+            raise HTTPException(503, f"model server unavailable: {e}") from e
+        except facts_job.SourceRemoved as e:
+            raise HTTPException(409, str(e)) from e
+        if not jobs:
+            raise HTTPException(502, "; ".join(lines) or "extraction failed")
+        report["read"] = True
+    progress(1.0, "Done")
+    out = derived_payload(snapshot(c, at))
+    out["refresh"] = report
     return out
 
 

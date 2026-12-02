@@ -663,6 +663,16 @@ def update_story_facts(c: sqlite3.Connection, story_id: str, facts: dict, create
                      (J(facts), story_id, created_at)).rowcount
 
 
+def followed(c: sqlite3.Connection) -> set[str]:
+    """Stories read from their newest development: the user asked whether they had moved (pipeline/refresh.py)."""
+    return set(json.loads(meta_get(c, "follow_latest") or "[]"))
+
+
+def follow(c: sqlite3.Connection, story_id: str) -> None:
+    keep = {r[0] for r in c.execute("SELECT id FROM stories")}  # stories that are gone drop off the list
+    meta_set(c, "follow_latest", json.dumps(sorted((followed(c) | {story_id}) & keep)))
+
+
 def story_fact_meta(c: sqlite3.Connection) -> dict[str, sqlite3.Row]:
     return {r["story_id"]: r for r in c.execute("SELECT story_id, sig, on_demand, created_at, model FROM story_facts")}
 

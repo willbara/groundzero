@@ -74,6 +74,19 @@ def _one_development(arts: Sequence[Article]) -> list[Article]:
     return best
 
 
+MIN_FOLLOW = 2  # independent outlets a later development needs before a followed story is read from it
+
+
+def _latest_development(arts: Sequence[Article]) -> list[Article] | None:
+    """The articles of the 24 hours up to the newest one, if 2+ outlets published in them (so their facts can be
+    matched); else None. A story the user asked to follow is read from here: what it is about now."""
+    if not arts:
+        return None
+    end = max(a.at for a in arts)
+    inside = [a for a in arts if end - SPAN <= a.at <= end]
+    return inside if len({a.feed for a in inside}) >= MIN_FOLLOW else None
+
+
 def is_roundup(title: str) -> bool:
     """A page about no single story: a roundup headline grouping keeps apart (older ones are still inside stories),
     or a briefing."""
@@ -91,10 +104,11 @@ def _closeness(arts: Sequence[Article], vecs: Mapping[int, np.ndarray]) -> dict[
 
 
 def pick_articles(d: Derived, feeds: dict[str, Feed], paywall_hint: set[str],
-                  vecs: Mapping[int, np.ndarray] | None = None) -> tuple[list[Article], list[str]]:
+                  vecs: Mapping[int, np.ndarray] | None = None, latest: bool = False) -> tuple[list[Article], list[str]]:
     """One article per independent outlet from one stretch of the story, roundups left out: best text first, then
     closest to what the stretch's articles are about (`vecs`, their saved embeddings), then newest. An article with
-    no vector comes after those with one. Returns (picks, coverage-only feed ids)."""
+    no vector comes after those with one. The stretch is the day most outlets published in, or with `latest` (a
+    story the user follows) its newest day when 2+ outlets are in it. Returns (picks, coverage-only feed ids)."""
     readable, skipped = [], []
     for fid in d.feeds:
         if d.copy_of.get(fid):
@@ -107,7 +121,7 @@ def pick_articles(d: Derived, feeds: dict[str, Feed], paywall_hint: set[str],
             continue
         readable += [a for a in d.arts if a.feed == fid and not is_roundup(a.title)]
     best: dict[str, Article] = {}
-    stretch = _one_development(readable)
+    stretch = (_latest_development(readable) if latest else None) or _one_development(readable)
     near = _closeness(stretch, vecs or {})
 
     def order(a: Article) -> tuple[int, float, float]:

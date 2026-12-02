@@ -5,7 +5,7 @@ import asyncio
 import json
 import sqlite3
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 
 import numpy as np
@@ -60,9 +60,10 @@ async def options(llm: LLM, cfg: Config, settings: dict) -> ExtractOptions:
 
 
 def chosen_articles(c: sqlite3.Connection, d: Derived, feeds: dict[str, Feed], hint: set[str],
-                    embed_model: str) -> tuple[list[Article], list[str]]:
-    """What one extraction of `d` reads (extract.pick_articles), using the saved article vectors."""
-    return pick_articles(d, feeds, hint, embed.load(c, embed_model, [a.id for a in d.arts]))
+                    embed_model: str, latest: bool = False) -> tuple[list[Article], list[str]]:
+    """What one extraction of `d` reads (extract.pick_articles), using the saved article vectors. `latest`: the
+    story is followed (repo.followed), so its newest development is read."""
+    return pick_articles(d, feeds, hint, embed.load(c, embed_model, [a.id for a in d.arts]), latest)
 
 
 def paywall_hint(db: Database) -> set[str]:
@@ -71,8 +72,10 @@ def paywall_hint(db: Database) -> set[str]:
 
 async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[Derived], feeds: dict[str, Feed],
                      run_id: int | None, log: Log, progress: Callable[[float], None] = lambda f: None,
-                     on_article: Callable[[int, int], None] = lambda done, total: None) -> list[Job]:
-    """`progress` gets the share of stories done; `on_article` (articles done, articles in the story) each article."""
+                     on_article: Callable[[int, int], None] = lambda done, total: None,
+                     follow: Collection[str] = ()) -> list[Job]:
+    """`progress` gets the share of stories done; `on_article` (articles done, articles in the story) each article.
+    Stories in `follow` are read from their newest development (repo.followed)."""
     hint = paywall_hint(db)
     names = {f.id: f.name for f in feeds.values()}
     folders = {f.id: f.name for f in repo.list_folders(db.conn)}
@@ -81,7 +84,7 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
     jobs: list[Job] = []
     trunc = ctxcut = cutoff = 0
     for i, d in enumerate(stories):
-        picks, skipped = chosen_articles(db.conn, d, feeds, hint, opt.embed_model)
+        picks, skipped = chosen_articles(db.conn, d, feeds, hint, opt.embed_model, d.id in follow)
         cid = cluster_label(d.id)
         title = esc(d.title[:44]) + ("…" if len(d.title) > 44 else "")
         if not picks:
@@ -296,15 +299,17 @@ READ_SHARE = 0.85
 
 
 async def extract_now(db: Database, llm: LLM, cfg: Config, settings: dict, d: Derived, feeds: list[Article] | list,
-                      log: Log, progress: Callable[[float, str], None] = lambda f, step: None) -> list[Job]:
-    """On-demand extraction of one story (does not count toward the daily cap). `progress` gets (share done, step)."""
+                      log: Log, progress: Callable[[float, str], None] = lambda f, step: None,
+                      follow: bool = False) -> list[Job]:
+    """On-demand extraction of one story (does not count toward the cap). `progress` gets (share done, step);
+    `follow`: read its newest development."""
     opt = await options(llm, cfg, settings)
     fmap = {f.id: f for f in feeds}
 
     def read(done: int, total: int) -> None:
         progress(READ_SHARE * done / max(1, total), f"Reading articles · {done} of {total}")
 
-    jobs = await do_extract(db, llm, opt, [d], fmap, None, log, on_article=read)
+    jobs = await do_extract(db, llm, opt, [d], fmap, None, log, on_article=read, follow={d.id} if follow else ())
     extracted = bool(jobs)
     progress(READ_SHARE, "Checking quotes")
     do_verify(db, jobs, None, log)

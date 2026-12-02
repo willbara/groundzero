@@ -1,6 +1,6 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { api } from "./api.js";
-import { extract } from "./extract.js";
+import { extract, refreshStory } from "./extract.js";
 import { refresh } from "./live.js";
 import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickSet, pickSources, removeFeed, removeFolder, renameFolder, saveFeed, saveFeedURL, saveFolder, savePick, testFeed } from "./modals.js";
 import { observePreviews } from "./previews.js";
@@ -157,6 +157,7 @@ export function bindActions() {
       case "alledits": st.allEdits = !st.allEdits; rerenderReader(); break;
       case "editmore": { const id = Number(el.dataset.a); st.openEdits.delete(id) || st.openEdits.add(id); rerenderReader(); break; }
       case "extract": extract(el.dataset.id); break;
+      case "refresh": refreshStory(el.dataset.id); break;
       case "article": openArticle(el.dataset.s, el.dataset.o); break;
       case "unread": st.read.delete(el.dataset.id); markRead(el.dataset.id, false); renderRail(); drawList(); toast("slate", "eye", "Marked unread"); break;
       case "run": startRun(); break;

@@ -104,7 +104,7 @@ export function readerHTML() {
         : kpi("slate", "type", "Headlines", s.arts.length) + kpi("green", "layers", "Full text", pct(s.arts.filter(a => a.q === "F").length, s.arts.length) + "%")}
   </div>`;
   let factsPart;
-  if (f) factsPart = factsPanel(s);
+  if (f) factsPart = (st.extracting?.id === s.id && st.extracting.refresh ? extractingHTML() : "") + factsPanel(s);
   else if (st.extracting?.id === s.id) factsPart = extractingHTML();
   else if (!llmOn()) factsPart = `<div class="callout t-slate r-sec">${I("info")}<div><h4>Tally only</h4><p>The model is off.</p></div><button class="btn act" data-act="view" data-v="settings" data-tab="model">${I("settings")}Model settings</button></div>`;
   else {
@@ -121,7 +121,7 @@ export function readerHTML() {
 // "Extracting facts…" with its progress (extract.progress events, painted in place by extract.js)
 export function extractingHTML() {
   const x = st.extracting || {};
-  return `<div class="callout t-orange r-sec x-prog">${I("zap")}<div><h4>Extracting facts…</h4><p class="x-step">${esc(x.step || "Starting")}</p><div class="progress"><i style="width:${Math.round((x.prog || 0) * 100)}%"></i></div></div></div>`;
+  return `<div class="callout t-orange r-sec x-prog">${I(x.refresh ? "refresh" : "zap")}<div><h4>${x.refresh ? "Checking for updates…" : "Extracting facts…"}</h4><p class="x-step">${esc(x.step || "Starting")}</p><div class="progress"><i style="width:${Math.round((x.prog || 0) * 100)}%"></i></div></div></div>`;
 }
 // Settings → Extraction → Summary: "written" shows the model's checked sentences, "lines" the outlets' own sentences
 // they shorten. A written card that failed its check (form "picked") shows the lines either way, and says why.
@@ -239,7 +239,10 @@ export function factsPanel(s) {
     : cur && `${cur.note || demoTag ? `<p class="why">${cur.note}${demoTag ? `<span class="tag">${demoTag}</span>` : ""}</p>` : ""}${cur.html}`;
   const tabs = cur ? tabBar(s, "facttab", groups, cur) : "";
   const shown = cur ? `<div class="fact-list t-${cur.tone}" data-group="${cur.k}">${body}</div>` : "";
-  return `<section class="panel t-green r-sec"><header><h3>${I("shield")}Facts</h3>${gate}</header>
+  // "Has it moved?": download the articles again; read the story afresh, from its newest development, if anything changed
+  const busy = st.extracting?.id === s.id, refreshTip = "<b>Check for updates</b><span class='m'>Downloads the articles again and looks for ones that joined. If anything changed, the facts and summary are read again from the story's newest development, and it follows that from now on.</span>";
+  const refreshBtn = f.checked ? `<button class="chip plain refresh-chip${busy ? " busy" : ""}" data-act="refresh" data-id="${s.id}" ${st.extracting ? "disabled" : ""} data-tip="${esc(refreshTip)}">${I("refresh")}${busy ? "Checking" : "Refresh"}</button>` : "";
+  return `<section class="panel t-green r-sec"><header><h3>${I("shield")}Facts</h3>${gate}${refreshBtn}</header>
     ${empty ? `<p class="note" style="margin:0">Nothing to extract: these feeds only carry headlines and a line of text. A full-text method for these feeds would help (Sources → feed settings).</p>` : ""}
     ${tabs}${shown}</section>${checks}`;
 }

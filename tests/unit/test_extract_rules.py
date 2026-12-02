@@ -18,12 +18,12 @@ def art(i, feed, hours, text="Something happened.", quality="F"):
     return Article(id=i, feed=feed, title=f"t{i}", text=text, quality=quality, at=T0 + timedelta(hours=hours))
 
 
-def picks(arts, **paywalled):
+def picks(arts, latest=False, **paywalled):
     order = list(dict.fromkeys(a.feed for a in arts))
     d = Derived(id="s", folder="f", arts=arts, indep=len(order), copy_of={}, feeds=order, first=arts[0].at,
                 last=arts[-1].at, lead=arts[0])
     feeds = {f: Feed(id=f, folder="f", name=f, video=f in paywalled) for f in order}
-    return [a.id for a in extract.pick_articles(d, feeds, set())[0]]
+    return [a.id for a in extract.pick_articles(d, feeds, set(), latest=latest)[0]]
 
 
 def test_reads_the_stretch_with_most_outlets_newest_first():
@@ -277,3 +277,13 @@ def test_a_sentence_from_inside_a_quotation_is_shown_with_the_whole_quotation():
 def test_a_price_note_does_not_end_a_sentence():
     body = "- Vantor Watch 3: from $209 (Reg. $279)\n- Pico Buds 5: $99"
     assert shown(body, "Vantor Watch 3") == "- Vantor Watch 3: from $209 (Reg. $279)"
+
+
+def test_a_followed_story_is_read_from_its_newest_day_once_two_outlets_are_in_it():
+    """"Has it moved?" (pipeline/refresh.py): the story's news moved on with fewer outlets than its first day had."""
+    first = [art(1, "a", 0), art(2, "b", 1), art(3, "c", 2), art(4, "d", 3)]
+    assert picks(first + [art(5, "a", 50)], latest=True) == [4, 3, 2, 1]  # one outlet later: not a development yet
+    moved = first + [art(5, "a", 50), art(6, "e", 52)]
+    assert picks(moved) == [4, 3, 2, 1]                 # a run that doesn't follow it still reads the busiest day
+    assert picks(moved, latest=True) == [6, 5]          # followed: what the story is about now
+    assert picks(moved, latest=True, e=True) == [4, 3, 2, 1]  # an unreadable outlet doesn't count toward the two
