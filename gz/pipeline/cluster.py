@@ -83,6 +83,8 @@ _RECURRING = re.compile("|".join((
     r"\bhints?(?: and|,| &) answers?\b|\banswers?(?: and|,| &) hints?\b|\bhints today\b",
     r"\b(?:puzzle|game|framed) answer today\b|\banswer today\b.*\b(?:solution|hints?)\b",
     r"\bwho is (?:leaving|joining) or (?:joining|leaving)\b",
+    # game code pages ("Beach Smash codes (March 2026)"): one per game, refreshed monthly, alike in wording
+    r"\bcodes? \((?:january|february|march|april|may|june|july|august|september|october|november|december) \d{4}\)",
 )), re.I)
 
 
