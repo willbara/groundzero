@@ -5,7 +5,15 @@ import { $, I, esc, span } from "./util.js";
 export const tip = $("#tip"); let tipEl = null;
 export function hideTip() { tip.hidden = true; tipEl = null; }
 export let toastT = 0;
+// Every toast so far, newest first, for the bell beside Search (chrome.js draws it; onChange is its hook).
+export const notes = [];
+export const noteState = { unread: 0, open: false, onChange: () => {} };
+const NOTES_MAX = 50;
 export function toast(tone, icon, msg) {
+  notes.unshift({ tone, icon, msg, at: new Date().toISOString() });
+  if (notes.length > NOTES_MAX) notes.pop();
+  if (!noteState.open) noteState.unread++;
+  noteState.onChange();
   const t = $("#toast");
   t.className = `toast t-${tone}`; t.innerHTML = I(icon) + `<span>${esc(msg)}</span>`;
   t.hidden = false; t.style.animation = "none"; void t.offsetWidth; t.style.animation = "";

@@ -868,6 +868,16 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .pal-foot { display: flex; gap: 14px; padding: 9px 18px; border-top: 1px solid var(--line); font: 10.5px var(--mono); color: var(--faint); }
 .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; background: var(--surface-hi); border: 1px solid var(--line-2); box-shadow: var(--shadow); backdrop-filter: blur(14px); font-size: 13px; animation: toastIn .35s var(--ease); max-width: calc(100vw - 32px); }
 .toast .i { color: var(--tone, var(--accent)); font-size: 16px; flex: none; }
+/* the bell beside Search and its pills (chrome.js) */
+.bell-pill { position: relative; padding: 0 13px; cursor: pointer; }
+.bell-pill:hover, .bell-pill.on { color: var(--text); border-color: var(--line-2); }
+.bell-n { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font: 600 10px/17px var(--mono); text-align: center; }
+.notes { position: fixed; z-index: 65; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; width: min(440px, calc(100vw - 32px)); max-height: min(60vh, 460px); overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px 10px; scrollbar-width: thin; }
+.note-pill { display: flex; align-items: center; gap: 10px; max-width: 100%; padding: 9px 14px; border-radius: 18px; background: var(--surface-hi); border: 1px solid var(--line-2); box-shadow: var(--shadow); backdrop-filter: blur(14px); font-size: 13px; animation: noteIn .3s var(--ease) both; }
+.note-pill .i { color: var(--tone, var(--accent)); font-size: 15px; flex: none; }
+.note-pill span { min-width: 0; }
+.note-pill time { flex: none; margin-left: 2px; font: 10.5px var(--mono); color: var(--faint); }
+@keyframes noteIn { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 10px); } }
 .scope-select { display: none; }
 

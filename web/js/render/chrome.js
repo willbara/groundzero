@@ -15,7 +15,7 @@ import { viewSaved } from "./saved.js";
 import { select, viewSettings } from "./settings.js";
 import { viewSources } from "./sources.js";
 import { D, FD, FEEDS, FM, S, SM, VIEWS, articles, hasSide, inScope, isoMin, live, multi, nowMin, savedInScope, savedShown, scopeOf, sideTree, st, toneOf, totals } from "../state.js";
-import { hideTip, tip } from "../ui.js";
+import { hideTip, noteState, notes, tip } from "../ui.js";
 import { $, I, esc, fmt, plural, span } from "../util.js";
 
 /* ── rail, sidebar, header, strip ── */
@@ -49,6 +49,25 @@ export function scopeLabel() {
   const { k, id } = scopeOf();
   return k === "all" ? { name: "All feeds", tone: "accent" } : k === "folder" ? { name: FM[id].name, tone: toneOf(id) } : { name: FD[id].name, tone: toneOf(FD[id].folder) };
 }
+// The bell beside Search: recent toasts as pills that fade in, newest first. Clicking elsewhere or the bell closes it.
+const bellHTML = () => `<button class="pill bell-pill${noteState.open ? " on" : ""}" data-act="notes" aria-label="Notifications" aria-expanded="${noteState.open}">${I("bell")}${noteState.unread ? `<span class="bell-n">${noteState.unread > 9 ? "9+" : noteState.unread}</span>` : ""}</button>`;
+const noteHTML = (n, i, animate) => `<div class="note-pill t-${n.tone}"${animate ? ` style="animation-delay:${Math.min(i, 10) * 35}ms"` : ` style="animation:none"`}>${I(n.icon)}<span>${esc(n.msg)}</span><time>${fmt(isoMin(n.at))}</time></div>`;
+function paintNotes(animate) {
+  let box = $("#notes");
+  if (!noteState.open) { if (box) box.remove(); return; }
+  if (!box) { box = document.createElement("div"); box.id = "notes"; box.className = "notes"; box.setAttribute("role", "log"); box.setAttribute("aria-label", "Notifications"); document.body.appendChild(box); }
+  const r = $(".bell-pill")?.getBoundingClientRect();
+  if (r) { box.style.top = `${r.bottom + 8}px`; box.style.right = `${Math.max(16, innerWidth - r.right)}px`; }
+  box.innerHTML = notes.length ? notes.map((n, i) => noteHTML(n, i, animate === true || (animate === "first" && i === 0))).join("")
+    : `<div class="note-pill t-slate">${I("bell")}<span>No notifications yet</span></div>`;
+}
+function paintBell() { const b = $(".bell-pill"); if (b) b.outerHTML = bellHTML(); }
+export function toggleNotes() { noteState.open ? closeNotes() : (noteState.open = true, noteState.unread = 0, paintBell(), paintNotes(true)); }
+export function closeNotes() { if (!noteState.open) return; noteState.open = false; paintBell(); paintNotes(); }
+noteState.onChange = () => { paintBell(); if (noteState.open) paintNotes("first"); };
+addEventListener("resize", closeNotes);
+addEventListener("scroll", e => { if (!e.target.closest?.("#notes")) closeNotes(); }, true);
+
 // The run's share done, as an outline around Run now: each stage an equal part, filled by its own progress.
 function runRing() {
   const r = st.run, wanted = r.wanted?.length ? r.wanted : STAGES.map(s => s.k);
@@ -78,6 +97,7 @@ export function renderTop() {
     <div class="top-right">
       ${scopeSel}
       ${D.demoClock ? `<span class="demo-chip" data-tip="${esc("<b>Fixture data</b><span class='m'>Real RSS items from 23 Nov, with the clock frozen at 17:15 CST. Runs, timings and checks are real.</span>")}">DEMO</span>` : ""}
+      ${bellHTML()}
       <button class="pill search-pill" data-act="palette" aria-label="Search">${I("search")}<span class="t">Search</span><kbd>Ctrl K</kbd></button>
       <div class="pill clock-pill" data-tip="${esc(`<b>${D.demoClock ? "Fixture clock" : "Server clock"} · ${esc(D.tz)}</b><span class='m'>${D.nextRun ? `Feeds fetched ${esc(S.schedule.toLowerCase())}. ${S.provider === "off" ? "The model is off." : D.nextExtract ? `Facts extracted ${esc(S.extractEvery.toLowerCase())}, next ${fmt(isoMin(D.nextExtract))}.` : "Facts extracted with every fetch."}` : D.demoClock ? "No scheduled runs on fixture data" : "Scheduler off"}</span>`)}"><span class="val">${fmt(now)}</span><span class="lbl">${D.nextRun ? `next fetch ${fmt(isoMin(D.nextRun))}` : "manual runs"}</span></div>
       ${(() => { const run = st.run.active && st.run.trigger !== "fetch"; // a scheduled fetch leaves Run now free: it queues
