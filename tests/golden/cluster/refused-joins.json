@@ -1,0 +1,2858 @@
+{
+ "seed": 20261201,
+ "source": "a copy of the live inbox (not kept)",
+ "population": 452,
+ "bands": {
+  "36-48": 167,
+  "48-60": 172,
+  "60-72": 113
+ },
+ "cutoff": "2026-12-02T06:00:00Z",
+ "items": [
+  {
+   "n": 1,
+   "half": "A",
+   "article": 10749,
+   "story": "s1223",
+   "gap_h": 55,
+   "band": "48-60",
+   "sim": 0.976,
+   "refused_at": "2026-11-27T23:20:11Z",
+   "a": {
+    "outlet": "New York Post",
+    "title_hash": "6ddbdf3eeb2aa9f5"
+   },
+   "story_size": 3,
+   "s": [
+    {
+     "outlet": "The Daily Wire",
+     "title_hash": "28b578a847f7174d"
+    },
+    {
+     "outlet": "The Daily Wire",
+     "title_hash": "b5e89d057610725d"
+    },
+    {
+     "outlet": "The Federalist",
+     "title_hash": "5731c8e3e7f69caf"
+    }
+   ],
+   "label": "same",
+   "reason": "same family (Sofia Hernandez Mejia) and ICE airport arrest"
+  },
+  {
+   "n": 2,
+   "half": "B",
+   "article": 13491,
+   "story": "s9465",
+   "gap_h": 67,
+   "band": "60-72",
+   "sim": 0.958,
+   "refused_at": "2026-12-01T00:45:57Z",
+   "a": {
+    "outlet": "Euronews",
+    "title_hash": "3351d54e1ff3a48f"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Associated Press",
+     "title_hash": "5a32a702e41bcc6c"
+    }
+   ],
+   "label": "same",
+   "reason": "same DJ profile"
+  },
+  {
+   "n": 3,
+   "half": "A",
+   "article": 8076,
+   "story": "s1914",
+   "gap_h": 58,
+   "band": "48-60",
+   "sim": 0.971,
+   "refused_at": "2026-11-26T21:51:07Z",
+   "a": {
+    "outlet": "TechRadar",
+    "title_hash": "bd203ee6c1b26bd8"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "205d93f74abd0183"
+    }
+   ],
+   "label": "same",
+   "reason": "same mobileFab news"
+  },
+  {
+   "n": 4,
+   "half": "B",
+   "article": 9488,
+   "story": "s3720",
+   "gap_h": 46,
+   "band": "36-48",
+   "sim": 0.988,
+   "refused_at": "2026-11-27T15:08:59Z",
+   "a": {
+    "outlet": "BBC News",
+    "title_hash": "8fa1422444d7db63"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "World news | The Guardian",
+     "title_hash": "b4a7c18bf4bc652d"
+    },
+    {
+     "outlet": "BBC News",
+     "title_hash": "5b9130a20eef8d78"
+    }
+   ],
+   "label": "same",
+   "reason": "Frostrup/Odudu row"
+  },
+  {
+   "n": 5,
+   "half": "A",
+   "article": 9860,
+   "story": "s201",
+   "gap_h": 45,
+   "band": "36-48",
+   "sim": 0.981,
+   "refused_at": "2026-11-27T17:13:11Z",
+   "a": {
+    "outlet": "US News | The Epoch Times",
+    "title_hash": "bdd38eefa2b74ad2"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "TIME",
+     "title_hash": "926f40479ce92b0d"
+    },
+    {
+     "outlet": "PBS NewsHour - Headlines",
+     "title_hash": "fa5765bc1a79939d"
+    }
+   ],
+   "label": "same",
+   "reason": "Eva Yi Xie detention"
+  },
+  {
+   "n": 6,
+   "half": "B",
+   "article": 1594,
+   "story": "s1609",
+   "gap_h": 67,
+   "band": "60-72",
+   "sim": 0.924,
+   "refused_at": "2026-11-25T07:11:37Z",
+   "a": {
+    "outlet": "9to5Google",
+    "title_hash": "e1e3c6eb35b787d0"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "9to5Google",
+     "title_hash": "4d7f76ba1c4a1618"
+    },
+    {
+     "outlet": "9to5Google",
+     "title_hash": "62f6ee315f81626b"
+    }
+   ],
+   "label": "different",
+   "reason": "different Fitbit/Google Health items"
+  },
+  {
+   "n": 7,
+   "half": "A",
+   "article": 418,
+   "story": "s125",
+   "gap_h": 70,
+   "band": "60-72",
+   "sim": 0.963,
+   "refused_at": "2026-11-25T02:50:57Z",
+   "a": {
+    "outlet": "TechCrunch",
+    "title_hash": "cbedde50b840e6ba"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "WSJ: World News",
+     "title_hash": "4dfec59db8c62bc2"
+    }
+   ],
+   "label": "different",
+   "reason": "umbrella nvidia_saga: pardon remark vs associate charged"
+  },
+  {
+   "n": 8,
+   "half": "B",
+   "article": 9960,
+   "story": "s1906",
+   "gap_h": 48,
+   "band": "48-60",
+   "sim": 0.991,
+   "refused_at": "2026-11-27T17:13:10Z",
+   "a": {
+    "outlet": "TechRadar",
+    "title_hash": "88fb52b03743ac47"
+   },
+   "story_size": 4,
+   "s": [
+    {
+     "outlet": "TechRadar",
+     "title_hash": "ca71eaf847a1dfbd"
+    },
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "a1bbf7e66d930b5a"
+    },
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "f02b1df2d7600a16"
+    },
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "c8290414477d7ba6"
+    }
+   ],
+   "label": "different",
+   "reason": "shopping pile"
+  },
+  {
+   "n": 9,
+   "half": "A",
+   "article": 14080,
+   "story": "s11609",
+   "gap_h": 46,
+   "band": "36-48",
+   "sim": 0.926,
+   "refused_at": "2026-12-01T00:45:57Z",
+   "a": {
+    "outlet": "Digital Trends",
+    "title_hash": "0c695a0d3b9a92e1"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Tom's Guide",
+     "title_hash": "d328fc5d99eea46e"
+    }
+   ],
+   "label": "different",
+   "reason": "two separate phone reviews"
+  },
+  {
+   "n": 10,
+   "half": "B",
+   "article": 11253,
+   "story": "s5731",
+   "gap_h": 50,
+   "band": "48-60",
+   "sim": 0.926,
+   "refused_at": "2026-11-29T05:18:25Z",
+   "a": {
+    "outlet": "BBC News",
+    "title_hash": "458c9b0f8b78ee61"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "BBC News",
+     "title_hash": "7900f8aee3721d2b"
+    },
+    {
+     "outlet": "BBC News",
+     "title_hash": "569c3b0fe09d7515"
+    }
+   ],
+   "label": "different",
+   "reason": "different matches"
+  },
+  {
+   "n": 11,
+   "half": "A",
+   "article": 9751,
+   "story": "s1920",
+   "gap_h": 44,
+   "band": "36-48",
+   "sim": 1.003,
+   "refused_at": "2026-11-27T16:11:34Z",
+   "a": {
+    "outlet": "Tom's Hardware",
+    "title_hash": "48a11a837e11650a"
+   },
+   "story_size": 3,
+   "s": [
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "cd7dc72d2e5ac632"
+    },
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "addecbb2ab60b721"
+    },
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "d32cda14ead78c34"
+    }
+   ],
+   "label": "different",
+   "reason": "shopping pile"
+  },
+  {
+   "n": 12,
+   "half": "B",
+   "article": 3606,
+   "story": "s859",
+   "gap_h": 42,
+   "band": "36-48",
+   "sim": 0.948,
+   "refused_at": "2026-11-25T11:16:49Z",
+   "a": {
+    "outlet": "Washington Examiner",
+    "title_hash": "830fb699594ea663"
+   },
+   "story_size": 3,
+   "s": [
+    {
+     "outlet": "TIME",
+     "title_hash": "72bb62e1c1e5f9c7"
+    },
+    {
+     "outlet": "DW",
+     "title_hash": "d7988c3380338ba8"
+    },
+    {
+     "outlet": "DW",
+     "title_hash": "021200e74538c5ae"
+    }
+   ],
+   "label": "same",
+   "reason": "COP31 collapse"
+  },
+  {
+   "n": 13,
+   "half": "A",
+   "article": 13081,
+   "story": "s9015",
+   "gap_h": 70,
+   "band": "60-72",
+   "sim": 0.923,
+   "refused_at": "2026-12-01T00:45:58Z",
+   "a": {
+    "outlet": "The American Conservative",
+    "title_hash": "dd5d624e9d00c9eb"
+   },
+   "story_size": 3,
+   "s": [
+    {
+     "outlet": "CBS News",
+     "title_hash": "ffe2f2d051e164eb"
+    },
+    {
+     "outlet": "The American Conservative",
+     "title_hash": "43e0df0aa159f010"
+    },
+    {
+     "outlet": "CBS News",
+     "title_hash": "23252b96b104fcb5"
+    }
+   ],
+   "label": "unsure",
+   "reason": "iran_war: different developments (precedent: unsure)"
+  },
+  {
+   "n": 14,
+   "half": "B",
+   "article": 7467,
+   "story": "s380",
+   "gap_h": 49,
+   "band": "48-60",
+   "sim": 0.931,
+   "refused_at": "2026-11-26T16:44:27Z",
+   "a": {
+    "outlet": "TechRadar",
+    "title_hash": "6716b045e26454ab"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "CNET News.com",
+     "title_hash": "850e53ccafbbae92"
+    }
+   ],
+   "label": "different",
+   "reason": "separate buying guides"
+  },
+  {
+   "n": 15,
+   "half": "A",
+   "article": 11363,
+   "story": "s8154",
+   "gap_h": 44,
+   "band": "36-48",
+   "sim": 0.937,
+   "refused_at": "2026-11-29T05:18:25Z",
+   "a": {
+    "outlet": "Euronews",
+    "title_hash": "bf49f7c8ae0a691f"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Washington Examiner",
+     "title_hash": "14657ca4e026096e"
+    }
+   ],
+   "label": "same",
+   "reason": "Israel coalition formation, Eisenkot"
+  },
+  {
+   "n": 16,
+   "half": "B",
+   "article": 5618,
+   "story": "s184",
+   "gap_h": 48,
+   "band": "48-60",
+   "sim": 0.988,
+   "refused_at": "2026-11-25T22:31:31Z",
+   "a": {
+    "outlet": "Reason",
+    "title_hash": "b431818228fd64fd"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "TIME",
+     "title_hash": "486f592d370ab6b5"
+    },
+    {
+     "outlet": "The Washington Post: Post Politics",
+     "title_hash": "83f2be79d2085534"
+    }
+   ],
+   "label": "same",
+   "reason": "DNC 2028 debate plan"
+  },
+  {
+   "n": 17,
+   "half": "A",
+   "article": 6708,
+   "story": "s1704",
+   "gap_h": 41,
+   "band": "36-48",
+   "sim": 0.929,
+   "refused_at": "2026-11-26T11:36:30Z",
+   "a": {
+    "outlet": "Digital Trends",
+    "title_hash": "5619862475e33197"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "Mashable",
+     "title_hash": "7f95770d14fa6d2c"
+    },
+    {
+     "outlet": "Android Authority",
+     "title_hash": "6cb87eb0639014bb"
+    }
+   ],
+   "label": "different",
+   "reason": "different S27 Ultra leaks"
+  },
+  {
+   "n": 18,
+   "half": "B",
+   "article": 10854,
+   "story": "s5440",
+   "gap_h": 50,
+   "band": "48-60",
+   "sim": 1.013,
+   "refused_at": "2026-11-28T00:21:45Z",
+   "a": {
+    "outlet": "New York Post",
+    "title_hash": "a82b6ebfd9af8676"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "New York Post",
+     "title_hash": "5caf9fc634cb5320"
+    }
+   ],
+   "label": "same",
+   "reason": "Purdy ankle injury"
+  },
+  {
+   "n": 19,
+   "half": "A",
+   "article": 12392,
+   "story": "s5733",
+   "gap_h": 49,
+   "band": "48-60",
+   "sim": 0.969,
+   "refused_at": "2026-11-30T06:41:37Z",
+   "a": {
+    "outlet": "CNBC",
+    "title_hash": "218fcbbad4d17107"
+   },
+   "story_size": 5,
+   "s": [
+    {
+     "outlet": "WSJ: World News",
+     "title_hash": "9da7047404e58026"
+    },
+    {
+     "outlet": "New York Post",
+     "title_hash": "c895830690776afe"
+    },
+    {
+     "outlet": "The Daily Wire",
+     "title_hash": "cc3c77c829ab3283"
+    },
+    {
+     "outlet": "CNBC",
+     "title_hash": "cf28ddef36a3a838"
+    },
+    {
+     "outlet": "CBS News",
+     "title_hash": "d36b15a0f74a4244"
+    }
+   ],
+   "label": "unsure",
+   "reason": "chip rule vs Chinese access to Nvidia chips: related developments"
+  },
+  {
+   "n": 20,
+   "half": "B",
+   "article": 14841,
+   "story": "s10664",
+   "gap_h": 63,
+   "band": "60-72",
+   "sim": 0.938,
+   "refused_at": "2026-12-01T05:50:40Z",
+   "a": {
+    "outlet": "Tom's Guide",
+    "title_hash": "e0f9947194da55eb"
+   },
+   "story_size": 3,
+   "s": [
+    {
+     "outlet": "9to5Google",
+     "title_hash": "cab3d44daffb5f11"
+    },
+    {
+     "outlet": "Mashable",
+     "title_hash": "391598190204065f"
+    },
+    {
+     "outlet": "Mashable",
+     "title_hash": "602c4fa2d30c2d83"
+    }
+   ],
+   "label": "different",
+   "reason": "tablet guide vs deals"
+  },
+  {
+   "n": 21,
+   "half": "A",
+   "article": 12771,
+   "story": "s10299",
+   "gap_h": 45,
+   "band": "36-48",
+   "sim": 0.945,
+   "refused_at": "2026-11-30T06:41:36Z",
+   "a": {
+    "outlet": "/Film",
+    "title_hash": "35d15ca9447049ac"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "/Film",
+     "title_hash": "0a2816d1c1e3ec1e"
+    }
+   ],
+   "label": "different",
+   "reason": "ranking listicle vs news analysis"
+  },
+  {
+   "n": 22,
+   "half": "B",
+   "article": 9105,
+   "story": "s3423",
+   "gap_h": 44,
+   "band": "36-48",
+   "sim": 0.954,
+   "refused_at": "2026-11-27T12:00:36Z",
+   "a": {
+    "outlet": "Digital Trends",
+    "title_hash": "586774d8822cdeff"
+   },
+   "story_size": 4,
+   "s": [
+    {
+     "outlet": "Gizmodo",
+     "title_hash": "a1f91947a0793321"
+    },
+    {
+     "outlet": "TechRadar",
+     "title_hash": "6e81a2e79c95434e"
+    },
+    {
+     "outlet": "TechRadar",
+     "title_hash": "831d4cb0f5036156"
+    },
+    {
+     "outlet": "TechSpot",
+     "title_hash": "111c897fb8179d73"
+    }
+   ],
+   "label": "same",
+   "reason": "GTA 6 consoles failing"
+  },
+  {
+   "n": 23,
+   "half": "A",
+   "article": 1512,
+   "story": "s1549",
+   "gap_h": 47,
+   "band": "36-48",
+   "sim": 0.928,
+   "refused_at": "2026-11-25T07:11:36Z",
+   "a": {
+    "outlet": "9to5Mac",
+    "title_hash": "2881081dbbafb742"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "9to5Mac",
+     "title_hash": "f6e583d249d28aa2"
+    }
+   ],
+   "label": "unsure",
+   "reason": "two iPhone rumour features"
+  },
+  {
+   "n": 24,
+   "half": "B",
+   "article": 12917,
+   "story": "s2791",
+   "gap_h": 71,
+   "band": "60-72",
+   "sim": 0.922,
+   "refused_at": "2026-11-30T06:41:36Z",
+   "a": {
+    "outlet": "Dexerto",
+    "title_hash": "b1b6ca20ded91334"
+   },
+   "story_size": 9,
+   "s": [
+    {
+     "outlet": "Video Games Chronicle",
+     "title_hash": "be4ed1df9360c3e7"
+    },
+    {
+     "outlet": "Dexerto",
+     "title_hash": "0f1a040108333ef6"
+    },
+    {
+     "outlet": "Polygon",
+     "title_hash": "124cd4c087954683"
+    },
+    {
+     "outlet": "Kotaku",
+     "title_hash": "59a91787f551acb2"
+    },
+    {
+     "outlet": "IGN",
+     "title_hash": "871c8e2684a6a1c4"
+    },
+    {
+     "outlet": "Eurogamer",
+     "title_hash": "46965c5b26038582"
+    }
+   ],
+   "label": "different",
+   "reason": "umbrella gta6: settings trick vs Xbox/PS5 analysis"
+  },
+  {
+   "n": 25,
+   "half": "A",
+   "article": 8309,
+   "story": "s2882",
+   "gap_h": 55,
+   "band": "48-60",
+   "sim": 0.983,
+   "refused_at": "2026-11-27T00:25:59Z",
+   "a": {
+    "outlet": "Video Games Chronicle",
+    "title_hash": "4a368f5deda2d5dd"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "PC Gamer",
+     "title_hash": "9d2d227de1c1ab9a"
+    }
+   ],
+   "label": "same",
+   "reason": "same in-game guide subject"
+  },
+  {
+   "n": 26,
+   "half": "B",
+   "article": 11958,
+   "story": "s7062",
+   "gap_h": 64,
+   "band": "60-72",
+   "sim": 0.951,
+   "refused_at": "2026-11-29T06:12:32Z",
+   "a": {
+    "outlet": "World news | The Guardian",
+    "title_hash": "d901704cc4ed1b77"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "BBC News",
+     "title_hash": "8999b55efaab297c"
+    },
+    {
+     "outlet": "World news | The Guardian",
+     "title_hash": "1564edc271a2f14d"
+    }
+   ],
+   "label": "unsure",
+   "reason": "Neet figures vs experts on shrinking population"
+  },
+  {
+   "n": 27,
+   "half": "A",
+   "article": 6749,
+   "story": "s290",
+   "gap_h": 45,
+   "band": "36-48",
+   "sim": 0.962,
+   "refused_at": "2026-11-26T12:37:31Z",
+   "a": {
+    "outlet": "Reuters",
+    "title_hash": "421b94d6ca2c67a2"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "US News | The Epoch Times",
+     "title_hash": "1cc822b406e99abb"
+    }
+   ],
+   "label": "same",
+   "reason": "Progress 97 mission"
+  },
+  {
+   "n": 28,
+   "half": "B",
+   "article": 7762,
+   "story": "s3002",
+   "gap_h": 69,
+   "band": "60-72",
+   "sim": 0.948,
+   "refused_at": "2026-11-26T18:46:38Z",
+   "a": {
+    "outlet": "Collider",
+    "title_hash": "24479c6cfc0459de"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "The A.V. Club",
+     "title_hash": "0216fa976f19baff"
+    }
+   ],
+   "label": "different",
+   "reason": "different show"
+  },
+  {
+   "n": 29,
+   "half": "A",
+   "article": 12338,
+   "story": "s10854",
+   "gap_h": 50,
+   "band": "48-60",
+   "sim": 0.951,
+   "refused_at": "2026-11-30T06:41:37Z",
+   "a": {
+    "outlet": "New York Post",
+    "title_hash": "440578ca911721ea"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "New York Post",
+     "title_hash": "19d48e5728b32731"
+    },
+    {
+     "outlet": "New York Post",
+     "title_hash": "a82b6ebfd9af8676"
+    }
+   ],
+   "label": "same",
+   "reason": "49ers-Seahawks game, Jones starting"
+  },
+  {
+   "n": 30,
+   "half": "B",
+   "article": 10658,
+   "story": "s1925",
+   "gap_h": 48,
+   "band": "48-60",
+   "sim": 0.949,
+   "refused_at": "2026-11-27T22:18:01Z",
+   "a": {
+    "outlet": "Android Authority",
+    "title_hash": "35a5e49f080d8ced"
+   },
+   "story_size": 5,
+   "s": [
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "f0098d00af1deb06"
+    },
+    {
+     "outlet": "PCWorld",
+     "title_hash": "bca16f58ac3e3153"
+    },
+    {
+     "outlet": "Gizmodo",
+     "title_hash": "4ba2571aea3e4fd8"
+    },
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "76c94d4216c1dead"
+    },
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "024385186142be74"
+    }
+   ],
+   "label": "different",
+   "reason": "shopping pile"
+  },
+  {
+   "n": 31,
+   "half": "A",
+   "article": 11819,
+   "story": "s3666",
+   "gap_h": 40,
+   "band": "36-48",
+   "sim": 1.015,
+   "refused_at": "2026-11-29T05:18:22Z",
+   "a": {
+    "outlet": "NME",
+    "title_hash": "0021baf0ca5c39a8"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "NME",
+     "title_hash": "c5a5d2a5c1d5e1db"
+    },
+    {
+     "outlet": "Billboard",
+     "title_hash": "13e3e8b3c8925a2c"
+    }
+   ],
+   "label": "same",
+   "reason": "Co-op Live evacuation"
+  },
+  {
+   "n": 32,
+   "half": "B",
+   "article": 14016,
+   "story": "s7470",
+   "gap_h": 51,
+   "band": "48-60",
+   "sim": 0.936,
+   "refused_at": "2026-12-01T00:45:58Z",
+   "a": {
+    "outlet": "The Next Web",
+    "title_hash": "3032cfee656775a2"
+   },
+   "story_size": 12,
+   "s": [
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "28fd4c732b5526da"
+    },
+    {
+     "outlet": "SiliconANGLE",
+     "title_hash": "8ee28d1748981e7d"
+    },
+    {
+     "outlet": "Engadget",
+     "title_hash": "d43f1f01ee638746"
+    },
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "5278d6f331f422d8"
+    },
+    {
+     "outlet": "TechSpot",
+     "title_hash": "0bd96a6fe5c29620"
+    },
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "99195114c4287a3b"
+    }
+   ],
+   "label": "different",
+   "reason": "Israel GPU buildout vs China smuggling"
+  },
+  {
+   "n": 33,
+   "half": "A",
+   "article": 5642,
+   "story": "s602",
+   "gap_h": 50,
+   "band": "48-60",
+   "sim": 0.996,
+   "refused_at": "2026-11-25T22:31:31Z",
+   "a": {
+    "outlet": "TechRadar",
+    "title_hash": "e1e20a158d11056a"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "TechSpot",
+     "title_hash": "5a2601129510a09d"
+    }
+   ],
+   "label": "same",
+   "reason": "AI server price hikes"
+  },
+  {
+   "n": 34,
+   "half": "B",
+   "article": 10503,
+   "story": "s5884",
+   "gap_h": 45,
+   "band": "36-48",
+   "sim": 0.929,
+   "refused_at": "2026-11-27T21:17:19Z",
+   "a": {
+    "outlet": "New York Post",
+    "title_hash": "94882f18ca02a194"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "New York Post",
+     "title_hash": "47a7400e022dda19"
+    }
+   ],
+   "label": "same",
+   "reason": "Jets-Dolphins game preview"
+  },
+  {
+   "n": 35,
+   "half": "A",
+   "article": 9060,
+   "story": "s1032",
+   "gap_h": 39,
+   "band": "36-48",
+   "sim": 0.981,
+   "refused_at": "2026-11-27T12:00:35Z",
+   "a": {
+    "outlet": "Washington Examiner",
+    "title_hash": "c49b721e54adbe0d"
+   },
+   "story_size": 6,
+   "s": [
+    {
+     "outlet": "CBS News",
+     "title_hash": "cde2d3484aa02623"
+    },
+    {
+     "outlet": "Fox News",
+     "title_hash": "9ef22a3f7911a62a"
+    },
+    {
+     "outlet": "NBC News",
+     "title_hash": "ef1b140420fd9efc"
+    },
+    {
+     "outlet": "CBS News",
+     "title_hash": "4b69eda38f58880f"
+    },
+    {
+     "outlet": "BBC News",
+     "title_hash": "ab584ffd0e2d2c7c"
+    },
+    {
+     "outlet": "Euronews",
+     "title_hash": "ea600ac537db24f0"
+    }
+   ],
+   "label": "same",
+   "reason": "Russian death toll leak"
+  },
+  {
+   "n": 36,
+   "half": "B",
+   "article": 3262,
+   "story": "s2221",
+   "gap_h": 44,
+   "band": "36-48",
+   "sim": 0.93,
+   "refused_at": "2026-11-25T07:11:39Z",
+   "a": {
+    "outlet": "Poynter",
+    "title_hash": "ea30489f14df3198"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "GeekWire",
+     "title_hash": "ddd2a34744fa27c3"
+    }
+   ],
+   "label": "same",
+   "reason": "outage conspiracy theories"
+  },
+  {
+   "n": 37,
+   "half": "A",
+   "article": 10212,
+   "story": "s6055",
+   "gap_h": 41,
+   "band": "36-48",
+   "sim": 0.973,
+   "refused_at": "2026-11-27T19:14:58Z",
+   "a": {
+    "outlet": "Fox News",
+    "title_hash": "a1c777404663ccf7"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Fox News",
+     "title_hash": "c517e19aa0590e71"
+    }
+   ],
+   "label": "different",
+   "reason": "different wrestler features"
+  },
+  {
+   "n": 38,
+   "half": "B",
+   "article": 6336,
+   "story": "s1583",
+   "gap_h": 60,
+   "band": "60-72",
+   "sim": 1.001,
+   "refused_at": "2026-11-26T07:47:08Z",
+   "a": {
+    "outlet": "Android Police",
+    "title_hash": "698898a3f977a4bf"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "Android Authority",
+     "title_hash": "1a1a513852326224"
+    },
+    {
+     "outlet": "9to5Google",
+     "title_hash": "18337769cf0e36ad"
+    }
+   ],
+   "label": "same",
+   "reason": "Meet 1080p"
+  },
+  {
+   "n": 39,
+   "half": "A",
+   "article": 10370,
+   "story": "s5074",
+   "gap_h": 48,
+   "band": "48-60",
+   "sim": 0.933,
+   "refused_at": "2026-11-27T20:14:46Z",
+   "a": {
+    "outlet": "New York Post",
+    "title_hash": "90d617cc0c3a4cd6"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "New York Post",
+     "title_hash": "05ecc188d69d51e4"
+    }
+   ],
+   "label": "different",
+   "reason": "captaincy vs roster column"
+  },
+  {
+   "n": 40,
+   "half": "B",
+   "article": 8760,
+   "story": "s3422",
+   "gap_h": 47,
+   "band": "36-48",
+   "sim": 0.978,
+   "refused_at": "2026-11-27T08:58:39Z",
+   "a": {
+    "outlet": "SecurityWeek",
+    "title_hash": "c4a184d861560be7"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "The Hacker News",
+     "title_hash": "b4c7cb5995b0ccdc"
+    }
+   ],
+   "label": "same",
+   "reason": "Hex.pm breach"
+  },
+  {
+   "n": 41,
+   "half": "A",
+   "article": 1488,
+   "story": "s2302",
+   "gap_h": 55,
+   "band": "48-60",
+   "sim": 0.961,
+   "refused_at": "2026-11-25T07:11:37Z",
+   "a": {
+    "outlet": "9to5Mac",
+    "title_hash": "8861120453964785"
+   },
+   "story_size": 7,
+   "s": [
+    {
+     "outlet": "9to5Mac",
+     "title_hash": "fc148d1ca9819038"
+    },
+    {
+     "outlet": "9to5Mac",
+     "title_hash": "32727fca2dff9b07"
+    },
+    {
+     "outlet": "9to5Mac",
+     "title_hash": "e7442119c928a4a0"
+    },
+    {
+     "outlet": "9to5Mac",
+     "title_hash": "feda60e528379033"
+    },
+    {
+     "outlet": "9to5Mac",
+     "title_hash": "bda45a9515e1dba6"
+    },
+    {
+     "outlet": "9to5Mac",
+     "title_hash": "c3f294783c5fd0bd"
+    }
+   ],
+   "label": "different",
+   "reason": "shopping pile"
+  },
+  {
+   "n": 42,
+   "half": "B",
+   "article": 11438,
+   "story": "s6816",
+   "gap_h": 48,
+   "band": "48-60",
+   "sim": 0.926,
+   "refused_at": "2026-11-29T05:18:23Z",
+   "a": {
+    "outlet": "Reason",
+    "title_hash": "ffee0cb870ce51f0"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Reason",
+     "title_hash": "1208bfe9ceafdbd6"
+    }
+   ],
+   "label": "different",
+   "reason": "different daily column"
+  },
+  {
+   "n": 43,
+   "half": "A",
+   "article": 11411,
+   "story": "s6416",
+   "gap_h": 56,
+   "band": "48-60",
+   "sim": 0.949,
+   "refused_at": "2026-11-29T05:18:25Z",
+   "a": {
+    "outlet": "Business Insider",
+    "title_hash": "46035a71655b2cb9"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Reuters",
+     "title_hash": "22d0112132bb81d5"
+    }
+   ],
+   "label": "different",
+   "reason": "ranking vs cast interview"
+  },
+  {
+   "n": 44,
+   "half": "B",
+   "article": 6412,
+   "story": "s170",
+   "gap_h": 43,
+   "band": "36-48",
+   "sim": 0.95,
+   "refused_at": "2026-11-26T10:34:30Z",
+   "a": {
+    "outlet": "The Washington Post: Post Politics",
+    "title_hash": "056ba8d602eb7a65"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "The Washington Post: Post Politics",
+     "title_hash": "d835969ffe2ec8eb"
+    },
+    {
+     "outlet": "The Washington Post: Post Politics",
+     "title_hash": "ca7ad1485302c884"
+    }
+   ],
+   "label": "same",
+   "reason": "redistricting fell short"
+  },
+  {
+   "n": 45,
+   "half": "A",
+   "article": 4811,
+   "story": "s2634",
+   "gap_h": 48,
+   "band": "48-60",
+   "sim": 1.0,
+   "refused_at": "2026-11-25T17:25:37Z",
+   "a": {
+    "outlet": "Billboard",
+    "title_hash": "b906c8397618a615"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Loudwire",
+     "title_hash": "8d17a8712e0ed604"
+    }
+   ],
+   "label": "same",
+   "reason": "Peachtree shutdown"
+  },
+  {
+   "n": 46,
+   "half": "B",
+   "article": 2798,
+   "story": "s584",
+   "gap_h": 55,
+   "band": "48-60",
+   "sim": 0.945,
+   "refused_at": "2026-11-25T07:11:36Z",
+   "a": {
+    "outlet": "Eurogamer",
+    "title_hash": "4c63f90653c43b34"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "TechSpot",
+     "title_hash": "9898ecdf748d21b6"
+    },
+    {
+     "outlet": "Windows Central",
+     "title_hash": "aa1018bc0b8afb4c"
+    }
+   ],
+   "label": "same",
+   "reason": "GTA 6 launch player numbers"
+  },
+  {
+   "n": 47,
+   "half": "A",
+   "article": 9679,
+   "story": "s4916",
+   "gap_h": 46,
+   "band": "36-48",
+   "sim": 0.985,
+   "refused_at": "2026-11-27T16:11:35Z",
+   "a": {
+    "outlet": "BBC News",
+    "title_hash": "de4e43f2dfc55cb1"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Global News",
+     "title_hash": "f22dee61c8047018"
+    }
+   ],
+   "label": "same",
+   "reason": "Co-op Live probe"
+  },
+  {
+   "n": 48,
+   "half": "B",
+   "article": 13713,
+   "story": "s4158",
+   "gap_h": 48,
+   "band": "48-60",
+   "sim": 0.942,
+   "refused_at": "2026-12-01T00:45:58Z",
+   "a": {
+    "outlet": "Android Authority",
+    "title_hash": "5bd6df75fbe9ebee"
+   },
+   "story_size": 9,
+   "s": [
+    {
+     "outlet": "Windows Central",
+     "title_hash": "3d1548701d2f8d37"
+    },
+    {
+     "outlet": "Tom's Guide",
+     "title_hash": "a0b2690c6afce3fd"
+    },
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "1a3c39cf810eca6a"
+    },
+    {
+     "outlet": "Android Authority",
+     "title_hash": "32f6118a29f7fe26"
+    },
+    {
+     "outlet": "The Verge - All Posts",
+     "title_hash": "7571b11fa9914d5e"
+    },
+    {
+     "outlet": "Mashable",
+     "title_hash": "c7b667251011afb6"
+    }
+   ],
+   "label": "different",
+   "reason": "shopping pile"
+  },
+  {
+   "n": 49,
+   "half": "A",
+   "article": 12320,
+   "story": "s7690",
+   "gap_h": 53,
+   "band": "48-60",
+   "sim": 0.961,
+   "refused_at": "2026-11-30T06:41:37Z",
+   "a": {
+    "outlet": "Fox News",
+    "title_hash": "9c9a714965530333"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "Fox News",
+     "title_hash": "88f37ae0fca2ebd4"
+    },
+    {
+     "outlet": "Fox News",
+     "title_hash": "fd6bce9e172c4a67"
+    }
+   ],
+   "label": "unsure",
+   "reason": "Survivor Series match lead-up, different angle"
+  },
+  {
+   "n": 50,
+   "half": "B",
+   "article": 1600,
+   "story": "s1611",
+   "gap_h": 44,
+   "band": "36-48",
+   "sim": 0.94,
+   "refused_at": "2026-11-25T07:11:36Z",
+   "a": {
+    "outlet": "9to5Google",
+    "title_hash": "7460221550a6df8a"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "9to5Google",
+     "title_hash": "a5c936c6eb7ee932"
+    }
+   ],
+   "label": "same",
+   "reason": "Nest app retirement"
+  },
+  {
+   "n": 51,
+   "half": "A",
+   "article": 9041,
+   "story": "s690",
+   "gap_h": 39,
+   "band": "36-48",
+   "sim": 0.934,
+   "refused_at": "2026-11-27T12:00:35Z",
+   "a": {
+    "outlet": "New York Post",
+    "title_hash": "72c7b311593b952a"
+   },
+   "story_size": 8,
+   "s": [
+    {
+     "outlet": "World news | The Guardian",
+     "title_hash": "b1984793d7edad91"
+    },
+    {
+     "outlet": "Global News",
+     "title_hash": "31c3e6ea1ddef8af"
+    },
+    {
+     "outlet": "Washington Examiner",
+     "title_hash": "203c7f037c4602fa"
+    },
+    {
+     "outlet": "Reuters",
+     "title_hash": "2c300e3942170f46"
+    },
+    {
+     "outlet": "US News | The Epoch Times",
+     "title_hash": "2e5aadbb818c6704"
+    },
+    {
+     "outlet": "NBC News",
+     "title_hash": "2f5a75ae24affa37"
+    }
+   ],
+   "label": "same",
+   "reason": "Thomas Markle case"
+  },
+  {
+   "n": 52,
+   "half": "B",
+   "article": 13429,
+   "story": "s11301",
+   "gap_h": 45,
+   "band": "36-48",
+   "sim": 0.922,
+   "refused_at": "2026-12-01T00:46:00Z",
+   "a": {
+    "outlet": "New York Post",
+    "title_hash": "43af2546083f97ae"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "New York Post",
+     "title_hash": "daa33bba50ad4939"
+    },
+    {
+     "outlet": "Fox News",
+     "title_hash": "f686d2bc7ce1cc35"
+    }
+   ],
+   "label": "same",
+   "reason": "UCLA rivalry loss aftermath"
+  },
+  {
+   "n": 53,
+   "half": "A",
+   "article": 6889,
+   "story": "s2613",
+   "gap_h": 41,
+   "band": "36-48",
+   "sim": 0.933,
+   "refused_at": "2026-11-26T12:37:31Z",
+   "a": {
+    "outlet": "American Songwriter",
+    "title_hash": "cc669462622a8e5d"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "American Songwriter",
+     "title_hash": "5f8afe3cbca25d50"
+    }
+   ],
+   "label": "unsure",
+   "reason": "song feature vs final live rendition"
+  },
+  {
+   "n": 54,
+   "half": "B",
+   "article": 14204,
+   "story": "s3012",
+   "gap_h": 48,
+   "band": "48-60",
+   "sim": 0.95,
+   "refused_at": "2026-12-01T00:45:58Z",
+   "a": {
+    "outlet": "The Playlist",
+    "title_hash": "a8d1dddd6856403a"
+   },
+   "story_size": 74,
+   "s": [
+    {
+     "outlet": "/Film",
+     "title_hash": "9b614c738db8a3dc"
+    },
+    {
+     "outlet": "ComingSoon",
+     "title_hash": "6ce3db7e36a80075"
+    },
+    {
+     "outlet": "Collider",
+     "title_hash": "db911916f0101e50"
+    },
+    {
+     "outlet": "Bleeding Cool",
+     "title_hash": "0be2aa08459d1ff1"
+    },
+    {
+     "outlet": "ComingSoon",
+     "title_hash": "995ff9ee1437db66"
+    },
+    {
+     "outlet": "Collider",
+     "title_hash": "a324a110a7304944"
+    }
+   ],
+   "label": "same",
+   "reason": "Russo House of M remarks already in story"
+  },
+  {
+   "n": 55,
+   "half": "A",
+   "article": 12819,
+   "story": "s9433",
+   "gap_h": 52,
+   "band": "48-60",
+   "sim": 0.96,
+   "refused_at": "2026-11-30T06:41:36Z",
+   "a": {
+    "outlet": "ComingSoon",
+    "title_hash": "166920ff5be1e251"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "/Film",
+     "title_hash": "855cb48552687077"
+    }
+   ],
+   "label": "different",
+   "reason": "different listings"
+  },
+  {
+   "n": 56,
+   "half": "B",
+   "article": 14070,
+   "story": "s584",
+   "gap_h": 70,
+   "band": "60-72",
+   "sim": 0.954,
+   "refused_at": "2026-12-01T00:45:58Z",
+   "a": {
+    "outlet": "Digital Trends",
+    "title_hash": "b3605fb83ce74a9e"
+   },
+   "story_size": 9,
+   "s": [
+    {
+     "outlet": "Mashable",
+     "title_hash": "b7162abd5e0e46d3"
+    },
+    {
+     "outlet": "The Verge - All Posts",
+     "title_hash": "dba66030ea324335"
+    },
+    {
+     "outlet": "WIRED",
+     "title_hash": "3accb937b2f5a0d8"
+    },
+    {
+     "outlet": "TechCrunch",
+     "title_hash": "e268f88759b33852"
+    },
+    {
+     "outlet": "Techdirt",
+     "title_hash": "b7de00a19b03f235"
+    },
+    {
+     "outlet": "Engadget",
+     "title_hash": "3ede6bc6a25b85ba"
+    }
+   ],
+   "label": "different",
+   "reason": "patch vs GTA grab-bag"
+  },
+  {
+   "n": 57,
+   "half": "A",
+   "article": 8630,
+   "story": "s2705",
+   "gap_h": 69,
+   "band": "60-72",
+   "sim": 0.93,
+   "refused_at": "2026-11-27T07:38:05Z",
+   "a": {
+    "outlet": "Billboard",
+    "title_hash": "834c9a55303cb9a6"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "Eurogamer",
+     "title_hash": "b1e55d10cef9c8c5"
+    },
+    {
+     "outlet": "The FADER",
+     "title_hash": "8e19bbad5a269493"
+    }
+   ],
+   "label": "different",
+   "reason": "umbrella gta6: chart No. 1 vs deluxe tracks"
+  },
+  {
+   "n": 58,
+   "half": "B",
+   "article": 3985,
+   "story": "s1498",
+   "gap_h": 45,
+   "band": "36-48",
+   "sim": 0.937,
+   "refused_at": "2026-11-25T13:21:26Z",
+   "a": {
+    "outlet": "TechRadar",
+    "title_hash": "ae9fe6f222fa79a3"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "9to5Mac",
+     "title_hash": "4d5c8f86d2d24657"
+    }
+   ],
+   "label": "different",
+   "reason": "deal vs review"
+  },
+  {
+   "n": 59,
+   "half": "A",
+   "article": 8840,
+   "story": "s2153",
+   "gap_h": 61,
+   "band": "60-72",
+   "sim": 0.989,
+   "refused_at": "2026-11-27T09:57:17Z",
+   "a": {
+    "outlet": "SecurityWeek",
+    "title_hash": "1f93fe2d62ffbffd"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "The Record",
+     "title_hash": "4795fe8be7ed52a2"
+    }
+   ],
+   "label": "same",
+   "reason": "myColorado breach"
+  },
+  {
+   "n": 60,
+   "half": "B",
+   "article": 13660,
+   "story": "s11025",
+   "gap_h": 44,
+   "band": "36-48",
+   "sim": 0.962,
+   "refused_at": "2026-12-01T00:45:58Z",
+   "a": {
+    "outlet": "9to5Mac",
+    "title_hash": "3341fd894c1631dd"
+   },
+   "story_size": 3,
+   "s": [
+    {
+     "outlet": "Mashable",
+     "title_hash": "1d3c1406d463d0e1"
+    },
+    {
+     "outlet": "Digital Trends",
+     "title_hash": "7cd8740709ab1579"
+    },
+    {
+     "outlet": "9to5Mac",
+     "title_hash": "b6aca537eb4f5658"
+    }
+   ],
+   "label": "same",
+   "reason": "Product(RED) launch"
+  },
+  {
+   "n": 61,
+   "half": "A",
+   "article": 10565,
+   "story": "s6024",
+   "gap_h": 44,
+   "band": "36-48",
+   "sim": 0.932,
+   "refused_at": "2026-11-27T21:17:18Z",
+   "a": {
+    "outlet": "ComingSoon",
+    "title_hash": "dc3349d832ec5450"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Variety",
+     "title_hash": "d0463107dcbd09bd"
+    }
+   ],
+   "label": "same",
+   "reason": "Hancock 2 script"
+  },
+  {
+   "n": 62,
+   "half": "B",
+   "article": 1313,
+   "story": "s162",
+   "gap_h": 71,
+   "band": "60-72",
+   "sim": 1.014,
+   "refused_at": "2026-11-25T07:11:36Z",
+   "a": {
+    "outlet": "The Conversation",
+    "title_hash": "b4f8002f4b5c53c4"
+   },
+   "story_size": 23,
+   "s": [
+    {
+     "outlet": "Mother Jones",
+     "title_hash": "049f1e381a018aea"
+    },
+    {
+     "outlet": "The Daily Wire",
+     "title_hash": "8ab8e58fd693c237"
+    },
+    {
+     "outlet": "The Washington Post: Post Politics",
+     "title_hash": "9d09ffbe4af9343a"
+    },
+    {
+     "outlet": "US News | The Epoch Times",
+     "title_hash": "f84bd2021cbc879e"
+    },
+    {
+     "outlet": "US News | The Epoch Times",
+     "title_hash": "691067dd098ca2dd"
+    },
+    {
+     "outlet": "Reuters",
+     "title_hash": "5db153b8c23bcca4"
+    }
+   ],
+   "label": "same",
+   "reason": "Iowa detonation"
+  },
+  {
+   "n": 63,
+   "half": "A",
+   "article": 11351,
+   "story": "s6964",
+   "gap_h": 58,
+   "band": "48-60",
+   "sim": 0.954,
+   "refused_at": "2026-11-29T05:18:28Z",
+   "a": {
+    "outlet": "Global News",
+    "title_hash": "9d53f3abbc1d9418"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Global News",
+     "title_hash": "e1b69542adc63b78"
+    }
+   ],
+   "label": "same",
+   "reason": "UCP convention"
+  },
+  {
+   "n": 64,
+   "half": "B",
+   "article": 859,
+   "story": "s880",
+   "gap_h": 69,
+   "band": "60-72",
+   "sim": 0.936,
+   "refused_at": "2026-11-25T07:11:36Z",
+   "a": {
+    "outlet": "DW",
+    "title_hash": "021200e74538c5ae"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "DW",
+     "title_hash": "be83f43a330d4211"
+    }
+   ],
+   "label": "same",
+   "reason": "COP31 talks"
+  },
+  {
+   "n": 65,
+   "half": "A",
+   "article": 9031,
+   "story": "s1302",
+   "gap_h": 70,
+   "band": "60-72",
+   "sim": 0.925,
+   "refused_at": "2026-11-27T12:00:35Z",
+   "a": {
+    "outlet": "DW",
+    "title_hash": "21af9efde588b06c"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "The Conversation",
+     "title_hash": "8a5719138e661bf0"
+    }
+   ],
+   "label": "different",
+   "reason": "general AI maths pieces"
+  },
+  {
+   "n": 66,
+   "half": "B",
+   "article": 9537,
+   "story": "s4114",
+   "gap_h": 49,
+   "band": "48-60",
+   "sim": 0.931,
+   "refused_at": "2026-11-27T15:09:00Z",
+   "a": {
+    "outlet": "CNBC",
+    "title_hash": "91e4e3236695c41a"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "CNBC",
+     "title_hash": "8185ba6a075a8ffb"
+    }
+   ],
+   "label": "different",
+   "reason": "different days' column"
+  },
+  {
+   "n": 67,
+   "half": "A",
+   "article": 10191,
+   "story": "s3311",
+   "gap_h": 59,
+   "band": "48-60",
+   "sim": 0.945,
+   "refused_at": "2026-11-27T19:14:58Z",
+   "a": {
+    "outlet": "The Washington Post: Post Politics",
+    "title_hash": "a23158dbf0170cbf"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Fox News",
+     "title_hash": "9de14c01702d935a"
+    }
+   ],
+   "label": "same",
+   "reason": "governors woo Texans"
+  },
+  {
+   "n": 68,
+   "half": "B",
+   "article": 14420,
+   "story": "s10299",
+   "gap_h": 64,
+   "band": "60-72",
+   "sim": 0.936,
+   "refused_at": "2026-12-01T00:45:57Z",
+   "a": {
+    "outlet": "The A.V. Club",
+    "title_hash": "b47fe7f9f5ba78a9"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "/Film",
+     "title_hash": "0a2816d1c1e3ec1e"
+    }
+   ],
+   "label": "same",
+   "reason": "Gunn/Safran exit"
+  },
+  {
+   "n": 69,
+   "half": "A",
+   "article": 7103,
+   "story": "s1086",
+   "gap_h": 47,
+   "band": "36-48",
+   "sim": 0.973,
+   "refused_at": "2026-11-26T14:42:18Z",
+   "a": {
+    "outlet": "New York Post",
+    "title_hash": "3c90768fee46e895"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "TIME",
+     "title_hash": "634b15d749aaf19d"
+    }
+   ],
+   "label": "same",
+   "reason": "Rikers closure plan"
+  },
+  {
+   "n": 70,
+   "half": "B",
+   "article": 10748,
+   "story": "s5616",
+   "gap_h": 49,
+   "band": "48-60",
+   "sim": 1.052,
+   "refused_at": "2026-11-27T23:20:11Z",
+   "a": {
+    "outlet": "New York Post",
+    "title_hash": "7daf7dd8c6fc8c55"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Washington Examiner",
+     "title_hash": "ae597e9fb43d91c1"
+    }
+   ],
+   "label": "same",
+   "reason": "same op-ed"
+  },
+  {
+   "n": 71,
+   "half": "A",
+   "article": 4333,
+   "story": "s3014",
+   "gap_h": 45,
+   "band": "36-48",
+   "sim": 0.964,
+   "refused_at": "2026-11-25T15:24:27Z",
+   "a": {
+    "outlet": "9to5Mac",
+    "title_hash": "311ea755ecb3b7e7"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "The Playlist",
+     "title_hash": "3d39c2a76532d9c9"
+    },
+    {
+     "outlet": "The A.V. Club",
+     "title_hash": "d409df30e7020c3b"
+    }
+   ],
+   "label": "same",
+   "reason": "Way of the Warrior Kid release"
+  },
+  {
+   "n": 72,
+   "half": "B",
+   "article": 13103,
+   "story": "s11103",
+   "gap_h": 51,
+   "band": "48-60",
+   "sim": 0.959,
+   "refused_at": "2026-12-01T00:45:59Z",
+   "a": {
+    "outlet": "Reuters",
+    "title_hash": "5343ade2423fa63e"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Reuters",
+     "title_hash": "f734673dca29c800"
+    }
+   ],
+   "label": "same",
+   "reason": "Spain election, same activist"
+  },
+  {
+   "n": 73,
+   "half": "A",
+   "article": 7513,
+   "story": "s2758",
+   "gap_h": 44,
+   "band": "36-48",
+   "sim": 0.986,
+   "refused_at": "2026-11-26T16:44:27Z",
+   "a": {
+    "outlet": "PC Gamer",
+    "title_hash": "5a5719e2eff5ceba"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Kotaku",
+     "title_hash": "60c57b82e8e91bcf"
+    }
+   ],
+   "label": "same",
+   "reason": "same in-game guide subject"
+  },
+  {
+   "n": 74,
+   "half": "B",
+   "article": 11339,
+   "story": "s6119",
+   "gap_h": 66,
+   "band": "60-72",
+   "sim": 0.927,
+   "refused_at": "2026-11-29T05:18:29Z",
+   "a": {
+    "outlet": "New York Post",
+    "title_hash": "ddc13bf927844353"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "New York Post",
+     "title_hash": "31c3fa341c49c253"
+    },
+    {
+     "outlet": "New York Post",
+     "title_hash": "ffe2843d582d0bec"
+    }
+   ],
+   "label": "different",
+   "reason": "different games"
+  },
+  {
+   "n": 75,
+   "half": "A",
+   "article": 13324,
+   "story": "s9382",
+   "gap_h": 49,
+   "band": "48-60",
+   "sim": 0.972,
+   "refused_at": "2026-12-01T00:46:00Z",
+   "a": {
+    "outlet": "CBS News",
+    "title_hash": "f2aa3918d380e2f9"
+   },
+   "story_size": 3,
+   "s": [
+    {
+     "outlet": "PBS NewsHour - Headlines",
+     "title_hash": "b946716c765f0257"
+    },
+    {
+     "outlet": "New York Post",
+     "title_hash": "e846e5d6a2c77db5"
+    },
+    {
+     "outlet": "Stateline",
+     "title_hash": "32cbecaf2cf0fea8"
+    }
+   ],
+   "label": "same",
+   "reason": "AR-15 case"
+  },
+  {
+   "n": 76,
+   "half": "B",
+   "article": 12611,
+   "story": "s8624",
+   "gap_h": 70,
+   "band": "60-72",
+   "sim": 0.946,
+   "refused_at": "2026-11-30T06:41:37Z",
+   "a": {
+    "outlet": "Tom's Guide",
+    "title_hash": "887bf1c390616b3c"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Tom's Guide",
+     "title_hash": "dbdbb7b2c3532e91"
+    }
+   ],
+   "label": "different",
+   "reason": "weekly vs monthly listings"
+  },
+  {
+   "n": 77,
+   "half": "A",
+   "article": 5942,
+   "story": "s859",
+   "gap_h": 57,
+   "band": "48-60",
+   "sim": 0.96,
+   "refused_at": "2026-11-26T01:38:11Z",
+   "a": {
+    "outlet": "Associated Press",
+    "title_hash": "77beed7bdcc6b38c"
+   },
+   "story_size": 3,
+   "s": [
+    {
+     "outlet": "TIME",
+     "title_hash": "72bb62e1c1e5f9c7"
+    },
+    {
+     "outlet": "DW",
+     "title_hash": "d7988c3380338ba8"
+    },
+    {
+     "outlet": "DW",
+     "title_hash": "021200e74538c5ae"
+    }
+   ],
+   "label": "same",
+   "reason": "COP31 collapse"
+  },
+  {
+   "n": 78,
+   "half": "B",
+   "article": 14046,
+   "story": "s8838",
+   "gap_h": 70,
+   "band": "60-72",
+   "sim": 0.974,
+   "refused_at": "2026-12-01T00:45:57Z",
+   "a": {
+    "outlet": "SecurityWeek",
+    "title_hash": "528442c3cb700a91"
+   },
+   "story_size": 3,
+   "s": [
+    {
+     "outlet": "The Register - Security",
+     "title_hash": "bc412a837fb42917"
+    },
+    {
+     "outlet": "The Next Web",
+     "title_hash": "a3af4b3321f17428"
+    },
+    {
+     "outlet": "The Record",
+     "title_hash": "db8a6d427041dcdc"
+    }
+   ],
+   "label": "same",
+   "reason": "DWP cyberattack"
+  },
+  {
+   "n": 79,
+   "half": "A",
+   "article": 14698,
+   "story": "s4158",
+   "gap_h": 60,
+   "band": "60-72",
+   "sim": 0.956,
+   "refused_at": "2026-12-01T03:47:18Z",
+   "a": {
+    "outlet": "The Verge - All Posts",
+    "title_hash": "1b438446a62f9932"
+   },
+   "story_size": 9,
+   "s": [
+    {
+     "outlet": "Windows Central",
+     "title_hash": "3d1548701d2f8d37"
+    },
+    {
+     "outlet": "Tom's Guide",
+     "title_hash": "a0b2690c6afce3fd"
+    },
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "1a3c39cf810eca6a"
+    },
+    {
+     "outlet": "Android Authority",
+     "title_hash": "32f6118a29f7fe26"
+    },
+    {
+     "outlet": "The Verge - All Posts",
+     "title_hash": "7571b11fa9914d5e"
+    },
+    {
+     "outlet": "Mashable",
+     "title_hash": "c7b667251011afb6"
+    }
+   ],
+   "label": "different",
+   "reason": "shopping pile"
+  },
+  {
+   "n": 80,
+   "half": "B",
+   "article": 13219,
+   "story": "s7470",
+   "gap_h": 48,
+   "band": "48-60",
+   "sim": 0.93,
+   "refused_at": "2026-12-01T00:45:58Z",
+   "a": {
+    "outlet": "TechCrunch",
+    "title_hash": "f6b63d2fb253b702"
+   },
+   "story_size": 12,
+   "s": [
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "28fd4c732b5526da"
+    },
+    {
+     "outlet": "SiliconANGLE",
+     "title_hash": "8ee28d1748981e7d"
+    },
+    {
+     "outlet": "Engadget",
+     "title_hash": "d43f1f01ee638746"
+    },
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "5278d6f331f422d8"
+    },
+    {
+     "outlet": "TechSpot",
+     "title_hash": "0bd96a6fe5c29620"
+    },
+    {
+     "outlet": "Tom's Hardware",
+     "title_hash": "99195114c4287a3b"
+    }
+   ],
+   "label": "same",
+   "reason": "Shanghai Nvidia servers"
+  },
+  {
+   "n": 81,
+   "half": "A",
+   "article": 6829,
+   "story": "s1662",
+   "gap_h": 41,
+   "band": "36-48",
+   "sim": 0.94,
+   "refused_at": "2026-11-26T12:37:31Z",
+   "a": {
+    "outlet": "Android Authority",
+    "title_hash": "12c4bbf4577b3591"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Android Authority",
+     "title_hash": "0e5e7cbfe118e24d"
+    }
+   ],
+   "label": "different",
+   "reason": "different phone-buying pieces"
+  },
+  {
+   "n": 82,
+   "half": "B",
+   "article": 12244,
+   "story": "s6916",
+   "gap_h": 59,
+   "band": "48-60",
+   "sim": 0.928,
+   "refused_at": "2026-11-30T06:41:37Z",
+   "a": {
+    "outlet": "BBC News",
+    "title_hash": "7c309ae8cfe29204"
+   },
+   "story_size": 3,
+   "s": [
+    {
+     "outlet": "BBC News",
+     "title_hash": "b5558d97a0d9c820"
+    },
+    {
+     "outlet": "BBC News",
+     "title_hash": "682053209d2a3c87"
+    },
+    {
+     "outlet": "World news | The Guardian",
+     "title_hash": "365127b330ae3e1e"
+    }
+   ],
+   "label": "different",
+   "reason": "press roundup"
+  },
+  {
+   "n": 83,
+   "half": "A",
+   "article": 13271,
+   "story": "s6665",
+   "gap_h": 69,
+   "band": "60-72",
+   "sim": 0.977,
+   "refused_at": "2026-12-01T00:45:58Z",
+   "a": {
+    "outlet": "TechSpot",
+    "title_hash": "a880302021cb318d"
+   },
+   "story_size": 6,
+   "s": [
+    {
+     "outlet": "9to5Google",
+     "title_hash": "e74c0e1df83050ff"
+    },
+    {
+     "outlet": "Engadget",
+     "title_hash": "7a4ca14dde9c45dd"
+    },
+    {
+     "outlet": "The Next Web",
+     "title_hash": "4dfb636431f031b9"
+    },
+    {
+     "outlet": "Digital Trends",
+     "title_hash": "a063b0fd1f35c256"
+    },
+    {
+     "outlet": "The Verge - All Posts",
+     "title_hash": "236057543d4a2c24"
+    },
+    {
+     "outlet": "Android Authority",
+     "title_hash": "c387a94e0c1e2f47"
+    }
+   ],
+   "label": "same",
+   "reason": "Play developer addresses"
+  },
+  {
+   "n": 84,
+   "half": "B",
+   "article": 8637,
+   "story": "s91",
+   "gap_h": 49,
+   "band": "48-60",
+   "sim": 1.014,
+   "refused_at": "2026-11-27T08:58:39Z",
+   "a": {
+    "outlet": "WSJ: World News",
+    "title_hash": "b06a276ca7ff9790"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "WSJ: World News",
+     "title_hash": "e27980c6ec21f27f"
+    },
+    {
+     "outlet": "WSJ: World News",
+     "title_hash": "2f35a6080b3bd049"
+    }
+   ],
+   "label": "different",
+   "reason": "different days' market report"
+  },
+  {
+   "n": 85,
+   "half": "A",
+   "article": 8533,
+   "story": "s3660",
+   "gap_h": 42,
+   "band": "36-48",
+   "sim": 0.95,
+   "refused_at": "2026-11-27T05:33:27Z",
+   "a": {
+    "outlet": "Collider",
+    "title_hash": "89dd0ce8a4309849"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Collider",
+     "title_hash": "fdc4ab1e6bbebc6f"
+    }
+   ],
+   "label": "same",
+   "reason": "Alien leaving Netflix"
+  },
+  {
+   "n": 86,
+   "half": "B",
+   "article": 7030,
+   "story": "s2896",
+   "gap_h": 37,
+   "band": "36-48",
+   "sim": 0.965,
+   "refused_at": "2026-11-26T13:39:46Z",
+   "a": {
+    "outlet": "IGN",
+    "title_hash": "879c1e1c6af10298"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "Kotaku",
+     "title_hash": "b274b75b7ce283aa"
+    },
+    {
+     "outlet": "PC Gamer",
+     "title_hash": "dcec227ea94fa72f"
+    }
+   ],
+   "label": "same",
+   "reason": "GTA 6 weather"
+  },
+  {
+   "n": 87,
+   "half": "A",
+   "article": 2419,
+   "story": "s2437",
+   "gap_h": 40,
+   "band": "36-48",
+   "sim": 0.95,
+   "refused_at": "2026-11-25T07:11:36Z",
+   "a": {
+    "outlet": "Windows Central",
+    "title_hash": "fc15ef4f213dd122"
+   },
+   "story_size": 3,
+   "s": [
+    {
+     "outlet": "GeekWire",
+     "title_hash": "8135e6b79759e56d"
+    },
+    {
+     "outlet": "9to5Google",
+     "title_hash": "f4039bc08863f308"
+    },
+    {
+     "outlet": "Windows Central",
+     "title_hash": "25d5f637e0639a3f"
+    }
+   ],
+   "label": "different",
+   "reason": "weekly roundup"
+  },
+  {
+   "n": 88,
+   "half": "B",
+   "article": 11263,
+   "story": "s9500",
+   "gap_h": 37,
+   "band": "36-48",
+   "sim": 0.936,
+   "refused_at": "2026-11-29T05:18:29Z",
+   "a": {
+    "outlet": "CBS News",
+    "title_hash": "16f392d49e7de1d3"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "CBS News",
+     "title_hash": "78de52057b8c9593"
+    }
+   ],
+   "label": "same",
+   "reason": "Vermont cold case"
+  },
+  {
+   "n": 89,
+   "half": "A",
+   "article": 9471,
+   "story": "s4643",
+   "gap_h": 46,
+   "band": "36-48",
+   "sim": 1.028,
+   "refused_at": "2026-11-27T15:08:59Z",
+   "a": {
+    "outlet": "Reuters",
+    "title_hash": "725b2fb36d2d4a64"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Reuters",
+     "title_hash": "1c5e5d0653100eb2"
+    }
+   ],
+   "label": "different",
+   "reason": "different days' opening bell"
+  },
+  {
+   "n": 90,
+   "half": "B",
+   "article": 12038,
+   "story": "s7627",
+   "gap_h": 36,
+   "band": "36-48",
+   "sim": 0.952,
+   "refused_at": "2026-11-29T08:15:11Z",
+   "a": {
+    "outlet": "PCWorld",
+    "title_hash": "de33cc536073b5b5"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "PCWorld",
+     "title_hash": "a2bc478f575b86e4"
+    },
+    {
+     "outlet": "Windows Central",
+     "title_hash": "4f5a67866bee7439"
+    }
+   ],
+   "label": "different",
+   "reason": "shopping pile"
+  },
+  {
+   "n": 91,
+   "half": "A",
+   "article": 9371,
+   "story": "s725",
+   "gap_h": 60,
+   "band": "60-72",
+   "sim": 0.924,
+   "refused_at": "2026-11-27T14:05:26Z",
+   "a": {
+    "outlet": "CNBC",
+    "title_hash": "e50f055429a2ea3c"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "BBC News",
+     "title_hash": "4970f1193ca06d67"
+    }
+   ],
+   "label": "same",
+   "reason": "Spain election"
+  },
+  {
+   "n": 92,
+   "half": "B",
+   "article": 12350,
+   "story": "s7844",
+   "gap_h": 46,
+   "band": "36-48",
+   "sim": 0.957,
+   "refused_at": "2026-11-30T06:41:37Z",
+   "a": {
+    "outlet": "Global News",
+    "title_hash": "edcd57431d773dd9"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "Global News",
+     "title_hash": "637cd6c43c182c84"
+    },
+    {
+     "outlet": "Global News",
+     "title_hash": "320d48d95a369ebc"
+    }
+   ],
+   "label": "different",
+   "reason": "different games"
+  },
+  {
+   "n": 93,
+   "half": "A",
+   "article": 14193,
+   "story": "s10957",
+   "gap_h": 61,
+   "band": "60-72",
+   "sim": 0.925,
+   "refused_at": "2026-12-01T00:45:58Z",
+   "a": {
+    "outlet": "TVLine",
+    "title_hash": "52eacc2f990da936"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Bleeding Cool",
+     "title_hash": "c8380ec4b960633b"
+    }
+   ],
+   "label": "same",
+   "reason": "Scrubs 200th episode"
+  },
+  {
+   "n": 94,
+   "half": "B",
+   "article": 10804,
+   "story": "s4845",
+   "gap_h": 53,
+   "band": "48-60",
+   "sim": 0.985,
+   "refused_at": "2026-11-27T23:20:10Z",
+   "a": {
+    "outlet": "IGN",
+    "title_hash": "5f4202a160bcf217"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "Video Games Chronicle",
+     "title_hash": "0efb29a6919fbed5"
+    }
+   ],
+   "label": "same",
+   "reason": "Yooka-Laylee Definitive Edition"
+  },
+  {
+   "n": 95,
+   "half": "A",
+   "article": 14161,
+   "story": "s3012",
+   "gap_h": 51,
+   "band": "48-60",
+   "sim": 0.932,
+   "refused_at": "2026-12-01T00:45:59Z",
+   "a": {
+    "outlet": "/Film",
+    "title_hash": "aa01a7b4f42a6a76"
+   },
+   "story_size": 74,
+   "s": [
+    {
+     "outlet": "/Film",
+     "title_hash": "9b614c738db8a3dc"
+    },
+    {
+     "outlet": "ComingSoon",
+     "title_hash": "6ce3db7e36a80075"
+    },
+    {
+     "outlet": "Collider",
+     "title_hash": "db911916f0101e50"
+    },
+    {
+     "outlet": "Bleeding Cool",
+     "title_hash": "0be2aa08459d1ff1"
+    },
+    {
+     "outlet": "ComingSoon",
+     "title_hash": "995ff9ee1437db66"
+    },
+    {
+     "outlet": "Collider",
+     "title_hash": "a324a110a7304944"
+    }
+   ],
+   "label": "different",
+   "reason": "Marvel slate column vs Doomsday pile"
+  },
+  {
+   "n": 96,
+   "half": "B",
+   "article": 9675,
+   "story": "s3423",
+   "gap_h": 48,
+   "band": "48-60",
+   "sim": 0.979,
+   "refused_at": "2026-11-27T16:11:34Z",
+   "a": {
+    "outlet": "TechSpot",
+    "title_hash": "3a84f8d1fcf3799c"
+   },
+   "story_size": 4,
+   "s": [
+    {
+     "outlet": "Gizmodo",
+     "title_hash": "a1f91947a0793321"
+    },
+    {
+     "outlet": "TechRadar",
+     "title_hash": "6e81a2e79c95434e"
+    },
+    {
+     "outlet": "TechRadar",
+     "title_hash": "831d4cb0f5036156"
+    },
+    {
+     "outlet": "TechSpot",
+     "title_hash": "111c897fb8179d73"
+    }
+   ],
+   "label": "different",
+   "reason": "FPS mod vs PS5 crashes"
+  },
+  {
+   "n": 97,
+   "half": "A",
+   "article": 9010,
+   "story": "s622",
+   "gap_h": 71,
+   "band": "60-72",
+   "sim": 0.936,
+   "refused_at": "2026-11-27T12:00:35Z",
+   "a": {
+    "outlet": "WIRED",
+    "title_hash": "e821b446d61116d4"
+   },
+   "story_size": 1,
+   "s": [
+    {
+     "outlet": "WIRED",
+     "title_hash": "a01888dee16e1386"
+    }
+   ],
+   "label": "different",
+   "reason": "separate gift guides"
+  },
+  {
+   "n": 98,
+   "half": "B",
+   "article": 14145,
+   "story": "s3012",
+   "gap_h": 55,
+   "band": "48-60",
+   "sim": 0.995,
+   "refused_at": "2026-12-01T00:46:00Z",
+   "a": {
+    "outlet": "TheWrap",
+    "title_hash": "e6d6d69c8679d907"
+   },
+   "story_size": 74,
+   "s": [
+    {
+     "outlet": "/Film",
+     "title_hash": "9b614c738db8a3dc"
+    },
+    {
+     "outlet": "ComingSoon",
+     "title_hash": "6ce3db7e36a80075"
+    },
+    {
+     "outlet": "Collider",
+     "title_hash": "db911916f0101e50"
+    },
+    {
+     "outlet": "Bleeding Cool",
+     "title_hash": "0be2aa08459d1ff1"
+    },
+    {
+     "outlet": "ComingSoon",
+     "title_hash": "995ff9ee1437db66"
+    },
+    {
+     "outlet": "Collider",
+     "title_hash": "a324a110a7304944"
+    }
+   ],
+   "label": "unsure",
+   "reason": "Doomsday explainer vs a 74-article Doomsday pile"
+  },
+  {
+   "n": 99,
+   "half": "A",
+   "article": 3011,
+   "story": "s3215",
+   "gap_h": 69,
+   "band": "60-72",
+   "sim": 0.922,
+   "refused_at": "2026-11-25T07:11:37Z",
+   "a": {
+    "outlet": "The A.V. Club",
+    "title_hash": "8c7627351a2ca84f"
+   },
+   "story_size": 2,
+   "s": [
+    {
+     "outlet": "Reactor",
+     "title_hash": "a444ba3288646753"
+    },
+    {
+     "outlet": "Reactor",
+     "title_hash": "d52e910a38bd3ba1"
+    }
+   ],
+   "label": "different",
+   "reason": "box office vs reviews"
+  },
+  {
+   "n": 100,
+   "half": "B",
+   "article": 12810,
+   "story": "s2484",
+   "gap_h": 56,
+   "band": "48-60",
+   "sim": 0.969,
+   "refused_at": "2026-11-30T06:41:37Z",
+   "a": {
+    "outlet": "ComingSoon",
+    "title_hash": "dfc1f5e0ebd71808"
+   },
+   "story_size": 11,
+   "s": [
+    {
+     "outlet": "ComingSoon",
+     "title_hash": "220bde28f9720e9e"
+    },
+    {
+     "outlet": "TheWrap",
+     "title_hash": "6d7ae433bbfda467"
+    },
+    {
+     "outlet": "ComingSoon",
+     "title_hash": "b91432953b98abdc"
+    },
+    {
+     "outlet": "ComingSoon",
+     "title_hash": "ef675ad23c66c4aa"
+    },
+    {
+     "outlet": "TheWrap",
+     "title_hash": "4cdee631a035e533"
+    },
+    {
+     "outlet": "ComingSoon",
+     "title_hash": "65a89b539f9dfb04"
+    }
+   ],
+   "label": "same",
+   "reason": "Hexed release"
+  }
+ ],
+ "labelled": "2026-12-01 by the main Claude session from the blind sheet (gap and score hidden). Umbrella-mates and topic-only pairs are 'different' and 'unsure' as in gold-orig-revised; shopping piles, roundups and recurring columns are 'different'."
+}
