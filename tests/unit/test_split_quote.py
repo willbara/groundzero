@@ -113,3 +113,19 @@ def test_joined_words_the_reason_for_a_drop_only_when_the_parts_are_the_articles
     assert not joined(arts(text), q("The agency says the flaw was patched"))
     assert not joined(arts(text), q("the affected releases ... The agency said"))  # out of order
     assert not joined(arts(text), q("agen"))
+
+
+def test_a_quote_that_skips_a_word_says_which():
+    """A speaker's slip the model tidied (TechCrunch, 2026-12-02): the reason names the word, the verdict stays."""
+    from gz.pipeline.verify import check_row, left_out, quote_gaps
+    text = ("But there's also a turbo mode: “We also have turbo mode that achieves more than a 2,000 output tokens "
+            "per second — 2,200 output tokens per second. That's an insane speed,” he said.")
+    gaps = quote_gaps(arts(text), q("turbo mode that achieves more than 2,000 output tokens per second"))
+    assert gaps == ["a"] and left_out(gaps) == "a"
+    verdict, info = check_row({"t": "2,000", "v": "2,000", "q": q("turbo mode that achieves more than 2,000 output "
+                                                                 "tokens per second"), "o": ["a"]}, "fig", arts(text))
+    assert verdict == "dropped" and info["joined"] and info["left_out"] == "a"
+    # two passages joined across a sentence end, or a long gap, are still "joins separate passages"
+    two = "The agency said the flaw was fixed. Later it listed the affected releases for customers."
+    assert left_out(quote_gaps(arts(two), q("The agency said ... the affected releases for customers"))) is None
+    assert left_out(["the flaw was fixed in"]) is None and left_out(["a", "b"]) is None

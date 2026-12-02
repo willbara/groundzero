@@ -521,6 +521,11 @@ def check_lines(f: dict, arts: Sequence[Art], *, require_check: bool = False, ve
     shown are marked. Mutates and returns `f`."""
     f["sourced"] = True
     voices: list[dict] = []
+    for d in f.get("dropped", []):  # saved before 2026-12-02: say which word a "joined" quote left out
+        if d.get("joined") and "left_out" not in d and d.get("q"):
+            gaps = quote_gaps(placement_order(arts), d["q"])
+            if gaps is not None and (skipped := left_out(gaps)) is not None:
+                d["left_out"] = skipped
 
     def good(row: dict) -> list[dict]:
         return [x for x in row.get("lines", []) if line_ok(arts, x) and not _link_headline(x["t"])]
@@ -646,24 +651,43 @@ def _piece_rx(piece: str) -> re.Pattern:
     return re.compile(rf"(?<!\w){re.escape(piece)}(?!\w)")
 
 
-def joined(arts: Sequence[Art], q: dict) -> bool:
-    """Is a quote that failed made only of words copied from the outlet's article, in order, in a few separate
-    parts? Used to word the reason it was dropped; it changes no verdict."""
-    Tf = _fold(stored_text(arts, q["o"]))[0]
+def quote_gaps(arts: Sequence[Art], q: dict) -> list[str] | None:
+    """If a quote that failed is made only of words copied from the outlet's article, in order, in a few separate
+    parts: what the article has between those parts, as written there. Else None. Used to word the reason it was
+    dropped; it changes no verdict."""
+    T = stored_text(arts, q["o"])
+    Tf, idx = _fold(T)
     words = _fold(q["t"])[0].replace("...", " ").split()
     pos = parts = i = 0
+    gaps: list[str] = []
     while i < len(words) and parts < _PIECES:
         for j in range(len(words), i, -1):
             piece = " ".join(words[i:j]).strip(_EDGE + "[]-")
             hit = len(piece) >= _MIN_PIECE and _piece_rx(piece).search(Tf, pos)
             if hit:
+                if parts:
+                    gaps.append(T[idx[pos]:idx[hit.start()]].strip() if hit.start() < len(idx) else "")
                 pos, parts, i = hit.end(), parts + 1, j
                 break
         else:
             if words[i].strip(_EDGE + "[]-"):
-                return False
+                return None
             i += 1  # a stray dash or mark between parts
-    return i == len(words) and parts > 0
+    return gaps if i == len(words) and parts > 0 else None
+
+
+def joined(arts: Sequence[Art], q: dict) -> bool:
+    return quote_gaps(arts, q) is not None
+
+
+_LEFT_OUT_WORDS = 3  # a gap of up to this many words inside one sentence: the quote left words out, it joined nothing
+
+
+def left_out(gaps: list[str]) -> str | None:
+    """The words a quote skipped, when it is one passage with a word or two missing (not two passages joined)."""
+    if len(gaps) != 1 or re.search(r"[.!?]\s|\n", gaps[0] + " "):
+        return None
+    return gaps[0] if len(gaps[0].split()) <= _LEFT_OUT_WORDS else None
 
 
 _NAME = r"[A-Z][\w.’'-]*"
@@ -854,8 +878,8 @@ def check_row(r: dict, kind: str, arts: Sequence[Art]) -> tuple[str, dict]:
     kind: shared | unique | claim | fig. Returns (verdict, info):
       ("ok", {})                                  quote found, numbers match, attribution kept
       ("moved", {"who", "sentence"})              stated flatly but attributed in the source
-      ("dropped", {why: missing, joined?})        quote not in the stored text as written; `joined`: its words
-                                                  are, in separate parts
+      ("dropped", {why: missing, joined?, left_out?})  quote not in the stored text as written; `joined`: its words
+                                                  are, in separate parts; `left_out`: the word or two it skipped
       ("dropped", {why: numbers, miss, have})     the fact has numbers its quote does not
     """
     text = r.get("t") or r.get("v")
@@ -866,7 +890,11 @@ def check_row(r: dict, kind: str, arts: Sequence[Art]) -> tuple[str, dict]:
         split = split_quote(arts, r["q"]) if kind != "fig" else None
         if split is None:
             info = {"why": "missing", "closest": "", "sim": 0}
-            return "dropped", {**info, "joined": True} if joined(arts, r["q"]) else info
+            gaps = quote_gaps(arts, r["q"])
+            if gaps is None:
+                return "dropped", info
+            skipped = left_out(gaps)
+            return "dropped", {**info, "joined": True, **({"left_out": skipped} if skipped is not None else {})}
         r["q"] = {**r["q"], "t": split[0]}  # the evidence is the source's own sentence, speaker words and all
         ctx = {"sentence": split[0], "near": split[0]}
     have = nums_in(r["q"]["t"], kind == "fig")

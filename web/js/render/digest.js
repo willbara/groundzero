@@ -205,6 +205,7 @@ export function factsPanel(s) {
     : row(`${s.id}c${k}`, r, `${claimHead(r)}<span class="f-text${r.kind === "direct" ? " direct" : ""}">${esc(r.t)}</span>${countPill(r.o)}`)).join("");
   const gate = `<button class="gate-pill" data-act="gate" aria-expanded="${st.gateOpen}" data-tip="${esc("<b>Support check</b><span class='m'>Every quote must exist in the stored text, carry the fact's numbers and keep its attribution. Click for details.</span>")}"><span class="ok">${I("check")}${fs.ok} verified</span>${fs.moved ? `<span class="mv-n">${I("msg")}${fs.moved} re-attributed</span>` : ""}${fs.bad ? `<span class="bad">${I("x")}${fs.bad} dropped</span>` : ""}</button>`;
   const why = d => d.why === "numbers" ? `${d.miss.length > 1 ? "Numbers" : "Number"} not in the quote: ${esc(d.miss.join(", "))}`
+    : d.left_out != null ? (/\w/.test(d.left_out) ? `Quote leaves out ${d.left_out.split(/\s+/).length > 1 ? "words" : "a word"}: “${esc(d.left_out)}”` : `Quote leaves out “${esc(d.left_out)}”`)
     : d.joined ? "Quote joins separate passages" : "Quote not found in the article";
   const movedList = f.claims.filter(c => c.moved), droppedList = S.showDropped ? f.dropped : [];
   const part = (label, body) => `<div class="sc-label">${label}</div>${body}`;
