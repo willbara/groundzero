@@ -103,16 +103,18 @@ export function readerHTML() {
     ${f ? kpi("green", "users", "Matched", f.shared.length, "across outlets") + kpi("violet", "user", "Individual voices", f.unique.length)
         : kpi("slate", "type", "Headlines", s.arts.length) + kpi("green", "layers", "Full text", pct(s.arts.filter(a => a.q === "F").length, s.arts.length) + "%")}
   </div>`;
-  let factsPart;
-  if (f) factsPart = (st.extracting?.id === s.id && st.extracting.refresh ? extractingHTML() : "") + factsPanel(s);
-  else if (st.extracting?.id === s.id) factsPart = extractingHTML();
-  else if (!llmOn()) factsPart = `<div class="callout t-slate r-sec">${I("info")}<div><h4>Tally only</h4><p>The model is off.</p></div><button class="btn act" data-act="view" data-v="settings" data-tab="model">${I("settings")}Model settings</button></div>`;
+  // the extraction state (tally only, extract now, its progress, Refresh's progress) sits where the Summary goes,
+  // above Headlines; the Facts card stays below them
+  let factsPart = "", modelPart = "";
+  if (f) { factsPart = factsPanel(s); if (st.extracting?.id === s.id && st.extracting.refresh) modelPart = extractingHTML(); }
+  else if (st.extracting?.id === s.id) modelPart = extractingHTML();
+  else if (!llmOn()) modelPart = `<div class="callout t-slate r-sec">${I("info")}<div><h4>Tally only</h4><p>The model is off.</p></div><button class="btn act" data-act="view" data-v="settings" data-tab="model">${I("settings")}Model settings</button></div>`;
   else {
     const why = [ind < cutoffOf(s.folder) ? `Below the ${esc(FM[s.folder].name)} cutoff of ${cutoffOf(s.folder)} sources.` : "", secPerArticle() ? `Extracting takes about ${durStr(Math.min(n, 6) * secPerArticle())}.` : ""].filter(Boolean).join(" ");
-    factsPart = `<div class="callout t-orange r-sec">${I("zap")}<div><h4>Tally only</h4>${why ? `<p>${why}</p>` : ""}</div><button class="btn tone act" data-act="extract" data-id="${s.id}">${I("zap")}Extract facts</button></div>`;
+    modelPart = `<div class="callout t-orange r-sec">${I("zap")}<div><h4>Tally only</h4>${why ? `<p>${why}</p>` : ""}</div><button class="btn tone act" data-act="extract" data-id="${s.id}">${I("zap")}Extract facts</button></div>`;
   }
 
-  return `<article class="reader t-${tone}">${head}${glance}${f ? summaryPanel(s) : ""}${headlinesPanel(s)}${editsPanel(s)}${factsPart}${coveragePanel(s)}</article>`;
+  return `<article class="reader t-${tone}">${head}${glance}${modelPart}${f ? summaryPanel(s) : ""}${headlinesPanel(s)}${editsPanel(s)}${factsPart}${coveragePanel(s)}</article>`;
 }
 /* The story in a few lines, above Headlines, to get an idea of it. "written": a short paragraph the local model wrote
    by shortening some of the Facts card's lines, every word checked against its line by plain code; the icons after
