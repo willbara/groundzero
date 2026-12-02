@@ -15,7 +15,7 @@ export const DEFAULTS = {
   summaryStyle: "written",
   mySources: [],
   window: 72, keepSaved: true, deleteAfter: 0, furnitureDays: 14, sim: 0.922, embedder: "multilingual-e5-small", sanity: true,
-  reader: "Built-in", readerUrl: "", fulltext: "own", schedule: "Hourly",
+  reader: "Built-in", readerUrl: "", fulltext: "own", schedule: "Hourly", extractEvery: "Every 3 hours",
   fetchTimeout: 0, fetchTotal: 0, fetchPerHost: 0, fetchGap: 0, fetchPages: 0, fetchImages: 0,
   headlineImages: true, staleAfter: 48,
   folderTones: {}, folderRules: {}, mute: [],
@@ -146,7 +146,7 @@ export const totals = () => ({ ...D.totals });
 /* ── run history, last run, workers, benchmark: all from the server (setOps) ── */
 export function setOps(N) {
   Object.assign(D, { runs: N.runs || [], lastRun: N.lastRun || null, llm: N.llm || {}, bench: N.bench || { rows: [] },
-    timing: N.timing || { n: 0 }, nextRun: N.nextRun || null, activeRun: N.activeRun ?? null, nowIso: N.nowIso, demoClock: N.demoClock });
+    timing: N.timing || { n: 0 }, nextRun: N.nextRun || null, nextExtract: N.nextExtract || null, activeRun: N.activeRun ?? null, activeTrigger: N.activeTrigger ?? null, nowIso: N.nowIso, demoClock: N.demoClock });
   st.rankAt = (N.rankRuns || []).map(isoMin);
   const r = D.lastRun;
   st.lastRun = r ? { n: r.id, at: isoMin(r.finished_at || r.started_at), stats: r.stats || {}, model: r.model } : { n: 0, at: NOW0, stats: {} };
@@ -306,7 +306,7 @@ export function init(data) {
   initSt();
   st.sel = (multi().find(s => !st.digestShut.has(s.folder)) || multi()[0])?.id;  // one whose card is on show, if any
   setOps(D);
-  if (D.activeRun) st.run = { active: true, stage: 0, prog: 0, id: D.activeRun };
+  if (D.activeRun) st.run = { active: true, stage: 0, prog: 0, id: D.activeRun, trigger: D.activeTrigger };
   (D.read || []).forEach(id => st.read.add(id));
   st.read.add(st.sel);
   [...articles].sort((a, b) => b.time - a.time).slice(0, 8).forEach(a => st.wire.push({ a, sim: a.sim ?? 0 }));

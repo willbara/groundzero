@@ -43,7 +43,7 @@ def test_a_planned_run_waits_when_the_feeds_were_just_fetched():
     started = []
 
     class FakeRunner:
-        async def start(self, trigger):
+        async def start(self, trigger, stages=None):
             started.append(trigger)
             return len(started)
 
@@ -54,7 +54,7 @@ def test_a_planned_run_waits_when_the_feeds_were_just_fetched():
     assert timedelta(minutes=60) <= s.next_at - fetched["at"] <= timedelta(minutes=63)
     fetched["at"] = utc_now() - timedelta(minutes=60)
     s.next_at = utc_now() - timedelta(seconds=1)
-    assert asyncio.run(s.tick()) == 1 and started == ["schedule"]
+    assert asyncio.run(s.tick()) == 1 and started == ["fetch"]
 
 
 def test_last_fetch_ignores_runs_that_fetched_only_a_few_feeds(empty_db):

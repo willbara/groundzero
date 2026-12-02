@@ -3,6 +3,7 @@ from __future__ import annotations
 import sqlite3
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from .. import repo
 from ..pipeline.runner import STAGES, Busy
@@ -13,7 +14,8 @@ router = APIRouter(prefix="/api")
 
 @router.post("/runs")
 async def start_run(request: Request, body: dict | None = Body(default=None)):
-    """Start a run now. Body (optional): {"stages": [...], "force": bool, "wait": bool}. 409 if one is active."""
+    """Start a run now. Body (optional): {"stages": [...], "force": bool, "wait": bool}. During a scheduled fetch the
+    run starts when the fetch ends: 202 {"queued": true, "after": the fetch's run id}. 409 if a run is active."""
     body = body or {}
     stages = body.get("stages")
     if stages is not None and (not isinstance(stages, list) or set(stages) - set(STAGES)):
@@ -25,6 +27,9 @@ async def start_run(request: Request, body: dict | None = Body(default=None)):
         else:
             run_id = await runner.start("manual", stages, bool(body.get("force")))
     except Busy as e:
+        if runner.active_trigger == "fetch" and not body.get("wait"):
+            runner.queue_after_fetch("manual", stages, bool(body.get("force")))
+            return JSONResponse({"queued": True, "after": runner.active}, status_code=202)
         raise HTTPException(409, str(e)) from e
     return repo.run_get(request.app.state.db.conn, run_id)
 

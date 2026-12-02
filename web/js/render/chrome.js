@@ -51,7 +51,8 @@ export function scopeLabel() {
 }
 // The run's share done, as an outline around Run now: each stage an equal part, filled by its own progress.
 function runRing() {
-  const r = st.run, done = Math.max(0, Math.min(1, (Math.max(0, r.stage) + (r.prog || 0)) / STAGES.length));
+  const r = st.run, wanted = r.wanted?.length ? r.wanted : STAGES.map(s => s.k);
+  const at = Math.max(0, wanted.indexOf(STAGES[r.stage]?.k)), done = Math.max(0, Math.min(1, (at + (r.prog || 0)) / wanted.length));
   return `<svg class="run-ring" aria-hidden="true"><rect class="track" pathLength="100"/><rect class="fill" pathLength="100" style="stroke-dasharray:${(done * 100).toFixed(1)} 100"/></svg>`;
 }
 export function renderTop() {
@@ -78,8 +79,9 @@ export function renderTop() {
       ${scopeSel}
       ${D.demoClock ? `<span class="demo-chip" data-tip="${esc("<b>Fixture data</b><span class='m'>Real RSS items from 23 Nov, with the clock frozen at 17:15 CST. Runs, timings and checks are real.</span>")}">DEMO</span>` : ""}
       <button class="pill search-pill" data-act="palette" aria-label="Search">${I("search")}<span class="t">Search</span><kbd>Ctrl K</kbd></button>
-      <div class="pill clock-pill" data-tip="${esc(`<b>${D.demoClock ? "Fixture clock" : "Server clock"} · ${esc(D.tz)}</b><span class='m'>${D.nextRun ? `Runs ${esc(S.schedule.toLowerCase())}` : D.demoClock ? "No scheduled runs on fixture data" : "Scheduler off"}</span>`)}"><span class="val">${fmt(now)}</span><span class="lbl">${D.nextRun ? `next run ${fmt(isoMin(D.nextRun))}` : "manual runs"}</span></div>
-      <button class="btn primary lg run-btn ${st.run.active ? "running" : ""}" data-act="run" ${st.run.active ? "disabled" : ""}>${st.run.active ? runRing() : ""}${I(st.run.active ? "refresh" : "play")}<span class="t">${st.run.active ? "Running" : "Run now"}</span></button>
+      <div class="pill clock-pill" data-tip="${esc(`<b>${D.demoClock ? "Fixture clock" : "Server clock"} · ${esc(D.tz)}</b><span class='m'>${D.nextRun ? `Feeds fetched ${esc(S.schedule.toLowerCase())}. ${S.provider === "off" ? "The model is off." : D.nextExtract ? `Facts extracted ${esc(S.extractEvery.toLowerCase())}, next ${fmt(isoMin(D.nextExtract))}.` : "Facts extracted with every fetch."}` : D.demoClock ? "No scheduled runs on fixture data" : "Scheduler off"}</span>`)}"><span class="val">${fmt(now)}</span><span class="lbl">${D.nextRun ? `next fetch ${fmt(isoMin(D.nextRun))}` : "manual runs"}</span></div>
+      ${(() => { const run = st.run.active && st.run.trigger !== "fetch"; // a scheduled fetch leaves Run now free: it queues
+        return `<button class="btn primary lg run-btn ${run ? "running" : ""}" data-act="run" ${run ? "disabled" : ""}>${run ? runRing() : ""}${I(run ? "refresh" : "play")}<span class="t">${run ? "Running" : "Run now"}</span></button>`; })()}
     </div>`;
   const menu = $("#top .page-tools details");
   if (menu && menuOpen) menu.open = true;
@@ -96,7 +98,7 @@ export function renderStrip() {
     <span class="opt">Quotes verified<b>${t.ok}</b></span>
     <span class="opt">Model<b>${esc(modelName())}</b></span>
     <span class="opt">Fetcher<b>Built-in</b></span>
-    ${r.active ? `<span class="state run"><span class="dot run"></span>Running #${r.id ?? st.lastRun.n + 1} · ${STAGES[r.stage]?.name || ""}</span>` : st.offline ? `<span class="state"><span class="dot err"></span>Live updates offline</span>` : st.lastRun.n ? `<span class="state"><span class="dot ${st.lastRun.stats?.error ? "err" : "ok"}"></span>Digest ready · ${fmt(st.lastRun.at)}</span>` : `<span class="state"><span class="dot off"></span>No runs yet</span>`}`;
+    ${r.active ? `<span class="state run"><span class="dot run"></span>${r.trigger === "fetch" ? "Fetching feeds" : `Running #${r.id ?? st.lastRun.n + 1}`} · ${STAGES[r.stage]?.name || ""}</span>` : st.offline ? `<span class="state"><span class="dot err"></span>Live updates offline</span>` : st.lastRun.n ? `<span class="state"><span class="dot ${st.lastRun.stats?.error ? "err" : "ok"}"></span>Digest ready · ${fmt(st.lastRun.at)}</span>` : `<span class="state"><span class="dot off"></span>No runs yet</span>`}`;
   if (bump) setTimeout(() => $("#strip b.bump")?.classList.remove("bump"), 1200);
 }
 

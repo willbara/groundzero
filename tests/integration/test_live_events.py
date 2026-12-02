@@ -87,7 +87,7 @@ def test_scheduler_interval_jitter_and_tick():
             self.started = 0
             self.busy = False
 
-        async def start(self, trigger):
+        async def start(self, trigger, stages=None):
             if self.busy:
                 raise scheduler.Busy("x")
             self.started += 1
@@ -180,3 +180,18 @@ def test_run_events_share_one_browser_paint(live_server):
         assert result[0] == 1 and "test-line-" not in result[1]
         assert result[2] == [f"test-line-{i}" for i in range(5)]
         browser.close()
+
+
+def test_run_now_during_a_scheduled_fetch_is_queued(client):
+    runner, queued = client.app.state.runner, []
+
+    async def busy(*a, **k):
+        raise scheduler.Busy("run #7 is active")
+
+    runner.start, runner.active, runner.active_trigger = busy, 7, "fetch"
+    runner.queue_after_fetch = lambda *a: queued.append(a) or True
+    r = client.post("/api/runs", json={})
+    assert r.status_code == 202 and r.json() == {"queued": True, "after": 7} and queued == [("manual", None, False)]
+    runner.active_trigger = "manual"  # a whole run is going: no queue, as before
+    assert client.post("/api/runs", json={}).status_code == 409
+    runner.active = runner.active_trigger = None

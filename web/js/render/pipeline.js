@@ -110,7 +110,11 @@ export async function refreshLLM() {
 }
 // "Run now": the server runs the real pipeline; progress arrives over SSE (live.js).
 export async function startRun() {
-  if (st.run.active) return;
-  try { const r = await api.post("/api/runs", {}); st.run = { active: true, stage: 0, prog: 0, id: r.id }; st.log = []; paintRun(); }
+  if (st.run.active && st.run.trigger !== "fetch") return;
+  try {
+    const r = await api.post("/api/runs", {});
+    if (r.queued) { toast("sky", "clock", "The run starts when the fetch in progress ends"); return; }
+    st.run = { active: true, stage: 0, prog: 0, id: r.id, trigger: "manual" }; st.log = []; paintRun();
+  }
   catch (e) { toast("rose", "alert", e.message.includes("409") ? "A run is already in progress" : e.message); }
 }

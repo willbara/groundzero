@@ -20,6 +20,7 @@ DEFAULTS: dict[str, Any] = {
     "summaryStyle": "written",  # how the Summary card reads: the model's checked sentences, or the lines they shorten
     "window": 72, "keepSaved": True, "deleteAfter": 0, "furnitureDays": 14, "sim": 0.922, "embedder": "multilingual-e5-small", "sanity": True,
     "reader": "Built-in", "readerUrl": "", "fulltext": "own", "schedule": "Hourly",
+    "extractEvery": "Every 3 hours",  # whole runs, model work included; fetches between them (scheduler.py)
     # Fetching limits: 0 keeps what config/gz.toml (or the environment) says, see ingest_cfg.
     "fetchTimeout": 0, "fetchTotal": 0, "fetchPerHost": 0, "fetchGap": 0, "fetchPages": 0, "fetchImages": 0,
     "headlineImages": True, "staleAfter": 48,
@@ -35,6 +36,7 @@ CHOICES = {
     "gate": {"normalized", "strict"},
     "summaryStyle": {"written", "lines"},
     "schedule": {"Every 30 min", "Hourly", "Every 3 hours"},
+    "extractEvery": {"Every fetch", "Hourly", "Every 3 hours", "Every 6 hours", "Twice a day"},
     "fulltext": {"reader", "own", "feed"},
     "window": {48, 72},
     "ovTop": {5, 10, 15, 20},

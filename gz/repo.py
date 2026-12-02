@@ -731,6 +731,12 @@ def last_fetch_started(c: sqlite3.Connection) -> datetime | None:
     return parse_iso(r["started_at"]) if r else None
 
 
+def last_run_started(c: sqlite3.Connection) -> datetime | None:
+    """When the latest whole run (anything but a scheduled fetch) began: the extract timer counts from it."""
+    r = c.execute("SELECT started_at FROM runs WHERE trigger != 'fetch' ORDER BY id DESC LIMIT 1").fetchone()
+    return parse_iso(r["started_at"]) if r else None
+
+
 def rank_run_times(c: sqlite3.Connection) -> list[str]:
     """When the last two runs that fetched feeds finished, newest first. Overview ranks as of the first and shows
     each story's movement since the second, so both hold until the next such run."""

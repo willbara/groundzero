@@ -68,7 +68,7 @@ export function cardHTML(s) {
 }
 export function wireHTML() {
   const items = st.wire.filter(w => inScope(SM[w.a.story]));
-  return `<div class="wire-live"><span class="dot"></span>${st.run.active ? "Ingesting · a run is in progress" : `Caught up · ${D.nextRun ? `next fetch ${fmt(isoMin(D.nextRun))}` : "next fetch on the next run"}`}</div>` + (items.map(w => {
+  return `<div class="wire-live"><span class="dot"></span>${st.run.active ? (st.run.trigger === "fetch" ? "Fetching feeds" : "Ingesting · a run is in progress") : `Caught up · ${D.nextRun ? `next fetch ${fmt(isoMin(D.nextRun))}` : "next fetch on the next run"}`}</div>` + (items.map(w => {
     const a = w.a, s = SM[a.story], f = FD[a.f];
     if (w.edit) return `<div class="wire-item edit t-pink${w.fresh ? " fresh" : ""}"><div class="w-top">${fav(a.f, "sm")}<span class="o">${esc(f.name)}</span><span>${fmt(w.edit.at)}</span><span style="margin-left:auto">${bmBtn(a)}</span></div><h4 class="diff">${wordDiff(w.edit.was, w.edit.now, w.edit.field === "text")}</h4><div class="w-route">${I("edit")}<span>${w.edit.field === "title" ? "Headline" : "Summary"} changed</span></div></div>`;
     const route = indep(s) <= 1 && s.feeds.size <= 1

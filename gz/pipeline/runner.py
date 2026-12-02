@@ -61,6 +61,8 @@ class RunContext:
     revised: list[int] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     services: dict[str, Any] = field(default_factory=dict)
+    trigger: str = "manual"   # "fetch" for a scheduled fetch (the cheap stages only), else a whole run
+    wanted: list[str] = field(default_factory=list)  # the stages this run goes through
 
     def log(self, html: str, level: str = "info") -> None:
         with self.db.tx() as c:
@@ -73,7 +75,8 @@ class RunContext:
     def progress(self, frac: float) -> None:
         if self.emit:
             self.emit("run.stage", {"run_id": self.run_id, "stage": self.stage, "index": STAGES.index(self.stage),
-                                    "progress": round(max(0.0, min(1.0, frac)), 3)})
+                                    "progress": round(max(0.0, min(1.0, frac)), 3), "trigger": self.trigger,
+                                    "wanted": self.wanted})
 
 
 StageFn = Callable[[RunContext], Awaitable[None]]
@@ -474,7 +477,9 @@ class Runner:
         self.services = services or {}
         self._lock = asyncio.Lock()
         self.active: int | None = None
+        self.active_trigger: str | None = None
         self.task: asyncio.Task | None = None
+        self.queued: asyncio.Task | None = None
 
     def guard(self) -> Guard:
         return Guard(self.cfg.ingest.allow_private_cidrs, self.resolver)
@@ -489,9 +494,27 @@ class Runner:
         except BaseException:
             self._lock.release()
             raise
-        self.active = run_id
-        self.task = asyncio.create_task(self._run(run_id, stages, force))
+        self.active, self.active_trigger = run_id, trigger
+        self.task = asyncio.create_task(self._run(run_id, stages, force, trigger))
         return run_id
+
+    def queue_after_fetch(self, trigger: str = "manual", stages: list[str] | None = None, force: bool = False) -> bool:
+        """Start this run as soon as the fetch in progress ends ("Run now" during a fetch). False if one is queued."""
+        if self.queued and not self.queued.done():
+            return False
+
+        async def go() -> None:
+            while True:
+                if self.task:
+                    await asyncio.wait({self.task})
+                try:
+                    await self.start(trigger, stages, force)
+                    return
+                except Busy:  # another run took the slot first: wait for that one too
+                    await asyncio.sleep(0.2)
+
+        self.queued = asyncio.create_task(go())
+        return True
 
     async def run(self, trigger: str = "manual", stages: list[str] | None = None, force: bool = False) -> int:
         run_id = await self.start(trigger, stages, force)
@@ -502,7 +525,7 @@ class Runner:
         with self.db.tx() as c:
             return repo.run_create(c, trigger, None, prompts.active().VERSION)
 
-    async def _run(self, run_id: int, stages: list[str] | None, force: bool) -> None:
+    async def _run(self, run_id: int, stages: list[str] | None, force: bool, trigger: str = "manual") -> None:
         t0 = time.perf_counter()
         demo = repo.clock(self.db.conn)[1]
         if demo and stages is None:
@@ -511,7 +534,7 @@ class Runner:
         wanted = [s for s in STAGES if s in (stages or STAGES)]
         s = user_settings.load(self.db.conn)
         ctx = RunContext(run_id=run_id, db=self.db, cfg=self.cfg, settings=s, guard=self.guard(), now=repo.clock(self.db.conn)[0],
-                         force=force, emit=self.emit, services=dict(self.services))
+                         force=force, emit=self.emit, services=dict(self.services), trigger=trigger, wanted=wanted)
         try:
             ctx.stage = wanted[0] if wanted else "ingest"
             ctx.log(f'<span class="k">run #{run_id}</span> started · stages {", ".join(wanted)}'
@@ -554,8 +577,8 @@ class Runner:
                         repo.trim_history(c, utc_now() - timedelta(days=days))
                 except Exception:  # noqa: BLE001
                     log.exception("trimming run history failed")
-            self.active = None
+            self.active = self.active_trigger = None
             self._lock.release()
             memory.trim()  # a run frees a lot (page text, vectors); give it back rather than hold it until the next
             if self.emit:
-                self.emit("run.done", {"run_id": run_id, "status": ctx.status, "stats": ctx.stats})
+                self.emit("run.done", {"run_id": run_id, "status": ctx.status, "stats": ctx.stats, "trigger": trigger})

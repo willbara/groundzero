@@ -66,8 +66,11 @@ def state(request: Request, asof: str | None = None, shape: str | None = None,
     out = full_state(c, cfg, deps.parse_asof(asof), defer_previews=defer_previews)
     sch = getattr(request.app.state, "scheduler", None)
     runner = getattr(request.app.state, "runner", None)
-    out["nextRun"] = to_iso(sch.next_at) if sch and sch.task and sch.next_at else None
+    on = bool(sch and sch.task)
+    out["nextRun"] = to_iso(sch.next_at) if on and sch.next_at else None  # the next fetch
+    out["nextExtract"] = to_iso(sch.extract_at) if on and sch.extract_at else None  # the next whole run of its own
     out["activeRun"] = runner.active if runner else None
+    out["activeTrigger"] = runner.active_trigger if runner else None
     # Returned as is: FastAPI would first walk all ~6 MB of the dict to make it JSON-safe, which costs more than the
     # encoding itself, and nothing here needs that (every value is already a str, number, bool, list or dict).
     resp = JSONResponse(out)  # encoded here: the dict and the build's working memory are garbage after this

@@ -18,7 +18,7 @@ export function connect() {
   const es = new EventSource("/api/events");
   const on = (ev, fn) => es.addEventListener(ev, e => { try { fn(JSON.parse(e.data)); } catch (err) { console.warn(ev, err); } });
   on("extract.progress", extractProgress);
-  on("run.stage", d => { st.run = { active: true, stage: d.index, prog: d.progress, id: d.run_id }; scheduleRunPaint(); });
+  on("run.stage", d => { st.run = { active: true, stage: d.index, prog: d.progress, id: d.run_id, trigger: d.trigger, wanted: d.wanted }; scheduleRunPaint(); });
   on("run.log", d => {
     if (!st.run.active || st.run.id !== d.run_id) { st.run = { active: true, stage: Math.max(0, STAGES.findIndex(s => s.k === d.stage)), prog: 0, id: d.run_id }; st.log = []; }
     st.log.push({ at: isoMin(d.ts), html: d.html }); if (st.log.length > 300) st.log.shift();
@@ -28,7 +28,9 @@ export function connect() {
     st.run = { active: false, stage: -1, prog: 0 }; st.freshRun = true; st.storage = null;
     await refresh();
     const tone = d.status === "ok" ? "green" : d.status === "warn" ? "amber" : "rose";
-    toast(tone, "bell", `Run #${d.run_id} ${d.status === "ok" ? "finished" : `finished with status ${d.status}`}${d.stats?.new != null ? ` · ${plural(d.stats.new, "new article")}` : ""}`);
+    // a scheduled fetch speaks up only when it brought something or went wrong; a run always does
+    if (d.trigger === "fetch") { if (d.status !== "ok" || d.stats?.new) toast(tone, "bell", `Fetched feeds${d.status === "ok" ? "" : ` · status ${d.status}`}${d.stats?.new ? ` · ${plural(d.stats.new, "new article")}` : ""}`); }
+    else toast(tone, "bell", `Run #${d.run_id} ${d.status === "ok" ? "finished" : `finished with status ${d.status}`}${d.stats?.new != null ? ` · ${plural(d.stats.new, "new article")}` : ""}`);
   });
   ["article.new", "article.edited", "story.updated"].forEach(ev => on(ev, () => { if (!st.run.active) scheduleRefresh(); }));
   ["feed.removed", "folders.changed"].forEach(ev => on(ev, () => scheduleRefresh(100)));

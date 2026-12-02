@@ -37,7 +37,8 @@ function modelTab() {
 }
 const extractionTab = () => cards(
   card("Which stories",
-    field("Importance cutoff", range("cutoff", 2, 8, 1), "Sources needed before facts are extracted.")
+    field("Extract facts", select("extractEvery", ["Every fetch", "Hourly", "Every 3 hours", "Every 6 hours", "Twice a day"]), "How often a run reads stories with the model. Between runs, feeds are still fetched and grouped on the fetch schedule. Run now always does both.")
+    + field("Importance cutoff", range("cutoff", 2, 8, 1), "Sources needed before facts are extracted.")
     + field("Stories per run", range("cap", 1, 30, 1), "The most stories one run extracts facts from: new stories, or ones whose articles changed. The rest wait for the next run.")
     + `<div class="est" id="est">${estimate()}</div>`),
   card("Summary",
@@ -60,7 +61,7 @@ const seconds = v => `${v} s`;
 const fetcherTab = () => cards(
   card("Fetching",
     field("Reader", `<span>Built-in fetcher</span>`)
-    + field("Schedule", select("schedule", ["Every 30 min", "Hourly", "Every 3 hours"]))
+    + field("Schedule", select("schedule", ["Every 30 min", "Hourly", "Every 3 hours"]), "How often feeds are fetched and grouped into stories. The model has its own timer (Extraction → Extract facts).")
     + field("Mark a source stale after", segSet("staleAfter", [[24, "1 day"], [48, "2 days"], [168, "7 days"], [336, "14 days"]]), "With nothing new for this long. Applies from each source's next fetch.")),
   card("Connections",
     limit("Request timeout", "fetchTimeout", [10, 20, 30, 60], seconds)
