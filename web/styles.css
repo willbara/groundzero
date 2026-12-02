@@ -1145,7 +1145,8 @@ select { -webkit-appearance: none; appearance: none; background-image: url("data
 .cptag .i, .edtag .i { font-size: 11px; }
 
 /* ── edits ── */
-del { color: var(--c-rose); text-decoration: line-through; text-decoration-thickness: 1.5px; background: color-mix(in oklab, var(--c-rose) 10%, transparent); border-radius: 3px; padding: 0 2px; }
+/* word diffs (common.js wordDiff): removed words red, added green, both highlighted only, so either reads cleanly */
+del { color: var(--c-rose); text-decoration: none; background: color-mix(in oklab, var(--c-rose) 12%, transparent); border-radius: 3px; padding: 0 2px; }
 ins { color: var(--c-green); text-decoration: none; background: color-mix(in oklab, var(--c-green) 12%, transparent); border-radius: 3px; padding: 0 2px; }
 .diff { font: 500 15px/1.5 var(--serif); color: var(--text); }
 .diff.small { font-size: 13.5px; color: var(--muted); }
