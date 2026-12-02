@@ -107,3 +107,20 @@ def test_server_stops_while_a_page_is_listening_for_updates(cfg, any_db):
         if server.poll() is None:
             server.kill()
             server.wait()
+
+
+def test_last_fetch_counts_feeds_fetched_by_a_run_that_was_stopped(empty_db):
+    """A restart stopped a run after it fetched every feed but before it recorded that: the feeds' own times count."""
+    with empty_db.tx() as c:
+        repo.upsert_folder(c, Folder(id="f", name="F"))
+        for i in range(4):
+            repo.upsert_feed(c, Feed(id=f"x{i}", folder="f", name=f"x{i}", url=f"https://example.com/{i}"))
+        rid = repo.run_create(c, "schedule", None, None)
+        repo.run_finish(c, rid, "ok", {"fetched": 4})
+        c.execute("UPDATE runs SET started_at='2026-01-01T10:00:00Z' WHERE id=?", (rid,))
+        for i, at in enumerate(("11:00", "11:00", "11:00", "09:00")):  # the stopped run reached three of four
+            c.execute("UPDATE feeds SET last_fetch_at=? WHERE id=?", (f"2026-01-01T{at}:00Z", f"x{i}"))
+        assert repo.last_fetch_started(c).isoformat() == "2026-01-01T11:00:00+00:00"
+        for i in (1, 2):  # only one of four reached: not half, so the run's time stands
+            c.execute("UPDATE feeds SET last_fetch_at='2026-01-01T09:00:00Z' WHERE id=?", (f"x{i}",))
+        assert repo.last_fetch_started(c).isoformat() == "2026-01-01T10:00:00+00:00"

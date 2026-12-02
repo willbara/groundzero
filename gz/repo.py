@@ -733,12 +733,19 @@ def save_model_output(c: sqlite3.Connection, key: str, article_id: int, data: di
 
 
 def last_fetch_started(c: sqlite3.Connection) -> datetime | None:
-    """When the latest finished run that fetched at least half of the feeds that aren't paused began. One that
-    fetched only a few (a new feed, a faster folder's) leaves the rest due."""
+    """When at least half of the feeds that aren't paused were last fetched: the later of the latest finished run
+    that fetched that many and the feeds' own times. One that fetched only a few (a new feed, a faster folder's)
+    leaves the rest due. The feeds' times count a run stopped before it could record what it did (a restart), which
+    otherwise left the scheduler fetching at once, finding nothing due, and waiting a whole interval."""
     r = c.execute("SELECT started_at FROM runs WHERE json_extract(stats, '$.fetched') > 0 AND "
                   "json_extract(stats, '$.fetched') * 2 >= (SELECT COUNT(*) FROM feeds WHERE paused = 0) "
                   "ORDER BY id DESC LIMIT 1").fetchone()
-    return parse_iso(r["started_at"]) if r else None
+    by_run = parse_iso(r["started_at"]) if r else None
+    n = c.execute("SELECT COUNT(*) FROM feeds WHERE paused = 0").fetchone()[0]
+    f = c.execute("SELECT last_fetch_at FROM feeds WHERE paused = 0 AND last_fetch_at IS NOT NULL "
+                  "ORDER BY last_fetch_at DESC LIMIT 1 OFFSET ?", (max(0, (n + 1) // 2 - 1),)).fetchone() if n else None
+    by_feeds = parse_iso(f[0]) if f else None
+    return max((t for t in (by_run, by_feeds) if t), default=None)
 
 
 def last_run_started(c: sqlite3.Connection) -> datetime | None:
