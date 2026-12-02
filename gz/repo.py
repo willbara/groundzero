@@ -673,6 +673,27 @@ def follow(c: sqlite3.Connection, story_id: str) -> None:
     meta_set(c, "follow_latest", json.dumps(sorted((followed(c) | {story_id}) & keep)))
 
 
+def mark_refreshed(c: sqlite3.Connection, story_id: str, at: datetime) -> None:
+    """Remember when Refresh last checked a story (the reader's "Updated"), whether or not anything changed."""
+    keep = {r[0] for r in c.execute("SELECT id FROM stories")}
+    done = {k: v for k, v in json.loads(meta_get(c, "refreshed_at") or "{}").items() if k in keep}
+    done[story_id] = to_iso(at)
+    meta_set(c, "refreshed_at", json.dumps(done, sort_keys=True))
+
+
+def story_checked(c: sqlite3.Connection, ids: Collection[str]) -> dict[str, datetime]:
+    """Per story: the later of when its facts were last read and when Refresh last checked it."""
+    out: dict[str, datetime] = {}
+    ids = set(ids)
+    for r in c.execute("SELECT story_id, created_at FROM story_facts"):
+        if r["story_id"] in ids and (t := parse_iso(r["created_at"])):
+            out[r["story_id"]] = t
+    for sid, at in json.loads(meta_get(c, "refreshed_at") or "{}").items():
+        if sid in ids and (t := parse_iso(at)) and (sid not in out or t > out[sid]):
+            out[sid] = t
+    return out
+
+
 def story_fact_meta(c: sqlite3.Connection) -> dict[str, sqlite3.Row]:
     return {r["story_id"]: r for r in c.execute("SELECT story_id, sig, on_demand, created_at, model FROM story_facts")}
 

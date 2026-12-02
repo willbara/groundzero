@@ -48,6 +48,10 @@ def test_refresh_reads_a_story_again_only_when_it_changed(cfg, pipeline_db):
             asked = chat.count("chat")
             r2 = client.post(f"/api/stories/{sid}/refresh").json()["refresh"]
             assert r2["changed"] == 0 and not r2["read"] and chat.count("chat") == asked
+            # nothing changed, but the story was checked: the reader's "Updated" moves to now
+            from gz.time import parse_iso, utc_now
+            updated = parse_iso(client.get("/api/derived").json()["stories"][sid]["updated"])
+            assert abs((utc_now() - updated).total_seconds()) < 60
         # a page that fails never takes away full text it gave before
         with respx.mock(assert_all_called=False) as mock:
             for a in arts:

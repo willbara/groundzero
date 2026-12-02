@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -55,6 +55,7 @@ class Snapshot:
     result: DigestResult             # derived over articles published <= asof
     stories: list[Story]             # those the articles belong to, in creation order
     settings: dict
+    checked: dict[str, datetime] = field(default_factory=dict)  # per story: facts last read, or Refresh last pressed
 
 
 def snapshot(c: sqlite3.Connection, asof: datetime | None = None) -> Snapshot:
@@ -76,7 +77,7 @@ def snapshot(c: sqlite3.Connection, asof: datetime | None = None) -> Snapshot:
                     extracted={sid for sid, r in flags.items() if r["extracted"]},
                     edits_count=sum(1 for e in applied if e.article_id in vis_ids))
     return Snapshot(now=now, demo=demo, asof=asof, articles=arts, applied=applied, pending=pending, result=result,
-                    stories=stories, settings=s)
+                    stories=stories, settings=s, checked=repo.story_checked(c, listed))
 
 
 def full_texts(c: sqlite3.Connection, article_ids: list[int]) -> dict[str, str]:
@@ -85,11 +86,25 @@ def full_texts(c: sqlite3.Connection, article_ids: list[int]) -> dict[str, str]:
     return {str(a.id): a.text for a in as_of(arts, repo.list_revisions(c, [a.id for a in arts]), clock(c)[0])[0]}
 
 
+def updated_at(d, snap: Snapshot, edited: dict[int, datetime]) -> datetime | None:
+    """When the story last changed or was checked: an article first seen (a fetch), an edit seen, its facts read,
+    or Refresh pressed. The reader shows it as "Updated"."""
+    times = [a.first_seen_at for a in d.arts if a.first_seen_at] + [edited[a.id] for a in d.arts if a.id in edited]
+    if d.id in snap.checked:
+        times.append(snap.checked[d.id])
+    return max(times, default=None)
+
+
 def derived_payload(snap: Snapshot) -> dict:
+    edited: dict[int, datetime] = {}
+    for e in snap.applied:
+        if e.seen_at and (e.article_id not in edited or e.seen_at > edited[e.article_id]):
+            edited[e.article_id] = e.seen_at
     return {
         "asof": to_iso(snap.asof),
         "stories": {d.id: {"indep": d.indep, "copyOf": d.copy_of, "tier": d.tier, "lead": d.lead.id,
-                           "extracted": d.extracted, "facts": d.facts, "pics": [a.id for a in d.pictured]}
+                           "extracted": d.extracted, "facts": d.facts, "pics": [a.id for a in d.pictured],
+                           "updated": to_iso(updated_at(d, snap, edited))}
                     for d in snap.result.stories.values()},
         "totals": snap.result.totals,
     }

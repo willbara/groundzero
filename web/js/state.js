@@ -114,7 +114,7 @@ export const llmOn = () => S.provider !== "off";
 export function applyDerived(d) {
   stories.forEach(s => {
     const x = d.stories[s.id];
-    if (x) Object.assign(s, { indep: x.indep, copyOf: x.copyOf, tier: x.tier, leadId: x.lead, facts: x.facts, extracted: x.extracted, pics: x.pics });
+    if (x) Object.assign(s, { indep: x.indep, copyOf: x.copyOf, tier: x.tier, leadId: x.lead, facts: x.facts, extracted: x.extracted, pics: x.pics, updated: x.updated ? isoMin(x.updated) : null });
     else Object.assign(s, { indep: 0, copyOf: {}, tier: "C", pics: [] });
     setTitle(s);
   });

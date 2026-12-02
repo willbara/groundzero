@@ -1149,7 +1149,6 @@ select { -webkit-appearance: none; appearance: none; background-image: url("data
 del { color: var(--c-rose); text-decoration: none; background: color-mix(in oklab, var(--c-rose) 12%, transparent); border-radius: 3px; padding: 0 2px; }
 ins { color: var(--c-green); text-decoration: none; background: color-mix(in oklab, var(--c-green) 12%, transparent); border-radius: 3px; padding: 0 2px; }
 .diff { font: 500 15px/1.5 var(--serif); color: var(--text); }
-.diff.small { font-size: 13.5px; color: var(--muted); }
 .edit-row { padding: 10px 0; border-top: 1px dashed var(--line); }
 .edit-row:first-of-type { border-top: 0; padding-top: 0; }
 .edit-row .by { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font: 10.5px var(--mono); color: var(--faint); }

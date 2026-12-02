@@ -13,7 +13,7 @@ from ..db import Database
 from ..ingest import icons, images
 from ..llm.client import LLMError
 from ..pipeline import extract, facts_job, refresh
-from ..time import parse_iso, to_iso
+from ..time import parse_iso, to_iso, utc_now
 from . import deps
 from .state import (
     PREVIEW_CHARS,
@@ -167,6 +167,8 @@ async def refresh_story(story_id: str, request: Request, asof: str | None = None
     got = await refresh.download_again(
         db, cfg, snap.settings, request.app.state.runner.guard(), arts, feeds,
         lambda done, total: progress(DOWNLOAD_SHARE * done / max(1, total), f"Downloading articles again · {done} of {total}"))
+    with db.tx() as t:
+        repo.mark_refreshed(t, story_id, utc_now())
     if got.changed:
         progress(DOWNLOAD_SHARE, "Updating the story")
         try:

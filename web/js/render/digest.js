@@ -104,7 +104,7 @@ export function readerHTML() {
   const eyebrow = `<div class="r-eyebrow">${ftag(s.folder)}${s.topic ? `<span>${esc(s.topic)}</span>` : ""}<span>${isStory(s) ? `Story #${rankOf(s)}` : ind >= 2 ? `Under ${S.minSources} sources` : "Single source"}</span></div>`;
   const head = `<button class="btn ghost r-back" data-act="back">${I("back")}Stories</button>${eyebrow}
     <div class="r-head"><div><h2 class="r-title">${esc(s.title)}</h2>
-      <div class="r-meta"><span>${srcLine(s, total)}</span><span>First at <b>${fmt(s.first)}</b> by ${esc(short(FD[first.f].name))}</span><span><b>${s.arts.length}</b> article${s.arts.length > 1 ? "s" : ""}</span></div>
+      <div class="r-meta"><span>${srcLine(s, total)}</span><span>First at <b>${fmt(s.first)}</b> by ${esc(short(FD[first.f].name))}</span><span><b>${s.arts.length}</b> article${s.arts.length > 1 ? "s" : ""}</span>${s.updated != null ? `<span data-tip="${esc("<b>Last updated</b><span class='m'>The latest of: an article joining or arriving in a fetch, an edit seen, the facts being read, or Refresh.</span>")}">Updated <b>${fmt(s.updated)}</b></span>` : ""}</div>
       <div class="r-actions">${outLink(s.lead, `${I("ext")}Original`, "btn sm")}${refreshButton(s)}<button class="btn sm ghost" data-act="unread" data-id="${s.id}" aria-label="Mark unread">${I("eye")}<span class="lbl">Mark unread</span></button></div></div>
       ${sThumb(s)}</div>`;
   if (ind < 2) return `<article class="reader t-${tone}">${head}${editsPanel(s)}${singleBody(s)}</article>`;
@@ -176,7 +176,7 @@ export function editsPanel(s) {
   const newest = (x, y) => y.e.at - x.e.at || (y.e.field === "title") - (x.e.field === "title");
   const blocks = [...by.values()].map(l => l.sort(newest)).sort((x, y) => y[0].e.at - x[0].e.at);
   const field = e => e.field === "title" ? "headline" : "summary";
-  const diff = e => `<div class="diff${e.field === "text" ? " small" : ""}">${wordDiff(e.was, e.now, e.field === "text")}</div>`;
+  const diff = e => `<div class="diff">${wordDiff(e.was, e.now, e.field === "text")}</div>`;
   const block = ([{ a, e }, ...rest]) => {
     const open = st.openEdits.has(a.id);
     return `<div class="edit-row"><div class="by">${fav(a.f, "sm")}<b>${esc(FD[a.f].name)}</b><span>${field(e)} · first seen ${fmt(a.time)} · changed by ${fmt(e.at)}</span>${outLink(a, I("ext"), "ext")}</div>${diff(e)}
