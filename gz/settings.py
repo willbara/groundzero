@@ -17,6 +17,7 @@ DEFAULTS: dict[str, Any] = {
     "ovTop": 10,  # stories Overview lists in each category
     "ovRank": "trending",  # how Overview orders them (web/js/render/overview.js, OV_RANKS)
     "cutoff": 5, "cap": 10, "v": 2, "gate": "normalized", "showDropped": True,
+    "summaryStyle": "written",  # how the Summary card reads: the model's checked sentences, or the lines they shorten
     "window": 72, "keepSaved": True, "deleteAfter": 0, "furnitureDays": 14, "sim": 0.922, "embedder": "multilingual-e5-small", "sanity": True,
     "reader": "Built-in", "readerUrl": "", "fulltext": "own", "schedule": "Hourly",
     # Fetching limits: 0 keeps what config/gz.toml (or the environment) says, see ingest_cfg.
@@ -32,6 +33,7 @@ CHOICES = {
     "clock": {"24h", "12h"},
     "provider": {"local", "off"},
     "gate": {"normalized", "strict"},
+    "summaryStyle": {"written", "lines"},
     "schedule": {"Every 30 min", "Hourly", "Every 3 hours"},
     "fulltext": {"reader", "own", "feed"},
     "window": {48, 72},

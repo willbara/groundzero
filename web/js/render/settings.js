@@ -40,6 +40,9 @@ const extractionTab = () => cards(
     field("Importance cutoff", range("cutoff", 2, 8, 1), "Sources needed before facts are extracted.")
     + field("Daily cap", range("cap", 1, 30, 1), "The most stories to extract facts from in a day.")
     + `<div class="est" id="est">${estimate()}</div>`),
+  card("Summary",
+    field("Summary style", segSet("summaryStyle", [["written", "Written"], ["lines", "Outlets' sentences"]]),
+      "Written: the model shortens a few of the Facts card's lines into sentences, each checked against its line. Outlets' sentences: those lines, word for word. If a written summary fails its check, the lines are shown either way.")),
   card("Fact checking",
     field("Quote matching", select("gate", ["normalized", "strict"]), "normalized ignores quote style, case and spacing.")
     + field("Show dropped facts", toggle("showDropped"), "Lists the facts that failed the check.")));

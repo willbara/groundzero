@@ -22,3 +22,12 @@ def page_defaults() -> dict:
 
 def test_page_and_server_defaults_match():
     assert page_defaults() == DEFAULTS
+
+
+def test_summary_style_is_written_or_lines():
+    import pytest
+
+    from gz.settings import SettingsError, validate
+    assert DEFAULTS["summaryStyle"] == "written" and validate({"summaryStyle": "lines"}) == {"summaryStyle": "lines"}
+    with pytest.raises(SettingsError):
+        validate({"summaryStyle": "headlines"})

@@ -118,15 +118,20 @@ export function readerHTML() {
    by shortening some of the Facts card's lines, every word checked against its line by plain code; the icons after
    each sentence open the outlet's own sentence. "picked": the lines themselves. Lines the Facts card no longer shows
    are gone before it gets here (summary.recheck). */
+// Settings → Extraction → Summary: "written" shows the model's checked sentences, "lines" the outlets' own sentences
+// they shorten. A written card that failed its check (form "picked") shows the lines either way, and says why.
 export function summaryPanel(s) {
   const sm = s.facts.summary;
   if (!sm?.lines?.length) return "";
   const open = k => st.open.has(k);
-  if (sm.form !== "written") {
-    const rows = sm.lines.map((l, k) => { const key = `${s.id}m${k}`;
+  if (sm.form !== "written" || S.summaryStyle === "lines") {
+    const lines = sm.form === "written" ? sm.sentences.map(x => sm.lines[x.from]) : sm.lines;
+    const note = sm.form === "written" || S.summaryStyle === "lines" ? "Chosen from the outlets' own sentences. Nothing added."
+      : "The written summary didn't pass its check against the sources, so these are the outlets' own sentences.";
+    const rows = lines.map((l, k) => { const key = `${s.id}m${k}`;
       return `<div class="fact${open(key) ? " open" : ""}"><button class="f-row f-line" data-act="fact" data-k="${key}" aria-expanded="${open(key)}"><span class="f-side">${lineBy(l)}</span><span class="quote f-src">${esc(l.t)}</span></button>${open(key) ? lineDetail(s, l) : ""}</div>`; });
     return `<section class="panel t-sky r-sec summary"><header><h3>${I("list")}Summary</h3></header>
-      <div class="fact-list t-sky"><p class="why">Chosen from the outlets' own sentences. Nothing added.</p>${rows.join("")}</div></section>`;
+      <div class="fact-list t-sky"><p class="why">${note}</p>${rows.join("")}</div></section>`;
   }
   const src = (x, k) => { const l = sm.lines[x.from], key = `${s.id}m${k}`;
     return `<button type="button" class="sum-src${open(key) ? " on" : ""}" data-act="fact" data-k="${key}" aria-expanded="${open(key)}" data-tip="${esc(`<b>${esc(names(l.m || [l.o]))}</b><span class='m'>Show the outlet's own sentence</span>`)}">${(l.m || [l.o]).map(o => fav(o, "sm")).join("")}</button>`; };
