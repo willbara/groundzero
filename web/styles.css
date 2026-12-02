@@ -875,9 +875,13 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .bell-n { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font: 600 10px/17px var(--mono); text-align: center; }
 .notes { position: fixed; z-index: 65; transform: translateX(-50%); width: max-content; max-width: min(440px, calc(100vw - 32px)); }
 /* a soft, rounded blur behind the whole stack, fading out past its edges, so the pills read over busy pages */
-.notes::before { content: ""; position: absolute; inset: -34px -40px; z-index: -1; pointer-events: none; border-radius: 48px;
+.notes::before { content: ""; position: absolute; inset: 0 -40px -34px; z-index: -1; pointer-events: none; border-radius: 0 0 48px 48px;
   background: color-mix(in oklab, var(--bg) 18%, transparent); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-  -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent); mask-image: radial-gradient(closest-side, #000 62%, transparent); }
+  /* starts at the stack's top edge, so the bell above stays sharp; fades out to the sides and below */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent), linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent), linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+  mask-composite: intersect; }
 /* about five pills, then it scrolls; while more is below, the cut is softened by a half-circle of blur */
 .notes-list { display: flex; flex-direction: column; align-items: center; gap: 8px; max-height: min(50vh, 300px); overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px 10px; scrollbar-width: thin; }
 .notes.more .notes-list { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); }
