@@ -162,6 +162,19 @@ def test_a_photo_credit_run_into_a_paragraph_is_cut():
     assert fulltext._CREDIT.sub("\n", kept) == kept
 
 
+def test_a_caption_credit_run_on_after_its_caption_is_cut():
+    page = ("Orvane founder Mara Quint in 2017.Jim Hale/Getty Images\nMara Quint founded it in 1997.\n"
+            "Shoppers in Alder Falls, Mass., on Nov. 27.Dev Okafor / AFP via GettyThe association reported more.\n"
+            "The inspector general's office said.Sam Ortega/AP\nIt highlighted delays.")
+    assert fulltext._CAPTION_CREDIT.sub("\n", page) == (
+        "Orvane founder Mara Quint in 2017.\n\nMara Quint founded it in 1997.\n"
+        "Shoppers in Alder Falls, Mass., on Nov. 27.\nThe association reported more.\n"
+        "The inspector general's office said.\n\nIt highlighted delays.")
+    kept = ("A Kestrel/Ipsos poll found support fell. Shares rose.Analysts at Bloomberg Intelligence agreed.\n"
+            "He said. Photographers from AP and Getty were there. The U.S./AP agreement holds.")
+    assert fulltext._CAPTION_CREDIT.sub("\n", kept) == kept
+
+
 def test_an_elided_quote_is_found_from_a_later_start():
     body = ("The suspects were held. " + "Police searched the grounds for hours. " * 8
             + "Prosecutors said the suspects, both unhoused, scaled a drainpipe and got in.")

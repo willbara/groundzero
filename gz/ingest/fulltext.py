@@ -92,10 +92,16 @@ def css_to_xpath(sel: str) -> str:
 # A photo credit run into the paragraph after it ("—Jane Doe—Getty ImagesChina warned"). Only with no space after
 # the agency, which no sentence is written with.
 _CREDIT = re.compile(r"—[^—\n]{2,60}—(?:(?:[A-Z][\w&.]* via )?Getty Images(?: Plus)?|AP Photo)(?=[A-Z\"“])")
+# A caption's credit run on after its last word ("in 2017.Jim Bennett/Getty Images", "on Nov. 27.Joseph Prezioso / AFP
+# via GettyThe association…"). Only straight after a sentence's end with no space, and only ending in a picture agency
+# followed by a capital or the line's end. Business Insider and NBC News do this; 320 cases in the inbox, all credits.
+_AGENCY = r"(?:Getty(?: Images)?(?: Plus)?|AFP|Reuters|AP|Shutterstock|Bloomberg|NurPhoto|SOPA Images|Anadolu|EPA|Alamy)"
+_CAPTION_CREDIT = re.compile(r"(?<=[a-z0-9][.!?)”\"])[A-Z][\w'’.\- ]{1,40}(?: ?/ ?[\w'’.&\- ]{1,40})?(?: ?/| via) ?"
+                             + _AGENCY + r"(?=[A-Z\"“]|[ \t]*(?:\n|$))", re.M)
 
 
 def extract_text(page: str, url: str, method: str, sel: str = "") -> str:
-    return _CREDIT.sub("\n", _page_text(page, url, method, sel))
+    return _CAPTION_CREDIT.sub("\n", _CREDIT.sub("\n", _page_text(page, url, method, sel)))
 
 
 def _page_text(page: str, url: str, method: str, sel: str) -> str:
