@@ -136,6 +136,14 @@ def client(cfg, seeded_db):
         yield c
 
 
+@pytest.fixture
+def pipeline_client(cfg, pipeline_db):
+    """A test client over `pipeline_db`: the demo's articles where this copy has them, else the stand-in."""
+    from gz.server import create_app
+    with TestClient(create_app(cfg, pipeline_db, resolver=offline_resolver)) as c:
+        yield c
+
+
 def _free_port() -> int:
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
@@ -163,3 +171,10 @@ def live_server(cfg, seeded_db):
     """The real app on a free port in a background thread. Yields the base URL."""
     from gz.server import create_app
     yield from serve_app(create_app(cfg, seeded_db, resolver=offline_resolver))
+
+
+@pytest.fixture
+def pipeline_server(cfg, pipeline_db):
+    """`live_server` over `pipeline_db`: the demo's articles where this copy has them, else the stand-in."""
+    from gz.server import create_app
+    yield from serve_app(create_app(cfg, pipeline_db, resolver=offline_resolver))

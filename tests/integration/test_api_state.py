@@ -85,19 +85,25 @@ def test_cutoff_change_changes_tiers(client):
     assert before == 10 and after < before
 
 
-def test_bookmarks_and_read_state(client):
-    assert client.put("/api/bookmarks/1").json()["saved"] is True
+def test_bookmarks_and_read_state(pipeline_client, pipeline_db):
+    client, c = pipeline_client, pipeline_db.conn
+    aid = c.execute("SELECT MIN(id) FROM articles").fetchone()[0]
+    sid = c.execute("SELECT story_id FROM story_articles WHERE article_id=?", (aid,)).fetchone()[0]
+    assert client.put(f"/api/bookmarks/{aid}").json()["saved"] is True
     assert client.put("/api/bookmarks/99999").status_code == 404
-    assert [b["id"] for b in client.get("/api/state").json()["bookmarks"]] == [1]
-    client.delete("/api/bookmarks/1")
+    assert [b["id"] for b in client.get("/api/state").json()["bookmarks"]] == [aid]
+    client.delete(f"/api/bookmarks/{aid}")
     assert client.get("/api/bookmarks").json() == []
-    client.post("/api/read/n-quint")
-    assert client.get("/api/state").json()["read"] == ["n-quint"]
-    client.delete("/api/read/n-quint")
+    client.post(f"/api/read/{sid}")
+    assert client.get("/api/state").json()["read"] == [sid]
+    client.delete(f"/api/read/{sid}")
     assert client.get("/api/state").json()["read"] == []
 
 
-def test_export_has_bookmarks_and_feeds(client):
-    client.put("/api/bookmarks/2")
+def test_export_has_bookmarks_and_feeds(pipeline_client, pipeline_db):
+    client, c = pipeline_client, pipeline_db.conn
+    aid = c.execute("SELECT MAX(id) FROM articles").fetchone()[0]
+    client.put(f"/api/bookmarks/{aid}")
     body = client.get("/api/export").json()
-    assert body["bookmarks"][0]["link"].startswith("https://") and len(body["feeds"]) == 25
+    assert body["bookmarks"][0]["link"].startswith("https://")
+    assert len(body["feeds"]) == c.execute("SELECT COUNT(*) FROM feeds").fetchone()[0] > 0

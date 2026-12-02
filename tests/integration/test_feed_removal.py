@@ -32,7 +32,8 @@ def pick_feed(c) -> str:
     raise AssertionError("fixture has no such feed")
 
 
-def test_removing_a_feed_removes_what_came_from_it(client, seeded_db, cfg):
+def test_removing_a_feed_removes_what_came_from_it(pipeline_client, pipeline_db, cfg):
+    client, seeded_db = pipeline_client, pipeline_db
     c = seeded_db.conn
     fid = pick_feed(c)
     arts = [r[0] for r in c.execute("SELECT id FROM articles WHERE feed_id=?", (fid,))]
@@ -75,7 +76,8 @@ def test_removing_a_feed_removes_what_came_from_it(client, seeded_db, cfg):
 
 
 @pytest.mark.parametrize("error", ["", "HTTP 500"])
-def test_a_fetch_that_finishes_after_its_feed_was_removed_is_dropped(seeded_db, error):
+def test_a_fetch_that_finishes_after_its_feed_was_removed_is_dropped(pipeline_db, error):
+    seeded_db = pipeline_db
     """Otherwise the write fails and takes every other feed's new articles with it (one transaction)."""
     feed = repo.list_feeds(seeded_db.conn)[0]
     with seeded_db.tx() as t:
@@ -177,7 +179,8 @@ def test_removing_a_feed_during_extract_now(ex, whole_story):  # noqa: F811 (an 
     assert_nothing_from(db.conn, gone, whole_story)
 
 
-def test_ranking_that_finishes_after_a_removal(seeded_db):
+def test_ranking_that_finishes_after_a_removal(pipeline_db):
+    seeded_db = pipeline_db
     """Tally reads, works out the ranking, then writes; the headline article may have gone in between."""
     c = seeded_db.conn
     sid, aid = c.execute("SELECT story_id, article_id FROM story_articles LIMIT 1").fetchone()
@@ -211,7 +214,8 @@ def test_removing_a_feed_while_its_pages_are_fetched_leaves_no_note_of_it(pipe, 
 
 
 @pytest.mark.ui
-def test_remove_button_asks_first_then_removes(live_server, seeded_db):
+def test_remove_button_asks_first_then_removes(pipeline_server, pipeline_db):
+    live_server, seeded_db = pipeline_server, pipeline_db
     sync_api = pytest.importorskip("playwright.sync_api")
     from shots import new_page
 
@@ -250,7 +254,8 @@ def test_remove_button_asks_first_then_removes(live_server, seeded_db):
 
 
 @pytest.mark.ui
-def test_open_page_drops_a_removed_feed(live_server, seeded_db):
+def test_open_page_drops_a_removed_feed(pipeline_server, pipeline_db):
+    live_server, seeded_db = pipeline_server, pipeline_db
     sync_api = pytest.importorskip("playwright.sync_api")
     import httpx
     from shots import new_page
