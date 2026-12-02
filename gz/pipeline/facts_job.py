@@ -70,7 +70,9 @@ def paywall_hint(db: Database) -> set[str]:
 
 
 async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[Derived], feeds: dict[str, Feed],
-                     run_id: int | None, log: Log, progress: Callable[[float], None] = lambda f: None) -> list[Job]:
+                     run_id: int | None, log: Log, progress: Callable[[float], None] = lambda f: None,
+                     on_article: Callable[[int, int], None] = lambda done, total: None) -> list[Job]:
+    """`progress` gets the share of stories done; `on_article` (articles done, articles in the story) each article."""
     hint = paywall_hint(db)
     names = {f.id: f.name for f in feeds.values()}
     folders = {f.id: f.name for f in repo.list_folders(db.conn)}
@@ -85,8 +87,15 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
         if not picks:
             log(f"skip {cid} “{title}” · only coverage-only feeds (paywalled or video)")
             continue
+        done = [0]
+
+        def finished(total: int = len(picks), done: list[int] = done) -> None:
+            done[0] += 1
+            on_article(done[0], total)
+
+        on_article(0, len(picks))
         ars = await extract_story(llm.chat, d, picks, names, opt, system_tokens, sem,
-                                  saved=lambda key: repo.model_output(db.conn, key))
+                                  saved=lambda key: repo.model_output(db.conn, key), on_done=finished)
         with db.tx() as c:
             for ar in ars:
                 if ar.reused:
@@ -282,15 +291,26 @@ async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, m
     return tot
 
 
+# Extract now's progress: reading the articles is most of the time; matching, the group check and the summary the rest.
+READ_SHARE = 0.85
+
+
 async def extract_now(db: Database, llm: LLM, cfg: Config, settings: dict, d: Derived, feeds: list[Article] | list,
-                      log: Log) -> list[Job]:
-    """On-demand extraction of one story (does not count toward the daily cap)."""
+                      log: Log, progress: Callable[[float, str], None] = lambda f, step: None) -> list[Job]:
+    """On-demand extraction of one story (does not count toward the daily cap). `progress` gets (share done, step)."""
     opt = await options(llm, cfg, settings)
     fmap = {f.id: f for f in feeds}
-    jobs = await do_extract(db, llm, opt, [d], fmap, None, log)
+
+    def read(done: int, total: int) -> None:
+        progress(READ_SHARE * done / max(1, total), f"Reading articles · {done} of {total}")
+
+    jobs = await do_extract(db, llm, opt, [d], fmap, None, log, on_article=read)
     extracted = bool(jobs)
+    progress(READ_SHARE, "Checking quotes")
     do_verify(db, jobs, None, log)
+    progress(READ_SHARE + 0.03, "Matching outlets and writing the summary")
     await do_diff(db, llm, jobs, None, opt.model, log, on_demand=True)
+    progress(1.0, "Done")
     if extracted and not jobs:
         raise SourceRemoved("a source was removed while this story was being extracted; nothing was saved")
     return jobs

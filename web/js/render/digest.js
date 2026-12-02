@@ -105,7 +105,7 @@ export function readerHTML() {
   </div>`;
   let factsPart;
   if (f) factsPart = factsPanel(s);
-  else if (st.extracting?.id === s.id) factsPart = `<div class="callout t-orange r-sec">${I("zap")}<div><h4>Extracting facts…</h4></div></div>`;
+  else if (st.extracting?.id === s.id) factsPart = extractingHTML();
   else if (!llmOn()) factsPart = `<div class="callout t-slate r-sec">${I("info")}<div><h4>Tally only</h4><p>The model is off.</p></div><button class="btn act" data-act="view" data-v="settings" data-tab="model">${I("settings")}Model settings</button></div>`;
   else {
     const why = [ind < cutoffOf(s.folder) ? `Below the ${esc(FM[s.folder].name)} cutoff of ${cutoffOf(s.folder)} sources.` : "", secPerArticle() ? `Extracting takes about ${durStr(Math.min(n, 6) * secPerArticle())}.` : ""].filter(Boolean).join(" ");
@@ -118,6 +118,11 @@ export function readerHTML() {
    by shortening some of the Facts card's lines, every word checked against its line by plain code; the icons after
    each sentence open the outlet's own sentence. "picked": the lines themselves. Lines the Facts card no longer shows
    are gone before it gets here (summary.recheck). */
+// "Extracting facts…" with its progress (extract.progress events, painted in place by extract.js)
+export function extractingHTML() {
+  const x = st.extracting || {};
+  return `<div class="callout t-orange r-sec x-prog">${I("zap")}<div><h4>Extracting facts…</h4><p class="x-step">${esc(x.step || "Starting")}</p><div class="progress"><i style="width:${Math.round((x.prog || 0) * 100)}%"></i></div></div></div>`;
+}
 // Settings → Extraction → Summary: "written" shows the model's checked sentences, "lines" the outlets' own sentences
 // they shorten. A written card that failed its check (form "picked") shows the lines either way, and says why.
 export function summaryPanel(s) {

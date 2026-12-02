@@ -1,6 +1,7 @@
 // Live updates: server-sent events from /api/events, and merging a fresh /api/state into the page.
 // Replaces the demo's simulated wire, held queue and client-side run.
 import { api } from "./api.js";
+import { extractProgress } from "./extract.js";
 import { forgetPreviews } from "./previews.js";
 import { renderAll } from "./render/chrome.js";
 import { short } from "./render/common.js";
@@ -16,6 +17,7 @@ export function connect() {
   if (!window.EventSource) return;
   const es = new EventSource("/api/events");
   const on = (ev, fn) => es.addEventListener(ev, e => { try { fn(JSON.parse(e.data)); } catch (err) { console.warn(ev, err); } });
+  on("extract.progress", extractProgress);
   on("run.stage", d => { st.run = { active: true, stage: d.index, prog: d.progress, id: d.run_id }; scheduleRunPaint(); });
   on("run.log", d => {
     if (!st.run.active || st.run.id !== d.run_id) { st.run = { active: true, stage: Math.max(0, STAGES.findIndex(s => s.k === d.stage)), prog: 0, id: d.run_id }; st.log = []; }

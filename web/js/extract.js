@@ -8,6 +8,15 @@ import { toast } from "./ui.js";
 import { $, plural } from "./util.js";
 
 /* ── on-demand extraction ── */
+// extract.progress from the server (live.js): move the open story's bar without redrawing the reader
+export function extractProgress(d) {
+  if (st.extracting?.id !== d.id) return;
+  st.extracting.prog = d.progress; st.extracting.step = d.step;
+  const box = $(".x-prog");
+  if (!box) return;
+  box.querySelector(".progress i").style.width = `${Math.round(d.progress * 100)}%`;
+  box.querySelector(".x-step").textContent = d.step;
+}
 export async function extract(id) {
   const s = SM[id];
   if (!s || st.extracting) return;

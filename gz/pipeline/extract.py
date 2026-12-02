@@ -217,8 +217,10 @@ def request_key(opt: ExtractOptions, messages: list[dict], facts_schema: dict) -
 
 async def extract_story(chat: LlamaClient, d: Derived, picks: Sequence[Article], feed_names: dict[str, str],
                         opt: ExtractOptions, system_tokens: int, sem: asyncio.Semaphore,
-                        saved: Callable[[str], dict | None] = lambda key: None) -> list[ArticleResult]:
-    """One result per picked article. `saved` returns the earlier answer to a request key, or None."""
+                        saved: Callable[[str], dict | None] = lambda key: None,
+                        on_done: Callable[[], None] = lambda: None) -> list[ArticleResult]:
+    """One result per picked article. `saved` returns the earlier answer to a request key, or None; `on_done` is
+    called as each article finishes."""
     pv = prompts.active()
 
     async def one(a: Article) -> ArticleResult:
@@ -251,6 +253,7 @@ async def extract_story(chat: LlamaClient, d: Derived, picks: Sequence[Article],
                 ar.items = schema.clean_items(ar.data, pv.MAX_FACTS, pv.MAX_QUOTE_CHARS, pv.MAX_TEXT_CHARS)
             except LLMError as e:
                 ar.error = str(e)
+        on_done()
         return ar
 
     return list(await asyncio.gather(*(one(a) for a in picks)))

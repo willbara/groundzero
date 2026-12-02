@@ -392,6 +392,8 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .sum-src { display: inline-flex; gap: 2px; margin: 0 2px 0 5px; padding: 1px 3px; vertical-align: -2px; border-radius: 6px; opacity: .75; }
 .sum-src:hover, .sum-src.on { opacity: 1; background: var(--hover); }
 .summary .f-detail { padding: 8px 0 4px; }
+.x-prog > div { flex: 1; min-width: 0; }
+.x-prog .progress { margin-top: 10px; }
 /* matched rows: one line per outlet, only its own source text */
 /* each match gets its own box, so lines that are not matched never read as matched */
 .fact-tabs { margin-bottom: 6px; }

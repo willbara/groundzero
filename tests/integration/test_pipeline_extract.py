@@ -129,9 +129,20 @@ def test_extract_now_on_demand(ex):
     client, chat, db = ex
     d = client.get("/api/derived").json()["stories"]
     sid = next(k for k, v in d.items() if v["indep"] >= 2 and v["tier"] == "A")
+    bus, sent = client.app.state.bus, []
+    publish = bus.publish
+    bus.publish = lambda ev, data: (sent.append((ev, data)), publish(ev, data))
     out = client.post(f"/api/stories/{sid}/extract").json()
     assert out["stories"][sid]["extracted"] is True and out["stories"][sid]["facts"]["checked"]
     assert db.conn.execute("SELECT on_demand FROM story_facts WHERE story_id=?", (sid,)).fetchone()[0] == 1
+    # the page's progress bar: one event per article read, then the checks, ending at 1
+    prog = [x for ev, x in sent if ev == "extract.progress"]
+    assert prog and all(x["id"] == sid for x in prog)
+    shares = [x["progress"] for x in prog]
+    assert shares == sorted(shares) and shares[0] == 0 and shares[-1] == 1.0
+    read = [x["step"] for x in prog if x["step"].startswith("Reading articles")]
+    total = int(read[0].rsplit(" ", 1)[1])
+    assert read == [f"Reading articles · {n} of {total}" for n in range(total + 1)]
 
 
 def test_extract_now_unavailable_and_off(cfg, pipeline_db):

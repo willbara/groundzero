@@ -118,9 +118,14 @@ async def extract_now(story_id: str, request: Request, asof: str | None = None):
     if d is None:
         raise HTTPException(404, "no such story (or no articles yet)")
     lines: list[str] = []
+    bus = request.app.state.bus
+
+    def progress(frac: float, step: str) -> None:  # the page's "Extracting facts…" bar (live.js)
+        bus.publish("extract.progress", {"id": story_id, "progress": round(frac, 3), "step": step})
+
     try:
         jobs = await facts_job.extract_now(db, request.app.state.llm, request.app.state.cfg, snap.settings, d,
-                                           repo.list_feeds(c), lambda html, level="info": lines.append(html))
+                                           repo.list_feeds(c), lambda html, level="info": lines.append(html), progress)
     except LLMError as e:
         raise HTTPException(503, f"model server unavailable: {e}") from e
     except facts_job.SourceRemoved as e:
