@@ -49,6 +49,11 @@ export function scopeLabel() {
   const { k, id } = scopeOf();
   return k === "all" ? { name: "All feeds", tone: "accent" } : k === "folder" ? { name: FM[id].name, tone: toneOf(id) } : { name: FD[id].name, tone: toneOf(FD[id].folder) };
 }
+// The run's share done, as an outline around Run now: each stage an equal part, filled by its own progress.
+function runRing() {
+  const r = st.run, done = Math.max(0, Math.min(1, (Math.max(0, r.stage) + (r.prog || 0)) / STAGES.length));
+  return `<svg class="run-ring" aria-hidden="true"><rect class="track" pathLength="100"/><rect class="fill" pathLength="100" style="stroke-dasharray:${(done * 100).toFixed(1)} 100"/></svg>`;
+}
 export function renderTop() {
   const sc = scopeLabel(), side = hasSide();
   const [title, sub] = {
@@ -74,7 +79,7 @@ export function renderTop() {
       ${D.demoClock ? `<span class="demo-chip" data-tip="${esc("<b>Fixture data</b><span class='m'>Real RSS items from 23 Nov, with the clock frozen at 17:15 CST. Runs, timings and checks are real.</span>")}">DEMO</span>` : ""}
       <button class="pill search-pill" data-act="palette" aria-label="Search">${I("search")}<span class="t">Search</span><kbd>Ctrl K</kbd></button>
       <div class="pill clock-pill" data-tip="${esc(`<b>${D.demoClock ? "Fixture clock" : "Server clock"} · ${esc(D.tz)}</b><span class='m'>${D.nextRun ? `Runs ${esc(S.schedule.toLowerCase())}` : D.demoClock ? "No scheduled runs on fixture data" : "Scheduler off"}</span>`)}"><span class="val">${fmt(now)}</span><span class="lbl">${D.nextRun ? `next run ${fmt(isoMin(D.nextRun))}` : "manual runs"}</span></div>
-      <button class="btn primary lg run-btn ${st.run.active ? "running" : ""}" data-act="run" ${st.run.active ? "disabled" : ""}>${I(st.run.active ? "refresh" : "play")}<span class="t">${st.run.active ? "Running" : "Run now"}</span></button>
+      <button class="btn primary lg run-btn ${st.run.active ? "running" : ""}" data-act="run" ${st.run.active ? "disabled" : ""}>${st.run.active ? runRing() : ""}${I(st.run.active ? "refresh" : "play")}<span class="t">${st.run.active ? "Running" : "Run now"}</span></button>
     </div>`;
   const menu = $("#top .page-tools details");
   if (menu && menuOpen) menu.open = true;
