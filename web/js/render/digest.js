@@ -92,7 +92,7 @@ export function readerHTML() {
   const head = `<button class="btn ghost r-back" data-act="back">${I("back")}Stories</button>${eyebrow}
     <div class="r-head"><div><h2 class="r-title">${esc(s.title)}</h2>
       <div class="r-meta"><span>${srcLine(s, total)}</span><span>First at <b>${fmt(s.first)}</b> by ${esc(short(FD[first.f].name))}</span><span><b>${s.arts.length}</b> article${s.arts.length > 1 ? "s" : ""}</span></div>
-      <div class="r-actions">${outLink(s.lead, `${I("ext")}Original`, "btn sm")}<button class="btn sm ghost" data-act="unread" data-id="${s.id}" aria-label="Mark unread">${I("eye")}<span class="lbl">Mark unread</span></button></div></div>
+      <div class="r-actions">${outLink(s.lead, `${I("ext")}Original`, "btn sm")}${refreshButton(s)}<button class="btn sm ghost" data-act="unread" data-id="${s.id}" aria-label="Mark unread">${I("eye")}<span class="lbl">Mark unread</span></button></div></div>
       ${sThumb(s)}</div>`;
   if (ind < 2) return `<article class="reader t-${tone}">${head}${editsPanel(s)}${singleBody(s)}</article>`;
 
@@ -118,6 +118,14 @@ export function readerHTML() {
    by shortening some of the Facts card's lines, every word checked against its line by plain code; the icons after
    each sentence open the outlet's own sentence. "picked": the lines themselves. Lines the Facts card no longer shows
    are gone before it gets here (summary.recheck). */
+// "Has it moved?", beside Original on a story with facts: download the articles again; read the story afresh, from
+// its newest development, if anything changed (extract.js refreshStory)
+const REFRESH_TIP = "<b>Check for updates</b><span class='m'>Downloads the articles again and looks for ones that joined. If anything changed, the facts and summary are read again from the story's newest development, and it follows that from now on.</span>";
+function refreshButton(s) {
+  if (!showFacts(s) || !s.facts?.checked) return "";
+  const busy = st.extracting?.id === s.id;
+  return `<button class="btn sm refresh-btn${busy ? " busy" : ""}" data-act="refresh" data-id="${s.id}" ${st.extracting ? "disabled" : ""} data-tip="${esc(REFRESH_TIP)}">${I("refresh")}<span class="lbl">${busy ? "Checking" : "Refresh"}</span></button>`;
+}
 // "Extracting facts…" with its progress (extract.progress events, painted in place by extract.js)
 export function extractingHTML() {
   const x = st.extracting || {};
@@ -142,7 +150,7 @@ export function summaryPanel(s) {
     return `<button type="button" class="sum-src${open(key) ? " on" : ""}" data-act="fact" data-k="${key}" aria-expanded="${open(key)}" data-tip="${esc(`<b>${esc(names(l.m || [l.o]))}</b><span class='m'>Show the outlet's own sentence</span>`)}">${(l.m || [l.o]).map(o => fav(o, "sm")).join("")}</button>`; };
   const text = sm.sentences.map((x, k) => `${esc(x.text)}${src(x, k)}`).join(" ");
   const shown = sm.sentences.map((x, k) => open(`${s.id}m${k}`) ? lineDetail(s, sm.lines[x.from]) : "").join("");
-  return `<section class="panel t-sky r-sec summary"><header><h3>${I("list")}Summary</h3><span class="pmeta">written by the local model · checked against the sources</span></header>
+  return `<section class="panel t-sky r-sec summary"><header><h3>${I("list")}Summary</h3><span class="pmeta">written by model</span></header>
     <p class="sum-text">${text}</p>${shown}</section>`;
 }
 export function editsPanel(s) {
@@ -239,10 +247,7 @@ export function factsPanel(s) {
     : cur && `${cur.note || demoTag ? `<p class="why">${cur.note}${demoTag ? `<span class="tag">${demoTag}</span>` : ""}</p>` : ""}${cur.html}`;
   const tabs = cur ? tabBar(s, "facttab", groups, cur) : "";
   const shown = cur ? `<div class="fact-list t-${cur.tone}" data-group="${cur.k}">${body}</div>` : "";
-  // "Has it moved?": download the articles again; read the story afresh, from its newest development, if anything changed
-  const busy = st.extracting?.id === s.id, refreshTip = "<b>Check for updates</b><span class='m'>Downloads the articles again and looks for ones that joined. If anything changed, the facts and summary are read again from the story's newest development, and it follows that from now on.</span>";
-  const refreshBtn = f.checked ? `<button class="chip plain refresh-chip${busy ? " busy" : ""}" data-act="refresh" data-id="${s.id}" ${st.extracting ? "disabled" : ""} data-tip="${esc(refreshTip)}">${I("refresh")}${busy ? "Checking" : "Refresh"}</button>` : "";
-  return `<section class="panel t-green r-sec"><header><h3>${I("shield")}Facts</h3>${gate}${refreshBtn}</header>
+  return `<section class="panel t-green r-sec"><header><h3>${I("shield")}Facts</h3>${gate}</header>
     ${empty ? `<p class="note" style="margin:0">Nothing to extract: these feeds only carry headlines and a line of text. A full-text method for these feeds would help (Sources → feed settings).</p>` : ""}
     ${tabs}${shown}</section>${checks}`;
 }

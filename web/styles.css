@@ -401,7 +401,7 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .summary .f-detail { padding: 8px 0 4px; }
 .x-prog > div { flex: 1; min-width: 0; }
 .x-prog .progress { margin-top: 10px; }
-.refresh-chip.busy .i { animation: spin 1.1s linear infinite; }
+.refresh-btn.busy .i { animation: spin 1.1s linear infinite; }
 /* matched rows: one line per outlet, only its own source text */
 /* each match gets its own box, so lines that are not matched never read as matched */
 .fact-tabs { margin-bottom: 6px; }
