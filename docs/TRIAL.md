@@ -75,7 +75,7 @@ results keep their old lines; only names change.
   - Limits: later developments can be missed; a story with many side pieces still reads several.
   - Articles are cut at 1,000 tokens: 23 of 125 were read in part during the trial. Not changed.
 
-**10. Item limit 8 instead of 5.** **Not adopted** (I decide). On 17 check stories, GPU, three seeds: one-point
+**10. Item limit 8 instead of 5.** Not adopted then; **adopted 2026-12-01 as prompt `v4l8`** after a re-test scored on the groups the page shows. The first test, on raw rows: On 17 check stories, GPU, three seeds: one-point
 rows +25.5% (needed +25%, one verdict could change it); wrong share 22.3% → 19.9%; dropped share 9.7% → 8.1%. On the
 CPU emulation: 28 → 37 s per article (×1.33). At limit 5, 97–99% of answers held 5 items; at 8, 37–46% held 8.
 Wrong rows were about 1 in 5 at either limit, far above the 5% rule 11 allows.

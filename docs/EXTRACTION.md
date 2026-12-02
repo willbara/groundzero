@@ -40,7 +40,7 @@ repeat of a fact already extracted.
 - **Correctly typed.** `fact` is stated as true by the article. `claim` is something a person or group says.
   `figure` is a counted or measured quantity.
 - **Ranked.** Most important first; in breaking news, the newest development leads.
-- **Right-sized.** Normally 3 to 5 facts. A thin or opinion piece gets fewer; zero is acceptable.
+- **Right-sized.** Normally 3 to 8 facts (the limit is 8 since prompt v4l8). A thin or opinion piece gets fewer; zero is acceptable.
 
 ## By article type
 
@@ -64,7 +64,7 @@ The prompt versions live in `gz/llm/prompts/` and are compared with `scripts/ben
 
 ## The prompt in use
 
-`[chat] prompt` in `config/models.toml` selects it. The default is **v4**, chosen on 2026-11-24 by this rule,
+`[chat] prompt` in `config/models.toml` selects it. The default is **v4l8** since 2026-12-01: v4's wording with an item limit of 8 instead of 5 and `chat.max_tokens` 1024 (re-scored with the group check on 40 new stories, GPU, seeds 42–44: right groups shown 20–22 → 29–30 (+41%, ranges apart); wrong 1/64 (1.6%) → 3/92 (3.3%; one seed 2/31 = 6.5%); items per article 4.96 → 6.98; output 348 → 487 tokens; no answer cut at 1,024; GPU extraction +35%. CPU ×1.33 is from the first test, not re-timed. `scripts/limit_test.py`, `scripts/limit_score.py`, `data/limit-test/run1/`). v4 was chosen on 2026-11-24 by this rule,
 fixed before the final runs: it must meet the shape rules above (at most 1 pronoun-led fact, 2 dates used as
 figures and 3 claims without a named speaker per run), must not write more than 15% more output than the
 current prompt, and then has the best all-must-haves coverage; ties go to the shorter prompt.

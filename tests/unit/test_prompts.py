@@ -21,8 +21,9 @@ class A:
     at: int = 0
 
 
-def test_default_is_v4_and_unknown_version_is_an_error(monkeypatch):
-    assert get_config().chat.prompt == "v4" and prompts.active() is v4
+def test_default_is_v4l8_and_unknown_version_is_an_error(monkeypatch):
+    from gz.llm.prompts import v4l8
+    assert get_config().chat.prompt == "v4l8" and prompts.active() is v4l8
     monkeypatch.setattr(get_config().chat, "prompt", "v2")
     assert prompts.active() is v2
     with pytest.raises(ValueError, match="unknown prompt version 'v99'"):
@@ -92,6 +93,16 @@ def test_v4_example_passes_the_gate_and_its_own_standard():
         assert it["kind"] != "figure" or not cov.is_date_only(it["value"])  # a figure is not a date
     for phrase in ("1. The event:", "Stand alone:", "A date is never a figure", "page furniture", "What happens next"):
         assert phrase in v4.SYSTEM, phrase
+
+
+def test_v4l8_is_v4_with_only_the_limit_changed():
+    """The adopted prompt is exactly what scripts/limit_test.py measured."""
+    from gz.llm.prompts import v4l8
+    assert v4l8.MAX_FACTS == 8 and v4l8.FIELDS == v4.FIELDS and v4l8.SYSTEM == v4.build_system(max_facts=8)
+    changed = [(a, b) for a, b in zip(v4.SYSTEM.splitlines(), v4l8.SYSTEM.splitlines(), strict=True) if a != b]
+    assert changed == [(a, a.replace("at most 5 items", "at most 8 items")) for a, _ in changed] and len(changed) == 1
+    assert v4l8.messages("O", "T", "x")[0]["content"] is v4l8.SYSTEM
+    assert get_config().chat.max_tokens >= 1024
 
 
 def test_v5_is_v4_with_only_the_stand_alone_line_changed():
@@ -167,3 +178,4 @@ def test_status_and_actor_are_kept_only_when_the_model_was_asked():
     assert not {"status", "actor"} & set(clean_items({"facts": [item]})[0])  # v4's items are as before
     got = clean_items({"facts": [{**item, "status": "planned", "actor": " the council " + "x" * 200}]})[0]
     assert got["status"] == "planned" and got["actor"].startswith("the council") and len(got["actor"]) <= 80
+

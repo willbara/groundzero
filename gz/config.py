@@ -81,13 +81,13 @@ class ChatCfg(BaseModel):
     ctx: int = 4096
     parallel: int = 1
     threads: int = 6
-    max_tokens: int = 640
+    max_tokens: int = 1024
     temperature: float = 0.1
     seed: int = 42
     timeout_s: float = 180
     no_think: bool = True
     cache_ram_mb: int = 256       # llama-server's in-RAM prompt cache (its own default is 8192)
-    prompt: str = "v4"            # extraction prompt version: a module in gz/llm/prompts/ (see docs/EXTRACTION.md)
+    prompt: str = "v4l8"          # extraction prompt version: a module in gz/llm/prompts/ (see docs/EXTRACTION.md)
 
 
 class EmbedCfg(BaseModel):
