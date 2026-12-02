@@ -2,7 +2,8 @@
 
 Chat models for fact extraction, measured with `scripts/bench.py`. Status 2026-11-27. The default stays
 **Qwen3.5-4B Q4_K_M** until a candidate wins under the rule in [EXTRACTION.md](EXTRACTION.md). No candidate has won.
-These runs used prompt v4; the default is now v4l8 (the same wording with an 8-item limit, 2026-12-01). Embedding
+These runs used prompt v4; the default is now v14 (v4's wording with an 8-item limit and three added lines, 2026-12-02;
+see [EXTRACTION.md](EXTRACTION.md)). Embedding
 models are at the end. Differences here are a general picture: several gaps are within seed noise, and some may come
 from the prompt rather than the model.
 

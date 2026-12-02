@@ -87,7 +87,7 @@ class ChatCfg(BaseModel):
     timeout_s: float = 180
     no_think: bool = True
     cache_ram_mb: int = 256       # llama-server's in-RAM prompt cache (its own default is 8192)
-    prompt: str = "v4l8"          # extraction prompt version: a module in gz/llm/prompts/ (see docs/EXTRACTION.md)
+    prompt: str = "v14"           # extraction prompt version: a module in gz/llm/prompts/ (see docs/EXTRACTION.md)
 
 
 class EmbedCfg(BaseModel):

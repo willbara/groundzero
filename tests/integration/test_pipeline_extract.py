@@ -43,7 +43,7 @@ def test_extract_verify_diff(ex):
     client, chat, db = ex
     r = run(client)
     assert r["status"] == "ok", lines(r)
-    assert r["prompt_version"] == "v4l8" and r["model"] == "qwen-test-1.7b"
+    assert r["prompt_version"] == "v14" and r["model"] == "qwen-test-1.7b"
     case = FX.case
     assert r["stats"]["tier_b"] == case["tier_b"] and r["stats"]["extracted"] >= case["extracted_min"]
     # every call is recorded with real timings; the prompt carries the system instructions first
@@ -67,7 +67,7 @@ def test_extract_verify_diff(ex):
     # the UI gets checked, grouped facts with ok flags
     d = client.get("/api/derived").json()["stories"]
     lib = d[case["figures_story"]]["facts"]
-    assert lib["checked"] and lib["model"] == "qwen-test-1.7b" and lib["prompt"] == "v4l8"
+    assert lib["checked"] and lib["model"] == "qwen-test-1.7b" and lib["prompt"] == "v14"
     assert "numbers" not in lib  # outlets are never compared on their figures
     rows = [x for k in ("shared", "unique", "claims") for x in lib[k]]
     assert rows and all(x["ok"] for x in rows)

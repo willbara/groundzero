@@ -21,9 +21,9 @@ class A:
     at: int = 0
 
 
-def test_default_is_v4l8_and_unknown_version_is_an_error(monkeypatch):
-    from gz.llm.prompts import v4l8
-    assert get_config().chat.prompt == "v4l8" and prompts.active() is v4l8
+def test_default_is_v14_and_unknown_version_is_an_error(monkeypatch):
+    from gz.llm.prompts import v14
+    assert get_config().chat.prompt == "v14" and prompts.active() is v14
     monkeypatch.setattr(get_config().chat, "prompt", "v2")
     assert prompts.active() is v2
     with pytest.raises(ValueError, match="unknown prompt version 'v99'"):
@@ -179,3 +179,26 @@ def test_status_and_actor_are_kept_only_when_the_model_was_asked():
     got = clean_items({"facts": [{**item, "status": "planned", "actor": " the council " + "x" * 200}]})[0]
     assert got["status"] == "planned" and got["actor"].startswith("the council") and len(got["actor"]) <= 80
 
+
+def test_v11_to_v13_change_only_their_named_lines():
+    """Each candidate is v4l8 with exact swaps; a change to v4 must break the build, not drift."""
+    from gz.llm.prompts import v4l8, v11, v12, v13, v14, v15
+    assert v15.SYSTEM == v14.SYSTEM.replace(v15.FIG_OLD, v15.FIG_NEW) != v14.SYSTEM
+    assert v14.SYSTEM == v11.SYSTEM.replace(v14.VALUE_OLD, v14.VALUE_NEW) != v11.SYSTEM
+    for m in (v11, v12, v13, v14, v15):
+        assert m.MAX_FACTS == 8 and m.FIELDS == v4l8.FIELDS and m.messages("O", "T", "x")[0]["content"] is m.SYSTEM
+    assert v11.WHO_NEW in v11.SYSTEM and v11.MUST_NEW in v11.SYSTEM and v11.RULE_NEW in v11.SYSTEM
+    assert v12.SYSTEM == v4l8.SYSTEM.replace(v12.COUNT_OLD, v12.COUNT_NEW) != v4l8.SYSTEM
+    assert v13.SYSTEM == v11.SYSTEM.replace(v12.COUNT_OLD, v12.COUNT_NEW) != v11.SYSTEM
+    with pytest.raises(ValueError):
+        v11.build_system("a prompt without the lines")
+
+
+def test_v16_and_v17_are_v9_with_v14s_fixes():
+    import difflib
+
+    from gz.llm.prompts import v9, v16, v17
+    changed = [x for x in difflib.ndiff(v9.SYSTEM.splitlines(), v16.SYSTEM.splitlines()) if x[:2] in ("- ", "+ ")]
+    assert len(changed) == 6  # the who and value lines, and the stand-alone paragraph
+    assert v16.MAX_QUOTE_CHARS == 240 and v17.MAX_QUOTE_CHARS == 160 and v16.MAX_FACTS == v17.MAX_FACTS == 8
+    assert v17.SYSTEM == v16.SYSTEM.replace("under 240 characters", "under 160 characters")
