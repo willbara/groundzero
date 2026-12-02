@@ -112,7 +112,28 @@ export function readerHTML() {
     factsPart = `<div class="callout t-orange r-sec">${I("zap")}<div><h4>Tally only</h4>${why ? `<p>${why}</p>` : ""}</div><button class="btn tone act" data-act="extract" data-id="${s.id}">${I("zap")}Extract facts</button></div>`;
   }
 
-  return `<article class="reader t-${tone}">${head}${glance}${headlinesPanel(s)}${editsPanel(s)}${factsPart}${coveragePanel(s)}</article>`;
+  return `<article class="reader t-${tone}">${head}${glance}${f ? summaryPanel(s) : ""}${headlinesPanel(s)}${editsPanel(s)}${factsPart}${coveragePanel(s)}</article>`;
+}
+/* The story in a few lines, above Headlines, to get an idea of it. "written": a short paragraph the local model wrote
+   by shortening some of the Facts card's lines, every word checked against its line by plain code; the icons after
+   each sentence open the outlet's own sentence. "picked": the lines themselves. Lines the Facts card no longer shows
+   are gone before it gets here (summary.recheck). */
+export function summaryPanel(s) {
+  const sm = s.facts.summary;
+  if (!sm?.lines?.length) return "";
+  const open = k => st.open.has(k);
+  if (sm.form !== "written") {
+    const rows = sm.lines.map((l, k) => { const key = `${s.id}m${k}`;
+      return `<div class="fact${open(key) ? " open" : ""}"><button class="f-row f-line" data-act="fact" data-k="${key}" aria-expanded="${open(key)}"><span class="f-side">${lineBy(l)}</span><span class="quote f-src">${esc(l.t)}</span></button>${open(key) ? lineDetail(s, l) : ""}</div>`; });
+    return `<section class="panel t-sky r-sec summary"><header><h3>${I("list")}Summary</h3></header>
+      <div class="fact-list t-sky"><p class="why">Chosen from the outlets' own sentences. Nothing added.</p>${rows.join("")}</div></section>`;
+  }
+  const src = (x, k) => { const l = sm.lines[x.from], key = `${s.id}m${k}`;
+    return `<button type="button" class="sum-src${open(key) ? " on" : ""}" data-act="fact" data-k="${key}" aria-expanded="${open(key)}" data-tip="${esc(`<b>${esc(names(l.m || [l.o]))}</b><span class='m'>Show the outlet's own sentence</span>`)}">${(l.m || [l.o]).map(o => fav(o, "sm")).join("")}</button>`; };
+  const text = sm.sentences.map((x, k) => `${esc(x.text)}${src(x, k)}`).join(" ");
+  const shown = sm.sentences.map((x, k) => open(`${s.id}m${k}`) ? lineDetail(s, sm.lines[x.from]) : "").join("");
+  return `<section class="panel t-sky r-sec summary"><header><h3>${I("list")}Summary</h3><span class="pmeta">written by the local model · checked against the sources</span></header>
+    <p class="sum-text">${text}</p>${shown}</section>`;
 }
 export function editsPanel(s) {
   const ed = editsOf(s);

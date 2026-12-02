@@ -387,6 +387,11 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .f-text.direct { font: italic 15px/1.45 var(--serif); }
 .f-row .count { grid-column: 2; grid-row: 1; align-self: start; margin-top: 1px; }
 .f-detail { padding: 0 8px 12px; }
+/* the summary card: a short paragraph; after each sentence, the icons of the outlets whose line it shortens */
+.sum-text { margin: 0 0 4px; font: 16px/1.65 var(--serif); color: var(--text); }
+.sum-src { display: inline-flex; gap: 2px; margin: 0 2px 0 5px; padding: 1px 3px; vertical-align: -2px; border-radius: 6px; opacity: .75; }
+.sum-src:hover, .sum-src.on { opacity: 1; background: var(--hover); }
+.summary .f-detail { padding: 8px 0 4px; }
 /* matched rows: one line per outlet, only its own source text */
 /* each match gets its own box, so lines that are not matched never read as matched */
 .fact-tabs { margin-bottom: 6px; }

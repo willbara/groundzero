@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from llmfix import FX, router
 
 from gz.llm.services import build
+from gz.pipeline import groupcheck, summary
 from gz.server import create_app
 
 FACT_STAGES = ["tally", "extract", "verify", "diff"]
@@ -47,7 +48,9 @@ def test_extract_verify_diff(ex):
     assert r["stats"]["tier_b"] == case["tier_b"] and r["stats"]["extracted"] >= case["extracted_min"]
     # every call is recorded with real timings; the prompt carries the system instructions first
     calls = db.conn.execute("SELECT COUNT(*), SUM(ok), SUM(prompt_ms > 0) FROM llm_calls WHERE kind='extract'").fetchone()
-    assert calls[0] == chat.count("chat") == calls[1] == calls[2] > 0
+    asked = sum(1 for k, b in chat.calls if k == "chat"
+                and b["messages"][0]["content"] not in (groupcheck.PROMPT, summary.PROMPT))
+    assert calls[0] == asked == calls[1] == calls[2] > 0
     body = next(b for k, b in chat.calls if k == "chat")
     assert body["messages"][0]["role"] == "system" and body["response_format"]["type"] == "json_schema"
     # the gate ran on every row and persisted its verdict

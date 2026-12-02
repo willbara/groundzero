@@ -11,7 +11,7 @@ import json
 
 from feedfix import FX
 
-from gz.pipeline import groupcheck
+from gz.pipeline import groupcheck, summary
 
 
 @functools.cache
@@ -78,6 +78,9 @@ def router(overrides: dict[int, list[dict]] | None = None):
         if body["messages"][0]["content"] == groupcheck.PROMPT:  # the group check: every line states the fact
             n = len(body["messages"][-1]["content"].splitlines())
             return json.dumps({"fact": "(test)", "state_it": list(range(1, n + 1))})
+        if body["messages"][0]["content"] == summary.PROMPT:  # the summary: the first two lines, word for word
+            rows = [ln for ln in body["messages"][-1]["content"].splitlines()[1:] if " — " in ln][:2]
+            return json.dumps({"summary": [{"from": i, "text": ln.split(" — ", 1)[1]} for i, ln in enumerate(rows, 1)]})
         a = article_of(body)
         if a is None:
             items = []

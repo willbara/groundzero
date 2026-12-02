@@ -17,7 +17,7 @@ from ..llm import embed, prompts
 from ..llm.client import LLMError, LLMUnavailable
 from ..llm.services import LLM
 from ..models import Article, Feed
-from . import diff, groupcheck, trial
+from . import diff, groupcheck, summary, trial
 from .digest import Derived
 from .extract import ExtractOptions, StoryResult, extract_story, pick_articles, record_call, signature
 from .text import esc
@@ -230,6 +230,9 @@ async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, m
     tot = {"shared": 0, "unique": 0, "claims": 0}
     embed_ok = True
     sem, verdicts, t0 = await _slots(llm), [], time.perf_counter()
+    names = {f.id: f.name for f in repo.list_feeds(db.conn)}
+    made: dict[str, int] = {}
+    t_sum = 0.0
     for j in list(jobs):
         facts = [r for r in j.rows if r["kind"] == "unique" and r["status"] == "verified"]
         figs = [r for r in j.rows if r["kind"] == "figure" and r["status"] == "verified"]
@@ -247,7 +250,16 @@ async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, m
         before = repo.story_facts_raw(db.conn, [j.story.id]).get(j.story.id, ({}, None))[0]
         await check_groups(llm, shaped, j.story.arts, sem, saved=before.get("group_check"))
         verdicts.append(shaped["group_check"])
+        t1 = time.perf_counter()
+        shaped["summary"], new = await summary.make(llm.chat, shaped, j.story.arts, j.story.title, names, sem, model,
+                                                    saved=lambda key: repo.model_output(db.conn, key))
+        t_sum += time.perf_counter() - t1
+        kind = "failed" if shaped["summary"].get("error") else shaped["summary"].get("form", "none") \
+            if shaped["summary"]["lines"] else "none"
+        made[kind] = made.get(kind, 0) + 1
         with db.tx() as c:
+            if new:  # kept even if the story can't be saved: the same lines won't be asked again
+                repo.save_model_output(c, new[0], new[1], new[2], False)
             if saved := _still_there(c, j):  # again: comparing waits on the embedding server
                 repo.save_story_facts(c, j.story.id, shaped, run_id, model, prompts.active().VERSION, j.sig, on_demand)
                 if on_demand:
@@ -260,7 +272,12 @@ async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, m
         tot["shared"] += len(shaped["shared"])
         tot["unique"] += len(shaped["unique"])
         tot["claims"] += len(shaped["claims"])
-    _log_check(log, verdicts, time.perf_counter() - t0, "")
+    _log_check(log, verdicts, time.perf_counter() - t0 - t_sum, "")
+    if made:
+        log(f"summary · {made.get('written', 0)} written · {made.get('picked', 0)} picked lines · "
+            f"{made.get('none', 0)} too few lines · {t_sum:.1f}s"
+            + (f' · <span class="e">{made["failed"]} failed, no card</span>' if made.get("failed") else ""),
+            "warn" if made.get("failed") else "info")
     log(f"fact-level embed + diff: {tot['shared']} shared, {tot['unique']} unique, {tot['claims']} attributed claims")
     return tot
 

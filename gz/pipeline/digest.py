@@ -13,6 +13,7 @@ from datetime import datetime
 from typing import Any
 
 from ..models import Article, Feed, Story
+from . import summary
 from .cache import BoundedCache, content_key
 from .tally import Ranked, assign_tiers, placement_order, sources_of
 from .text import lead_order
@@ -108,6 +109,9 @@ def _checked_facts(facts: dict, arts: Sequence[Article], gate: str, checked: boo
     support_check(facts, arts)
     if checked:  # a pipeline result: its source lines must still match the articles
         check_lines(facts, arts, require_check=True, verify_rows=False)
+        summary.recheck(facts)  # the summary keeps only lines the Facts card still shows
+    else:
+        facts.pop("summary", None)
     annotate_ok(facts, arts, gate)
     _FACTS_CACHE.put(key, copy.deepcopy(facts))
     return facts
