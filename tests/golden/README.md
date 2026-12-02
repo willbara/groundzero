@@ -20,7 +20,7 @@ Paths are kept where they are: scripts write their sheets to these paths, and co
 |---|---|---|
 | `cluster/gold-*.json` | Hand or agent labels of which articles make one story, for each corpus: `corpus`, `orig`, `orig-revised` (the one to use), `test`, `added`, `fresh`, plus `orig-agent` and `added-lenient` variants | `scripts/cluster_gold.py <file>` |
 | `cluster/sample-*.json` | Sampled article ids for grouping precision (`scripts/cluster_sample.py`) | `scripts/cluster_sample.py` |
-| `coverage/gold.json` | 18-article must-have labels (64 items) | `scripts/coverage.py` |
+| `coverage/gold.json` | 32-article must-have labels (117 items; 14 articles added 2026-12-01, unreviewed) | `scripts/coverage.py` |
 | `diff/gold.json` | Hand labels for 10 stories (link status and scoring) | `scripts/diff_eval.py`, `scripts/coverage.py` |
 | `diff/stories*.json` | Stories for the link tests: `stories.json` (10, the rules' development set), `stories-unseen.json` (10), `stories-fresh.json` (61), `stories-holdout.json` (78) | `scripts/diff_probe.py`, `scripts/diff_eval.py` |
 | `diff/rows-v4-s*.json` | Saved link rows per seed, for `scripts/diff_probe.py --rows` | `scripts/diff_probe.py` |
