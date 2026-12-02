@@ -874,13 +874,17 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .bell-pill:hover, .bell-pill.on { color: var(--text); border-color: var(--line-2); }
 .bell-n { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font: 600 10px/17px var(--mono); text-align: center; }
 .notes { position: fixed; z-index: 65; transform: translateX(-50%); width: max-content; max-width: min(440px, calc(100vw - 32px)); }
-/* a light blur behind the whole stack, feathered out past its edges, so the pills read over busy pages */
-.notes::before { content: ""; position: absolute; inset: -28px; z-index: -1; pointer-events: none;
-  background: color-mix(in oklab, var(--bg) 30%, transparent); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent), linear-gradient(to bottom, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-  -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent), linear-gradient(to bottom, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-composite: intersect; }
-/* about five pills, then it scrolls */
-.notes-list { display: flex; flex-direction: column; align-items: center; gap: 8px; max-height: min(50vh, 300px); overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px 10px; scrollbar-width: thin; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); padding-bottom: 22px; }
+/* a soft, rounded blur behind the whole stack, fading out past its edges, so the pills read over busy pages */
+.notes::before { content: ""; position: absolute; inset: -34px -40px; z-index: -1; pointer-events: none; border-radius: 48px;
+  background: color-mix(in oklab, var(--bg) 18%, transparent); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent); mask-image: radial-gradient(closest-side, #000 62%, transparent); }
+/* about five pills, then it scrolls; while more is below, the cut is softened by a half-circle of blur */
+.notes-list { display: flex; flex-direction: column; align-items: center; gap: 8px; max-height: min(50vh, 300px); overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px 10px; scrollbar-width: thin; }
+.notes.more .notes-list { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); }
+.notes::after { content: ""; position: absolute; left: 4%; right: 4%; bottom: -8px; height: 58px; pointer-events: none; opacity: 0; transition: opacity .2s;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0; backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
+  -webkit-mask-image: radial-gradient(ellipse 50% 100% at 50% 100%, #000 55%, transparent); mask-image: radial-gradient(ellipse 50% 100% at 50% 100%, #000 55%, transparent); }
+.notes.more::after { opacity: 1; }
 .note-pill { display: flex; align-items: center; gap: 10px; max-width: 100%; padding: 9px 14px; border-radius: 18px; background: var(--surface-hi); border: 1px solid var(--line-2); box-shadow: var(--shadow); backdrop-filter: blur(14px); font-size: 13px; animation: noteIn .3s var(--ease) both; }
 .note-pill .i { color: var(--tone, var(--accent)); font-size: 15px; flex: none; }
 .note-pill span { min-width: 0; }

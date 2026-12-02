@@ -59,6 +59,8 @@ function paintNotes(animate) {
   // the outer box holds the feathered blur behind the stack; the list inside it scrolls
   box.innerHTML = `<div class="notes-list">${notes.length ? notes.map((n, i) => noteHTML(n, i, animate === true || (animate === "first" && i === 0))).join("")
     : `<div class="note-pill t-slate">${I("bell")}<span>No notifications yet</span></div>`}</div>`;
+  const list = box.firstElementChild, more = () => box.classList.toggle("more", list.scrollTop + list.clientHeight < list.scrollHeight - 4);
+  list.addEventListener("scroll", more, { passive: true }); more();
   // centred under the bell, kept 16px inside the window
   const r = $(".bell-pill")?.getBoundingClientRect();
   if (r) {
