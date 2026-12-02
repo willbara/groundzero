@@ -55,7 +55,7 @@ def test_refresh_and_back_keep_the_view_scope_and_settings_tab(live_server):
 
         page.go_back()
         heading("Settings")
-        assert view_part() == "settings/model"
+        assert view_part() == "settings/appearance"  # Settings opens on its first tab
 
         page.go_back()
         heading("Daily digest")

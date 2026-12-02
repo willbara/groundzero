@@ -127,13 +127,13 @@ const dataTab = () => cards(
   card("Reset", field("All settings", `<button class="btn" data-act="reset">${I("refresh")}Reset settings</button>`, "Puts every setting back to its default.")));
 
 export const SETTING_TABS = [
-  { id: "model", name: "Model", icon: "cpu", tone: "orange", body: modelTab },
-  { id: "extraction", name: "Extraction", icon: "zap", tone: "green", body: extractionTab },
-  { id: "clustering", name: "Clustering", icon: "grid", tone: "violet", body: clusteringTab },
-  { id: "fetcher", name: "Fetcher", icon: "rss", tone: "teal", body: fetcherTab },
-  { id: "folders", name: "Folders", icon: "folder", tone: "sky", body: () => viewFolders() },
-  { id: "mute", name: "Mute", icon: "mute", tone: "slate", body: muteTab },
   { id: "appearance", name: "Appearance", icon: "sun", tone: "accent", body: appearanceTab },
+  { id: "folders", name: "Folders", icon: "folder", tone: "sky", body: () => viewFolders() },
+  { id: "extraction", name: "Extraction", icon: "zap", tone: "green", body: extractionTab },
+  { id: "fetcher", name: "Fetcher", icon: "rss", tone: "teal", body: fetcherTab },
+  { id: "clustering", name: "Clustering", icon: "grid", tone: "violet", body: clusteringTab },
+  { id: "mute", name: "Mute", icon: "mute", tone: "slate", body: muteTab },
+  { id: "model", name: "Model", icon: "cpu", tone: "orange", body: modelTab },
   { id: "data", name: "Data", icon: "download", tone: "indigo", body: dataTab },
 ];
 export function viewSettings() {

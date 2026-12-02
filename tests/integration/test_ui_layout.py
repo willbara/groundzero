@@ -196,8 +196,8 @@ def test_settings_tabs_show_one_group_at_a_time_in_aligned_rows(live_server, siz
         browser, page, errors = open_page(p, live_server, size)
         page.click('[data-act="view"][data-v="settings"]')
         tabs = page.locator('.set-tabs [role="tab"]')
-        assert tabs.all_inner_texts() == ["Model", "Extraction", "Clustering", "Fetcher", "Folders", "Mute",
-                                          "Appearance", "Data"]
+        assert tabs.all_inner_texts() == ["Appearance", "Folders", "Extraction", "Fetcher", "Clustering", "Mute",
+                                          "Model", "Data"]
         assert all(t.locator("svg").count() == 1 for t in tabs.all())
         wide = "document.querySelector('#view').scrollWidth - document.querySelector('#view').clientWidth"
         for i in range(tabs.count()):
@@ -221,7 +221,7 @@ def test_settings_tabs_show_one_group_at_a_time_in_aligned_rows(live_server, siz
         # arrow keys move between tabs and keep the keyboard there
         tabs.nth(0).click()
         page.keyboard.press("ArrowRight")
-        assert page.evaluate("document.activeElement.id") == "settab-extraction"
+        assert page.evaluate("document.activeElement.id") == "settab-folders"
         page.keyboard.press("ArrowLeft")
         page.keyboard.press("ArrowLeft")
         assert page.evaluate("document.activeElement.id") == "settab-data"
