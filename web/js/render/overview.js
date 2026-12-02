@@ -88,8 +88,11 @@ export function viewOverview() {
   if (inputs !== rankInputs) { rankedRuns.clear(); rankInputs = inputs; }
   const ranks = hotRanks(at ?? now, at), previous = prev == null ? null : hotRanks(prev, prev);
   const recentN = s => new Set(s.arts.filter(a => a.time > now - 60).map(a => a.f)).size;
-  const sinceN = s => { const seen = new Set(s.arts.filter(a => a.time <= st.seenAt).map(a => a.f)); return new Set(s.arts.filter(a => a.time > st.seenAt && !seen.has(a.f)).map(a => a.f)).size; };
-  const sinceTag = s => { const n = sinceN(s), ed = editsOf(s).filter(x => x.e.at > st.seenAt).length; return (s.first > st.seenAt ? `<span class="since">new since you looked</span>` : n ? `<span class="since">+${n} since you looked</span>` : "") + (ed ? `<span class="edtag">${I("edit")}edited</span>` : ""); };
+  // judged by when articles were first seen, so one published earlier but fetched just now counts as new
+  const seenOf = a => a.seenMin ?? a.time, firstSeen = s => Math.min(...s.arts.map(seenOf));
+  const byUpdate = st.rankAt[1] != null && !(st.markedSeen >= st.rankAt[1]), sinceWord = byUpdate ? "in the last update" : "since you looked";
+  const sinceN = s => { const seen = new Set(s.arts.filter(a => seenOf(a) <= st.seenAt).map(a => a.f)); return new Set(s.arts.filter(a => seenOf(a) > st.seenAt && !seen.has(a.f)).map(a => a.f)).size; };
+  const sinceTag = s => { const n = sinceN(s), ed = editsOf(s).filter(x => x.e.at > st.seenAt).length; return (firstSeen(s) > st.seenAt ? `<span class="since">new ${sinceWord}</span>` : n ? `<span class="since">+${n} ${sinceWord}</span>` : "") + (ed ? `<span class="edtag">${I("edit")}edited</span>` : ""); };
   const entries = s => `<div class="ov-exp">${[...s.arts].sort((a, b) => a.time - b.time).map(a => `<div class="ov-entry"><span class="t">${fmt(a.time)}</span>${fav(a.f, "sm")}${linkOpen(a.link, "h")}${esc(a.h)}<small><span class="at">${fmt(a.time)} · </span>${esc(FD[a.f].name)}</small>${linkClose(a.link)}${qBadge(a.q, a.f)}${bmBtn(a)}</div>`).join("")}
   </div>`;
   const chev = s => I("chevD", "chev" + (st.ovOpen.has(s.id) ? " open" : ""));
@@ -127,8 +130,8 @@ export function viewOverview() {
   });
   const evs = [...editEvs, ...artEvs].sort((a, b) => b.t - a.t).slice(0, 40).map(x => x.html).join("");
   const all = live().filter(s => inScope(s) && isStory(s));
-  const sNew = all.filter(s => s.first > st.seenAt).length, sGrew = all.filter(s => s.first <= st.seenAt && sinceN(s)).length;
+  const sNew = all.filter(s => firstSeen(s) > st.seenAt).length, sGrew = all.filter(s => firstSeen(s) <= st.seenAt && sinceN(s)).length;
   const sEd = articles.filter(a => a.edits && inScope(SM[a.story])).reduce((n, a) => n + a.edits.filter(e => e.at > st.seenAt).length, 0);
-  const since = !(sNew || sGrew || sEd) ? "" : `<div class="since-bar">${I("eye")}<span>Since <b>${fmt(st.seenAt)}</b>: <b>${sNew}</b> new · <b>${sGrew}</b> grew · <b>${sEd}</b> ${sEd === 1 ? "edit" : "edits"}</span><button class="btn sm ghost" data-act="markseen">Mark all seen</button></div>`;
+  const since = !(sNew || sGrew || sEd) ? "" : `<div class="since-bar">${I("eye")}<span>${byUpdate ? `Last update, since <b>${fmt(st.seenAt)}</b>` : `Since <b>${fmt(st.seenAt)}</b>`}: <b>${sNew}</b> new · <b>${sGrew}</b> grew · <b>${sEd}</b> ${sEd === 1 ? "edit" : "edits"}</span><button class="btn sm ghost" data-act="markseen">Mark all seen</button></div>`;
   return `${since}<div class="ov"><div class="ov-main">${main}</div><aside class="ov-side">${secHead("slate", "radio", "Live log", st.run.active ? "live" : "")}<div class="panel t-slate ov-log"><div class="events">${evs}</div></div></aside></div>`;
 }

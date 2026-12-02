@@ -116,7 +116,7 @@ export function bindActions() {
       case "gocoverage": showInCoverage(el.dataset.id); break;
       case "ovtop": S.ovTop = +val; save(); renderTop(); renderView(true); $(`.ov-pop [data-act="ovtop"][data-val="${val}"]`).focus({ preventScroll: true }); break;  // the menu stays open
       case "ovrank": S.ovRank = val; save(); renderTop(); renderView(true); $(`.ov-pop [data-act="ovrank"][data-val="${val}"]`).focus({ preventScroll: true }); break;  // the menu stays open
-      case "markseen": st.seenAt = Math.floor(nowMin()); renderView(true); toast("accent", "eye", "Marked all seen"); break;
+      case "markseen": st.seenAt = st.markedSeen = Math.floor(nowMin()); renderView(true); toast("accent", "eye", "Marked all seen"); break;
       case "showmuted": st.showMuted = !st.showMuted; renderView(true); break;
       case "unmute": S.mute = S.mute.filter(w => w !== el.dataset.w); save(); renderView(true); break;
       case "compare": openCompare(el.dataset.s); break;

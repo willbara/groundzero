@@ -148,6 +148,9 @@ export function setOps(N) {
   Object.assign(D, { runs: N.runs || [], lastRun: N.lastRun || null, llm: N.llm || {}, bench: N.bench || { rows: [] },
     timing: N.timing || { n: 0 }, nextRun: N.nextRun || null, nextExtract: N.nextExtract || null, activeRun: N.activeRun ?? null, activeTrigger: N.activeTrigger ?? null, nowIso: N.nowIso, demoClock: N.demoClock });
   st.rankAt = (N.rankRuns || []).map(isoMin);
+  // Overview's "Since" bar: what the latest fetch or run brought (changes since the one before it ended), moving on
+  // with each; "Mark all seen" holds it at that moment until the next update passes it
+  st.seenAt = Math.max(st.markedSeen ?? -Infinity, st.rankAt[1] ?? NOW0 - 135);
   const r = D.lastRun;
   st.lastRun = r ? { n: r.id, at: isoMin(r.finished_at || r.started_at), stats: r.stats || {}, model: r.model } : { n: 0, at: NOW0, stats: {} };
   if (!st.run?.active) st.log = r ? r.log.map(l => ({ at: isoMin(l.ts), html: l.html })) : [];
