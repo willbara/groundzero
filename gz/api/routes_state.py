@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
-from .. import repo
+from .. import memory, repo
 from ..config import Config
 from ..db import Database
 from ..ingest import icons, images
@@ -70,7 +70,10 @@ def state(request: Request, asof: str | None = None, shape: str | None = None,
     out["activeRun"] = runner.active if runner else None
     # Returned as is: FastAPI would first walk all ~6 MB of the dict to make it JSON-safe, which costs more than the
     # encoding itself, and nothing here needs that (every value is already a str, number, bool, list or dict).
-    return JSONResponse(out)
+    resp = JSONResponse(out)  # encoded here: the dict and the build's working memory are garbage after this
+    del out
+    memory.trim()  # about 2 ms; without it the build's peak (several builds at once after a run) stays held
+    return resp
 
 
 @router.get("/articles/text")

@@ -32,7 +32,10 @@ def anon_mb() -> int:
     return 0
 
 
-def run(path: str, n: int, rounds: int) -> None:
+def run(path: str, n: int, rounds: int, arenas: int) -> None:
+    if arenas:
+        from gz import memory
+        memory.limit_arenas(arenas)
     db, cfg = Database(path), Config()
     go = [threading.Event() for _ in range(n)]
     done = threading.Semaphore(0)
@@ -60,13 +63,14 @@ def main() -> None:
     ap.add_argument("db", help="a copy of the inbox")
     ap.add_argument("--threads", type=int, nargs="+", default=[1, 8, 32])
     ap.add_argument("--rounds", type=int, default=2)
+    ap.add_argument("--arenas", type=int, default=0, help="cap malloc arenas from inside, as the app does (0: leave)")
     a = ap.parse_args()
     if len(a.threads) > 1:  # one process per count, so each starts clean
         import subprocess
         for n in a.threads:
-            subprocess.run([sys.executable, __file__, a.db, "--threads", str(n), "--rounds", str(a.rounds)], check=True)
+            subprocess.run([sys.executable, __file__, a.db, "--threads", str(n), "--rounds", str(a.rounds), "--arenas", str(a.arenas)], check=True)
         return
-    run(a.db, a.threads[0], a.rounds)
+    run(a.db, a.threads[0], a.rounds, a.arenas)
 
 
 if __name__ == "__main__":

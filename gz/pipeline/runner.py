@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from .. import repo
+from .. import memory, repo
 from .. import settings as user_settings
 from ..config import Config
 from ..db import Database
@@ -553,5 +553,6 @@ class Runner:
                     log.exception("trimming run history failed")
             self.active = None
             self._lock.release()
+            memory.trim()  # a run frees a lot (page text, vectors); give it back rather than hold it until the next
             if self.emit:
                 self.emit("run.done", {"run_id": run_id, "status": ctx.status, "stats": ctx.stats})

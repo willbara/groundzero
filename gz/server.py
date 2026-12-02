@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from . import auth, repo
+from . import auth, memory, repo
 from . import settings as user_settings
 from .api import routes_data, routes_feeds, routes_llm, routes_runs, routes_state, routes_user, sse
 from .api.sse import Bus
@@ -23,6 +23,7 @@ from .pipeline.scheduler import Scheduler
 def create_app(cfg: Config | None = None, db: Database | None = None, resolver=None, llm: LLM | None = None,
                services: dict | None = None) -> FastAPI:
     cfg = cfg or get_config()
+    memory.limit_arenas()  # before the server's threads start: each would otherwise keep its own malloc pool
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
