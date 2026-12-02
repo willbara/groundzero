@@ -117,6 +117,13 @@ every answer reused (0 calls). **Working as built**; the cost is about one call 
 (for example, re-read a story at most every few hours unless a new outlet joins) would change what the page shows:
 **confirm** first.
 
+**17. A day of model work on the emulated CPU** (measured 2026-12-01, `scripts/replay_day.py`). The trial's first 24 h
+(Nov 26, 1:22 PM to Nov 27, 1:22 PM; 38 saved extractions on 17 stories) sent again to the CPU profile (cores 0–5,
+10 GB cap, one request at a time), with today's group check on each story's latest facts: 110 extraction calls in
+47.6 min (26.0 s each; median 27.2, 95th 34.4, max 40.2), 29 matches in 54 asks in 2.5 min (none failed): **50.1 min
+of model time for the day**. The same day embedded 2,582 articles in 2.7 min (the inbox's embed server, not the
+emulation). The live inbox ran beside it, so the CPU was not idle. Still an emulation: nothing measured on the i5-8500T.
+
 ## App restarts during the trial
 
 Nov 26: 10:38 PM (dropped figures keep their label); 11:12 PM (article-choice rules); 2:31 PM (readable lines, figures
