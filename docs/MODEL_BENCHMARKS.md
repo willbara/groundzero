@@ -1,8 +1,9 @@
 # Model benchmarks
 
 Chat models for fact extraction, measured with `scripts/bench.py`. Status 2026-11-27. The default stays
-**Qwen3.5-4B Q4_K_M with prompt v4** until a candidate wins under the rule in [EXTRACTION.md](EXTRACTION.md).
-No candidate has won. Differences here are a general picture: several gaps are within seed noise, and some may come
+**Qwen3.5-4B Q4_K_M** until a candidate wins under the rule in [EXTRACTION.md](EXTRACTION.md). No candidate has won.
+These runs used prompt v4; the default is now v4l8 (the same wording with an 8-item limit, 2026-12-01). Embedding
+models are at the end. Differences here are a general picture: several gaps are within seed noise, and some may come
 from the prompt rather than the model.
 
 ## Setup
@@ -108,6 +109,25 @@ points on verified rate are within noise (v4's seeds spanned 88.4–89.5%).
   The unnamed-speaker problem is the cause. A v10 that requires a named speaker for claims is the obvious next prompt
   to test; that would be a new prompt.
 - **v4 was chosen for Qwen.** A prompt that suits Q3 may not suit Qwen; check any prompt on Qwen before changing the default.
+
+## Embedding models
+
+The app embeds article text for story grouping and fact matching with **multilingual-e5-small Q8_0** (118M parameters,
+132 MB, converted here with `scripts/convert_embed.py`). A candidate is measured with `scripts/cluster_gold.py` (grouping
+on the hand labels) and `scripts/diff_eval.py` (fact matching), and timed on the CPU profile.
+
+| Model | Loads in llama.cpp | Verdict |
+|---|---|---|
+| **multilingual-e5-small Q8_0** (default) | yes | default |
+| Mistral Multimodal Embed 1B Q8_0 (2026-12-01) | **no**: `unknown model architecture: 'mistral_contrastive'` on both builds (`b12680`) | **not benchmarked**; cannot run in the stack |
+
+**Mistral Multimodal Embed 1B** (`models/Mistral-Multimodal-Embed-1B-Q8_0.gguf`, 1.32 GB) is Mistral's image, video and
+text dual encoder (1.24B parameters: text 783M, vision 409M, video 50M; 1,024-dimension vectors). Its GGUF declares the
+architecture `mistral_contrastive`, which upstream llama.cpp does not have, and it carries no tokenizer or model settings
+in its metadata (9 keys), so it needs its publisher's own Python loader. That breaks the llama.cpp-only runtime. Even if
+support lands, expect it to be far slower than e5-small on the CPU (its text tower is about 7× the size, against 2.7 minutes
+of embedding a day now) and about 0.8 GB more resident memory; the app embeds only text, so the vision and video parts
+are dead weight. Revisit only if llama.cpp adds the architecture.
 
 ## Earlier results (2026-11-24, from project notes; not re-scored)
 
