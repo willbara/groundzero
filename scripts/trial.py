@@ -116,7 +116,7 @@ def sample(_args) -> None:
         time.sleep(EVERY_S)
 
 
-def _jsonl(name: str, since: str) -> list[dict]:
+def _jsonl(name: str, since: str, end: str = "~") -> list[dict]:
     p = trial.directory(DB) / name
     if not p.exists():
         return []
@@ -126,7 +126,7 @@ def _jsonl(name: str, since: str) -> list[dict]:
             row = json.loads(line)
         except ValueError:
             continue  # a line cut off by a stop
-        if row["at"] >= since:
+        if since <= row["at"] < end:
             out.append(row)
     return out
 
@@ -153,12 +153,16 @@ def report(_args) -> None:
         if not starts:
             sys.exit("no trial has been started")
         since, until = starts[-1]["at"], starts[-1]["until"]
+    # a stopped trial ends at its stop; nothing after it (runs with the model off, later restarts) is counted
+    stops = [e["at"] for e in _jsonl("events.jsonl", "") if e["event"] == "stop" and e["at"] > since]
+    end = min(stops) if stops else "~"
     tz = ZoneInfo(get_config().time.display_tz)
     local = lambda s: parse_iso(s).astimezone(tz).strftime("%b %-d, %-I:%M %p")  # noqa: E731
-    hours = (utc_now() - parse_iso(since)).total_seconds() / 3600
-    print(f"Trial from {local(since)}; automatic reading stops {local(until) if until else 'never'}; {hours:.1f} h so far")
+    hours = ((parse_iso(end) if stops else utc_now()) - parse_iso(since)).total_seconds() / 3600
+    print(f"Trial from {local(since)}; automatic reading stops {local(until) if until else 'never'}; "
+          + (f"stopped {local(end)} after {hours:.1f} h" if stops else f"{hours:.1f} h so far"))
 
-    runs = c.execute("SELECT * FROM runs WHERE started_at >= ? ORDER BY id", (since,)).fetchall()
+    runs = c.execute("SELECT * FROM runs WHERE started_at >= ? AND started_at < ? ORDER BY id", (since, end)).fetchall()
     stats = [json.loads(r["stats"] or "{}") for r in runs]
     print(f"\nRUNS {len(runs)} · {dict(Counter(r['status'] or 'running' for r in runs))}")
     walls = []
@@ -171,15 +175,15 @@ def report(_args) -> None:
     gaps = [(parse_iso(b["started_at"]) - parse_iso(a["started_at"])).total_seconds() / 60
             for a, b in zip(runs, runs[1:], strict=False)]
     print("  minutes between starts:", _spread(gaps))
-    for r in c.execute("SELECT run_id, stage, level, html_safe_text t FROM run_log WHERE ts >= ? AND level IN ('err')",
-                       (since,)):
+    for r in c.execute("SELECT run_id, stage, level, html_safe_text t FROM run_log WHERE ts >= ? AND ts < ? "
+                       "AND level IN ('err')", (since, end)):
         print(f"  error in run {r['run_id']} {r['stage']}: {r['t'][:200]}")
     total = lambda k: sum(s.get(k, 0) for s in stats)  # noqa: E731
     print(f"\nINTAKE new {total('new')} · edited {total('revised')} · feed errors {total('errors')} · "
           f"full text {total('fulltext_ok')}/{total('fulltext_tried')}")
 
     calls = c.execute("SELECT l.*, a.first_seen_at seen FROM llm_calls l LEFT JOIN articles a ON a.id=l.article_id "
-                      "WHERE l.kind='extract' AND l.at >= ?", (since,)).fetchall()
+                      "WHERE l.kind='extract' AND l.at >= ? AND l.at < ?", (since, end)).fetchall()
     auto = [x for x in calls if x["run_id"] is not None]
     outside = [x for x in auto if x["seen"] and (x["seen"] < since or (until and x["seen"] >= until))]
     bad = [x for x in calls if not x["ok"]]
@@ -198,7 +202,7 @@ def report(_args) -> None:
         print(f"  CPU estimate for these calls at {CPU_SEC_PER_ARTICLE} s each: {len(calls) * CPU_SEC_PER_ARTICLE / 60:.0f} min "
               f"({len(calls) * CPU_SEC_PER_ARTICLE / 60 / max(hours, 1) * 24:.0f} min per 24 h; unmeasured on the i5)")
 
-    recs = _jsonl("extractions.jsonl", since)
+    recs = _jsonl("extractions.jsonl", since, end)
     last: dict[str, dict] = {}
     seen_text: dict[tuple, list] = {}
     why, repeats, same, same_items, wasted_s, churn, waits, sent = Counter(), 0, 0, 0, 0.0, [], [], set()
@@ -252,7 +256,7 @@ def report(_args) -> None:
           f"by an equal number {sum('members' not in g for g in matched)}")
 
     edits = c.execute("SELECT r.*, a.text_quality q, a.feed_id feed FROM article_revisions r JOIN articles a ON a.id=r.article_id "
-                      "WHERE r.seen_at >= ?", (since,)).fetchall()
+                      "WHERE r.seen_at >= ? AND r.seen_at < ?", (since, end)).fetchall()
     first_read: dict[int, str] = {}
     for x in calls:
         first_read[x["article_id"]] = min(x["at"], first_read.get(x["article_id"], x["at"]))
@@ -266,7 +270,7 @@ def report(_args) -> None:
     print("  most edits:", ", ".join(f"{names.get(f, f)} {n}" for f, n in Counter(e["feed"] for e in edits).most_common(5)))
     print("  not seen: changes to a page's body. Only feed headlines and summaries are compared; a page is fetched once.")
 
-    samples = _jsonl("samples.jsonl", since)
+    samples = _jsonl("samples.jsonl", since, end)
     print(f"\nRESOURCES {len(samples)} samples")
     for u in UNITS:
         got = [s["units"].get(u, {}) for s in samples]

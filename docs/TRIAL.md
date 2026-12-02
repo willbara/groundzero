@@ -102,6 +102,21 @@ the reader's precision mode dropped, with the words in it (27 of 73 CBS texts in
 could reverse a sentence's meaning). Fixed in `gz/ingest/fulltext.py` (with a test); live from 2:04 AM. **Articles saved
 before keep the broken text.** Other outlets are not ruled out.
 
+**15. The routine marks** (scored 2026-12-01, `trial.py report`, which now ends at the stop event). 31.5 h, 30 runs
+(21 ok, 9 warn), 198 model calls. No call on an article outside the window (0); no run ended in error (0); failed calls
+0 of 198 (mark ≤1%). **All three met.** Median call 2.4 s on the GPU; 804 tokens in, 329 out; 112 articles cut at the
+token limit.
+
+**16. Repeat extractions under the closest-first rule** (checked 2026-12-01). 45 repeats on 30 stories used 52 of the
+198 calls (26%); unchanged articles reused their saved answer (204 of 402), and no call was spent on text already read
+word for word. Most repeats swap one article: on a story still growing, a newer article is closer to the latest
+development and pushes out the farthest one (1 added and 1 dropped in 18 repeats; 6 of 48 added articles had been read,
+dropped and came back). Seven were an outlet rewriting its headline or summary. The Thanksgiving storm (s283) was read
+15 times in 26 h, about once an hour, and a GTA 6 story 7 times. The one "same input" repeat was Extract facts, with
+every answer reused (0 calls). **Working as built**; the cost is about one call per growing story per hour. A limit
+(for example, re-read a story at most every few hours unless a new outlet joins) would change what the page shows:
+**confirm** first.
+
 ## App restarts during the trial
 
 Nov 26: 10:38 PM (dropped figures keep their label); 11:12 PM (article-choice rules); 2:31 PM (readable lines, figures
