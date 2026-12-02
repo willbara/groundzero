@@ -158,6 +158,17 @@ def group(db: Database, vecs: dict, p: cluster.Params) -> dict[int, str]:
     return dict(db.conn.execute("SELECT article_id, story_id FROM story_articles").fetchall())
 
 
+def group_merged(db: Database, vecs: dict, p: cluster.Params, sim: float, horizon: float, rare: float
+                 ) -> tuple[dict[int, str], int]:
+    """The app's grouping, then the reconciling pass (cluster.merge_candidates / apply_merge) over all of it."""
+    group(db, vecs, p)
+    with db.tx() as c:
+        merges = cluster.merge_candidates(c, vecs, sim=sim, horizon_h=horizon, rare=rare)
+        for m in merges:
+            cluster.apply_merge(c, m)
+    return dict(db.conn.execute("SELECT article_id, story_id FROM story_articles").fetchall()), len(merges)
+
+
 def group_old(db: Database, vecs: dict) -> dict[int, str]:
     """The live setting before the retune: within each folder, cosine to the story's average only, join at
     OLD_SIM, no roundup rule. Entity/time check and window as they are now (they did not change)."""
@@ -226,6 +237,10 @@ def main() -> None:
     ap.add_argument("--old", action="store_true", help="also score the live setting from before the retune")
     ap.add_argument("--review", action="store_true", help="write the labels as a readable sheet")
     ap.add_argument("--before-fix", action="store_true", help="also score without the 2026-11-25 title rules")
+    ap.add_argument("--merge", action="store_true", help="also score the reconciling pass")
+    ap.add_argument("--merge-sim", type=float, nargs="*", default=[cluster.MERGE_SIM])
+    ap.add_argument("--merge-horizon", type=float, nargs="*", default=[cluster.MERGE_HORIZON_H])
+    ap.add_argument("--merge-rare", type=float, nargs="*", default=[cluster.MERGE_RARE])
     args = ap.parse_args()
     labels = json.loads(Path(args.labels).read_text())
     if args.review:
@@ -246,6 +261,14 @@ def main() -> None:
             runs.append(("before the fix (3a33cfb)", group_before_fix(db, vecs)))
         for sim in args.sim or [cluster.Params().sim]:
             runs.append((f"app code, sim {sim:.3f}", group(db, vecs, cluster.Params(sim=sim))))
+        if args.merge:
+            for ms in args.merge_sim:
+                for mh in args.merge_horizon:
+                    for mr in args.merge_rare:
+                        predicted, n = group_merged(db, vecs, cluster.Params(), ms, mh, mr)
+                        mixed = {s for s in set(predicted.values())
+                                 if len({folders[a] for a, x in predicted.items() if x == s}) > 1}
+                        runs.append((f"+merge {ms:.3f}/{mh:.0f}h/rare{mr:g} ({n}{', MIXED' if mixed else ''})", predicted))
         print(f"{len(ids)} articles")
         for title, gold in (("stories as labelled (one story may span folders)", Gold(labels, ids)),
                             ("each folder's part of a story counted as its own story (the pass marks use this)",

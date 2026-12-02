@@ -8,7 +8,8 @@ inside the rolling window and are in the same folder, if
   2. the sanity check passes (when enabled): the article shares at least one named entity with the
      story and lies within 36 h of it.
 Otherwise it starts a new story "s<article id>". Assigned articles never move, so story IDs are stable
-across runs. Stories are never merged or split silently; a refused join is logged as a story event.
+across runs. Stories are never merged or split silently; a refused join is logged as a story event. A separate,
+logged and reversible pass (`merge_candidates`, `apply_merge`, `undo_merge`) joins stories that split; runs never call it.
 
 Why words as well as embeddings: embeddings put articles on one topic close together (every security flaw
 looks like every other). Rare shared words ("Java4Shell", a surname) tell one story from its topic.
@@ -22,13 +23,14 @@ headlines make this generous, which is fine: the check only refuses joins that s
 from __future__ import annotations
 
 import html
+import json
 import math
 import re
 import sqlite3
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from functools import cached_property
 from itertools import combinations
 
@@ -274,6 +276,160 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: Par
                 stories[sid] = _Story(sid, r["folder_id"], v.copy(), 1, at, at, set(ents), dict(doc))
             res.created.append(sid)
     return res
+
+
+# ── reconciling stories that split ──────────────────────────
+#
+# Assigned articles never move as articles arrive, so a story that split early stays split: the 36 h gate and the
+# join bar refuse a later piece, and it starts a story of its own. This pass finds such pieces afterwards and joins
+# them, as a separate, logged and reversible step (never part of a run): pairs of stories in one folder whose whole
+# centroids and words are closer than an article must be to join, and which share a rare name. A story is either kept
+# or merged away in one pass, never both, so merges cannot chain one story into the next. The older story keeps its ID.
+
+MERGE_SIM = 0.95         # story-to-story score needed (same score as a join: centroid cosine + LEX_WEIGHT x words)
+MERGE_HORIZON_H = 168    # how far apart two stories' time spans may be
+MERGE_RARE = 3.0         # a shared name counts if at most this many stories in play carry it (below 1: that share)
+
+
+@dataclass
+class Merge:
+    into: str            # the older story: it keeps its ID
+    src: str             # merged into it
+    folder: str
+    score: float
+    shared: list[str]    # rare names both carry
+    gap_h: float
+    n_into: int
+    n_src: int
+
+
+def _stories_in_play(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], since: datetime | None,
+                     ) -> tuple[dict[str, _Story], dict[str, datetime]]:
+    q = ("SELECT s.id, s.folder_id, s.created_at, a.id aid, a.title, a.text, a.summary, a.published_at "
+         "FROM stories s JOIN story_articles sa ON sa.story_id=s.id JOIN articles a ON a.id=sa.article_id")
+    rows = c.execute(q + (" WHERE s.last_at >= ?" if since else "") + " ORDER BY a.published_at, a.id",
+                     (to_iso(since),) if since else ()).fetchall()
+    docs = tfidf({r["aid"]: words(r["title"], r["text"] or r["summary"]) for r in rows})
+    stories: dict[str, _Story] = {}
+    created: dict[str, datetime] = {}
+    alone: set[str] = set()
+    for r in rows:
+        at = parse_iso(r["published_at"])
+        s = stories.get(r["id"])
+        if s is None:
+            if stands_alone(r["title"]):
+                alone.add(r["id"])
+            s = stories[r["id"]] = _Story(r["id"], r["folder_id"], None, 0, at, at, set())
+            created[r["id"]] = parse_iso(r["created_at"])
+        s.add(vectors.get(r["aid"]), at, entities(r["title"], r["text"]), docs[r["aid"]])
+    for sid in alone:  # a roundup or a shopping post is no story to merge with
+        stories.pop(sid, None)
+    return stories, created
+
+
+def merge_candidates(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], *, sim: float = MERGE_SIM,
+                     horizon_h: float = MERGE_HORIZON_H, rare: float = MERGE_RARE,
+                     since: datetime | None = None) -> list[Merge]:
+    """The merges this pass would make, best first. Reads only.
+
+    One level: the best-scoring pairs go first, and a story either takes others in or is merged away, never both. So
+    no chain of pieces each close to the next can grow into a grab-bag; the price is that a piece whose best match
+    was another piece may stay apart. (Agglomerating merged pieces and scoring them again was tried, 2026-12-01: the
+    growing centroid pulled in neighbouring stories, and precision on gold-corpus fell from 0.950 to 0.885.)"""
+    stories, created = _stories_in_play(c, vectors, since)
+    df = Counter(e for s in stories.values() for e in s.ents)
+    limit = rare if rare >= 1 else rare * len(stories)
+    by_folder: dict[str, list[_Story]] = {}
+    for s in stories.values():
+        if s.centroid is not None:
+            by_folder.setdefault(s.folder, []).append(s)
+    pairs: list[Merge] = []
+    for folder, group in by_folder.items():
+        if len(group) < 2:
+            continue
+        cen = np.stack([s.centroid for s in group])
+        close = cen @ cen.T
+        for i, j in zip(*np.nonzero(np.triu(close + LEX_WEIGHT >= sim, k=1)), strict=True):
+            a, b = group[i], group[j]
+            gap = 0.0 if a.first <= b.last and b.first <= a.last else min(
+                abs((a.first - b.last).total_seconds()), abs((b.first - a.last).total_seconds())) / 3600
+            if gap > horizon_h:
+                continue
+            na, nb = a.word_norm, b.word_norm
+            words_cos = sum(x * b.lex.get(w, 0.0) for w, x in a.lex.items()) / (na * nb) if na and nb else 0.0
+            score = float(close[i, j]) + LEX_WEIGHT * words_cos
+            shared = sorted(e for e in a.ents & b.ents if df[e] <= limit)
+            if score < sim or not shared:
+                continue
+            old, new = sorted((a, b), key=lambda s: (created[s.id], s.id))
+            pairs.append(Merge(old.id, new.id, folder, round(score, 4), shared, round(gap, 1), old.n, new.n))
+    pairs.sort(key=lambda m: -m.score)
+    kept: set[str] = set()   # stories that take others in
+    gone: set[str] = set()   # stories merged away
+    out = []
+    for m in pairs:
+        if m.src in kept or m.src in gone or m.into in gone:
+            continue
+        kept.add(m.into)
+        gone.add(m.src)
+        out.append(m)
+    return out
+
+
+_STORY_TABLES = ("story_facts", "facts", "fact_groups")
+
+
+def apply_merge(c: sqlite3.Connection, m: Merge) -> int:
+    """Move `m.src`'s articles into `m.into` and remove `m.src`, logging all that an undo needs. Returns the event id."""
+    row = c.execute("SELECT * FROM stories WHERE id=?", (m.src,)).fetchone()
+    if row is None or not c.execute("SELECT 1 FROM stories WHERE id=?", (m.into,)).fetchone():
+        raise ValueError(f"no such story: {m.src if row is None else m.into}")
+    saved = {t: [dict(r) for r in c.execute(f"SELECT * FROM {t} WHERE story_id=?", (m.src,))] for t in _STORY_TABLES}
+    gids = [g["id"] for g in saved["fact_groups"]]
+    saved["fact_group_members"] = [dict(r) for r in c.execute(
+        f"SELECT * FROM fact_group_members WHERE group_id IN ({','.join('?' * len(gids))})", gids)] if gids else []
+    links = [dict(r) for r in c.execute("SELECT * FROM story_articles WHERE story_id=?", (m.src,))]
+    read = c.execute("SELECT read_at FROM read_state WHERE story_id=?", (m.src,)).fetchone()
+    detail = {"from": m.src, "score": m.score, "shared": m.shared, "gap_h": m.gap_h, "story": dict(row),
+              "articles": links, "read_at": read[0] if read else None, "rows": saved}
+    c.execute("UPDATE story_articles SET story_id=? WHERE story_id=?", (m.into, m.src))
+    c.execute("UPDATE stories SET created_at=MIN(created_at, ?), last_at=MAX(last_at, ?) WHERE id=?",
+              (row["created_at"], row["last_at"], m.into))
+    c.execute("DELETE FROM read_state WHERE story_id=?", (m.src,))
+    c.execute("DELETE FROM stories WHERE id=?", (m.src,))  # its facts go with it (saved above)
+    cur = c.execute("INSERT INTO story_events(story_id,kind,detail,at) VALUES(?,?,?,?)",
+                    (m.into, "merge", json.dumps(detail, ensure_ascii=False), to_iso(datetime.now(UTC))))
+    return int(cur.lastrowid)
+
+
+def undo_merge(c: sqlite3.Connection, event_id: int) -> str:
+    """Put a merged story back as it was. Articles it had that have since gone stay gone. Returns its ID."""
+    ev = c.execute("SELECT story_id, kind, detail FROM story_events WHERE id=?", (event_id,)).fetchone()
+    if ev is None or ev["kind"] != "merge":
+        raise ValueError(f"event {event_id} is not a merge")
+    d = json.loads(ev["detail"])
+    if c.execute("SELECT 1 FROM stories WHERE id=?", (d["from"],)).fetchone():
+        raise ValueError(f"story {d['from']} exists already: undone before?")
+
+    def put(table: str, row: Mapping) -> None:
+        c.execute(f"INSERT INTO {table}({','.join(row)}) VALUES({','.join('?' * len(row))})", tuple(row.values()))
+
+    put("stories", d["story"])
+    for link in d["articles"]:
+        c.execute("UPDATE story_articles SET story_id=?, sim=?, joined_at=? WHERE article_id=? AND story_id=?",
+                  (d["from"], link["sim"], link["joined_at"], link["article_id"], ev["story_id"]))
+    for table in (*_STORY_TABLES, "fact_group_members"):
+        for row in d["rows"].get(table, []):
+            put(table, row)
+    if d.get("read_at"):
+        c.execute("INSERT OR IGNORE INTO read_state(story_id, read_at) VALUES(?,?)", (d["from"], d["read_at"]))
+    left = c.execute("SELECT MIN(a.published_at), MAX(a.published_at) FROM story_articles sa JOIN articles a "
+                     "ON a.id=sa.article_id WHERE sa.story_id=?", (ev["story_id"],)).fetchone()
+    if left[0]:
+        c.execute("UPDATE stories SET last_at=? WHERE id=?", (left[1], ev["story_id"]))
+    c.execute("INSERT INTO story_events(story_id,kind,detail,at) VALUES(?,?,?,?)",
+              (ev["story_id"], "split", json.dumps({"undid": event_id, "story": d["from"]}), to_iso(datetime.now(UTC))))
+    return d["from"]
 
 
 # ── evaluation: pairwise precision / recall / F1 against reference labels ────
