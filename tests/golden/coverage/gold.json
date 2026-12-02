@@ -700,6 +700,570 @@
      ]
     }
    ]
+  },
+  {
+   "id": 657,
+   "feed": "guardianprivacy",
+   "title_hash": "fa753b496a000ebc",
+   "type": "investigation",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "The Israeli military uploaded 3.5m photos to Amazon's cloud to use its facial recognition on images of Palestinians",
+     "needs": [
+      "3.5",
+      "amazon",
+      "photo|image"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "The department told Amazon in early 2024 so it could use Rekognition for a facial recognition project",
+     "needs": [
+      "rekognition"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "The images were moved into an Amazon datacentre near Tel Aviv by a department known as Rolling Stone",
+     "needs": [
+      "rolling stone"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 658,
+   "feed": "guardianprivacy",
+   "title_hash": "3e9a6db9e09c975e",
+   "type": "data report",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Ethnic minority people are four times more likely to be chosen for South Wales police facial scans",
+     "needs": [
+      "four times|4 times",
+      "ethnic minorit",
+      "facial|face"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "24% of people selected for checks were from ethnic minorities (7% of the population)",
+     "needs": [
+      "24%|24 per"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "The force said the figures raised concerns about disproportionality and it is reviewing its approach",
+     "needs": [
+      "disproportionality|review"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "11% of people arrested in the area are from ethnic minorities",
+     "needs": [
+      "11"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 661,
+   "feed": "guardianprivacy",
+   "title_hash": "848734585b6d10bc",
+   "type": "investigation",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Palantir lobbied a health minister to extend its AI technology into GP records",
+     "needs": [
+      "palantir",
+      "gp",
+      "lobb|urged|argue"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "GP data is ruled out of Palantir's existing £330m contract with NHS England",
+     "needs": [
+      "330"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "The messages, between Louis Mosley and former health minister Zubir Ahmed, were obtained by Foxglove under FOI",
+     "needs": [
+      "foxglove|mosley|ahmed"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Palantir said the logic of joining up primary and secondary data is unarguable",
+     "needs": [
+      "unarguable"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 287,
+   "feed": "epoch",
+   "title_hash": "0bbe944b46b4dd52",
+   "type": "political news",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "The DNC announced 12 debates for the 2028 presidential primary",
+     "needs": [
+      "12",
+      "debate"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Candidates must sign a pledge to denounce outside 'dark money' spending to qualify",
+     "needs": [
+      "dark money|outside spending",
+      "denounc|pledge"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Five debates in 2027 and seven in 2028",
+     "needs": [
+      "five|5",
+      "seven|7"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Participation capped at 20 candidates across both nights",
+     "needs": [
+      "20"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 288,
+   "feed": "epoch",
+   "title_hash": "4e9e459dfa3a3ab8",
+   "type": "political news",
+   "must": [
+    {
+     "kind": "claim",
+     "core": true,
+     "says": "Treasury Secretary Scott Bessent said banks are the most resilient when it comes to cyberattacks",
+     "needs": [
+      "bessent",
+      "resilient"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Bessent likened bank patching glitches to a vaccine",
+     "needs": [
+      "vaccine"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Delta flights at Atlanta's airport were delayed by a problem with weight and balance calculations",
+     "needs": [
+      "delta",
+      "weight"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "A router outage triggered an FAA nationwide ground stop on Nov. 13 affecting about 1 million passengers",
+     "needs": [
+      "ground stop"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 291,
+   "feed": "epoch",
+   "title_hash": "3e7bdc810f20eb07",
+   "type": "political news",
+   "must": [
+    {
+     "kind": "claim",
+     "core": true,
+     "says": "Justice Sonia Sotomayor said she wouldn't be unhappy with term limits for Supreme Court justices",
+     "needs": [
+      "sotomayor",
+      "term limit",
+      "unhappy"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "She spoke at a Nov. 20 American Philosophical Society event in Philadelphia",
+     "needs": [
+      "philosophical society|philadelphia"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "She said no other country in the civilized democratic world has lifetime appointments for judges",
+     "needs": [
+      "lifetime|life tenure|life appointment"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "A Democratic bill would have justices retire after 18 years",
+     "needs": [
+      "18"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 292,
+   "feed": "epoch",
+   "title_hash": "ce4186de1a6c823b",
+   "type": "breaking news",
+   "must": [
+    {
+     "kind": "claim",
+     "core": true,
+     "says": "Iran's foreign ministry spokesperson Esmaeil Baghaei said Iran will use all its tools to confront the US naval blockade",
+     "needs": [
+      "baghaei|iran",
+      "blockade",
+      "tools|counter|confront"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Trump warned Iranian vessels trying to break the blockade would be at the bottom of the sea",
+     "needs": [
+      "bottom of the sea|sunk"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "The US reimposed the blockade on July 14 after the memorandum collapsed",
+     "needs": [
+      "july 14|reimpos"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Baghaei said the blockade violates the UN Charter and Iran may defend itself under Article 51",
+     "needs": [
+      "article 51|u.n. charter|un charter"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 294,
+   "feed": "epoch",
+   "title_hash": "04045355c5a8e303",
+   "type": "tech news",
+   "must": [
+    {
+     "kind": "claim",
+     "core": true,
+     "says": "Microsoft's Brad Smith warned the public should expect more outages in the coming months as AI sets off a race to patch flaws",
+     "needs": [
+      "smith",
+      "months",
+      "outage|patch|disruption|prepared"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Smith said AI made it much easier to find vulnerabilities in code",
+     "needs": [
+      "vulnerabilit"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Microsoft said its Nov. 12 outage was not a cyberattack but a latent defect",
+     "needs": [
+      "latent defect|lock contention|not cause|did not cause"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "The FBI said hackers have used an open-source tool called ARTEX",
+     "needs": [
+      "artex"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 304,
+   "feed": "guardianworld",
+   "title_hash": "fcfc489a6b44b025",
+   "type": "weather",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Coastal hazard warnings were issued across California as large waves hit the coast",
+     "needs": [
+      "california",
+      "wave"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "The Monterey buoy recorded a 34.1ft wave, the highest reading in 30 years",
+     "needs": [
+      "34.1"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Nearly 72,000 people evacuated in Odisha as Cyclone Akvan approaches",
+     "needs": [
+      "72,000|72000"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "One person died in storms in Johannesburg's Soweto",
+     "needs": [
+      "soweto|johannesburg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 305,
+   "feed": "guardianworld",
+   "title_hash": "5cf28ff6c8972986",
+   "type": "general news",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Environmentalists are replanting five baobabs that an exporter dug up to ship to Georgia",
+     "needs": [
+      "baobab",
+      "replant",
+      "five|5"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "The trees had been stranded in a Durban warehouse since July after authorities intercepted them",
+     "needs": [
+      "durban"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "The trees arrived at a reserve in Timbavati",
+     "needs": [
+      "timbavati"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "The baobabs weigh between 19 and 29 tonnes",
+     "needs": [
+      "19",
+      "29"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 436,
+   "feed": "bleeping",
+   "title_hash": "328fb5c67ca7c217",
+   "type": "security incident",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "A cyberattack on GlobeTopper caused an estimated $2.5 million in lost revenue",
+     "needs": [
+      "globetopper|iqstel",
+      "2.5"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "The attacker redeemed $70,000 in digital gift cards",
+     "needs": [
+      "70"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "The intrusion was detected on October 22 and the platform taken offline",
+     "needs": [
+      "october 22|oct. 22|offline|suspend"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "The attacker obtained client API credentials and integration keys, which were revoked",
+     "needs": [
+      "api",
+      "credential|key"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 182,
+   "feed": "pbs",
+   "title_hash": "9f39d7fc7bb738ab",
+   "type": "broadcast interview",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Jensen Huang is back as Nvidia CEO two weeks after resigning, after Trump pushed for his reinstatement",
+     "needs": [
+      "huang",
+      "reinstat|back|return"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Trump said Huang did absolutely nothing wrong",
+     "needs": [
+      "nothing wrong"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Nvidia shares surged more than 30 percent, adding $2 trillion in value",
+     "needs": [
+      "30 percent|30%|2 trillion"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 445,
+   "feed": "bleeping",
+   "title_hash": "1f50f44290e214ad",
+   "type": "security incident",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Hackers breached Rackspace Spot with leaked credentials and could read customers' Kubernetes Secrets",
+     "needs": [
+      "rackspace",
+      "secret|credential"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "The access happened on November 17, 2026, between about 00:20 and 22:00 UTC",
+     "needs": [
+      "november 17|nov. 17|17 november"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Rackspace revoked tokens, removed the pods, rotated keys and told customers to reissue tokens",
+     "needs": [
+      "revok|rotat|reissue"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 465,
+   "feed": "malwarebytes",
+   "title_hash": "6a07b914704b7b44",
+   "type": "security incident",
+   "must": [
+    {
+     "kind": "event",
+     "core": true,
+     "says": "Scattered Spider member Tyler Robert Buchanan was sentenced to six years in prison",
+     "needs": [
+      "buchanan",
+      "six|6",
+      "sentenc|prison"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "The crimes netted $11.6 million",
+     "needs": [
+      "11.6"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Noah Michael Urban got the longest sentence, 10 years",
+     "needs": [
+      "urban",
+      "10"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Buchanan pleaded guilty to conspiracy to commit wire fraud and aggravated identity theft",
+     "needs": [
+      "pleaded guilty|wire fraud"
+     ]
+    }
+   ]
   }
  ],
  "note": "Core needs name the subject and the action only; secondary details (a name, a source, a date) are separate supporting items."
