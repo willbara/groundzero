@@ -131,18 +131,16 @@ def ranked(stories: Iterable[Ranked], folder: str | None = None) -> list[Ranked]
     return sorted((s for s in stories if s.indep >= 2 and (folder is None or s.folder == folder)), key=rank_key)
 
 
-def assign_tiers(stories: Sequence[Ranked], cutoff_of: Callable[[str], int], cap: int, llm_on: bool = True) -> None:
-    """A = 2+ independent sources (tally), C = single source, B = selected for fact extraction.
+def assign_tiers(stories: Sequence[Ranked], cutoff_of: Callable[[str], int], llm_on: bool = True) -> None:
+    """A = 2+ independent sources (tally), C = single source, B = shows its extracted facts.
 
-    B goes to the top `cap` stories (by rank) that have facts available and meet their folder's cutoff.
-    `stories` must be in the demo's story order so ties break the same way.
+    B goes to every story that has facts and meets its folder's cutoff. (The cap limits how many stories a run
+    extracts, not how many show their facts.)
     """
     for s in stories:
         s.tier = "A" if s.indep >= 2 else "C"
     if not llm_on:
         return
-    used = 0
-    for s in sorted((s for s in stories if s.has_facts and s.indep >= cutoff_of(s.folder)), key=rank_key):
-        if used < cap:
+    for s in stories:
+        if s.has_facts and s.indep >= cutoff_of(s.folder):
             s.tier = "B"
-            used += 1

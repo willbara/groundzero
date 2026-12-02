@@ -9,7 +9,7 @@ import { $, I, esc, plural } from "./util.js";
 
 // each setting under the name the Settings page gives it, in the page's order
 const NAMES = {
-  provider: "Model provider", trunc: "Input truncation", cutoff: "Importance cutoff", cap: "Daily cap",
+  provider: "Model provider", trunc: "Input truncation", cutoff: "Importance cutoff", cap: "Stories per run",
   gate: "Quote matching", showDropped: "Show dropped facts", minSources: "Minimum sources", window: "Rolling window",
   sim: "Similarity threshold", sanity: "Entity / time check", schedule: "Schedule", staleAfter: "Mark a source stale after",
   fetchTimeout: "Request timeout", fetchTotal: "Feeds at once", fetchPerHost: "Feeds at once per site",

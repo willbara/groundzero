@@ -318,7 +318,7 @@ def test_export_and_restore_on_the_page(cfg, full, tmp_path):
             assert page.locator("#rsChanges").is_hidden()
             page.check("#rsSettings")
             shown = page.inner_text("#rsChanges")
-            assert "Delete old articles" in shown and "Never → 30 days" in shown and "Daily cap" in shown
+            assert "Delete old articles" in shown and "Never → 30 days" in shown and "Stories per run" in shown and "10/run → 7/run" in shown
             # the warning stays in view however far the dialog is scrolled, on a phone too
             page.set_viewport_size({"width": 390, "height": 700})
             for top in (0, 10_000):

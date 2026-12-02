@@ -24,7 +24,7 @@ from ..ingest import fetch as ingest_fetch
 from ..ingest import files, fulltext, icons, images
 from ..ingest.ssrf import Guard, Resolver
 from ..llm import embed, prompts
-from ..time import local_day_start, to_iso, utc_now
+from ..time import to_iso, utc_now
 from . import cluster, extract, facts_job, trial
 from .digest import Settings as DigestSettings
 from .digest import derive
@@ -379,11 +379,13 @@ async def stage_extract(ctx: RunContext) -> None:
         return
     llm = _llm(ctx)
     # Planning reads and derives over the window (sync): in a worker thread, not on the event loop.
-    dset, chosen, need, feeds = await asyncio.to_thread(_extract_plan, ctx)
+    dset, chosen, need, waiting, feeds = await asyncio.to_thread(_extract_plan, ctx)
     opt = await facts_job.options(llm, ctx.cfg, s)
     with ctx.db.tx() as t:
         repo.run_set_model(t, ctx.run_id, opt.model, prompts.active().VERSION)
-    ctx.log(f"Extraction today: {len(chosen)} of {dset.cap} · {len(need)} to extract (new or changed article set) · "
+    ctx.log(f"Extraction this run: {len(need)} of up to {dset.cap} · {len(chosen)} stories meet the cutoff, "
+            f"{len(chosen) - len(need) - waiting} unchanged"
+            + (f", {waiting} new or changed left for the next run" if waiting else "") + " · "
             f"{esc(opt.model)} · prompt {prompts.active().VERSION} · trunc {opt.trunc} tokens · ctx {opt.slot_ctx} · "
             f"{opt.parallel} {'slot' if opt.parallel == 1 else 'slots'}")
     jobs = await facts_job.do_extract(ctx.db, llm, opt, need, feeds, ctx.run_id, ctx.log, ctx.progress)
@@ -392,7 +394,7 @@ async def stage_extract(ctx: RunContext) -> None:
     failed = len(need) - len(jobs)
     secs = sum(j.result.seconds for j in jobs)
     n_art = sum(len(j.result.picks) for j in jobs)
-    ctx.stats.update(tier_b=len(chosen), extracted=len(jobs), extract_failed=failed, extract_articles=n_art,
+    ctx.stats.update(tier_b=len(need), extracted=len(jobs), extract_failed=failed, extract_articles=n_art,
                      extract_s=round(secs, 1))
     if failed:
         ctx.warnings.append(f"{failed} clusters failed extraction")
@@ -419,14 +421,15 @@ def _extract_plan(ctx: RunContext):
         since, until = allowed
         ctx.log(f"trial · only articles first seen from {to_iso(since)}"
                 + (f" to {to_iso(until)}" if until else "") + f" · {len(result.stories)} stories have any")
-    today = extract.extracted_today(c, local_day_start(ctx.now, ctx.cfg.time.display_tz))
-    chosen = extract.select(result, dset.cutoff_of, dset.cap, today)
+    chosen = extract.select(result, dset.cutoff_of)
     feeds = {f.id: f for f in repo.list_feeds(c)}
     hint = facts_job.paywall_hint(ctx.db)
-    need = [d for d in chosen
-            if extract.signature(facts_job.chosen_articles(ctx.db.conn, d, feeds, hint, ctx.cfg.embed.name)[0]) !=
-            (meta[d.id]["sig"] if d.id in meta else None)]
-    return dset, chosen, need, feeds
+    # the cap is per run: the best-ranked stories whose article set is new or changed; the rest wait for a later run
+    changed = [d for d in chosen
+               if extract.signature(facts_job.chosen_articles(ctx.db.conn, d, feeds, hint, ctx.cfg.embed.name)[0]) !=
+               (meta[d.id]["sig"] if d.id in meta else None)]
+    need = changed[:dset.cap]
+    return dset, chosen, need, len(changed) - len(need), feeds
 
 
 @stage("verify")

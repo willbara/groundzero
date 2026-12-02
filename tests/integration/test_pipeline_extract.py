@@ -80,7 +80,7 @@ def test_second_run_extracts_nothing_new(ex):
     n = chat.count("chat")
     r = run(client)
     assert chat.count("chat") == n and r["stats"]["extracted"] == 0
-    assert any("0 to extract" in line for line in lines(r))
+    assert any("Extraction this run: 0 of up to" in line for line in lines(r))
 
 
 def test_gate_rejects_each_failure_class(cfg, pipeline_db):
@@ -152,3 +152,19 @@ def test_extract_now_unavailable_and_off(cfg, pipeline_db):
         assert client.post(f"/api/stories/{sid}/extract").status_code == 503
         client.put("/api/settings", json={"provider": "off"})
         assert client.post(f"/api/stories/{sid}/extract").status_code == 409
+
+
+def test_cap_is_per_run(ex):
+    """Each run extracts up to `cap` stories that are new or changed, best first; unchanged ones don't count, and
+    every story with facts shows them."""
+    client, chat, db = ex
+    assert client.put("/api/settings", json={"cap": 2}).status_code == 200
+    first = run(client)
+    assert first["stats"]["tier_b"] == first["stats"]["extracted"] == 2, lines(first)
+    assert any("left for the next run" in line for line in lines(first))
+    second = run(client)
+    assert second["stats"]["extracted"] == 2 and any("2 unchanged" in line for line in lines(second)), lines(second)
+    saved = {r[0] for r in db.conn.execute("SELECT story_id FROM story_facts")}
+    assert len(saved) == 4
+    shown = {k for k, v in client.get("/api/derived").json()["stories"].items() if v["tier"] == "B"}
+    assert shown == saved

@@ -22,7 +22,7 @@ import re
 import sqlite3
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import numpy as np
 
@@ -127,23 +127,11 @@ def signature(picks: Sequence[Article]) -> str:
     return h.hexdigest()[:16]
 
 
-def extracted_today(c: sqlite3.Connection, day_start: datetime) -> set[str]:
-    return {r[0] for r in c.execute("SELECT story_id FROM story_facts WHERE on_demand=0 AND created_at >= ?",
-                                    (day_start.strftime("%Y-%m-%dT%H:%M:%SZ"),))}
-
-
-def select(result: DigestResult, cutoff_of: Callable[[str], int], cap: int, today: set[str]) -> list[Derived]:
-    """Tier B for today: the top-ranked eligible stories, counting those already extracted today."""
-    eligible = sorted((d for d in result.stories.values() if d.indep >= cutoff_of(d.folder)),
-                      key=lambda d: (-d.indep, -len(d.feeds), d.first))  # same order as tally.rank_key
-    chosen, used = [], len(today)
-    for d in eligible:
-        if d.id in today:
-            chosen.append(d)
-        elif used < cap:
-            chosen.append(d)
-            used += 1
-    return chosen
+def select(result: DigestResult, cutoff_of: Callable[[str], int]) -> list[Derived]:
+    """The stories that meet their folder's cutoff, best first. A run extracts the first `cap` of them whose article
+    set is new or changed (runner._extract_plan); unchanged ones keep their facts and don't count."""
+    return sorted((d for d in result.stories.values() if d.indep >= cutoff_of(d.folder)),
+                  key=lambda d: (-d.indep, -len(d.feeds), d.first))  # same order as tally.rank_key
 
 
 @dataclass

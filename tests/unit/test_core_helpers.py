@@ -213,11 +213,12 @@ def test_is_copy_and_wire_origin():
     assert src.copy_of == {"paper": "wire"} and src.indep == 2
 
 
-def test_assign_tiers_cap_and_cutoff():
-    rs = [tally.Ranked(id=f"s{i}", folder="f", indep=i, n_feeds=i, first=i, has_facts=True) for i in range(1, 7)]
-    tally.assign_tiers(rs, lambda f: 3, cap=2)
-    assert {r.id: r.tier for r in rs} == {"s1": "C", "s2": "A", "s3": "A", "s4": "A", "s5": "B", "s6": "B"}
-    tally.assign_tiers(rs, lambda f: 3, cap=2, llm_on=False)
+def test_assign_tiers_cutoff():
+    """Every story with facts at or over its cutoff shows them: the cap limits a run's extractions, not the page."""
+    rs = [tally.Ranked(id=f"s{i}", folder="f", indep=i, n_feeds=i, first=i, has_facts=i != 4) for i in range(1, 7)]
+    tally.assign_tiers(rs, lambda f: 3)
+    assert {r.id: r.tier for r in rs} == {"s1": "C", "s2": "A", "s3": "B", "s4": "A", "s5": "B", "s6": "B"}
+    tally.assign_tiers(rs, lambda f: 3, llm_on=False)
     assert all(r.tier != "B" for r in rs)
 
 

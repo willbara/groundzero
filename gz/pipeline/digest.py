@@ -143,7 +143,7 @@ def derive(stories: Sequence[Story], articles: Iterable[Article], feeds: Sequenc
         ranked.append(Ranked(id=s.id, folder=s.folder, indep=d.indep, n_feeds=len(d.feeds), first=d.first,
                              has_facts=bool(s.facts or s.checked)))
 
-    assign_tiers(ranked, settings.cutoff_of, settings.cap, settings.llm_on)
+    assign_tiers(ranked, settings.cutoff_of, settings.llm_on)
     for r in ranked:
         out[r.id].tier = r.tier
 

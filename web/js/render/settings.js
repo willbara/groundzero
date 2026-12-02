@@ -16,11 +16,11 @@ export const TONES = ["sky", "pink", "green", "amber", "violet", "teal", "indigo
 export function estimate() {
   const q = live().filter(s => indep(s) >= cutoffOf(s.folder)).sort(rankCmp), take = q.slice(0, S.cap);
   const arts = take.reduce((n, s) => n + Math.min(s.feeds.size, 6), 0), per = secPerArticle();
-  return `At <b>${S.cutoff}+ sources</b>, <b>${q.length}</b> of the stories qualify and the cap takes <b>${take.length}</b>. That's about <b>${arts}</b> articles${per ? `, roughly <b>${durStr(arts * per)}</b> of CPU time at the measured ${per.toFixed(1)} s per article` : `. Time per article is measured after the first extraction (or by scripts/bench.py)`}.`;
+  return `At <b>${S.cutoff}+ sources</b>, <b>${q.length}</b> of the stories qualify. A run extracts at most <b>${take.length}</b> of them, about <b>${arts}</b> articles${per ? `, roughly <b>${durStr(arts * per)}</b> of CPU time at the measured ${per.toFixed(1)} s per article` : `. Time per article is measured after the first extraction (or by scripts/bench.py)`}. Stories already extracted are read again only when their articles change.`;
 }
 export const field = (label, ctl, hint = "") => `<div class="field"><span class="lab">${label}</span><div class="ctl">${ctl}</div>${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
 export const select = (k, opts) => `<select data-set="${k}">${opts.map(o => `<option ${String(S[k]) === String(o) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
-export const SHOW = { minSources: v => `${v}+`, trunc: v => `${v} tok`, cutoff: v => `${v}+`, cap: v => `${v}/day`, sim: v => (+v).toFixed(3), grain: v => Math.round(v * 100) + "%", glow: v => Math.round(v * 100) + "%" };
+export const SHOW = { minSources: v => `${v}+`, trunc: v => `${v} tok`, cutoff: v => `${v}+`, cap: v => `${v}/run`, sim: v => (+v).toFixed(3), grain: v => Math.round(v * 100) + "%", glow: v => Math.round(v * 100) + "%" };
 export const range = (k, min, max, step) => `<div class="range"><input type="range" data-set="${k}" min="${min}" max="${max}" step="${step}" value="${S[k]}"><output data-out="${k}">${SHOW[k](S[k])}</output></div>`;
 export const toggle = k => `<button class="switch" role="switch" aria-checked="${!!S[k]}" data-act="toggle" data-k="${k}"></button>`;
 export const segSet = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-act="set" data-k="${k}" data-val="${v}" aria-pressed="${String(S[k]) === String(v)}">${l}</button>`).join("")}</div>`;
@@ -38,7 +38,7 @@ function modelTab() {
 const extractionTab = () => cards(
   card("Which stories",
     field("Importance cutoff", range("cutoff", 2, 8, 1), "Sources needed before facts are extracted.")
-    + field("Daily cap", range("cap", 1, 30, 1), "The most stories to extract facts from in a day.")
+    + field("Stories per run", range("cap", 1, 30, 1), "The most stories one run extracts facts from: new stories, or ones whose articles changed. The rest wait for the next run.")
     + `<div class="est" id="est">${estimate()}</div>`),
   card("Summary",
     field("Summary style", segSet("summaryStyle", [["written", "Written"], ["lines", "Outlets' sentences"]]),
