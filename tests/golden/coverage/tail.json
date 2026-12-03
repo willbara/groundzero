@@ -1,0 +1,644 @@
+{
+ "version": 1,
+ "status": "draft (Claude, 2026-12-02; unreviewed)",
+ "how_scored": "as coverage.py: a must-have is covered if one kept fact carries every need in its text + quote. Every must-have is stated only between token 1,000 and 2,000 of the article (its needs are all in that window and not all in the first 1,000 tokens).",
+ "articles": [
+  {
+   "id": 645,
+   "feed": "wired",
+   "title_hash": "b625f5d145641d34",
+   "tokens": 2145,
+   "must": [
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Emissions measured again at days 1,606 and 2,442 had slowed, but the soil still breathed",
+     "needs": [
+      "1,606|2,442|1606|2442"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "A fuel cell detected an electron current through the irradiated soil",
+     "needs": [
+      "current",
+      "fuel cell|electron"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "A 2025 preprint reported four of the eight Krebs-cycle intermediates in sterile soil",
+     "needs": [
+      "krebs",
+      "four|4 of"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Ralser thinks enzymes are still present in the irradiated soil",
+     "needs": [
+      "ralser",
+      "enzyme"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 657,
+   "feed": "guardianprivacy",
+   "title_hash": "fa753b496a000ebc",
+   "tokens": 1911,
+   "must": [
+    {
+     "kind": "event",
+     "core": false,
+     "says": "The Nimbus contract bars the US companies from restricting or suspending Israeli use",
+     "needs": [
+      "nimbus|contract",
+      "restrict|suspend"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "The IDF does not intend to comment",
+     "needs": [
+      "idf|defence forces|defense forces",
+      "comment"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Blue Wolf, a smartphone app, scans Palestinians' faces in the West Bank",
+     "needs": [
+      "blue wolf"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 412,
+   "feed": "techcrunch",
+   "title_hash": "fa2e95f266d26926",
+   "tokens": 1525,
+   "must": [
+    {
+     "kind": "event",
+     "core": false,
+     "says": "HR closed its investigation without interviewing witnesses",
+     "needs": [
+      "witness"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Park received another low performance review and a reduced bonus in early 2026",
+     "needs": [
+      "bonus"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Park took medical leave in March for PTSD and anxiety",
+     "needs": [
+      "leave",
+      "ptsd|anxiety"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "In July Park and her lawyers notified Figma of intent to take legal action",
+     "needs": [
+      "july",
+      "legal action|lawsuit|sue"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 182,
+   "feed": "pbs",
+   "title_hash": "9f39d7fc7bb738ab",
+   "tokens": 1334,
+   "must": [
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Jeffries called the board's decision indefensible, irresponsible and incomprehensible",
+     "needs": [
+      "jeffries",
+      "indefensible|irresponsible|incomprehensible"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Cotton said Congress has much to investigate and will pass chip export control bills",
+     "needs": [
+      "cotton"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Huang agreed to appear before the Senate Banking Committee next week",
+     "needs": [
+      "banking committee"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 661,
+   "feed": "guardianprivacy",
+   "title_hash": "848734585b6d10bc",
+   "tokens": 1244,
+   "must": [
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Marc Farr said Palantir appears to be stretching the scope of its work",
+     "needs": [
+      "farr"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "The Department of Health and Social Care declined to comment",
+     "needs": [
+      "department of health|dhsc",
+      "declined|comment"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 658,
+   "feed": "guardianprivacy",
+   "title_hash": "3e9a6db9e09c975e",
+   "tokens": 1195,
+   "must": [
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "South Wales police said the technology's use is in its infancy",
+     "needs": [
+      "infancy|relatively small"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 342,
+   "feed": "guardianworld",
+   "title_hash": "21831944b3e0178d",
+   "tokens": 4524,
+   "must": [
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Trump likely made up to $15m as his Nvidia stock rose",
+     "needs": [
+      "15m|15 million|$15"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Trump owned as many as 370,000 Nvidia shares",
+     "needs": [
+      "370,000|370000"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "House Democratic leaders said it is appropriate Gomez is stepping down",
+     "needs": [
+      "gomez"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 451,
+   "feed": "verge",
+   "title_hash": "8dbb2c48ec53e4ca",
+   "tokens": 3290,
+   "must": [
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Nvidia will hire a chief compliance officer",
+     "needs": [
+      "compliance officer"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "The Times reported Alice Huang kept contact with an official of China's top spy agency",
+     "needs": [
+      "spy agency|intelligence agency|kang wei"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Schumer said Democrats will investigate any wrongdoing",
+     "needs": [
+      "schumer"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Warren said Nvidia still owes Congress answers on export controls",
+     "needs": [
+      "warren"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "The SEC had opened an investigation into whether Nvidia misled investors",
+     "needs": [
+      "misled"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 486,
+   "feed": "thn",
+   "title_hash": "4757bc6492dddad9",
+   "tokens": 3177,
+   "must": [
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "The attacker touched about 10 cloud accounts in roughly 44 hours",
+     "needs": [
+      "44"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "The FBI said some intrusions reach privileged access in under three hours",
+     "needs": [
+      "fbi",
+      "three hours|3 hours"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Check Point found more than 1,800 exposed ARTEX instances",
+     "needs": [
+      "1,800|1800"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Mandiant and GTIG saw attackers use an autonomous AI framework to turn patches into exploits",
+     "needs": [
+      "exploit_agent|mandiant|gtig"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 326,
+   "feed": "guardianworld",
+   "title_hash": "f35390548a6c52aa",
+   "tokens": 3000,
+   "must": [
+    {
+     "kind": "event",
+     "core": false,
+     "says": "The EU will ban Russian teams and athletes competing under the Russian flag",
+     "needs": [
+      "athlete|teams",
+      "ban"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "The transaction ban extends to some 60 Russian banks",
+     "needs": [
+      "60",
+      "bank"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "The EU is listing over 70 more ships",
+     "needs": [
+      "70",
+      "ship|vessel|tanker"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 459,
+   "feed": "malwarebytes",
+   "title_hash": "a537197d83e629af",
+   "tokens": 2617,
+   "must": [
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Files are copied to a randomly named folder in ProgramData",
+     "needs": [
+      "programdata"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "A RunOnce registry value is added",
+     "needs": [
+      "runonce|registry"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Donut Loader executes a DLL compressed with APLib",
+     "needs": [
+      "donut"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 646,
+   "feed": "wired",
+   "title_hash": "355da193df0d0495",
+   "tokens": 2494,
+   "must": [
+    {
+     "kind": "event",
+     "core": false,
+     "says": "This is the third strong El Niño in 11 years",
+     "needs": [
+      "third",
+      "11"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "The Peruvian anchovy fishery closed early",
+     "needs": [
+      "anchov"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Global fishmeal output was about half the year before",
+     "needs": [
+      "fishmeal",
+      "half"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Panama declared a national state of emergency",
+     "needs": [
+      "panama",
+      "emergency"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "The JRC projects an 83 percent spike in acute food insecurity in Central America",
+     "needs": [
+      "83"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 183,
+   "feed": "pbs",
+   "title_hash": "77c0f51dd67a87b7",
+   "tokens": 2345,
+   "must": [
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Alperovitch cited a report that Alice Huang had a relationship with China's Ministry of State Security",
+     "needs": [
+      "ministry of state security|mss"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Tens of billions of dollars of chips went to China illegally",
+     "needs": [
+      "tens of billions"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 186,
+   "feed": "pbs",
+   "title_hash": "efea8dbca05a6b19",
+   "tokens": 2264,
+   "must": [
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "The UN says 22 million people in Afghanistan need humanitarian assistance",
+     "needs": [
+      "22 million"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Only 14 percent of the $1.7 billion needed has been funded",
+     "needs": [
+      "14",
+      "1.7"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "3.7 million children face acute malnutrition",
+     "needs": [
+      "3.7 million"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 633,
+   "feed": "wired",
+   "title_hash": "7b9b31da0e142558",
+   "tokens": 2056,
+   "must": [
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Choi's company was not registered in New York until April 2026",
+     "needs": [
+      "april",
+      "regist"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "75 bids were placed on the contract",
+     "needs": [
+      "75"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Former DOGE members launched an AI defense company called Cathedral",
+     "needs": [
+      "cathedral"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 550,
+   "feed": "register",
+   "title_hash": "488898550c0b48c7",
+   "tokens": 1913,
+   "must": [
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "D'iu was paid $15,000 on three occasions",
+     "needs": [
+      "15,000|15000"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "He rented a 2026 Lexus RX 350",
+     "needs": [
+      "lexus"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "FBI agents seized $18,035 in cash",
+     "needs": [
+      "18,035|18035"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 193,
+   "feed": "pbs",
+   "title_hash": "618677ad280cca96",
+   "tokens": 1894,
+   "must": [
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Two months after awarding MuniRem a contract, the Army terminated it",
+     "needs": [
+      "terminat"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Residents were asked to vacate from 8 a.m. to 2 p.m. on Friday",
+     "needs": [
+      "vacate|evacuat",
+      "8 a.m|2 p.m"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Iowa's health authority advises staying indoors 24 to 48 hours",
+     "needs": [
+      "24",
+      "48"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Illinois EPA officials said they had not been notified",
+     "needs": [
+      "illinois",
+      "notif"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 200,
+   "feed": "pbs",
+   "title_hash": "0c414bb37009daec",
+   "tokens": 1615,
+   "must": [
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Long will be the county's first Black sheriff",
+     "needs": [
+      "first black"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Frederick County detained and turned over 1,884 people to ICE since 2008",
+     "needs": [
+      "1,884|1884"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Jenkins was defeated by Democrat Karl Bickel",
+     "needs": [
+      "bickel"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "ICE's arrest of a teacher sparked backlash in Winnebago County",
+     "needs": [
+      "winnebago|teacher"
+     ]
+    }
+   ]
+  }
+ ]
+}
