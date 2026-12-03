@@ -196,7 +196,7 @@ export async function setTrial(since) {
   try {
     const r = await api.put("/api/trial", { since });
     if (st.servers) Object.assign(st.servers, { extractSince: r.extractSince }, r.extractSince ? {} : { extractUntil: null });
-    toast("sky", "clock", r.extractSince ? `Runs read only articles first seen since ${fmt(isoMin(r.extractSince))}` : "Runs read every story at the cutoff");
+    toast("sky", "clock", r.extractSince ? `Runs read only articles first seen since ${fmt(isoMin(r.extractSince))}` : "Runs read every story with enough sources");
     if (showing()) renderView(true);
     return true;
   } catch (e) { toast("rose", "alert", e.message.replace(/^PUT \S+: \d+ /, "")); return false; }
@@ -209,7 +209,7 @@ export function serverProfile(id, profile, sure = false) {
   const running = ["ok", "warn", "run"].includes(stateOf(s)[0]);
   if (running && !sure) {
     openModal(`<div class="m-head"><h3>Run ${NAMES[id]} on the ${profile.toUpperCase()}?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
-      <div class="m-body"><p style="margin:0">It restarts on the ${profile === "gpu" ? "GPU build of llama-server" : "CPU build, with the target's emulation"}${id === "chat" ? ", so runs skip fact extraction for the minute it takes to load" : ", and new articles wait to be grouped while it loads"}.${profile === "gpu" ? " Timings measured on the GPU say nothing about the homelab target." : ""}</p></div>
+      <div class="m-body"><p style="margin:0">It restarts on the ${profile.toUpperCase()}${id === "chat" ? ", so runs skip fact extraction for the minute it takes to load" : ", and new articles wait to be grouped while it loads"}.</p></div>
       <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-${TONE[id]}" data-act="srvprofgo" data-s="${id}" data-p="${profile}">${I("refresh")}Restart on the ${profile.toUpperCase()}</button></div>`);
     return;
   }

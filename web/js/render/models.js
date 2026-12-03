@@ -53,7 +53,7 @@ const tag = (text, cls = "") => `<span class="mf-tag ${cls}">${text}</span>`;
 function benchLine(b) {
   if (!b) return "Not benchmarked";
   const parts = [b.sec_per_article != null && `${b.sec_per_article.toFixed(1)} s/article`, b.verified_pct != null && `${b.verified_pct}% verified`, b.peak_rss_gb != null && `${b.peak_rss_gb} GB peak`].filter(Boolean);
-  return `${parts.join(" · ")}${b.profile === "gpu" ? " · on the GPU, not the target" : ""}`;
+  return `${parts.join(" · ")}${b.profile === "gpu" ? " · on the GPU" : ""}`;
 }
 function row(f, d) {
   const chat = f.roles.includes("chat"), embed = f.roles.includes("embed");
@@ -76,7 +76,7 @@ export function filesHTML() {
   const runActive = !!st.servers?.runActive, have = new Set(d.files.map(f => f.name));
   const off = d.active.chat && d.active.chat !== d.tested.chat;
   const back = off && have.has(d.tested.chat)
-    ? `<div class="callout t-amber mf-off">${I("alert")}<div><p>The chat model is <b>${esc(d.active.chat)}</b>, which the final test didn't cover: facts from it haven't been checked against the prompt.</p></div>
+    ? `<div class="callout t-amber mf-off">${I("alert")}<div><p>The chat model is <b>${esc(d.active.chat)}</b>, which hasn't been tested with Groundzero's prompt, so its facts may be less accurate.</p></div>
        <button type="button" class="btn sm tone t-amber act" data-act="mfuse" data-n="${esc(d.tested.chat)}">Back to ${esc(d.tested.chat.replace(/\.gguf$/, ""))}</button></div>` : "";
   const used = d.disk.total - d.disk.free, pct = Math.round(used / d.disk.total * 100);
   return `<div id="mdlFiles">
@@ -150,7 +150,7 @@ export function useForChat(name, sure = false) {
     const tested = f.tested.includes("chat");
     openModal(`<div class="m-head"><h3>Use ${esc(name)} for chat?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
       <div class="m-body">
-        ${tested ? "" : `<div class="callout t-amber" style="margin-bottom:12px">${I("alert")}<div><p><b>Untested.</b> The prompt and the final test were measured with ${esc(d.tested.chat)}. Facts from another model haven't been checked, and the Pipeline's numbers may not hold.</p></div></div>`}
+        ${tested ? "" : `<div class="callout t-amber" style="margin-bottom:12px">${I("alert")}<div><p><b>Untested.</b> Groundzero's prompt was tested with ${esc(d.tested.chat)}. Facts from this model haven't been checked and may be less accurate.</p></div></div>`}
         <p style="margin:0">${running ? "The chat server starts again on it: runs skip fact extraction for the minute it takes to load." : "The chat server loads it the next time it starts."} ${esc(d.active.chat || "The current file")} stays in models/, so switching back is one click.</p></div>
       <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-${tested ? "orange" : "amber"}" data-act="mfusego" data-n="${esc(name)}">Use for chat</button></div>`);
     return;

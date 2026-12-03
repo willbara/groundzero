@@ -52,7 +52,7 @@ function extractFrom(d) {
   const ctl = `<div class="seg"><button type="button" data-act="trial" data-val="off" aria-pressed="${!on}">Every story</button><button type="button" data-act="trial" data-val="now" aria-pressed="${on}">New articles only</button></div>`
     + (on ? `<label class="trial-since"><span>Since</span><input type="datetime-local" id="trialSince" value="${toZoneInput(d.extractSince)}"></label>` : "");
   const hint = on ? `Runs read only articles first seen since <b>${fmt(isoMin(d.extractSince))}</b>${d.extractUntil ? ` and before <b>${fmt(isoMin(d.extractUntil))}</b>` : ""}. Older stories are still grouped and counted.`
-    : "Runs extract facts from any story at the cutoff, including ones already in the inbox.";
+    : "Runs extract facts from every story with enough sources, including ones already in your inbox.";
   return field("Extract from", ctl, hint);
 }
 // Model: what the app asks of the chat model and the settings frozen with the prompt (read here, changed only with a
