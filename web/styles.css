@@ -971,10 +971,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .mf-tag[class*="t-"] { color: var(--tone-ink); border-color: var(--tone-line); background: var(--tone-soft); }
 .mf-tag .i { font-size: 10px; }
 .mf-acts { flex: none; display: flex; align-items: center; gap: 6px; }
+.mf-table .mf-acts { display: grid; grid-template-columns: auto 28px; justify-items: end; gap: 8px; }
+.mf-say { padding: 0 11px; font-size: 12px; color: var(--faint); white-space: nowrap; }
+.mf-end { display: grid; place-items: center; width: 28px; height: 28px; }
 .mf-acts .icon-btn { width: 28px; height: 28px; }
 .mf-acts .icon-btn:hover { color: var(--err); border-color: color-mix(in oklab, var(--err) 45%, var(--line-2)); }
 .mf-inuse { font: 600 10.5px var(--mono); letter-spacing: .04em; color: var(--muted); }
 .mf-locked { display: grid; place-items: center; width: 28px; height: 28px; color: var(--faint); }
+.mf-locked .i { font-size: 14px; }
 .mf-lock { display: flex; align-items: flex-start; gap: 7px; margin: 0 0 14px; }
 .mf-lock .i { flex: none; margin-top: 2px; }
 .set-card > div > .callout.mf-off { margin: 0 0 12px; padding: 10px 14px; }

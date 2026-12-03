@@ -71,10 +71,14 @@ function row(f, d) {
   const tags = [f.arch && tag(esc(f.arch), "mf-arch"), f.quant && tag(esc(f.quant)), chat && tag("Chat", "t-orange role"), embed && tag("Embedding", "t-indigo role"),
     f.tested.length ? tag(`${I("check")}Tested`, "t-green") : ""].filter(Boolean).join("");
   const del = `<button type="button" class="icon-btn sm" data-act="mfdel" data-n="${esc(f.name)}" aria-label="Delete ${esc(f.name)}" title="Delete">${I("trash")}</button>`;
-  const acts = embed ? `<span class="mf-locked" title="The embedding model isn't switched here">${I("lock")}</span>`
-    : chat ? `<span class="mf-inuse">In use</span>`
-    : f.embedder ? `<span class="mf-inuse" title="An embedding model can't answer as the chat model">Embedding model</span>${del}`
-    : `<button type="button" class="btn sm ghost" data-act="mfuse" data-n="${esc(f.name)}"${d.runActive ? " disabled" : ""}>Use for chat</button>${del}`;
+  // two slots in every row, so they line up: what the file is for (or the button to use it), then delete or a lock
+  const say = (text, title = "") => `<span class="mf-say"${title ? ` title="${title}"` : ""}>${text}</span>`;
+  const lock = `<span class="mf-locked" title="The embedding model isn't switched here" aria-label="Locked">${I("lock")}</span>`;
+  const [what, end] = embed ? [say("In use for grouping"), lock]
+    : chat ? [say("In use for chat"), ""]
+    : f.embedder ? [say("Embedding only", "An embedding model can't answer as the chat model"), del]
+    : [`<button type="button" class="btn sm ghost" data-act="mfuse" data-n="${esc(f.name)}"${d.runActive ? " disabled" : ""}>Use for chat</button>`, del];
+  const acts = `${what}<span class="mf-end">${end}</span>`;
   const b = f.bench;
   // on a narrow card the columns fold into one line under the name
   const line = b ? COLS.filter(([k]) => b[k] != null).map(([k, name, , , show]) => `${show(b[k])} ${name.toLowerCase()}`).join(" · ") : "";
