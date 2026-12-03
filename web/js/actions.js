@@ -13,7 +13,7 @@ import { headlineResults, moreHeadlines } from "./render/headlines.js";
 import { paintDetail, refreshLLM, startRun } from "./render/pipeline.js";
 import { cancelDownload, deleteFile, download, listRepo, useForChat } from "./render/models.js";
 import { loadServers, serverAction, serverProfile, setTrial, startNewOnly, toggleLog } from "./render/servers.js";
-import { SHOW, applySettings, estimate, fromZoneInput, range, rangeFill, select, toggle, updateAppearance, updateSample } from "./render/settings.js";
+import { SHOW, applySettings, estimate, fromZoneInput, range, rangeFill, revertAppearance, select, toggle, updateAppearance, updateSample } from "./render/settings.js";
 import { applyRestore, paintRestore, previewRestore } from "./restore.js";
 import { D, DEFAULTS, FD, FM, FOLDERS, S, SM, cfgOf, hasSide, inScope, isStory, markRead, minIso, multi, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, setSourcesShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
@@ -60,6 +60,16 @@ function showInCoverage(id) {
   row?.focus({ preventScroll: true });
 }
 
+function commitAppearance(k) {
+  applySettings(); updateAppearance(k); save();
+  if (k === "theme") renderRail();
+  if (k === "clock") { renderTop(); renderStrip(); }
+}
+function focusSetting(field) {
+  const ctl = field?.querySelector(".ctl");
+  (ctl?.querySelector('[aria-pressed="true"]') || ctl?.querySelector("button, input"))?.focus({ preventScroll: true });
+}
+
 export function bindActions() {
   $("#view").addEventListener("scroll", e => {
     const v = e.currentTarget;
@@ -87,7 +97,14 @@ export function bindActions() {
       case "apjump": {
         const field = document.getElementById(val)?.closest(".field");
         field?.scrollIntoView({ block: "center", inline: "nearest" });
-        (field?.querySelector('[aria-pressed="true"]') || field?.querySelector("button, input"))?.focus({ preventScroll: true });
+        focusSetting(field);
+        break;
+      }
+      case "aprevert": {
+        const k = el.dataset.k;
+        revertAppearance(k);
+        commitAppearance(k);
+        focusSetting(el.closest(".field"));
         break;
       }
       case "fsel": st.folderSel = el.dataset.f; st.srcPick.clear(); renderView(true); $(`[data-act="fsel"][data-f="${st.folderSel}"]`).focus({ preventScroll: true }); break;
@@ -172,7 +189,7 @@ export function bindActions() {
       case "article": openArticle(el.dataset.s, el.dataset.o); break;
       case "unread": st.read.delete(el.dataset.id); markRead(el.dataset.id, false); renderRail(); drawList(); toast("slate", "eye", "Marked unread"); break;
       case "run": startRun(); break;
-      case "theme": S.theme = document.documentElement.dataset.theme === "light" ? "dark" : "light"; applySettings(); updateAppearance("theme"); save(); renderRail(); break;
+      case "theme": S.theme = document.documentElement.dataset.theme === "light" ? "dark" : "light"; commitAppearance("theme"); break;
       case "palette": openPalette(); break;
       case "dsort": S.digestSort = val; save(); drawList(true); break;
       case "notes": toggleNotes(); break;
@@ -201,20 +218,14 @@ export function bindActions() {
       case "set": {
         const k = el.dataset.k;
         S[k] = typeof DEFAULTS[k] === "number" ? +val : typeof DEFAULTS[k] === "boolean" ? val === "true" : val;
-        applySettings();
-        if (el.closest(".ap-controls")) {
-          updateAppearance(k); save();
-          if (k === "theme") renderRail();
-          if (k === "clock") { renderTop(); renderStrip(); }
-          break;
-        }
-        save();
+        if (el.closest(".ap-controls")) { commitAppearance(k); break; }
+        applySettings(); save();
         if (k === "alertMin") checkAlerts(true);
         if (k === "provider") { st.conn = null; syncDerived().then(() => renderAll(true)); }
         renderAll(true); break;
       }
       case "toggle": { const k = el.dataset.k; S[k] = !S[k]; save(); el.setAttribute("aria-checked", S[k]); renderRail(); break; }
-      case "accent": S.hue = +el.dataset.h; S.sat = +el.dataset.s; applySettings(); updateAppearance("accent"); save(); break;
+      case "accent": S.hue = +el.dataset.h; S.sat = +el.dataset.s; commitAppearance("accent"); break;
       case "ftone": S.folderTones[el.dataset.f] = el.dataset.t; save(); renderAll(true); break;
       case "unalert": S.alerts = S.alerts.filter(w => w !== el.dataset.w); save(); renderAll(true); break;
       case "alertdesk": setDesktop(!S.alertDesktop).then(() => renderView(true)); break;
@@ -276,10 +287,10 @@ export function bindActions() {
     }
     const k = el.dataset?.set; if (!k) return;
     S[k] = el.type === "range" || typeof DEFAULTS[k] === "number" ? +el.value : el.value;
+    if (el.closest(".ap-controls")) { commitAppearance(k); return; }
     if (el.type === "range") el.style.setProperty("--p", rangeFill(+el.value, +el.min, +el.max));
     applySettings();
     const out = $(`[data-out="${k}"]`); if (out && SHOW[k]) out.textContent = SHOW[k](S[k]);
-    if (el.closest(".ap-controls")) updateAppearance(k);
     save();
     const est = $("#est"); if (est) est.innerHTML = estimate();
     if (["cap", "model"].includes(k)) renderStrip();

@@ -887,6 +887,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .ap-sheet .s-card:hover { transform: none; }
 .ap-controls .field { grid-template-columns: minmax(0, 1fr) minmax(230px, 48%); gap: 0 18px; }
 .ap-controls .field .seg { min-width: 0; }
+.ap-revert { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 3px 5px; border-radius: 5px; color: var(--muted); font-size: 11px; }
+.ap-revert:hover, .ap-revert:focus-visible { color: var(--accent-ink); background: var(--accent-soft); }
 @media (min-width: 1061px) {
   .ap-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
   .ap-preview { position: sticky; top: 0; }

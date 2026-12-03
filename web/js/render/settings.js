@@ -9,7 +9,7 @@ import { viewFolders } from "./folders.js";
 import { boardHTML, loadServers } from "./servers.js";
 import { modelsCard } from "./models.js";
 import { alertOf, alerting } from "../alerts.js";
-import { D, FD, S, SM, cutoffOf, indep, isoMin, live, loadText, multi, nowMin, rankCmp, secPerArticle, showFacts, st, wordIn } from "../state.js";
+import { D, DEFAULTS, FD, S, SM, cutoffOf, indep, isoMin, live, loadText, multi, nowMin, rankCmp, secPerArticle, showFacts, st, wordIn } from "../state.js";
 import { $, CLOCK, I, durStr, esc, fmt, plural, span } from "../util.js";
 
 /* ── settings ── */
@@ -21,9 +21,10 @@ export function estimate() {
   return `At <b>${S.cutoff}+ sources</b>, <b>${q.length}</b> of the stories qualify. A run extracts at most <b>${take.length}</b> of them, about <b>${arts}</b> articles${per ? `, roughly <b>${durStr(arts * per)}</b> of CPU time at the measured ${per.toFixed(1)} s per article` : `. Time per article is shown after the first extraction`}. Stories already extracted are read again only when their articles change.`;
 }
 const fieldId = label => `setting-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-export const field = (label, ctl, hint = "") => {
+export const field = (label, ctl, hint = "", labelTools = "") => {
   const id = fieldId(label);
-  return `<div class="field"><span class="lab" id="${id}">${label}</span><div class="ctl" role="group" aria-labelledby="${id}"${hint ? ` aria-describedby="${id}-help"` : ""}>${ctl}</div>${hint ? `<div class="hint" id="${id}-help">${hint}</div>` : ""}</div>`;
+  const lab = labelTools ? `<div class="lab"><span id="${id}">${label}</span>${labelTools}</div>` : `<span class="lab" id="${id}">${label}</span>`;
+  return `<div class="field">${lab}<div class="ctl" role="group" aria-labelledby="${id}"${hint ? ` aria-describedby="${id}-help"` : ""}>${ctl}</div>${hint ? `<div class="hint" id="${id}-help">${hint}</div>` : ""}</div>`;
 };
 export const select = (k, opts) => `<select data-set="${k}">${opts.map(o => `<option ${String(S[k]) === String(o) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
 export const SHOW = { minSources: v => `${v}+`, trunc: v => `${v} tok`, cutoff: v => `${v}+`, cap: v => `${v}/run`, sim: v => (+v).toFixed(3), grain: v => Math.round(v * 100) + "%", glow: v => Math.round(v * 100) + "%", uiScale: v => `${v}%` };
@@ -217,35 +218,55 @@ export function updateSample(tab) {
   stage.innerHTML = sampleHTML(sampleStory());
   stage.scrollTop = y;
 }
+// Brand accent is one control, even though it stores two values.
+const apKeys = k => k === "accent" ? ["hue", "sat"] : [k];
+const apChanged = k => apKeys(k).some(key => S[key] !== DEFAULTS[key]);
+export function revertAppearance(k) {
+  for (const key of apKeys(k)) S[key] = DEFAULTS[key];
+}
 export function updateAppearance(k) {
+  const revert = $(`.ap-revert[data-k="${CSS.escape(k)}"]`);
+  if (!revert) return;
+  revert.hidden = !apChanged(k);
   const chip = $(`[data-ap-value="${k}"]`);
   if (chip) chip.textContent = apValue(k);
-  if (k === "accent") document.querySelectorAll('.ap-controls [data-act="accent"]').forEach(b => b.setAttribute("aria-pressed", +b.dataset.h === S.hue && +b.dataset.s === S.sat));
-  else document.querySelectorAll(`.ap-controls [data-act="set"][data-k="${CSS.escape(k)}"]`).forEach(b => b.setAttribute("aria-pressed", b.dataset.val === String(S[k])));
+  const ctl = revert.closest(".field").querySelector(".ctl");
+  const slider = ctl.querySelector('input[type="range"]');
+  if (slider) {
+    if (+slider.value !== S[k]) slider.value = S[k];
+    slider.style.setProperty("--p", rangeFill(S[k], +slider.min, +slider.max));
+    ctl.querySelector("output").textContent = SHOW[k](S[k]);
+  } else {
+    ctl.querySelectorAll("[aria-pressed]").forEach(b => b.setAttribute("aria-pressed", k === "accent"
+      ? +b.dataset.h === S.hue && +b.dataset.s === S.sat : b.dataset.val === String(S[k])));
+  }
   if (k === "clock" || (k === "summaryStyle" && apTab() === "summary")) updateSample();
 }
-const apRange = (label, k, min, max, step, hint) => field(label, range(k, min, max, step, label), hint);
+const apField = (label, k, ctl, hint) => field(label, ctl, hint,
+  `<button type="button" class="ap-revert" data-act="aprevert" data-k="${k}" title="Revert to default" aria-label="Revert ${label} to default"${apChanged(k) ? "" : " hidden"}>${I("refresh")}Revert</button>`);
+const apRange = (label, k, min, max, step, hint) => apField(label, k, range(k, min, max, step, label), hint);
+const apChoice = (label, k, hint, opts = AP_OPTIONS[k]) => apField(label, k, segSet(k, opts), hint);
 const appearanceTab = () => `${apSetup()}<div class="ap-layout">${previewPanel()}<div class="set-col ap-controls">
   ${card("Colour and effects",
-    field("Theme", segSet("theme", AP_OPTIONS.theme), "Use a dark or light background, or follow your system setting.")
-    + field("Brand accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button type="button" data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`, "Changes the colour of active controls, focus rings and highlights.")
+    apChoice("Theme", "theme", "Use a dark or light background, or follow your system setting.")
+    + apField("Brand accent", "accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button type="button" data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`, "Changes the colour of active controls, focus rings and highlights.")
     + apRange("Film grain", "grain", 0, 0.3, 0.01, "Changes the strength of the background texture.")
     + apRange("Glow", "glow", 0, 1.6, 0.1, "Changes how brightly accents and highlights glow."))}
   ${card("Type",
-    field("Reading font", segSet("readFont", AP_OPTIONS.readFont), "Sets the font for reader text and summaries: Inter, Source Serif 4 or JetBrains Mono.")
-    + field("Line spacing", segSet("readLeading", [["tight", "Tight"], ["standard", "Standard"], ["airy", "Airy"]]), "Changes the space between lines of reading text.")
-    + field("Paragraph spacing", segSet("paraGap", [["compact", "Compact"], ["standard", "Standard"], ["roomy", "Roomy"]]), "Changes the space between article paragraphs and summary blocks."))}
+    apChoice("Reading font", "readFont", "Sets the font for reader text and summaries: Inter, Source Serif 4 or JetBrains Mono.")
+    + apChoice("Line spacing", "readLeading", "Changes the space between lines of reading text.", [["tight", "Tight"], ["standard", "Standard"], ["airy", "Airy"]])
+    + apChoice("Paragraph spacing", "paraGap", "Changes the space between article paragraphs and summary blocks.", [["compact", "Compact"], ["standard", "Standard"], ["roomy", "Roomy"]]))}
   ${card("Layout",
     apRange("Interface scale", "uiScale", 90, 120, 5, "Scales the whole app without changing browser zoom.")
-    + field("Reader width", segSet("readWidth", [["narrow", "Narrow"], ["standard", "Standard"], ["wide", "Wide"]]), "Limits the reading column to 640, 940 or 1200 px when there’s room.")
-    + field("List density", segSet("listDensity", [["comfortable", "Comfortable"], ["compact", "Compact"]]), "Changes the vertical padding of story and headline rows."))}
+    + apChoice("Reader width", "readWidth", "Limits the reading column to 640, 940 or 1200 px when there’s room.", [["narrow", "Narrow"], ["standard", "Standard"], ["wide", "Wide"]])
+    + apChoice("List density", "listDensity", "Changes the vertical padding of story and headline rows.", [["comfortable", "Comfortable"], ["compact", "Compact"]]))}
   ${card("Reading",
-    field("Text size", segSet("readerSize", AP_OPTIONS.readerSize), "Changes reading text size without resizing the interface.")
-    + field("Summary style", segSet("summaryStyle", [["written", "Written"], ["lines", "Outlets' sentences"]]),
-      "Written summaries show checked shortenings of source sentences. Select Outlets’ sentences to read the source wording every time."))}
+    apChoice("Text size", "readerSize", "Changes reading text size without resizing the interface.")
+    + apChoice("Summary style", "summaryStyle", "Written summaries show checked shortenings of source sentences. Select Outlets’ sentences to read the source wording every time.",
+      [["written", "Written"], ["lines", "Outlets' sentences"]]))}
   ${card("Interface behaviour",
-    field("Time format", segSet("clock", AP_OPTIONS.clock), "Shows times in 24-hour format or with AM and PM.")
-    + field("Feeds sidebar", segSet("sideCollapsed", AP_OPTIONS.sideCollapsed), "Shows or hides the feeds list. Press [ to toggle the sidebar on pages that use it."))}
+    apChoice("Time format", "clock", "Shows times in 24-hour format or with AM and PM.")
+    + apChoice("Feeds sidebar", "sideCollapsed", "Shows or hides the feeds list. Press [ to toggle the sidebar on pages that use it."))}
   </div></div>`;
 const fileButton = (id, accept) => `<label class="btn">${I("upload")}Choose file<input type="file" id="${id}" accept="${accept}" hidden></label>`;
 const download = (act, label) => `<button class="btn" data-act="${act}">${I("download")}${label}</button>`;

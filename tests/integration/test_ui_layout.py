@@ -251,6 +251,47 @@ def test_digest_preview_uses_the_story_cards_headline_style(pipeline_server):
 
 
 @pytest.mark.ui
+def test_appearance_settings_can_be_reverted_individually(pipeline_server):
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, pipeline_server, {"width": 390, "height": 844})
+        page.click('[data-act="view"][data-v="settings"]')
+        assert page.locator('.ap-revert:visible').count() == 0
+
+        scale = page.get_by_role("slider", name="Interface scale")
+        scale.press("End")
+        page.click('.ap-controls [data-k="readFont"][data-val="sans"]')
+        page.get_by_role("button", name="Ice", exact=True).click()
+        page.click('.ap-controls [data-k="readLeading"][data-val="airy"]')
+        assert page.locator('.ap-revert:visible').count() == 4
+
+        def revert(label):
+            button = page.get_by_role("button", name=f"Revert {label} to default")
+            button.click()
+            assert button.is_hidden()
+
+        revert("Interface scale")
+        assert scale.input_value() == "100"
+        assert page.locator('[data-out="uiScale"]').inner_text() == "100%"
+        assert scale.evaluate("el => document.activeElement === el")
+        assert page.locator('html').evaluate("el => getComputedStyle(el).zoom") == "1"
+        revert("Brand accent")
+        assert page.locator('[data-ap-value="accent"]').inner_text() == "Amber"
+        revert("Reading font")
+        assert page.locator('html').get_attribute('data-read-font') == "serif"
+        assert page.locator('html').get_attribute('data-read-leading') == "airy"
+        assert page.locator('.ap-revert:visible').count() == 1
+        with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT") as saved:
+            page.clock.run_for(500)
+        prefs = saved.value.json()
+        assert (prefs['uiScale'], prefs['hue'], prefs['sat'], prefs['readFont'], prefs['readLeading']) == (100, 32, 92, "serif", "airy")
+        page.reload()
+        page.wait_for_selector('.ap-revert:visible')
+        assert page.locator('.ap-revert:visible').get_attribute('data-k') == "readLeading"
+        browser.close()
+    assert not errors, errors
+
+
+@pytest.mark.ui
 def test_fetch_limits_layout_choices_and_storage_work_on_the_page(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
