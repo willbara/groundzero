@@ -7,7 +7,7 @@ from dataclasses import replace
 import numpy as np
 from test_diff import A, row, unit
 
-from gz.pipeline import diff
+from gz.pipeline import diff, groupcheck
 from gz.pipeline.verify import check_lines, source_line
 
 ARTS = [A(1, "a", "Storm kills 12 in the valley", "Rain fell all week. The storm killed 12 people on Sunday, "
@@ -89,6 +89,25 @@ def test_a_line_given_to_the_wrong_outlet_is_removed():
     out = shown(ARTS, facts)
     assert [r["o"] for r in out["shared"]] == [["a", "c"]]  # the figure match, which still holds
     assert sorted(r["o"] for r in out["unique"]) == [["b"], ["b"]]
+
+
+def test_a_saved_match_rechecks_a_weekday_that_the_source_contradicts():
+    arts = [
+        A(1, "a", "Burglary", "The suspects were taken into custody near the house on Monday.", 1),
+        A(2, "b", "Burglary", "The suspects were taken back into custody after appearing in court on Wednesday.", 2),
+        A(3, "c", "Burglary", "Both suspects were taken into custody near the residence on Monday.", 3),
+    ]
+    lines = [
+        {**source_line(arts, {"o": a.feed, "t": a.text}),
+         "o": a.feed, "q": a.text, "said": "Both suspects were taken into custody on Monday."}
+        for a in arts
+    ]
+    row = {"t": lines[0]["said"], "o": ["a", "b", "c"], "q": {"o": "a", "t": arts[0].text}, "lines": lines}
+    group = {groupcheck.key(lines): groupcheck.record(lines, lines)}
+    facts = {"shared": [row], "group_check": {"v": groupcheck.VERSION, "groups": group}}
+    out = check_lines(facts, arts, require_check=True)
+    assert [r["o"] for r in out["shared"]] == [["a", "c"]]
+    assert [r["lines"][0]["t"] for r in out["unique"]] == [arts[1].text]
 
 
 def test_an_older_results_figures_differ_card_becomes_each_outlets_own_line():

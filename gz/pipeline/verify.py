@@ -509,10 +509,15 @@ def _mark_repeats(groups: dict[str, list[dict]]) -> None:
                 first.setdefault(related.seen_as(x), name)
 
 
+def _weekdays(text: str) -> set[str]:
+    return {day.lower() for day in _DAY.findall(text)}
+
+
 def check_lines(f: dict, arts: Sequence[Art], *, require_check: bool = False, verify_rows: bool = True) -> dict:
     """Re-check a pipeline result before it is shown. It adds no text and puts no two outlets' sentences together
     that the pipeline didn't. A source line that fails is cut; a line that is little more than a price, or has
-    no specific point in common with the rest of its match (related.py), leaves it; a match left with one outlet
+    no specific point in common with the rest of its match (related.py), leaves it. A saved match also loses a line
+    whose source sentence contradicts the model's weekday, as new matches do. A match left with one outlet
     becomes that outlet's individual voice, as does each line of a "figures differ" card, which an older saved
     result may still hold. A line all in capitals is a link headline, not the article, and is never shown.
     Matched rows showing the same sentence are combined when that is safe. Then the group check's saved verdict
@@ -556,10 +561,14 @@ def check_lines(f: dict, arts: Sequence[Art], *, require_check: bool = False, ve
     f["moved"] = sum(bool(r.get("moved")) for r in f["claims"])
     shared = []
     for row in f.get("shared", []):
-        lines = good(row)
-        for x in (x for x in lines if related.names_nothing(x["t"])):
-            voice(alone(x))
-        lines, apart = related.split([x for x in lines if not related.names_nothing(x["t"])], score)
+        candidates = []
+        for x in good(row):
+            written, source = _weekdays(x.get("said", "")), _weekdays(x["t"])
+            if related.names_nothing(x["t"]) or (written and source and written.isdisjoint(source)):
+                voice(alone(x))
+            else:
+                candidates.append(x)
+        lines, apart = related.split(candidates, score)
         for x in apart:
             voice(alone(x))
         outlets = {x["o"] for x in lines}
@@ -934,10 +943,10 @@ def day_clash(r: dict, arts: Sequence[Art]) -> bool:
     """Whether a row's wording names a weekday and its quoted source sentence names only other ones: the model
     put the quote under another day's event. The quote is still the outlet's own words, so the row is shown, but
     it is never matched with another outlet's."""
-    said = {d.lower() for d in _DAY.findall(r["t"])}
+    said = _weekdays(r["t"])
     ctx = around(arts, r["q"]) if said else None
-    there = {d.lower() for d in _DAY.findall(ctx["sentence"])} if ctx else set()
-    return bool(there) and not said & there
+    there = _weekdays(ctx["sentence"]) if ctx else set()
+    return bool(there) and said.isdisjoint(there)
 
 
 def support_check(facts: dict[str, Any], arts: Sequence[Art]) -> dict[str, Any]:
