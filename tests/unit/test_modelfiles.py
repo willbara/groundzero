@@ -122,3 +122,19 @@ def test_names_outside_models_are_refused(tmp_path):
         with pytest.raises(Refused):
             m.download(repo, path)
     json.dumps(m.listing())  # what the page reads stays plain data
+
+
+def test_a_benchmark_is_shown_only_for_the_prompt_in_use(tmp_path, monkeypatch):
+    m, _ = make(tmp_path)
+    f = tmp_path / "bench.json"
+    monkeypatch.setenv("GZ_BENCH_FILE", str(f))
+    row = {"file": TESTED["chat"], "profile": "cpu", "sec_per_article": 20.0, "verified_pct": 90.0, "facts_per_article": 4.0, "peak_rss_gb": 4.5}
+    gpu = {**row, "file": "Other-3B-Q8_0.gguf", "profile": "gpu"}
+    f.write_text(json.dumps({"prompt_version": "v1-old", "when": "20261124-1413", "rows": [row]}))
+    d = m.listing()
+    assert d["benchmark"] is None and all(x["bench"] is None for x in d["files"])
+    f.write_text(json.dumps({"prompt_version": m.cfg.chat.prompt, "when": "20261201-2300", "rows": [row, gpu]}))
+    d = m.listing()
+    by = {x["name"]: x["bench"] for x in d["files"]}
+    assert d["benchmark"] == {"when": "20261201-2300"} and by[TESTED["chat"]]["facts_per_article"] == 4.0
+    assert by["Other-3B-Q8_0.gguf"] is None                       # GPU timings aren't shown as the CPU's

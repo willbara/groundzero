@@ -16,14 +16,14 @@ CONFIG_DIR = Path(os.environ.get("GZ_CONFIG_DIR", ROOT / "config"))
 
 
 def bench_file() -> Path:
-    """The latest model benchmark (written by scripts/bench.py, read by the Pipeline view).
+    """The latest CPU benchmark of the prompt in use (written by scripts/bench.py, shown in Settings → Model).
     GZ_BENCH_FILE overrides it; the test suite points it at nothing so UI tests don't depend on a bench run.
-    Otherwise it is the bench of the prompt in use (latest-<version>.json), falling back to latest.json."""
+    The name follows bench.py's: latest.json for v1, latest-<version>.json for later prompts. There is no fallback
+    to another prompt's file: its numbers would be shown as this prompt's."""
     if os.environ.get("GZ_BENCH_FILE"):
         return Path(os.environ["GZ_BENCH_FILE"])
-    d = ROOT / "tests" / "golden" / "bench"
-    mine = d / f"latest-{get_config().chat.prompt}.json"
-    return mine if mine.exists() else d / "latest.json"
+    v = get_config().chat.prompt
+    return ROOT / "tests" / "golden" / "bench" / ("latest.json" if v == "v1" else f"latest-{v}.json")
 
 
 def _p(path: str | Path) -> Path:

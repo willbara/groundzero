@@ -100,16 +100,23 @@ class ModelFiles:
                 out[role] = None
         return out
 
-    def bench(self) -> dict[str, dict]:
+    def bench(self) -> tuple[dict | None, dict[str, dict]]:
+        """When the benchmark ran, and its CPU numbers per file; nothing unless it measured the prompt in use."""
         try:
-            rows = json.loads(bench_file().read_text()).get("rows", [])
+            d = json.loads(bench_file().read_text())
         except (OSError, ValueError):
-            return {}
-        keep = ("sec_per_article", "verified_pct", "peak_rss_gb", "fit", "profile")
-        return {r["file"]: {k: r.get(k) for k in keep} for r in rows if r.get("file")}
+            return None, {}
+        if d.get("prompt_version") != self.cfg.chat.prompt:
+            return None, {}
+        keep = ("sec_per_article", "verified_pct", "facts_per_article", "peak_rss_gb")
+        rows = {}
+        for r in d.get("rows", []):
+            if r.get("file") and r.get("profile", "cpu") == "cpu":
+                rows.setdefault(r["file"], {k: r.get(k) for k in keep})   # a file benched twice: its first row
+        return {"when": d.get("when")}, rows
 
     def listing(self) -> dict:
-        active, bench = self.active(), self.bench()
+        active, (benched, bench) = self.active(), self.bench()
         files = []
         if self.dir.is_dir():
             for p in sorted(self.dir.iterdir(), key=lambda p: p.name.lower()):
@@ -124,7 +131,8 @@ class ModelFiles:
                               "roles": [r for r in ROLES if active.get(r) == p.name],
                               "tested": [r for r in ROLES if TESTED[r] == p.name], "bench": bench.get(p.name)})
         disk = shutil.disk_usage(self.dir if self.dir.is_dir() else ROOT)
-        return {"files": files, "active": active, "tested": TESTED, "disk": {"free": disk.free, "total": disk.total},
+        return {"files": files, "active": active, "tested": TESTED, "benchmark": benched,
+                "disk": {"free": disk.free, "total": disk.total},
                 "used": sum(f["size"] for f in files), "downloads": [d.as_dict() for d in self.downloads.values()]}
 
     def file(self, name: str) -> Path:
