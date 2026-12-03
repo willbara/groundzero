@@ -170,3 +170,136 @@ def test_the_bell_keeps_what_happened_not_what_you_just_did(pipeline_server):
         assert page.locator("#notes").count() == 0
         browser.close()
     assert not errors, errors
+
+
+def gguf(arch: str) -> bytes:
+    import struct
+    key, val = b"general.architecture", arch.encode()
+    return b"GGUF" + struct.pack("<IQQ", 3, 0, 1) + struct.pack("<Q", len(key)) + key + struct.pack("<IQ", 8, len(val)) + val
+
+
+@pytest.mark.ui
+def test_model_files_switch_the_chat_model_and_back(pipeline_server, cfg):
+    """Settings → Model → Model files, on the test's own models/ folder: another file is used for chat after a warning
+    that it's untested, "Back to" returns to the tested one, and a file nothing uses is deleted."""
+    from pathlib import Path
+
+    from gz.modelfiles import TESTED
+    link = Path(cfg.chat.model)
+    models = link.parent
+    models.mkdir(exist_ok=True)
+    for name, arch in ((TESTED["chat"], "qwen35"), ("Other-3B-Q8_0.gguf", "llama"), (TESTED["embed"], "bert"), ("bge-small-Q8_0.gguf", "bert")):
+        (models / name).write_bytes(gguf(arch))
+    link.symlink_to(TESTED["chat"])
+    Path(cfg.embed.model).symlink_to(TESTED["embed"])
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, pipeline_server)
+        page.goto(pipeline_server + "#settings/model")
+        rows = page.locator("#mdlFiles .mf-row")
+        sync_api.expect(rows).to_have_count(4)
+        row = lambda n: page.locator("#mdlFiles .mf-row", has_text=n)  # noqa: E731
+        assert "In use" in row(TESTED["chat"]).inner_text() and row(TESTED["embed"]).locator(".mf-locked").count() == 1
+        assert row("bge-small").locator('[data-act="mfuse"]').count() == 0      # an embedding model isn't offered
+        row("Other-3B").locator('[data-act="mfuse"]').click()
+        sync_api.expect(page.locator("#modal")).to_contain_text("Untested")
+        with page.expect_response("**/api/models/activate"):
+            page.click('[data-act="mfusego"]')
+        assert link.resolve().name == "Other-3B-Q8_0.gguf"
+        sync_api.expect(row("Other-3B")).to_contain_text("In use")
+        back = page.locator('#mdlFiles .mf-off [data-act="mfuse"]')
+        sync_api.expect(back).to_contain_text("Back to")
+        back.click()
+        assert "Untested" not in page.locator("#modal").inner_text()
+        with page.expect_response("**/api/models/activate"):
+            page.click('[data-act="mfusego"]')
+        assert link.resolve().name == TESTED["chat"]
+        sync_api.expect(page.locator("#mdlFiles .mf-off")).to_have_count(0)
+        row("Other-3B").locator('[data-act="mfdel"]').click()
+        with page.expect_response(lambda r: r.request.method == "DELETE"):
+            page.click('[data-act="mfdelgo"]')
+        sync_api.expect(rows).to_have_count(3)
+        assert not (models / "Other-3B-Q8_0.gguf").exists()
+        browser.close()
+    assert not errors, errors
+
+
+@pytest.mark.ui
+def test_extract_from_sets_and_removes_the_trial_limit(pipeline_server):
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, pipeline_server)
+        page.goto(pipeline_server + "#settings/model")
+        page.wait_for_selector('[data-act="trial"]')
+        with page.expect_response("**/api/trial"):
+            page.click('[data-act="trial"][data-val="now"]')
+        sync_api.expect(page.locator('[data-act="trial"][data-val="now"]')).to_have_attribute("aria-pressed", "true")
+        with page.expect_response("**/api/trial") as r:
+            page.fill("#trialSince", "2026-11-30T06:30")
+            page.locator("#trialSince").dispatch_event("change")
+        since = r.value.json()["extractSince"]
+        assert page.request.get(pipeline_server + "api/servers").json()["extractSince"] == since
+        sync_api.expect(page.locator("#trialSince")).to_have_value("2026-11-30T06:30")   # the same wall time back
+        with page.expect_response("**/api/trial"):
+            page.click('[data-act="trial"][data-val="off"]')
+        assert page.request.get(pipeline_server + "api/servers").json()["extractSince"] is None
+        assert page.locator("#trialSince").count() == 0
+        browser.close()
+    assert not errors, errors
+
+
+@pytest.mark.ui
+def test_starting_the_chat_model_asks_which_articles_runs_read(pipeline_server):
+    """With systemd (stood in for here): the start dialog's "New articles only" sets the limit before the server
+    starts; the tile chooses CPU or GPU and shows its log; "Chat server" is offered."""
+    import copy
+
+    seen: list[str] = []
+    real = {}
+
+    def board(route):
+        d = copy.deepcopy(real["d"])
+        d.update(managed=True, gpu=True)
+        for s in d["services"]:
+            s["unit"] = {"name": f"gz-{s['id']}", "loaded": True, "active": "active", "pid": 1, "memory": None, "restarts": None, "since_s": 1}
+            s["actions"] = ["restart"] if s["id"] == "app" else ["restart", "stop"]
+            if s["id"] == "chat":
+                s["health"] = {"ok": False, "state": "down", "error": None}
+                s["unit"]["active"] = "inactive"
+                s["actions"], s["profile"] = ["start"], "cpu"
+        route.fulfill(json=d)
+
+    def record(route):
+        seen.append(f"{route.request.method} {route.request.url.split('/api/')[1]}")
+        if "/log" in route.request.url:
+            route.fulfill(json={"service": "chat", "lines": ["main: model loaded", "srv  update_slots: all slots are idle"]})
+        elif "/profile" in route.request.url:
+            route.fulfill(json={"service": "chat", "profile": "gpu", "result": "saved"})
+        else:
+            route.fulfill(json={"service": "chat", "action": "start", "result": "started"})
+
+    def trial(route):
+        seen.append("PUT trial")
+        route.continue_()
+
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, pipeline_server)
+        page.request.put(pipeline_server + "api/trial", data={"since": None})
+        real["d"] = page.request.get(pipeline_server + "api/servers").json()
+        page.route("**/api/servers", board)
+        page.route("**/api/servers/chat/*", record)
+        page.route("**/api/trial", trial)
+        page.goto(pipeline_server + "#settings/model")
+        page.wait_for_selector("#srvBoard .srv-chat")
+        if page.locator('[data-act="set"][data-k="provider"][data-val="local"][aria-pressed="false"]').count():
+            page.click('[data-act="set"][data-k="provider"][data-val="local"]')
+        sync_api.expect(page.locator('[data-act="set"][data-k="chatServer"]')).to_have_count(2)
+        page.click('#srvBoard [data-act="srvprof"][data-s="chat"][data-p="gpu"]')    # stopped: saved for next time
+        sync_api.expect(page.locator(".toast", has_text="on the GPU next time")).to_have_count(1)
+        page.click('#srvBoard [data-act="srvlog"][data-s="chat"]')
+        sync_api.expect(page.locator("#srvLog-chat")).to_contain_text("all slots are idle")
+        page.click('#srvBoard [data-act="srv"][data-s="chat"][data-a="start"]')
+        sync_api.expect(page.locator("#modal")).to_contain_text("Catch up on the inbox")
+        page.click('[data-act="srvnew"]')
+        page.wait_for_timeout(300)
+        assert [s for s in seen if "log" not in s] == ["PUT servers/chat/profile", "PUT trial", "POST servers/chat/start"], seen
+        browser.close()
+    assert not errors, errors

@@ -11,8 +11,9 @@ import { drawList, readerHTML, shownStories } from "./render/digest.js";
 import { dragFolder, nudgeFolder, paintPick } from "./render/folders.js";
 import { headlineResults, moreHeadlines } from "./render/headlines.js";
 import { paintDetail, refreshLLM, startRun } from "./render/pipeline.js";
-import { loadServers, serverAction } from "./render/servers.js";
-import { SHOW, applySettings, estimate, range, rangeFill, select, toggle } from "./render/settings.js";
+import { cancelDownload, deleteFile, download, listRepo, useForChat } from "./render/models.js";
+import { loadServers, serverAction, serverProfile, setTrial, startNewOnly, toggleLog } from "./render/servers.js";
+import { SHOW, applySettings, estimate, fromZoneInput, range, rangeFill, select, toggle } from "./render/settings.js";
 import { applyRestore, paintRestore, previewRestore } from "./restore.js";
 import { D, DEFAULTS, FD, FM, FOLDERS, S, SM, cfgOf, hasSide, inScope, isStory, markRead, minIso, multi, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, setSourcesShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
@@ -202,6 +203,17 @@ export function bindActions() {
       case "srv": serverAction(el.dataset.s, el.dataset.a); break;
       case "srvgo": serverAction(el.dataset.s, el.dataset.a, true); break;
       case "srvcheck": loadServers(); break;
+      case "srvnew": startNewOnly(); break;
+      case "srvprof": serverProfile(el.dataset.s, el.dataset.p); break;
+      case "srvprofgo": serverProfile(el.dataset.s, el.dataset.p, true); break;
+      case "srvlog": toggleLog(el.dataset.s); break;
+      case "trial": setTrial(val === "now" ? "now" : null); break;
+      case "mfuse": useForChat(el.dataset.n); break;
+      case "mfusego": useForChat(el.dataset.n, true); break;
+      case "mfdel": deleteFile(el.dataset.n); break;
+      case "mfdelgo": deleteFile(el.dataset.n, true); break;
+      case "hfget": download(el.dataset.n); break;
+      case "dlcancel": cancelDownload(el.dataset.n); break;
       case "testconn": st.conn = "…"; renderView(true); refreshLLM().then(l => { const c = l.chat || {}, e = l.embed || {}; st.conn = c.ok ? `OK · ${c.model || "model"} loaded · n_ctx ${c.n_ctx ?? "?"} · ${Math.round(c.latency_ms ?? 0)} ms${e.ok ? ` · embed ${e.model || "ok"}` : ` · embed server ${e.state || "down"}`}` : `Chat server ${c.state || "down"}${c.error ? ` · ${c.error}` : ""}`; st.connOk = !!c.ok; if (st.view === "settings") renderView(true); }); break;
       case "reset": Object.keys(S).forEach(k => delete S[k]); Object.assign(S, structuredClone(DEFAULTS)); save(); applySettings(); syncDerived().then(() => renderAll(true)); renderAll(true); toast("slate", "refresh", "Settings reset"); break;
     }
@@ -233,6 +245,7 @@ export function bindActions() {
     const el = e.target;
     if (el.id === "hlSearch") { st.hlQ = el.value; $("#hlResults").innerHTML = headlineResults(); observePreviews(); return; }
     if (el.id === "palIn") { palSearch(el.value); return; }
+    if (el.id === "hfRepo") { st.hfRepo = el.value; return; }
     if (el.id === "furlIn") {
       const changed = el.value.trim() !== el.dataset.was;
       st.urlDraft = changed ? { fid: el.form.dataset.f, url: el.value } : null;
@@ -262,6 +275,7 @@ export function bindActions() {
     else if (el.id === "opmlIn" && el.files[0]) { el.files[0].text().then(importOPML); el.value = ""; }
     else if (el.id === "restoreIn" && el.files[0]) { previewRestore(el.files[0]); el.value = ""; }
     else if (el.id === "rsSettings") paintRestore();
+    else if (el.id === "trialSince" && el.value) setTrial(fromZoneInput(el.value));
   });
   document.addEventListener("keydown", e => {
     const el = e.target;
@@ -276,6 +290,7 @@ export function bindActions() {
   document.addEventListener("submit", e => {
     if (e.target.id === "folderForm") { e.preventDefault(); saveFolder(); }
     else if (e.target.id === "furlForm") { e.preventDefault(); saveFeedURL(e.target); }
+    else if (e.target.id === "hfForm") { e.preventDefault(); listRepo(); }
   });
   modal.addEventListener("close", () => { if (!modal.open) modal.className = "modal"; });   // a modal reopened before this event fires keeps its classes
   matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (S.theme === "system") { applySettings(); renderRail(); } });

@@ -7,9 +7,10 @@ import { SORTS } from "./digest.js";
 import { OV_RANKS } from "./overview.js";
 import { viewFolders } from "./folders.js";
 import { boardHTML, loadServers } from "./servers.js";
+import { modelsCard } from "./models.js";
 import { alertOf, alerting } from "../alerts.js";
 import { D, S, SM, cutoffOf, indep, isoMin, live, multi, nowMin, rankCmp, secPerArticle, st, wordIn } from "../state.js";
-import { $, I, durStr, esc, fmt, plural, span } from "../util.js";
+import { $, CLOCK, I, durStr, esc, fmt, plural, span } from "../util.js";
 
 /* ── settings ── */
 export const ACCENTS = [["Amber", 32, 92], ["Ember", 12, 85], ["Signal", 150, 62], ["Ice", 200, 80], ["Violet", 262, 70], ["Newsprint", 40, 10]];
@@ -39,24 +40,38 @@ const nextExtraction = () => {
   if (D.nextExtract) return fmt(isoMin(D.nextExtract));
   return S.extractEvery === "Every fetch" && D.nextRun ? "With the next fetch" : "Manual runs";
 };
+// A time in the server's zone (the one every time on the page is shown in), for a datetime-local input, and back
+const zoneParts = ms => Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: CLOCK.tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(ms)).map(p => [p.type, p.value]));
+const asWall = ms => { const p = zoneParts(ms); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
+export const toZoneInput = iso => asWall(Date.parse(iso));
+export const fromZoneInput = v => { const t = Date.parse(`${v}:00Z`); return new Date(t - (Date.parse(`${asWall(t)}:00Z`) - t)).toISOString(); };
+// Which articles runs send to the model: all of a story's at the cutoff, or (the trial limit) only those first seen
+// from a time on
+function extractFrom(d) {
+  const on = !!d.extractSince;
+  const ctl = `<div class="seg"><button type="button" data-act="trial" data-val="off" aria-pressed="${!on}">Every story</button><button type="button" data-act="trial" data-val="now" aria-pressed="${on}">New articles only</button></div>`
+    + (on ? `<label class="trial-since"><span>Since</span><input type="datetime-local" id="trialSince" value="${toZoneInput(d.extractSince)}"></label>` : "");
+  const hint = on ? `Runs read only articles first seen since <b>${fmt(isoMin(d.extractSince))}</b>${d.extractUntil ? ` and before <b>${fmt(isoMin(d.extractUntil))}</b>` : ""}. Older stories are still grouped and counted.`
+    : "Runs extract facts from any story at the cutoff, including ones already in the inbox.";
+  return field("Extract from", ctl, hint);
+}
 // Model: what the app asks of the chat model and the settings frozen with the prompt (read here, changed only with a
-// new test), then the servers (what runs, and starting or restarting it)
+// new test), then the servers (what runs, and starting or restarting it), then the model files
 function modelTab() {
   if (!st.servers || !st.srvTimerOn) { st.srvTimerOn = true; loadServers(); }
   const d = st.servers, chat = d?.services.find(s => s.id === "chat"), embed = d?.services.find(s => s.id === "embed");
   const frozen = (title, cfgs) => `<div class="frz"><h4>${title}</h4><dl>${Object.entries(cfgs || {}).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(String(v))}</dd></div>`).join("")}</dl></div>`;
-  const limit = d && S.provider !== "off" ? (d.extractSince
-    ? `<div class="callout t-sky">${I("info")}<div><p>Trial limit on: runs read only articles first seen since <b>${fmt(isoMin(d.extractSince))}</b>.</p></div></div>`
-    : `<div class="callout t-amber">${I("alert")}<div><p>No trial limit: whenever the chat model answers, runs extract facts from any story at the cutoff, including ones already in the inbox.</p></div></div>`) : "";
   return cards(
       card("Chat model",
         field("Model", segSet("provider", [["local", "On · local llama.cpp"], ["off", "Off"]]), "Off: stories are grouped and counted, and no facts are extracted.")
-        + field("Input truncation", range("trunc", 500, 2000, 250), "How much of each article the model reads.")
-        + limit),
+        + (d ? extractFrom(d) : "")
+        + (d?.managed ? field("Chat server", segSet("chatServer", [["always", "Always on"], ["runs", "Only for runs"]]), "Only for runs: stopped between runs to free its memory, and started about 4 minutes before each run that extracts.") : "")
+        + field("Input truncation", range("trunc", 500, 2000, 250), "How much of each article the model reads.")),
       card("Frozen with the prompt",
         `<p class="note frz-note">Set in <code>config/models.toml</code>. Changing one needs a new test first (docs/EXTRACTION.md).</p>
         <div class="frz-grid">${frozen("Chat", chat?.config)}${frozen("Embedding", embed?.config)}</div>`))
-    + `<div class="set-cards one">${card(`${I("server")}Servers`, boardHTML(), "", "srv-card")}</div>`;
+    + `<div class="set-cards one">${card(`${I("server")}Servers`, boardHTML(), "", "srv-card")}</div>`
+    + `<div class="set-cards one">${card(`${I("layers")}Model files`, modelsCard(), "", "mf-card")}</div>`;
 }
 const extractionTab = () => cards(
   card("Which stories",

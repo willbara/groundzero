@@ -918,6 +918,63 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .frz dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); column-gap: 22px; }
 .frz dl div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px dashed var(--line); font-size: 12.5px; }
 .frz dt { color: var(--muted); } .frz dd { margin: 0; font: 12px var(--mono); color: var(--text); }
+/* the trial limit's start time, beside its two choices */
+.trial-since { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.set-card .trial-since input { height: 32px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--line-2); background: rgba(127, 127, 127, .05); color: var(--text); font: 12px var(--mono); color-scheme: light dark; }
+.set-card .trial-since input:focus { outline: none; border-color: var(--tone-line); box-shadow: 0 0 0 3px var(--tone-soft); }
+/* a model server's tile: CPU or GPU, its log */
+.srv-prof-on { font-weight: 600; color: var(--tone-ink); }
+.srv > footer { justify-content: flex-start; }
+.srv .seg.srv-prof button { height: 26px; padding: 0 10px; font-size: 10.5px; }
+.srv-log { margin: 0; max-height: 220px; overflow: auto; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: color-mix(in oklab, var(--bg) 70%, var(--surface)); font: 10.5px/1.5 var(--mono); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.srv-log:focus-visible { outline: 2px solid var(--tone-line); outline-offset: 1px; }
+
+/* ── Settings → Model: the model files (render/models.js) ── */
+.mf-card > header { margin-bottom: 8px; }
+.mf-disk { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 6px 12px; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+.mf-disk > span:first-child { display: inline-flex; align-items: center; gap: 7px; }
+.mf-disk b { color: var(--text-strong); }
+.mf-disk-free { font: 11.5px var(--mono); color: var(--faint); }
+.mf-disk .meter { grid-column: 1 / -1; }
+.mf-list, .mf-dls { list-style: none; margin: 0 0 10px; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.mf-row { display: flex; align-items: center; gap: 10px 16px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.mf-row:first-child { border-top: 0; }
+.mf-row.is-active { background: color-mix(in oklab, var(--tone-soft) 60%, transparent); }
+.mf-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mf-head { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; min-width: 0; }
+.mf-name { font: 500 12.5px var(--mono); color: var(--text-strong); overflow-wrap: anywhere; }
+.mf-sub { font: 11px var(--mono); color: var(--faint); }
+.mf-tag { display: inline-flex; align-items: center; gap: 4px; height: 19px; padding: 0 7px; border-radius: 999px; font: 600 9.5px var(--mono); letter-spacing: .05em; color: var(--muted); border: 1px solid var(--line-2); }
+.mf-tag[class*="t-"] { color: var(--tone-ink); border-color: var(--tone-line); background: var(--tone-soft); }
+.mf-tag .i { font-size: 10px; }
+.mf-acts { flex: none; display: flex; align-items: center; gap: 6px; }
+.mf-acts .icon-btn { width: 28px; height: 28px; }
+.mf-acts .icon-btn:hover { color: var(--err); border-color: color-mix(in oklab, var(--err) 45%, var(--line-2)); }
+.mf-inuse { font: 600 10.5px var(--mono); letter-spacing: .04em; color: var(--muted); }
+.mf-locked { display: grid; place-items: center; width: 28px; height: 28px; color: var(--faint); }
+.mf-lock { display: flex; align-items: flex-start; gap: 7px; margin: 0 0 14px; }
+.mf-lock .i { flex: none; margin-top: 2px; }
+.set-card > div > .callout.mf-off { margin: 0 0 12px; padding: 10px 14px; }
+/* Hugging Face: a repo to list, its files, and downloads with their progress */
+.mf-hf { padding-top: 12px; border-top: 1px solid var(--line); }
+.mf-hf label { display: block; margin-bottom: 6px; font-size: 15px; color: var(--text-strong); }
+.mf-hf-row { display: flex; gap: 8px; }
+.mf-hf-row input { flex: 1; min-width: 0; height: 36px; padding: 0 11px; border-radius: 9px; border: 1px solid var(--line-2); background: rgba(127, 127, 127, .05); color: var(--text); font: 13px var(--mono); outline: none; }
+.mf-hf-row input:focus { border-color: var(--tone-line); box-shadow: 0 0 0 3px var(--tone-soft); }
+.mf-hf-row .btn { height: 36px; }
+.mf-hf .note { margin: 6px 0 10px; }
+.mf-hf-list { max-height: 300px; overflow-y: auto; }
+.mf-err { color: var(--err); }
+.mf-dl { display: grid; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.mf-dl:first-child { border-top: 0; }
+.mf-dl .mf-head small { font: 11px var(--mono); color: var(--faint); }
+.mf-dl .mf-head .btn { margin-left: auto; }
+.mf-dl.is-failed .mf-sub { color: var(--err); }
+.mf-dl.is-done .mf-sub { color: var(--ok); }
+@media (max-width: 560px) {
+  .mf-row { flex-wrap: wrap; }
+  .mf-acts { margin-left: auto; }
+}
 /* the restore preview */
 /* the deletion warning sits above the buttons, and the part that scrolls makes room for it */
 .rs-warn { margin: 0 22px; }

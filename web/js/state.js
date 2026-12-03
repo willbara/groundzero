@@ -20,7 +20,7 @@ export const DEFAULTS = {
   fetchTimeout: 0, fetchTotal: 0, fetchPerHost: 0, fetchGap: 0, fetchPages: 0, fetchImages: 0,
   headlineImages: true, staleAfter: 48,
   folderTones: {}, folderRules: {}, mute: [],
-  muteStories: [], muteMode: "fold", alerts: [], alertMin: 3, alertDesktop: false, follow: [],
+  muteStories: [], muteMode: "fold", alerts: [], alertMin: 3, alertDesktop: false, follow: [], chatServer: "always",
   folderOrder: [],
   sideCollapsed: false, syncRead: true, syncStars: true,
 };

@@ -1,12 +1,14 @@
 // Settings → Model: the app's three servers as one board (GET /api/servers, gz/servers.py), with Start, Stop and
 // Restart. The app in the middle of the page's world, linked to the two model servers it calls; a link is solid while
-// that server answers and broken while it doesn't. Refreshed every few seconds while the tab is open.
+// that server answers and broken while it doesn't. Refreshed every few seconds while the tab is open. A model server's
+// tile also chooses CPU or GPU (when this machine has the GPU build), and any tile shows its systemd log.
 import { api } from "../api.js";
 import { modal, openModal } from "../modals.js";
 import { renderView } from "./chrome.js";
 import { D, S, isoMin, st } from "../state.js";
 import { notify, toast } from "../ui.js";
 import { $, I, esc, fmt } from "../util.js";
+import { loadModels } from "./models.js";
 
 const TONE = { app: "accent", chat: "orange", embed: "indigo" };
 const ICON = { app: "server", chat: "zap", embed: "grid" };
@@ -18,20 +20,28 @@ export async function loadServers() {
   loading = true;
   const first = !st.servers;
   try { st.servers = await api.get("/api/servers"); st.serversErr = null; } catch (e) { st.serversErr = e.message.replace(/^GET \S+: /, ""); }
+  await Promise.all(Object.keys(st.srvLogOpen || {}).map(readLog));
   loading = false;
   settleBusy();
   if (first && st.servers && showing()) renderView(true);  // the tab's other cards read it too
   else paintServers();
   clearTimeout(timer);
-  if (showing()) timer = setTimeout(loadServers, Object.keys(st.srvBusy || {}).length ? 1500 : 6000);
+  if (showing()) { timer = setTimeout(loadServers, Object.keys(st.srvBusy || {}).length ? 1500 : 6000); loadModels(); }
   else st.srvTimerOn = false;  // the tab loads again when it's opened
+}
+async function readLog(id) {
+  try { st.srvLogs = { ...st.srvLogs, [id]: (await api.get(`/api/servers/${id}/log?lines=80`)).lines }; }
+  catch (e) { st.srvLogs = { ...st.srvLogs, [id]: [`Couldn't read the log: ${e.message.replace(/^GET \S+: \d+ /, "")}`] }; }
 }
 // redrawn in place; the button that had the keyboard gets it back
 export function paintServers() {
   const el = $("#srvBoard");
   if (!el || !showing()) return;
   const a = document.activeElement?.closest?.("#srvBoard [data-act]"), key = a && `[data-act="${a.dataset.act}"][data-s="${a.dataset.s ?? ""}"]`;
+  // a log someone scrolled up in stays where they left it; one at its end follows new lines
+  const kept = Object.fromEntries([...document.querySelectorAll("#srvBoard .srv-log")].map(p => [p.dataset.s, p.scrollTop + p.clientHeight >= p.scrollHeight - 4 ? -1 : p.scrollTop]));
   el.outerHTML = boardHTML();
+  [...document.querySelectorAll("#srvBoard .srv-log")].forEach(p => { const k = kept[p.dataset.s]; p.scrollTop = k == null || k < 0 ? p.scrollHeight : k; });
   if (key) $(`#srvBoard ${key}`)?.focus({ preventScroll: true });
 }
 
@@ -63,6 +73,7 @@ function schedule() {
 function effect(s, dot) {
   if (dot === "ok" || dot === "run") return "";
   const off = S.provider === "off";
+  if (s.id === "chat" && !off && dot === "off" && S.chatServer === "runs") return "Stopped between runs: it starts a few minutes before the next run that extracts.";
   if (s.id === "chat") return off ? "Not needed while the model is Off." : "Runs skip fact extraction until it answers.";
   if (s.id === "embed") return "New articles can't be grouped into stories until it answers.";
   return "";
@@ -73,6 +84,7 @@ function tile(s) {
   // one line of what matters: where it is, how it answers, how long it has run; the unit is in the pill's tooltip
   const meta = [
     `<code>${esc(s.url.replace(/^https?:\/\//, ""))}</code>`,
+    s.profile ? `<span class="srv-prof-on">${s.profile.toUpperCase()}</span>` : "",
     s.id !== "app" && h.ok && h.latency_ms != null ? `${Math.round(h.latency_ms)} ms` : "",
     h.ok && h.n_ctx ? `${h.n_ctx.toLocaleString("en-US")} tokens${h.slots > 1 ? ` × ${h.slots}` : ""}` : "",
     on && u?.since_s != null ? `up ${upFor(u.since_s)}` : "",
@@ -80,14 +92,22 @@ function tile(s) {
     u?.restarts ? `<span class="warn">${u.restarts} restart${u.restarts > 1 ? "s" : ""}</span>` : "",
   ].filter(Boolean);
   const why = effect(s, dot), err = !h.ok && h.error && dot !== "off" && dot !== "run" ? h.error : "";
-  const busy = !!st.srvBusy?.[s.id];
+  const busy = !!st.srvBusy?.[s.id], d = st.servers, logOpen = !!st.srvLogOpen?.[s.id];
+  // CPU or GPU: only where there's a GPU build to choose and systemd to restart the server on it
+  const prof = s.profile && d.managed && d.gpu ? `<div class="seg srv-prof" role="group" aria-label="${esc(s.name)} runs on">${["cpu", "gpu"].map(p =>
+    `<button type="button" data-act="srvprof" data-s="${s.id}" data-p="${p}" aria-pressed="${s.profile === p}"${busy ? " disabled" : ""}>${p.toUpperCase()}</button>`).join("")}</div>` : "";
+  const logBtn = d.managed && u ? `<button type="button" class="btn sm ghost srv-logbtn" data-act="srvlog" data-s="${s.id}" aria-expanded="${logOpen}" aria-controls="srvLog-${s.id}">${I("terminal")}Log</button>` : "";
+  const logLines = st.srvLogs?.[s.id];
+  const logBox = logOpen ? `<pre class="srv-log" id="srvLog-${s.id}" data-s="${s.id}" tabindex="0" aria-label="${esc(s.name)} log">${logLines ? esc(logLines.join("\n")) || "(nothing in the journal yet)" : "Reading the journal…"}</pre>` : "";
   const acts = s.actions.map(a => `<button type="button" class="btn sm${a === "start" ? " tone" : " ghost"}" data-act="srv" data-s="${s.id}" data-a="${a}"${busy ? " disabled" : ""}>${I(LABEL[a][0])}${LABEL[a][1]}</button>`).join("");
   return `<article class="srv srv-${s.id} t-${TONE[s.id]} is-${dot}" aria-label="${esc(s.name)}: ${word}">
     <header><span class="srv-ico">${I(ICON[s.id])}</span><div class="srv-name"><b>${esc(s.name)}</b><small>${esc(s.role)}</small></div>
       <span class="srv-state ${dot}"${u ? ` title="systemd unit ${esc(u.name)}"` : ""}><span class="dot ${dot}"></span>${word}</span></header>
     <p class="srv-meta-line">${meta.join('<span class="sep">·</span>')}</p>
     ${s.id === "app" ? `<dl class="srv-sched">${schedule().filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
-    ${why || err || acts ? `<footer>${why || err ? `<p class="srv-why">${esc(why)}${err ? ` <span class="err">${esc(err)}</span>` : ""}</p>` : ""}${acts ? `<div class="srv-acts">${acts}</div>` : ""}</footer>` : ""}
+    ${why || err ? `<p class="srv-why">${esc(why)}${err ? ` <span class="err">${esc(err)}</span>` : ""}</p>` : ""}
+    ${prof || logBtn || acts ? `<footer>${prof}${logBtn}${acts ? `<div class="srv-acts">${acts}</div>` : ""}</footer>` : ""}
+    ${logBox}
   </article>`;
 }
 // the line from the app to a model server: solid while that server answers, broken while it doesn't. The two lines
@@ -117,7 +137,8 @@ function confirmText(s, action) {
   if (s.id === "app") return ["Restart the app?", "The page loses its connection for a few seconds and comes back by itself. Runs on a schedule carry on afterwards."];
   if (action === "stop") return [`Stop ${NAMES[s.id]}?`, s.id === "chat" ? "Runs skip fact extraction until it's started again." : "New articles aren't grouped into stories until it's started again."];
   if (s.id === "chat" && action === "start" && S.provider !== "off" && !d.extractSince)
-    return ["Start the chat model?", "The model is On and no trial limit is set, so the next run extracts facts from stories already in the inbox, not only new ones. Set the model Off first to start the server without that."];
+    return ["Start the chat model?", "The model is On and runs have no limit on which articles they read, so the next run would extract facts from stories already in the inbox. Choose what runs read from now on. Settings → Model → Extract from changes it later.",
+      `<button class="btn" data-act="close">Cancel</button><button class="btn ghost" data-act="srvgo" data-s="chat" data-a="start">Catch up on the inbox</button><button class="btn tone t-orange" data-act="srvnew" autofocus>${I("play")}New articles only</button>`];
   return null;
 }
 export function serverAction(id, action, sure = false) {
@@ -127,7 +148,7 @@ export function serverAction(id, action, sure = false) {
   if (ask) {
     openModal(`<div class="m-head"><h3>${ask[0]}</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
       <div class="m-body"><p style="margin:0">${ask[1]}</p></div>
-      <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-${action === "stop" ? "rose" : TONE[id]}" data-act="srvgo" data-s="${id}" data-a="${action}">${I(LABEL[action][0])}${LABEL[action][1]}</button></div>`);
+      <div class="m-foot">${ask[2] || `<button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-${action === "stop" ? "rose" : TONE[id]}" data-act="srvgo" data-s="${id}" data-a="${action}">${I(LABEL[action][0])}${LABEL[action][1]}</button>`}</div>`);
     return;
   }
   if (modal.open) modal.close();
@@ -162,4 +183,52 @@ function settleBusy() {
       toast("rose", "alert", `${id === "app" ? "The app" : name} hasn't ${b.action === "stop" ? "stopped" : "answered"} after ${WAIT_S[id]} s. Check \`journalctl --user -u ${s?.unit?.name || "…"}\` on the server.`);
     }
   }
+}
+
+// "New articles only" in the start dialog: the limit first, so the server never answers a run without it
+export async function startNewOnly() {
+  if (modal.open) modal.close();
+  if (await setTrial("now")) run(st.servers.services.find(x => x.id === "chat"), "start");
+}
+
+/* ── which articles runs read: the trial limit (PUT /api/trial, gz/pipeline/trial.py) ── */
+export async function setTrial(since) {
+  try {
+    const r = await api.put("/api/trial", { since });
+    if (st.servers) Object.assign(st.servers, { extractSince: r.extractSince }, r.extractSince ? {} : { extractUntil: null });
+    toast("sky", "clock", r.extractSince ? `Runs read only articles first seen since ${fmt(isoMin(r.extractSince))}` : "Runs read every story at the cutoff");
+    if (showing()) renderView(true);
+    return true;
+  } catch (e) { toast("rose", "alert", e.message.replace(/^PUT \S+: \d+ /, "")); return false; }
+}
+
+/* ── CPU or GPU, and the log ── */
+export function serverProfile(id, profile, sure = false) {
+  const s = st.servers?.services.find(x => x.id === id);
+  if (!s || s.profile === profile) return;
+  const running = ["ok", "warn", "run"].includes(stateOf(s)[0]);
+  if (running && !sure) {
+    openModal(`<div class="m-head"><h3>Run ${NAMES[id]} on the ${profile.toUpperCase()}?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+      <div class="m-body"><p style="margin:0">It restarts on the ${profile === "gpu" ? "GPU build of llama-server" : "CPU build, with the target's emulation"}${id === "chat" ? ", so runs skip fact extraction for the minute it takes to load" : ", and new articles wait to be grouped while it loads"}.${profile === "gpu" ? " Timings measured on the GPU say nothing about the homelab target." : ""}</p></div>
+      <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-${TONE[id]}" data-act="srvprofgo" data-s="${id}" data-p="${profile}">${I("refresh")}Restart on the ${profile.toUpperCase()}</button></div>`);
+    return;
+  }
+  if (modal.open) modal.close();
+  setProfile(s, profile);
+}
+async function setProfile(s, profile) {
+  try {
+    const r = await api.put(`/api/servers/${s.id}/profile`, { profile });
+    s.profile = profile;
+    if (r.result === "restarting") st.srvBusy = { ...st.srvBusy, [s.id]: { word: "Restarting…", action: "restart", pid: s.unit?.pid, at: Date.now(), posted: true } };
+    else toast(TONE[s.id], "cpu", `${s.name} starts on the ${profile.toUpperCase()} next time`);
+  } catch (e) { toast("rose", "alert", e.message.replace(/^PUT \S+: \d+ /, "")); }
+  loadServers();
+}
+export async function toggleLog(id) {
+  const open = { ...st.srvLogOpen };
+  if (open[id]) delete open[id]; else open[id] = true;
+  st.srvLogOpen = open;
+  paintServers();
+  if (open[id]) { await readLog(id); paintServers(); }
 }
