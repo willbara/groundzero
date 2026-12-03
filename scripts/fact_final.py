@@ -1,15 +1,19 @@
 """Prepare and score the final blind fact-group test on a frozen copy of the inbox.
 
-    python scripts/fact_final.py inventory data/inbox.db
-    python scripts/fact_final.py freeze COPY.db RUN_DIR --stories 60
+    python scripts/fact_final.py inventory COPY.db
+    python scripts/fact_final.py pool COPY.db POOL_DIR           # once: unused stories, split into dev and final
+    python scripts/fact_final.py freeze COPY.db RUN_DIR --pool POOL_DIR/pool.json --split final --stories 60
     python scripts/fact_final.py propose COPY.db RUN_DIR
     # Complete proposed-verdicts.json using proposed-sheet.json before running the check.
     python scripts/fact_final.py check COPY.db RUN_DIR
     # Review surviving subsets of wrong groups listed in subset-sheet.json, if any.
     python scripts/fact_final.py score COPY.db RUN_DIR
 
-Inventory and freeze select stories using metadata only. Propose uses unseen, entirely
-post-cutoff stories on the frozen copy. The same articles share one extraction call
+Inventory, pool and freeze select stories using metadata only. A story is unused when no article of it has a
+model output, it has no saved facts, no development file names its id, and none of its articles is in a
+development database (by URL); any first-seen time qualifies (I said 2026-12-02: the cut-off is not needed,
+what matters is that the stories were never used). The pool is written once and split at random into a dev half
+(for tuning) and a final half (judged once). The same articles share one extraction call
 between the current and old article choices. Judging sheets hide the choice each
 group came from and the check's answers.
 """
@@ -21,6 +25,7 @@ import hashlib
 import itertools
 import json
 import random
+import re
 import sqlite3
 import sys
 from collections import Counter
@@ -35,7 +40,8 @@ from gz.llm import embed, prompts, services  # noqa: E402
 from gz.pipeline import diff, extract, facts_job, groupcheck, verify  # noqa: E402
 from gz.pipeline.digest import Settings, derive  # noqa: E402
 
-CUTOFF = "2026-12-02T06:00:00Z"
+CUTOFF = "2026-12-02T06:00:00Z"  # was the line between seen and unseen; now only the shuffle seed
+POOL_SEED = 20261202
 PASS_MARKS = {"groups": 80, "links": 150, "wrong": 0.05, "right_kept": 0.75, "cross_story": 0, "invalid_source": 0}
 VERDICTS = {"right", "detail", "points", "label", "different_story"}
 FROZEN_FILES = (
@@ -51,18 +57,49 @@ def connect(db: Path) -> sqlite3.Connection:
     return c
 
 
-def eligible(c: sqlite3.Connection) -> list[tuple[str, int]]:
+DEV_FILES = ("data", "tests/golden", "docs")  # plus notes.md: any story id named there was looked at
+DEV_SUFFIXES = {".json", ".jsonl", ".md", ".txt", ".py", ".csv"}
+
+
+def used_in_development() -> tuple[set[str], set[str]]:
+    """Story ids named in development files, and article URLs in development databases. Over-counts: ids from other
+    databases share the s<number> form, so some unused stories are left out too."""
+    ids, urls = set(), set()
+    files = [p for root in DEV_FILES for p in (ROOT / root).rglob("*") if p.is_file() and p.suffix in DEV_SUFFIXES]
+    for path in (*files, ROOT / "notes.md"):
+        ids |= set(re.findall(r"\bs\d{1,6}\b", path.read_text(errors="ignore")))
+    for path in (ROOT / "data").rglob("*.db"):
+        if path.name.startswith("inbox") or "backups" in path.parts:
+            continue
+        with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro&immutable=1", uri=True)) as d:
+            if d.execute("SELECT 1 FROM sqlite_master WHERE name='articles'").fetchone():
+                urls |= {u for (u,) in d.execute("SELECT url FROM articles")}
+    return ids, urls
+
+
+def eligible(c: sqlite3.Connection, ids: set[str] = frozenset(), urls: set[str] = frozenset()) -> list[tuple[str, int]]:
     """A metadata upper bound. Text, vectors, copy detection and article selection come later."""
     rows = c.execute(
-        "SELECT sa.story_id, COUNT(DISTINCT a.feed_id) AS outlets "
+        "SELECT sa.story_id, COUNT(DISTINCT a.feed_id) AS outlets, json_group_array(a.url) AS urls "
         "FROM story_articles sa JOIN articles a ON a.id=sa.article_id "
         "WHERE NOT EXISTS (SELECT 1 FROM story_facts sf WHERE sf.story_id=sa.story_id) "
-        "GROUP BY sa.story_id HAVING MIN(a.first_seen_at)>=? "
-        "AND NOT EXISTS (SELECT 1 FROM model_outputs o JOIN story_articles seen ON seen.article_id=o.article_id "
-        "WHERE seen.story_id=sa.story_id) ORDER BY outlets DESC, sa.story_id",
-        (CUTOFF,),
+        "GROUP BY sa.story_id HAVING NOT EXISTS (SELECT 1 FROM model_outputs o JOIN story_articles seen "
+        "ON seen.article_id=o.article_id WHERE seen.story_id=sa.story_id) ORDER BY outlets DESC, sa.story_id",
     )
-    return [(r["story_id"], r["outlets"]) for r in rows]
+    return [(r["story_id"], r["outlets"]) for r in rows
+            if r["story_id"] not in ids and urls.isdisjoint(json.loads(r["urls"]))]
+
+
+def make_pool(c: sqlite3.Connection, db: Path) -> dict:
+    ids, urls = used_in_development()
+    stories = [(sid, n) for sid, n in eligible(c, ids, urls) if n >= 3]
+    rng, split = random.Random(POOL_SEED), {"dev": [], "final": []}
+    for n in sorted({min(n, 6) for _, n in stories}):  # split each size band in half
+        band = sorted(sid for sid, m in stories if min(m, 6) == n)
+        rng.shuffle(band)
+        split["dev"] += band[: len(band) // 2]
+        split["final"] += band[len(band) // 2:]
+    return {"db": digest(db), "seed": POOL_SEED, "excluded_ids": len(ids), "excluded_urls": len(urls), **split}
 
 
 def digest(path: Path) -> str:
@@ -119,8 +156,7 @@ def sheet(groups: dict) -> tuple[list[dict], dict]:
 async def propose(c: sqlite3.Connection, run: Path, plan: dict) -> None:
     chosen = plan["stories"]
     arts = [repo._article(r) for r in c.execute(
-        repo._ART_SQL + " WHERE a.first_seen_at>=? AND sa.story_id IN (SELECT value FROM json_each(?))",
-        (CUTOFF, json.dumps(chosen)),
+        repo._ART_SQL + " WHERE sa.story_id IN (SELECT value FROM json_each(?))", (json.dumps(chosen),),
     )]
     feeds = {f.id: f for f in repo.list_feeds(c)}
     stories = repo.list_stories(c, with_facts=False, ids=chosen)
@@ -257,29 +293,40 @@ def score(run: Path, proposed: dict, verdicts: dict) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
-    for action in ("inventory", "freeze", "propose", "check", "score"):
+    for action in ("inventory", "pool", "freeze", "propose", "check", "score"):
         command = sub.add_parser(action)
         command.add_argument("db", type=Path)
         if action != "inventory":
             command.add_argument("run", type=Path)
         if action == "freeze":
             command.add_argument("--stories", type=int, required=True)
+            command.add_argument("--pool", type=Path, required=True)
+            command.add_argument("--split", choices=("dev", "final"), required=True)
     args = parser.parse_args()
     with closing(connect(args.db)) as c:
         if args.action == "inventory":
-            pop = Counter(min(n, 6) for _, n in eligible(c))
-            print("Unused post-cutoff stories by raw outlets (6 means 6+):", dict(sorted(pop.items())))
+            pop = Counter(min(n, 6) for _, n in eligible(c, *used_in_development()))
+            print("Unused stories by raw outlets (6 means 6+):", dict(sorted(pop.items())))
             return
         if args.db.resolve() == (ROOT / "data/inbox.db").resolve():
             raise SystemExit("Use a frozen backup copy for the final test.")
-        fingerprint = frozen(c, args.db)
         run = args.run
+        if args.action == "pool":
+            run.mkdir(parents=True, exist_ok=True)
+            pool = make_pool(c, args.db)
+            write(run / "pool.json", pool)
+            print(f"{len(pool['dev'])} dev and {len(pool['final'])} final stories")
+            return
+        fingerprint = frozen(c, args.db)
         if args.action == "freeze":
-            ids = [sid for sid, n in eligible(c) if n >= 3]
+            pool = read(args.pool)
+            if pool["db"] != fingerprint["db"]:
+                raise SystemExit("The pool was drawn from another database.")
+            ids = pool[args.split]
             if not 1 <= args.stories <= len(ids):
                 raise SystemExit(f"Requested {args.stories} stories, with only {len(ids)} metadata candidates.")
             run.mkdir(parents=True, exist_ok=True)
-            write(run / "candidate.json", {**fingerprint, "stories": ids[:args.stories]})
+            write(run / "candidate.json", {**fingerprint, "split": args.split, "stories": ids[:args.stories]})
             return
         plan = read(run / "candidate.json")
         if any(plan[k] != value for k, value in fingerprint.items()):
