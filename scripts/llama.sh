@@ -39,7 +39,8 @@ emulate_memory_max_gb="${GZ_EMULATE_MEMORY_MAX_GB:-$emulate_memory_max_gb}"  # t
 emulate_speed_pct="${GZ_EMULATE_SPEED_PCT:-${emulate_speed_pct:-100}}"     # per-core speed; below 100 sets CPUQuota
 TAG="${GZ_RUN_TAG:-}"
 PROFILE="${GZ_PROFILE:-$runtime_profile}"
-if [[ "$PROFILE" == gpu ]]; then BIN="$runtime_llama_server_gpu"; else BIN="$runtime_llama_server_cpu"; fi
+pick_bin() { if [[ "$PROFILE" == gpu ]]; then BIN="$runtime_llama_server_gpu"; else BIN="$runtime_llama_server_cpu"; fi; }
+pick_bin
 port_of() { echo "${1##*:}"; }
 
 build_cmd() {  # $1 = chat|embed  -> prints the llama-server argv
@@ -120,7 +121,11 @@ case "$cmd" in
   flags) flags ;;
   print) build_cmd chat; build_cmd embed; wrap ;;
   run) [[ $what == chat || $what == embed ]] || { echo "run needs chat or embed"; exit 2; }
-       # foreground, for systemd units (systemd applies CPUAffinity/MemoryMax)
+       # foreground, for systemd units (systemd applies CPUAffinity/MemoryMax). Settings → Model's CPU/GPU choice
+       # (gz/servers.py) is a file here; it applies to units only, never to `start` (tests, benchmarks, evaluations).
+       if [[ -f "$RUN/$what.profile" ]]; then
+         p="$(tr -dc a-z <"$RUN/$what.profile")"; [[ $p == cpu || $p == gpu ]] && { PROFILE="$p"; pick_bin; }
+       fi
        # shellcheck disable=SC2046
        exec $(build_cmd "$what") ;;
   *) echo "usage: $0 start|stop|status|flags|print [chat|embed|all]"; exit 2 ;;

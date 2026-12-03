@@ -6,6 +6,9 @@ Start, stop and restart go through `systemctl --user`. A unit that systemd no lo
 and vanish once stopped) is started by `server.start_script SERVICE`, which defines it (scripts/inbox.sh serve).
 Without systemd (a container, tests) the servers are only shown, never controlled.
 
+Each model server runs on the CPU or the GPU build of llama-server. The page's choice is a file, data/run/<name>.profile,
+which scripts/llama.sh reads when a unit starts it (`run`); hand-started servers (`start`: tests, benchmarks) ignore it.
+
 Limits, so a click can't break a run or strand the page: nothing is stopped or restarted while a run is active, and
 the app itself can only be restarted (a stopped app could not be started again from here). The restart is handed to
 a short-lived unit of its own, so it outlives this process.
@@ -24,6 +27,7 @@ from pathlib import Path
 from .config import ROOT, Config
 
 SERVICES = ("app", "chat", "embed")
+PROFILES = ("cpu", "gpu")
 ACTIONS = ("start", "stop", "restart")
 PROPS = ("LoadState", "ActiveState", "SubState", "MainPID", "MemoryCurrent", "NRestarts", "ActiveEnterTimestampMonotonic")
 
@@ -53,6 +57,7 @@ class Servers:
     def __init__(self, cfg: Config, run: Runner = _run):
         self.cfg, self.run = cfg, run
         self.managed = shutil.which("systemctl") is not None and bool(cfg.server.units)
+        self.run_dir = ROOT / "data" / "run"   # where the CPU/GPU choice is kept (scripts/llama.sh reads it)
 
     def unit_name(self, service: str) -> str | None:
         return self.cfg.server.units.get(service)
@@ -71,6 +76,59 @@ class Servers:
             since = max(0.0, time.clock_gettime(time.CLOCK_MONOTONIC) - t / 1e6)
         return Unit(name, p.get("LoadState") == "loaded", p.get("ActiveState") or "unknown", num("MainPID") or None,
                     num("MemoryCurrent"), num("NRestarts"), since)
+
+    # ── CPU or GPU ──
+    def gpu_available(self) -> bool:
+        b = Path(self.cfg.runtime.llama_server_gpu)
+        b = b if b.is_absolute() else ROOT / b
+        return b.is_file() and os.access(b, os.X_OK)
+
+    def profile_file(self, service: str) -> Path:
+        return self.run_dir / f"{service}.profile"
+
+    def profile(self, service: str) -> str:
+        """What the server starts with: the page's choice, else the unit's GZ_PROFILE, else config's runtime.profile."""
+        try:
+            chosen = self.profile_file(service).read_text().strip()
+            if chosen in PROFILES:
+                return chosen
+        except OSError:
+            pass
+        name = self.unit_name(service)
+        if self.managed and name:
+            out = self.run(["systemctl", "--user", "show", name, "-pEnvironment"])
+            for part in out.stdout.removeprefix("Environment=").split():
+                if part.startswith("GZ_PROFILE=") and part.split("=", 1)[1] in PROFILES:
+                    return part.split("=", 1)[1]
+        return self.cfg.runtime.profile
+
+    async def set_profile(self, service: str, profile: str, run_active: bool) -> str:
+        """Save the choice and restart the server on it if it's running."""
+        if service not in ("chat", "embed") or profile not in PROFILES:
+            raise ValueError(f"unknown {service} {profile}")
+        if profile == "gpu" and not self.gpu_available():
+            raise Refused("There's no GPU build of llama-server here (runtime.llama_server_gpu).")
+        if not self.managed or not self.unit_name(service):
+            raise Refused("This server is not run by systemd here, so it can't be controlled from the page.")
+        u = await asyncio.to_thread(self.unit, service)
+        running = bool(u and u.loaded and u.active in ("active", "activating"))
+        if running and run_active:
+            raise Refused("A run is in progress. Wait for it to finish.")
+        f = self.profile_file(service)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(profile + "\n")
+        if running:
+            await self.control(service, "restart", run_active)
+            return "restarting"
+        return "saved"
+
+    def log(self, service: str, lines: int = 40) -> list[str]:
+        """The unit's last lines in the journal, oldest first."""
+        name = self.unit_name(service)
+        if not self.managed or not name:
+            raise Refused("This server is not run by systemd here.")
+        out = self.run(["journalctl", "--user", "-u", name, "-n", str(lines), "-o", "cat", "--no-pager"])
+        return out.stdout.splitlines()[-lines:]
 
     def app_process(self) -> dict:
         """This process, as the app row shows it even without systemd."""

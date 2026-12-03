@@ -10,13 +10,15 @@ from fastapi.staticfiles import StaticFiles
 
 from . import auth, memory, repo
 from . import settings as user_settings
-from .api import routes_data, routes_feeds, routes_llm, routes_runs, routes_state, routes_user, sse
+from .api import routes_data, routes_feeds, routes_llm, routes_models, routes_runs, routes_state, routes_user, sse
 from .api.sse import Bus
 from .config import Config, get_config
 from .db import Database
 from .ingest.fetch import next_fetch_at
+from .keeper import ChatKeeper
 from .llm.services import LLM
 from .llm.services import build as build_llm
+from .modelfiles import ModelFiles
 from .pipeline.runner import Runner
 from .pipeline.scheduler import Scheduler
 from .servers import Servers
@@ -35,6 +37,7 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
             repo.mark_stale_runs(c)
         app.state.llm = llm or build_llm(cfg)
         app.state.servers = Servers(cfg)
+        app.state.models = ModelFiles(cfg)
         app.state.bus = Bus()
         app.state.bus.loop = asyncio.get_running_loop()
 
@@ -51,9 +54,13 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
                                         last_run=lambda: repo.last_run_started(app.state.db.conn),
                                         resume=app.state.runner.resume_pending)
         demo = repo.clock(app.state.db.conn)[1]
+        app.state.keeper = ChatKeeper(app)
         if cfg.server.scheduler and not demo:
             app.state.scheduler.start()
+            app.state.keeper.start()
         yield
+        await app.state.keeper.stop()
+        await app.state.models.close()
         await app.state.scheduler.stop()
         await app.state.runner.stop()
         await app.state.llm.aclose()
@@ -85,6 +92,7 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
     app.include_router(routes_runs.router)
     app.include_router(routes_feeds.router)
     app.include_router(routes_llm.router)
+    app.include_router(routes_models.router)
     app.include_router(sse.router)
     app.mount("/", StaticFiles(directory=cfg.web_dir, html=True), name="web")
     return app

@@ -30,6 +30,7 @@ DEFAULTS: dict[str, Any] = {
     # Settings → Filters & alerts (web/js/alerts.js): stories muted one by one, and whether muted stories fold into
     # one line or are hidden; words to be alerted to, from how many outlets, and stories followed
     "muteStories": [], "muteMode": "fold", "alerts": [], "alertMin": 3, "alertDesktop": False, "follow": [],
+    "chatServer": "always",  # Settings → Model: "runs" stops the chat server between runs (gz/keeper.py)
     "folderOrder": [],  # folder ids in the order they were dragged into; any not listed follow, A to Z
     "mySources": [],  # feeds you read; Blindspots lists what they missed
     "sideCollapsed": False, "syncRead": True, "syncStars": True,
@@ -58,6 +59,7 @@ CHOICES = {
     "fetchImages": {0, 100, 300, 600, 1200},
     "staleAfter": {24, 48, 168, 336},  # hours without a new item
     "muteMode": {"fold", "hide"},
+    "chatServer": {"always", "runs"},
     "alertMin": {2, 3, 5, 8},  # independent outlets a matching story needs before it alerts
 }
 # which [ingest] value each fetching limit stands in for

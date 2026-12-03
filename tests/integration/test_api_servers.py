@@ -38,3 +38,75 @@ def test_a_running_unit_whose_model_isnt_answering_yet_is_offered_restart_and_st
     assert by["chat"]["health"]["ok"] is False  # nothing listens at the test's chat address
     assert by["chat"]["actions"] == ["restart", "stop"]
     assert by["embed"]["actions"] == ["start"]  # stopped and not answering
+
+
+def test_the_limit_on_which_articles_runs_extract_from_is_set_and_removed_from_the_page(client):
+    from gz import repo
+    from gz.pipeline import trial
+
+    r = client.put("/api/trial", json={"since": "now"})
+    assert r.status_code == 200 and r.json()["extractSince"]
+    assert client.get("/api/servers").json()["extractSince"] == r.json()["extractSince"]
+    assert client.put("/api/trial", json={"since": "2026-12-01T06:00:00Z"}).json()["extractSince"] == "2026-12-01T06:00:00Z"
+    assert client.put("/api/trial", json={"since": "soon"}).status_code == 422
+    assert client.put("/api/trial", json={"since": None}).json()["extractSince"] is None
+    with client.app.state.db.tx(write=False) as c:
+        assert trial.window(c) is None and repo.meta_get(c, trial.UNTIL) is None
+
+
+def test_cpu_or_gpu_and_logs_need_systemd(client):
+    d = client.get("/api/servers").json()
+    assert {s["id"]: s.get("profile") for s in d["services"]}["chat"] in ("cpu", "gpu") and isinstance(d["gpu"], bool)
+    assert client.put("/api/servers/chat/profile", json={"profile": "cpu"}).status_code == 409
+    assert client.put("/api/servers/chat/profile", json={"profile": "tpu"}).status_code == 404
+    assert client.get("/api/servers/chat/log").status_code == 409
+
+
+def test_model_files_are_listed_from_the_apps_own_folder(client):
+    d = client.get("/api/models").json()
+    assert d["files"] == [] and d["active"] == {"chat": None, "embed": None} and d["tested"]["chat"]
+    assert client.post("/api/models/activate", json={"role": "chat", "name": "../x.gguf"}).status_code == 409
+    assert client.delete("/api/models/nothing.gguf").status_code == 409
+
+
+def test_the_keeper_starts_the_chat_server_before_a_run_and_stops_it_after(client):
+    """"Only for runs": wanted while a run is going or one is due within a few minutes, and the model is On."""
+    import asyncio
+    import subprocess
+    from datetime import timedelta
+
+    from gz import keeper as k
+    from gz import settings as user_settings
+    from gz.servers import Servers
+    from gz.time import utc_now
+
+    app = client.app
+    state = {"active": "inactive"}
+    calls: list[list[str]] = []
+
+    def run(cmd):
+        calls.append(cmd)
+        if cmd[2] == "show":
+            return subprocess.CompletedProcess(cmd, 0, f"LoadState=loaded\nActiveState={state['active']}\n", "")
+        act = next((w for w in cmd if w in ("start", "stop")), None)      # control() may wrap it in `env URL=…`
+        state["active"] = {"start": "active", "stop": "inactive"}.get(act, state["active"])
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    app.state.cfg.server.units = {"app": "gz-app", "chat": "gz-chat", "embed": "gz-embed"}
+    srv = Servers(app.state.cfg, run)
+    srv.managed = True
+    app.state.servers = srv
+    with app.state.db.tx() as c:
+        user_settings.save(c, {**user_settings.load(c), "chatServer": "runs", "provider": "local", "extractEvery": "Hourly"})
+    keeper, sch = k.ChatKeeper(app), app.state.scheduler
+    sch.extract_at = utc_now() + timedelta(hours=1)
+    assert asyncio.run(keeper.tick()) is None                      # not due yet: left stopped
+    sch.extract_at = utc_now() + timedelta(minutes=2)
+    assert asyncio.run(keeper.tick()) == "start" and state["active"] == "active"
+    sch.extract_at = utc_now() + timedelta(hours=1)
+    assert asyncio.run(keeper.tick()) is None                      # held a few minutes after starting
+    keeper.started_at -= k.HOLD
+    assert asyncio.run(keeper.tick()) == "stop" and state["active"] == "inactive"
+    with app.state.db.tx() as c:
+        user_settings.save(c, {**user_settings.load(c), "chatServer": "always"})
+    sch.extract_at = utc_now()
+    assert asyncio.run(keeper.tick()) is None and state["active"] == "inactive"   # off: left as it is

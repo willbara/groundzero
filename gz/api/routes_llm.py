@@ -27,9 +27,12 @@ async def servers(request: Request):
     chat, emb = await asyncio.gather(llm.chat.status(), llm.embed_client.status())
     units = await asyncio.gather(*(asyncio.to_thread(srv.unit, s) for s in SERVICES))
     unit = dict(zip(SERVICES, units, strict=True))
+    profiles = dict(zip(("chat", "embed"), await asyncio.gather(*(asyncio.to_thread(srv.profile, s) for s in ("chat", "embed"))), strict=True))
     with app.state.db.tx(write=False) as c:
         since = repo.meta_get(c, "extract_since") or None
-        provider = user_settings.load(c).get("provider")
+        until = repo.meta_get(c, "extract_until") or None
+        us = user_settings.load(c)
+        provider, chat_server = us.get("provider"), us.get("chatServer")
     run_active = app.state.runner.active is not None
     u = lambda s: unit[s].__dict__ if unit[s] else None  # noqa: E731
 
@@ -44,18 +47,21 @@ async def servers(request: Request):
 
     c, e = cfg.chat, cfg.embed
     return {
-        "managed": srv.managed, "runActive": run_active, "provider": provider, "extractSince": since,
+        "managed": srv.managed, "runActive": run_active, "provider": provider, "extractSince": since, "extractUntil": until,
+        "gpu": srv.gpu_available(), "chatServer": chat_server,
         "services": [
             {"id": "app", "name": "Groundzero", "role": "Web app, scheduler and pipeline",
              "url": f"http://{cfg.server.host}:{cfg.server.port}", "health": {"ok": True, "state": "ok"},
              "unit": u("app"), "process": srv.app_process(), "actions": actions("app", True)},
             {"id": "chat", "name": chat.model or c.name or "Chat model", "role": "Extracts facts and checks matched groups",
              "url": c.url, "health": chat.as_dict(), "unit": u("chat"), "actions": actions("chat", chat.state != "down"),
+             "profile": profiles["chat"],
              "config": {"Context": c.ctx, "Parallel slots": c.parallel, "Threads": c.threads, "Max output": c.max_tokens,
                         "Temperature": c.temperature, "Seed": c.seed, "Thinking": "off" if c.no_think else "on",
                         "Prompt": c.prompt}},
             {"id": "embed", "name": (llm.embedder.model or e.name).removesuffix("-spm"),
              "role": "Groups similar articles and facts", "url": e.url, "health": emb.as_dict(), "unit": u("embed"),
+             "profile": profiles["embed"],
              "actions": actions("embed", emb.state != "down"),
              "config": {"Context": e.ctx, "Threads": e.threads, "Batch": e.batch, "Pooling": e.pooling}},
         ],

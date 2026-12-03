@@ -92,3 +92,26 @@ def test_a_failed_command_reports_its_last_line():
         cmd, 1, "", "warming up\nJob failed: unit masked\n")
     with pytest.raises(servers.Refused, match="unit masked"):
         control(s, "chat", "stop")
+
+
+def test_cpu_or_gpu_is_the_pages_choice_then_the_units_then_config(tmp_path, monkeypatch):
+    s, calls = make(known=("gz-inbox", "gz-inbox-chat", "gz-inbox-embed"))
+    s.run_dir = tmp_path
+    base = s.run
+
+    def run(cmd):
+        if cmd[-1] == "-pEnvironment":
+            return subprocess.CompletedProcess(cmd, 0, "Environment=GZ_PROFILE=gpu GZ_CHAT_URL=x\n", "")
+        return base(cmd)
+    s.run = run
+    s.cfg.runtime.profile = "cpu"
+    assert s.profile("chat") == "gpu"                 # the unit's own
+    s.cfg.server.units = {"chat": "gz-inbox-chat"}
+    monkeypatch.setattr(s, "gpu_available", lambda: False)
+    with pytest.raises(servers.Refused, match="GPU"):
+        asyncio.run(s.set_profile("chat", "gpu", False))
+    assert asyncio.run(s.set_profile("chat", "cpu", False)) == "restarting"
+    assert (tmp_path / "chat.profile").read_text().strip() == "cpu" and s.profile("chat") == "cpu"
+    assert ["systemctl", "--user", "restart", "gz-inbox-chat"] in [c[-4:] for c in calls]
+    with pytest.raises(servers.Refused, match="run"):
+        asyncio.run(s.set_profile("chat", "cpu", True))   # running, and a run is going
