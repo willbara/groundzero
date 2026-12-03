@@ -12,7 +12,7 @@ import { dragFolder, nudgeFolder, paintPick } from "./render/folders.js";
 import { headlineResults, moreHeadlines } from "./render/headlines.js";
 import { paintDetail, refreshLLM, startRun } from "./render/pipeline.js";
 import { loadServers, serverAction } from "./render/servers.js";
-import { SHOW, applySettings, estimate, range, select, toggle } from "./render/settings.js";
+import { SHOW, applySettings, estimate, range, rangeFill, select, toggle } from "./render/settings.js";
 import { applyRestore, paintRestore, previewRestore } from "./restore.js";
 import { D, DEFAULTS, FD, FM, FOLDERS, S, SM, cfgOf, hasSide, inScope, isStory, markRead, minIso, multi, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, setSourcesShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
@@ -238,6 +238,7 @@ export function bindActions() {
     }
     const k = el.dataset?.set; if (!k) return;
     S[k] = el.type === "range" || typeof DEFAULTS[k] === "number" ? +el.value : el.value;
+    if (el.type === "range") el.style.setProperty("--p", rangeFill(+el.value, +el.min, +el.max));
     save(); applySettings();
     const out = $(`[data-out="${k}"]`); if (out && SHOW[k]) out.textContent = SHOW[k](S[k]);
     const est = $("#est"); if (est) est.innerHTML = estimate();

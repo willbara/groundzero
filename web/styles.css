@@ -994,7 +994,18 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .field input:focus, .field select:focus { border-color: var(--tone-line); box-shadow: 0 0 0 3px var(--tone-soft); }
 .field select option { background: var(--solid); }
 .range { display: flex; align-items: center; gap: 12px; }
-.range input { flex: 1; accent-color: var(--tone); }
+/* drawn here rather than by the browser, which picks the empty track's colour to contrast with the accent: a light
+   accent got a black track in the light theme, a dark one a white track in the dark theme */
+.range input { flex: 1; min-width: 0; height: 20px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; --track: color-mix(in oklab, var(--text) 16%, transparent); }
+.range input::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--tone) var(--p, 50%), var(--track) var(--p, 50%)); }
+.range input::-moz-range-track { height: 6px; border-radius: 999px; background: var(--track); }
+.range input::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--tone); }
+.range input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: var(--tone); border: 2px solid var(--solid); box-shadow: 0 0 0 1px var(--tone-line), 0 1px 3px rgba(0, 0, 0, .3); transition: transform .12s; }
+.range input::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--tone); border: 2px solid var(--solid); box-shadow: 0 0 0 1px var(--tone-line), 0 1px 3px rgba(0, 0, 0, .3); }
+.range input:hover::-webkit-slider-thumb, .range input:active::-webkit-slider-thumb { transform: scale(1.12); }
+.range input:focus-visible { outline: none; }
+.range input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--tone-soft), 0 0 0 5px var(--tone); }
+.range input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--tone-soft), 0 0 0 5px var(--tone); }
 .range output { font: 500 12px var(--mono); color: var(--tone-ink); min-width: 56px; text-align: right; }
 .swatches { display: flex; flex-wrap: wrap; gap: 7px; }
 .swatches button { width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--line); display: grid; place-items: center; }
