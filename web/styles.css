@@ -687,17 +687,62 @@ button.cv-src:hover { border-color: var(--tone-line); background: var(--tone-sof
 .switch[aria-checked="true"]::after { transform: translateX(14px); background: var(--solid); }
 
 /* ── pipeline ── */
-.stages { display: grid; grid-template-columns: repeat(8, minmax(min-content, 1fr)); gap: 8px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 4px; }
-.stage { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 12px 12px 11px; border-radius: 13px; min-width: 0; background: radial-gradient(120% 80% at 0% 0%, var(--tone-soft), transparent 70%), var(--surface); border: 1px solid var(--line); transition: border-color .3s, box-shadow .3s; }
+/* ── pipeline: the run bar, a row of stage tiles (each a button that opens what it counts), then the panels ── */
+.p-run { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 16px; margin-bottom: 10px; }
+.p-run > .dot { width: 9px; height: 9px; }
+.pr-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; flex: 1; }
+.pr-main b { font-size: 14px; font-weight: 600; color: var(--text-strong); }
+.pr-main small { font: 11px var(--mono); color: var(--faint); overflow-wrap: anywhere; }
+.pr-next { display: flex; flex-wrap: wrap; gap: 4px 18px; font: 10.5px var(--mono); color: var(--faint); text-transform: uppercase; letter-spacing: .08em; }
+.pr-next b { color: var(--text); font-weight: 500; letter-spacing: 0; text-transform: none; margin-left: 4px; }
+.stages { display: grid; grid-template-columns: repeat(8, minmax(118px, 1fr)); gap: 6px; margin-bottom: 12px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: thin; }
+.stage { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 10px 11px 9px; border-radius: 12px; min-width: 0; text-align: left;
+  background: radial-gradient(120% 80% at 0% 0%, var(--tone-soft), transparent 70%), var(--surface); border: 1px solid var(--line); transition: border-color .15s, box-shadow .15s, transform .15s; }
+.stage:hover { border-color: var(--tone-line); transform: translateY(-1px); }
+.stage.sel { border-color: var(--tone-line); box-shadow: 0 0 0 1px var(--tone-line), 0 10px 26px -14px var(--tone-glow); }
+.stage.sel::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--tone); box-shadow: 0 0 8px var(--tone-glow); }
 .stage .st-top { display: flex; align-items: center; gap: 6px; color: var(--tone); }
-.stage .st-top .i { font-size: 15px; filter: drop-shadow(0 0 4px var(--tone-glow)); }
-.stage .st-top .llm { margin-left: auto; font: 600 8.5px var(--mono); letter-spacing: .1em; color: var(--tone-ink); border: 1px solid var(--tone-line); border-radius: 4px; padding: 1px 4px; }
-.stage .st-name { font: 600 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text); }
-.stage .st-v { font: 600 18px var(--mono); color: var(--tone-ink); text-shadow: 0 0 12px var(--tone-glow); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.stage .st-s { font: 10px var(--mono); color: var(--faint); }
-.stage .progress { margin-top: 2px; height: 3px; }
+.stage .st-top .i { font-size: 13px; filter: drop-shadow(0 0 4px var(--tone-glow)); }
+.stage .st-top .llm { margin-left: auto; font: 600 8px var(--mono); letter-spacing: .1em; color: var(--tone-ink); border: 1px solid var(--tone-line); border-radius: 4px; padding: 0 4px; }
+.stage .st-name { font: 600 9.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text); white-space: nowrap; }
+.stage .st-v { font: 600 17px/1.25 var(--mono); color: var(--tone-ink); text-shadow: 0 0 12px var(--tone-glow); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stage .st-s { font: 9.5px/1.35 var(--mono); color: var(--faint); overflow-wrap: anywhere; }
+.st-src { align-self: flex-start; margin-top: 3px; padding: 0 5px; border-radius: 4px; font: 500 8.5px/15px var(--mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.st-src.run { color: var(--c-sky); background: color-mix(in oklab, var(--c-sky) 12%, transparent); }
+.st-src.window { color: var(--c-violet); background: color-mix(in oklab, var(--c-violet) 12%, transparent); }
+.stage .progress { margin-top: 3px; height: 3px; }
 .stage.active { border-color: var(--tone-line); box-shadow: 0 0 0 1px var(--tone-line), 0 0 26px -8px var(--tone-glow); }
 .stage.wait { opacity: .55; }
+/* the chosen stage: what it counts, where from, and the rows */
+.p-detail > header .st-src { margin: 0; }
+.p-what { margin: -4px 0 10px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.p-v { font: 600 15px var(--mono); color: var(--tone-ink); margin-right: 4px; }
+.p-note { margin: -4px 0 10px; }
+.p-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 14px; margin: 0 0 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); }
+.p-stats dt { font: 500 9px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.p-stats dd { margin: 2px 0 0; font: 12.5px var(--mono); color: var(--text); overflow-wrap: anywhere; }
+.p-rows { max-height: 300px; overflow: auto; margin: 0 -6px; scrollbar-width: thin; }
+.p-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border-radius: 9px; text-align: left; border-top: 1px solid var(--line); }
+.p-row:first-child { border-top: 0; }
+button.p-row:hover { background: var(--hover); }
+.p-row > .i { flex: none; font-size: 13px; color: var(--faint); }
+.pr-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pr-t b { font-size: 13px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-t small { font-size: 11.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-n { flex: none; min-width: 32px; text-align: right; font: 600 12.5px var(--mono); color: var(--tone-ink); }
+.p-log .log { height: 300px; }
+.tbl-wrap { overflow: auto; margin: 0 -4px; }
+.tbl.dense td { padding: 6px 8px; }
+.tbl td .dot { display: inline-block; width: 6px; height: 6px; margin-right: 8px; vertical-align: 1px; }
+.tbl td.mdl { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+/* the Models panel: a line per server, then the measured speed */
+.pm-row { display: flex; align-items: center; gap: 11px; padding: 8px 0; border-top: 1px solid var(--line); }
+.panel.models > header + .pm-row { border-top: 0; }
+.pm-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pm-name b { font-size: 13.5px; font-weight: 600; color: var(--text-strong); overflow-wrap: anywhere; }
+.pm-name small { font-size: 11.5px; color: var(--faint); }
+.panel.models > header .btn { margin-left: auto; }
+.pm-bench { margin: 10px 0 0; }
 .p-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
 .p-grid > .s5 { grid-column: span 5; } .p-grid > .s7 { grid-column: span 7; } .p-grid > .s12 { grid-column: span 12; }
 .log { height: 260px; overflow: auto; padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); font: 11.5px/1.7 var(--mono); color: var(--muted); scrollbar-width: thin; }
@@ -727,9 +772,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .model-row small { grid-column: 2 / -1; font-size: 12px; color: var(--faint); }
 .model-state { font-size: 12px; color: var(--faint); }
 .model-state.ok { color: var(--ok); } .model-state.warn { color: var(--warn); } .model-state.err { color: var(--err); }
-.model-speed { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line); }
+.model-speed { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
 .model-avg { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.model-avg b { font: 600 30px var(--mono); color: var(--text-strong); }
+.model-avg b { font: 600 24px var(--mono); color: var(--text-strong); }
 .model-avg span { font-size: 12.5px; color: var(--muted); }
 .split { display: flex; gap: 2px; height: 8px; border-radius: 5px; overflow: hidden; margin: 12px 0 10px; }
 .split-key { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 12.5px; color: var(--muted); }

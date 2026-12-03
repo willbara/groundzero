@@ -9,7 +9,7 @@ import { closeNotes, renderAll, renderRail, renderSide, renderStrip, renderTop, 
 import { drawList, readerHTML, shownStories } from "./render/digest.js";
 import { dragFolder, nudgeFolder, paintPick } from "./render/folders.js";
 import { headlineResults, moreHeadlines } from "./render/headlines.js";
-import { refreshLLM, startRun } from "./render/pipeline.js";
+import { paintDetail, refreshLLM, startRun } from "./render/pipeline.js";
 import { SHOW, applySettings, estimate, range, select, toggle } from "./render/settings.js";
 import { applyRestore, paintRestore, previewRestore } from "./restore.js";
 import { D, DEFAULTS, FD, FM, FOLDERS, S, SM, cfgOf, hasSide, inScope, isStory, markRead, minIso, multi, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, setSourcesShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
@@ -188,6 +188,7 @@ export function bindActions() {
       case "toggle": { const k = el.dataset.k; S[k] = !S[k]; save(); el.setAttribute("aria-checked", S[k]); renderRail(); break; }
       case "accent": S.hue = +el.dataset.h; S.sat = +el.dataset.s; save(); applySettings(); renderView(true); break;
       case "ftone": S.folderTones[el.dataset.f] = el.dataset.t; save(); renderAll(true); break;
+      case "pstage": st.pStage = val; paintDetail(); $(`[data-act="pstage"][data-val="${val}"]`)?.focus({ preventScroll: true }); break;
       case "testconn": st.conn = "…"; renderView(true); refreshLLM().then(l => { const c = l.chat || {}, e = l.embed || {}; st.conn = c.ok ? `OK · ${c.model || "model"} loaded · n_ctx ${c.n_ctx ?? "?"} · ${Math.round(c.latency_ms ?? 0)} ms${e.ok ? ` · embed ${e.model || "ok"}` : ` · embed server ${e.state || "down"}`}` : `Chat server ${c.state || "down"}${c.error ? ` · ${c.error}` : ""}`; st.connOk = !!c.ok; if (st.view === "settings") renderView(true); }); break;
       case "reset": Object.keys(S).forEach(k => delete S[k]); Object.assign(S, structuredClone(DEFAULTS)); save(); applySettings(); syncDerived().then(() => renderAll(true)); renderAll(true); toast("slate", "refresh", "Settings reset"); break;
     }
