@@ -39,8 +39,8 @@ const nextExtraction = () => {
   if (D.nextExtract) return fmt(isoMin(D.nextExtract));
   return S.extractEvery === "Every fetch" && D.nextRun ? "With the next fetch" : "Manual runs";
 };
-// Model: the servers first (what runs, and starting or restarting it), then what the app asks of the chat model, then
-// the settings frozen with the prompt, shown so they can be read but changed only with a new test
+// Model: what the app asks of the chat model and the settings frozen with the prompt (read here, changed only with a
+// new test), then the servers (what runs, and starting or restarting it)
 function modelTab() {
   if (!st.servers || !st.srvTimerOn) { st.srvTimerOn = true; loadServers(); }
   const d = st.servers, chat = d?.services.find(s => s.id === "chat"), embed = d?.services.find(s => s.id === "embed");
@@ -48,15 +48,15 @@ function modelTab() {
   const limit = d && S.provider !== "off" ? (d.extractSince
     ? `<div class="callout t-sky">${I("info")}<div><p>Trial limit on: runs read only articles first seen since <b>${fmt(isoMin(d.extractSince))}</b>.</p></div></div>`
     : `<div class="callout t-amber">${I("alert")}<div><p>No trial limit: whenever the chat model answers, runs extract facts from any story at the cutoff, including ones already in the inbox.</p></div></div>`) : "";
-  return `<div class="set-cards one">${card(`${I("server")}Servers`, boardHTML(), "", "srv-card")}</div>`
-    + cards(
+  return cards(
       card("Chat model",
         field("Model", segSet("provider", [["local", "On · local llama.cpp"], ["off", "Off"]]), "Off: stories are grouped and counted, and no facts are extracted.")
         + field("Input truncation", range("trunc", 500, 2000, 250), "How much of each article the model reads.")
         + limit),
       card("Frozen with the prompt",
         `<p class="note frz-note">Set in <code>config/models.toml</code>. Changing one needs a new test first (docs/EXTRACTION.md).</p>
-        <div class="frz-grid">${frozen("Chat", chat?.config)}${frozen("Embedding", embed?.config)}</div>`));
+        <div class="frz-grid">${frozen("Chat", chat?.config)}${frozen("Embedding", embed?.config)}</div>`))
+    + `<div class="set-cards one">${card(`${I("server")}Servers`, boardHTML(), "", "srv-card")}</div>`;
 }
 const extractionTab = () => cards(
   card("Which stories",
