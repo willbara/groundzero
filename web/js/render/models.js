@@ -48,7 +48,6 @@ export function paintModels() {
 }
 
 const size = n => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`;
-const tag = (text, cls = "") => `<span class="mf-tag ${cls}">${text}</span>`;
 // The benchmark, one column per measure: which is best among these files is marked, so the trade-off between
 // accuracy, speed and memory reads across a row. Only a benchmark of the prompt in use is sent (gz/modelfiles.py).
 const COLS = [
@@ -68,17 +67,17 @@ function bests(files) {
 }
 function row(f, d) {
   const chat = f.roles.includes("chat"), embed = f.roles.includes("embed");
-  const tags = [f.arch && tag(esc(f.arch), "mf-arch"), f.quant && tag(esc(f.quant)), chat && tag("Chat", "t-orange role"), embed && tag("Embedding", "t-indigo role"),
-    f.tested.length ? tag(`${I("check")}Tested`, "t-green") : ""].filter(Boolean).join("");
-  const del = `<button type="button" class="icon-btn sm" data-act="mfdel" data-n="${esc(f.name)}" aria-label="Delete ${esc(f.name)}" title="Delete">${I("trash")}</button>`;
-  // two slots in every row, so they line up: what the file is for (or the button to use it), then delete or a lock
-  const say = (text, title = "") => `<span class="mf-say"${title ? ` title="${title}"` : ""}>${text}</span>`;
-  const lock = `<span class="mf-locked" title="The embedding model isn't switched here" aria-label="Locked">${I("lock")}</span>`;
-  const [what, end] = embed ? [say("In use for grouping"), lock]
-    : chat ? [say("In use for chat"), ""]
-    : f.embedder ? [say("Embedding only", "An embedding model can't answer as the chat model"), del]
-    : [`<button type="button" class="btn sm ghost" data-act="mfuse" data-n="${esc(f.name)}"${d.runActive ? " disabled" : ""}>Use for chat</button>`, del];
-  const acts = `${what}<span class="mf-end">${end}</span>`;
+  const tested = f.tested.length ? "Tested with Groundzero's prompt" : "Not tested with Groundzero's prompt";
+  // two icons in every row, so they line up: what the file is for (or the button to use it), then delete. Each says
+  // what it is on hover (the app's tooltip) and to a screen reader (aria-label)
+  const hint = (title, meta) => `aria-label="${title}" data-tip="${esc(`<b>${title}</b><span class='m'>${meta}</span>`)}"`;
+  const state = (icon, tone, title, meta) => `<span class="mf-state${tone ? ` t-${tone} on` : ""}" role="img" ${hint(title, meta)}>${I(icon)}</span>`;
+  const del = `<button type="button" class="icon-btn sm mf-del" data-act="mfdel" data-n="${esc(f.name)}" ${hint("Delete", `Frees ${size(f.size)}`)}>${I("trash")}</button>`;
+  const [what, end] = embed ? [state("grid", "indigo", "In use for grouping", "Not switched here: every stored article would need embedding again"), ""]
+    : chat ? [state("zap", "orange", "In use for chat", tested), ""]
+    : f.embedder ? [state("grid", "", "Embedding only", "It can't answer as the chat model"), del]
+    : [`<button type="button" class="icon-btn sm mf-use" data-act="mfuse" data-n="${esc(f.name)}"${d.runActive ? " disabled" : ""} ${hint("Use for chat", d.runActive ? "Wait for the run to finish" : tested)}>${I("zap")}</button>`, del];
+  const acts = `<span class="mf-slot">${what}</span><span class="mf-slot">${end}</span>`;
   const b = f.bench;
   // on a narrow card the columns fold into one line under the name
   const line = b ? COLS.filter(([k]) => b[k] != null).map(([k, name, , , show]) => `${show(b[k])} ${name.toLowerCase()}`).join(" · ") : "";
@@ -87,7 +86,7 @@ function row(f, d) {
     return `<td class="mf-num${v != null && v === d.best[k] ? " best" : ""}">${v == null ? `<span class="mf-none">–</span>` : show(v)}</td>`;
   }).join("") : "";
   return `<tr class="mf-file${chat || embed ? " is-active" : ""}">
-    <th scope="row" class="mf-who"><div class="mf-head"><b class="mf-name">${esc(f.name)}</b>${tags}</div>
+    <th scope="row" class="mf-who"><div class="mf-head"><b class="mf-name">${esc(f.name)}</b></div>
       <small class="mf-sub">${size(f.size)}${line ? `<span class="mf-line"> · ${line}</span>` : ""}</small></th>
     ${cells}<td class="mf-acts-cell"><div class="mf-acts">${acts}</div></td></tr>`;
 }
@@ -127,7 +126,7 @@ function getHTML() {
       const d = going.get(f.name), here = f.have || st.models?.files.some(x => x.name === f.name);
       const act = here ? `<span class="mf-inuse">In models/</span>` : d && RUNNING.includes(d.state) ? `<span class="mf-inuse">Downloading</span>`
         : `<button type="button" class="btn sm ghost" data-act="hfget" data-n="${esc(f.path)}">${I("download")}Download</button>`;
-      return `<li class="mf-row"><div class="mf-main"><div class="mf-head"><b class="mf-name">${esc(f.path)}</b>${f.quant ? tag(esc(f.quant)) : ""}</div><small class="mf-sub">${size(f.size)}</small></div><div class="mf-acts">${act}</div></li>`;
+      return `<li class="mf-row"><div class="mf-main"><div class="mf-head"><b class="mf-name">${esc(f.path)}</b></div><small class="mf-sub">${size(f.size)}</small></div><div class="mf-acts">${act}</div></li>`;
     }).join("")}</ul>`;
   const bars = dl.map(d => {
     const pct = d.total ? Math.floor(d.done / d.total * 100) : 0, live = RUNNING.includes(d.state);

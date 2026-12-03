@@ -198,14 +198,15 @@ def test_model_files_switch_the_chat_model_and_back(pipeline_server, cfg):
         rows = page.locator("#mdlFiles .mf-file")
         sync_api.expect(rows).to_have_count(4)
         row = lambda n: page.locator("#mdlFiles .mf-file", has_text=n)  # noqa: E731
-        assert "In use" in row(TESTED["chat"]).inner_text() and row(TESTED["embed"]).locator(".mf-locked").count() == 1
+        assert row(TESTED["chat"]).locator('[aria-label="In use for chat"]').count() == 1
+        assert row(TESTED["embed"]).locator('[aria-label="In use for grouping"]').count() == 1
         assert row("bge-small").locator('[data-act="mfuse"]').count() == 0      # an embedding model isn't offered
         row("Other-3B").locator('[data-act="mfuse"]').click()
         sync_api.expect(page.locator("#modal")).to_contain_text("Untested")
         with page.expect_response("**/api/models/activate"):
             page.click('[data-act="mfusego"]')
         assert link.resolve().name == "Other-3B-Q8_0.gguf"
-        sync_api.expect(row("Other-3B")).to_contain_text("In use")
+        sync_api.expect(row("Other-3B").locator('[aria-label="In use for chat"]')).to_have_count(1)
         back = page.locator('#mdlFiles .mf-off [data-act="mfuse"]')
         sync_api.expect(back).to_contain_text("Back to")
         back.click()
