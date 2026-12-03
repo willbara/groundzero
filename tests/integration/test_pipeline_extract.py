@@ -157,14 +157,17 @@ def test_extract_now_unavailable_and_off(cfg, pipeline_db):
 def test_cap_is_per_run(ex):
     """Each run extracts up to `cap` stories that are new or changed, best first; unchanged ones don't count, and
     every story with facts shows them."""
-    client, chat, db = ex
-    assert client.put("/api/settings", json={"cap": 2}).status_code == 200
+    client, _, db = ex
+    cap = 2
+    assert client.put("/api/settings", json={"cap": cap}).status_code == 200
     first = run(client)
-    assert first["stats"]["tier_b"] == first["stats"]["extracted"] == 2, lines(first)
+    assert first["stats"]["tier_b"] == first["stats"]["extracted"] == cap, lines(first)
     assert any("left for the next run" in line for line in lines(first))
     second = run(client)
-    assert second["stats"]["extracted"] == 2 and any("2 unchanged" in line for line in lines(second)), lines(second)
+    more = min(cap, FX.case["tier_b"] - cap)
+    assert more > 0 and second["stats"]["extracted"] == more, lines(second)
+    assert any(f"{cap} unchanged" in line for line in lines(second)), lines(second)
     saved = {r[0] for r in db.conn.execute("SELECT story_id FROM story_facts")}
-    assert len(saved) == 4
+    assert len(saved) == cap + more
     shown = {k for k, v in client.get("/api/derived").json()["stories"].items() if v["tier"] == "B"}
     assert shown == saved

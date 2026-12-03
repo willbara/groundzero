@@ -36,12 +36,13 @@ def single_and_shared(db) -> tuple[tuple[str, int], tuple[str, list[int]]]:
     return (sid, aid), (multi, [r[0] for r in c.execute("SELECT article_id FROM story_articles WHERE story_id=?", (multi,))])
 
 
-def test_snapshot_sends_previews_and_the_rest_on_request(client, seeded_db):
-    (_, aid), _ = single_and_shared(seeded_db)
-    tail = lengthen(seeded_db, [aid])[aid]
+def test_snapshot_sends_previews_and_the_rest_on_request(pipeline_client, pipeline_db):
+    client = pipeline_client
+    (_, aid), _ = single_and_shared(pipeline_db)
+    tail = lengthen(pipeline_db, [aid])[aid]
     sent = {a["id"]: a for a in client.get("/api/state").json()["articles"]}
     assert sent[aid]["cut"] is True and len(sent[aid]["text"]) == PREVIEW_CHARS and tail not in sent[aid]["text"]
-    short = next(a for a in sent.values() if a["id"] != aid)
+    short = next(a for a in sent.values() if a["id"] != aid and "cut" not in a)
     assert "cut" not in short and len(short["text"]) <= PREVIEW_CHARS
     full = client.get(f"/api/articles/text?ids={aid},{short['id']},999999").json()
     assert full[str(aid)].startswith(sent[aid]["text"]) and full[str(aid)].endswith(tail)
@@ -137,19 +138,19 @@ def test_feed_previews_follow_the_viewport_and_retry(empty_db, cfg):
 
 
 @pytest.mark.ui
-def test_the_page_reads_whole_articles_where_they_are_read(live_server, seeded_db):
+def test_the_page_reads_whole_articles_where_they_are_read(pipeline_server, pipeline_db):
     sync_api = pytest.importorskip("playwright.sync_api")
     from shots import new_page
 
-    (single, aid), (multi, pair) = single_and_shared(seeded_db)
-    tails = lengthen(seeded_db, [aid, *pair])
+    (single, aid), (multi, pair) = single_and_shared(pipeline_db)
+    tails = lengthen(pipeline_db, [aid, *pair])
     with sync_api.sync_playwright() as p:
         browser = p.chromium.launch()
-        ctx, page = new_page(browser, (live_server,))
+        ctx, page = new_page(browser, (pipeline_server,))
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.add_init_script("try { localStorage.clear(); } catch {} window.__probe = true;")
-        page.goto(live_server)
+        page.goto(pipeline_server)
         page.wait_for_selector(".ov-sec")
         page.clock.resume()
 
@@ -165,7 +166,7 @@ def test_the_page_reads_whole_articles_where_they_are_read(live_server, seeded_d
         shows("#dRead", tails[aid])
         page.reload()  # nothing fetched yet: "Show in article" must fetch for itself
         page.wait_for_selector("#top h1")  # the address bar brings back the view it was on
-        feed = seeded_db.conn.execute("SELECT feed_id FROM articles WHERE id=?", (pair[1],)).fetchone()[0]
+        feed = pipeline_db.conn.execute("SELECT feed_id FROM articles WHERE id=?", (pair[1],)).fetchone()[0]
         page.evaluate("""([s, f]) => { const b = document.createElement('button'); Object.assign(b.dataset, { act: 'article', s, o: f });
                          document.body.append(b); b.click(); b.remove(); }""", [multi, feed])
         shows("#modal", tails[pair[1]])

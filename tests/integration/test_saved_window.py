@@ -26,9 +26,9 @@ def go_live(db) -> None:
             repo.bookmark_set(c, aid, True)
 
 
-def test_state_sends_saved_articles_older_than_the_window(seeded_db, cfg):
-    go_live(seeded_db)
-    with seeded_db.tx() as c:
+def test_state_sends_saved_articles_older_than_the_window(pipeline_db, cfg):
+    go_live(pipeline_db)
+    with pipeline_db.tx() as c:
         state = full_state(c, cfg)
         title = repo.get_article(c, OLD).title
     sent = {a["id"] for a in state["articles"]}
@@ -40,19 +40,19 @@ def test_state_sends_saved_articles_older_than_the_window(seeded_db, cfg):
 
 
 @pytest.mark.ui
-def test_saved_view_and_the_keep_setting(live_server, seeded_db):
+def test_saved_view_and_the_keep_setting(pipeline_server, pipeline_db):
     sync_api = pytest.importorskip("playwright.sync_api")
     from shots import new_page
 
-    go_live(seeded_db)
-    titles = {a: repo.get_article(seeded_db.conn, a).title for a in (OLD, RECENT)}
+    go_live(pipeline_db)
+    titles = {a: repo.get_article(pipeline_db.conn, a).title for a in (OLD, RECENT)}
     with sync_api.sync_playwright() as p:
         browser = p.chromium.launch()
-        ctx, page = new_page(browser, (live_server,))
+        ctx, page = new_page(browser, (pipeline_server,))
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.add_init_script("try { localStorage.clear(); } catch {}")
-        page.goto(live_server)
+        page.goto(pipeline_server)
         page.wait_for_selector(".ov-sec")
         badge = page.locator('[data-act="view"][data-v="saved"] .badge')
 
@@ -78,5 +78,5 @@ def test_saved_view_and_the_keep_setting(live_server, seeded_db):
         page.clock.run_for(1000)  # let the delete and the settings save go out
         page.wait_for_timeout(500)
         browser.close()
-    assert [r["article_id"] for r in repo.bookmarks(seeded_db.conn)] == [RECENT]
+    assert [r["article_id"] for r in repo.bookmarks(pipeline_db.conn)] == [RECENT]
     assert not errors, errors

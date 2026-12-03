@@ -50,20 +50,20 @@ def test_clock_format():
 
 
 @pytest.mark.ui
-def test_older_story_times(live_server, seeded_db, cfg):
-    sid, first, last = age_story(seeded_db)
-    with seeded_db.tx() as c:
+def test_older_story_times(pipeline_server, pipeline_db, cfg):
+    sid, first, last = age_story(pipeline_db)
+    with pipeline_db.tx() as c:
         now = snapshot(c).now
     h24 = [fmt_clock(t, now, TZ) for t in (first, last)]
     h12 = [fmt_clock(t, now, TZ, True) for t in (first, last)]
     assert re.fullmatch(r"[A-Z][a-z]{2} \d\d:\d\d", h24[1]), h24  # the last article really is before today
     with sync_api.sync_playwright() as p:
         browser = p.chromium.launch()
-        ctx, page = new_page(browser, (live_server,))
+        ctx, page = new_page(browser, (pipeline_server,))
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.add_init_script("try { localStorage.clear(); } catch {}")
-        page.goto(live_server)
+        page.goto(pipeline_server)
         page.wait_for_selector(".ov-sec")
 
         def check(expected):
@@ -93,13 +93,13 @@ def test_older_story_times(live_server, seeded_db, cfg):
         page.click('[data-act="set"][data-k="clock"][data-val="12h"]')
         ticks = check(h12)
         assert not any(re.fullmatch(r"\d\d:\d\d", t) for t in ticks), ticks
-        assert page.locator(".clock-pill .val").first.inner_text() == "5:15 PM"
+        assert page.locator(".clock-pill .val").first.inner_text() == fmt_clock(now, now, TZ, True)
         page.wait_for_timeout(100)
         page.clock.run_for(1000)  # let the delayed settings save fire
         page.wait_for_timeout(300)
-        with seeded_db.tx() as c:
+        with pipeline_db.tx() as c:
             assert settings.load(c)["clock"] == "12h"
             html = digest_html(c, cfg)
-        assert "as of 5:15 PM." in html and f"first {h12[0]} by" in html
+        assert f"as of {fmt_clock(now, now, TZ, True)}." in html and f"first {h12[0]} by" in html
         browser.close()
     assert not errors, errors

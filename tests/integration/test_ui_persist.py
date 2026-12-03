@@ -3,6 +3,7 @@ and non-http(s) links are never rendered as anchors."""
 from __future__ import annotations
 
 import pytest
+from feedfix import feed_ids
 
 pytest.importorskip("playwright")
 from playwright.sync_api import sync_playwright  # noqa: E402
@@ -10,11 +11,11 @@ from shots import new_page  # noqa: E402
 
 
 @pytest.mark.ui
-def test_bookmark_survives_new_browser_profile(live_server):
+def test_bookmark_survives_new_browser_profile(pipeline_server):
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        ctx, page = new_page(browser, (live_server,))
-        page.goto(live_server)
+        ctx, page = new_page(browser, (pipeline_server,))
+        page.goto(pipeline_server)
         page.click('[data-act="view"][data-v="headlines"]')
         btn = page.locator('[data-act="bookmark"]').first
         aid = btn.get_attribute("data-a")
@@ -22,8 +23,8 @@ def test_bookmark_survives_new_browser_profile(live_server):
             btn.click()
         ctx.close()
         # a brand-new profile: empty localStorage, no cookies
-        ctx2, page2 = new_page(browser, (live_server,))
-        page2.goto(live_server)
+        ctx2, page2 = new_page(browser, (pipeline_server,))
+        page2.goto(pipeline_server)
         page2.click('[data-act="view"][data-v="saved"]')
         assert page2.locator(".fcard").count() == 1
         ctx2.close()
@@ -31,13 +32,13 @@ def test_bookmark_survives_new_browser_profile(live_server):
 
 
 @pytest.mark.ui
-def test_unsafe_links_are_not_anchors(live_server, seeded_db):
-    with seeded_db.tx() as c:
+def test_unsafe_links_are_not_anchors(pipeline_server, pipeline_db):
+    with pipeline_db.tx() as c:
         c.execute("UPDATE articles SET url='javascript:alert(1)' WHERE id=1")
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        ctx, page = new_page(browser, (live_server,))
-        page.goto(live_server)
+        ctx, page = new_page(browser, (pipeline_server,))
+        page.goto(pipeline_server)
         page.click('[data-act="view"][data-v="headlines"]')
         hrefs = page.eval_on_selector_all("a[href]", "els => els.map(e => e.getAttribute('href'))")
         ctx.close()
@@ -46,16 +47,18 @@ def test_unsafe_links_are_not_anchors(live_server, seeded_db):
 
 
 @pytest.mark.ui
-def test_feed_changes_persist_and_unsafe_feed_refused(live_server, seeded_db):
+def test_feed_changes_persist_and_unsafe_feed_refused(pipeline_server, pipeline_db):
+    feed = feed_ids()[0]
+    feed_path = f"/api/feeds/{feed}"
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        ctx, page = new_page(browser, (live_server,))
-        page.goto(live_server)
+        ctx, page = new_page(browser, (pipeline_server,))
+        page.goto(pipeline_server)
         page.click('[data-act="view"][data-v="sources"]')
-        with page.expect_response(lambda r: "/api/feeds/npr" in r.url and r.request.method == "PATCH"):
-            page.click('[data-act="pause"][data-o="npr"]')
-        page.click('[data-act="feedcfg"][data-f="npr"]')
-        with page.expect_response(lambda r: "/api/feeds/npr" in r.url and r.request.method == "PATCH"):
+        with page.expect_response(lambda r: r.url.endswith(feed_path) and r.request.method == "PATCH"):
+            page.click(f'[data-act="pause"][data-o="{feed}"]')
+        page.click(f'[data-act="feedcfg"][data-f="{feed}"]')
+        with page.expect_response(lambda r: r.url.endswith(feed_path) and r.request.method == "PATCH"):
             page.click('#modal [data-act="fcfg"][data-k="ft"][data-val="selector"]')
         page.click('#modal [data-act="close"]')
         page.wait_for_selector("#modal:not([open])", state="attached")
@@ -69,6 +72,6 @@ def test_feed_changes_persist_and_unsafe_feed_refused(live_server, seeded_db):
         ctx.close()
         browser.close()
     assert "refused" in toast.lower()
-    row = seeded_db.conn.execute("SELECT paused, json_extract(cfg, '$.ft') ft FROM feeds WHERE id='npr'").fetchone()
+    row = pipeline_db.conn.execute("SELECT paused, json_extract(cfg, '$.ft') ft FROM feeds WHERE id=?", (feed,)).fetchone()
     assert (row["paused"], row["ft"]) == (1, "selector")
-    assert seeded_db.conn.execute("SELECT COUNT(*) FROM feeds WHERE url LIKE '%169.254%'").fetchone()[0] == 0
+    assert pipeline_db.conn.execute("SELECT COUNT(*) FROM feeds WHERE url LIKE '%169.254%'").fetchone()[0] == 0

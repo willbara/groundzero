@@ -20,7 +20,7 @@ SCORE = """async cases => {
 
 
 @pytest.mark.ui
-def test_surging_stories_rank_higher(live_server):
+def test_surging_stories_rank_higher(pipeline_server):
     steady = [10 + 60 * i for i in range(20)]                       # 20 outlets, one an hour, still going
     surging = [600, 590, 580] + [100, 80, 70, 50, 40, 20, 10]       # 10 outlets, 7 of them just now
     even = [5 + 240 * i for i in range(8)]                          # 8 outlets, one every four hours
@@ -35,8 +35,8 @@ def test_surging_stories_rank_higher(live_server):
     }
     with sync_api.sync_playwright() as p:
         browser = p.chromium.launch()
-        ctx, page = new_page(browser, (live_server,))
-        page.goto(live_server)
+        ctx, page = new_page(browser, (pipeline_server,))
+        page.goto(pipeline_server)
         page.wait_for_selector(".ov-sec")
         score = page.evaluate(SCORE, cases)
         browser.close()
@@ -67,11 +67,11 @@ ORDER = """async () => {
 
 
 @pytest.mark.ui
-def test_each_ranking_choice_orders_stories_its_own_way(live_server):
+def test_each_ranking_choice_orders_stories_its_own_way(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser = p.chromium.launch()
-        ctx, page = new_page(browser, (live_server,))
-        page.goto(live_server)
+        ctx, page = new_page(browser, (pipeline_server,))
+        page.goto(pipeline_server)
         page.wait_for_selector(".ov-sec")
         got = page.evaluate(ORDER)
         assert got["first"] == "trending"
@@ -82,7 +82,7 @@ def test_each_ranking_choice_orders_stories_its_own_way(live_server):
         with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
             page.click('.ov-pop [data-val="covered"]')
             page.clock.run_for(500)
-        assert page.request.get(f"{live_server}api/settings").json()["ovRank"] == "covered"
+        assert page.request.get(f"{pipeline_server}api/settings").json()["ovRank"] == "covered"
         assert page.locator(".ov-pop").is_visible()
         assert page.locator('.ov-pop [data-val="covered"]').get_attribute("aria-pressed") == "true"
         page.click('[data-act="view"][data-v="settings"]')
@@ -214,7 +214,7 @@ def test_on_a_phone_every_rows_divider_lines_up_whatever_its_count(live_server):
 
 @pytest.mark.ui
 @pytest.mark.parametrize("width", [1440, 760, 390, 320])
-def test_whos_reporting_times_stay_on_one_line(live_server, width):
+def test_whos_reporting_times_stay_on_one_line(pipeline_server, width):
     """The time had a 40px column, so "Mon 8:18 AM" broke over three lines; on a phone it was left out."""
     check = """() => {
         const rows = [...document.querySelectorAll('.ov-exp .ov-entry')];
@@ -230,9 +230,9 @@ def test_whos_reporting_times_stay_on_one_line(live_server, width):
     }"""
     with sync_api.sync_playwright() as p:
         browser = p.chromium.launch()
-        ctx, page = new_page(browser, (live_server,))
+        ctx, page = new_page(browser, (pipeline_server,))
         page.set_viewport_size({"width": width, "height": 844})
-        page.goto(live_server)
+        page.goto(pipeline_server)
         page.wait_for_selector(".ov-sec")
         page.locator(".ov-lead .who").first.click()
         assert page.evaluate(check) == {"once": True, "oneLine": True, "aligned": True, "noScroll": True}

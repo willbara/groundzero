@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import pytest
+from feedfix import FX
 
 pytest.importorskip("playwright")
 from playwright.sync_api import sync_playwright  # noqa: E402
@@ -20,15 +21,15 @@ def _clickall(page, sel, limit=3):
 
 
 @pytest.mark.ui
-def test_click_through_without_errors(live_server):
+def test_click_through_without_errors(pipeline_server):
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        ctx, page = new_page(browser, (live_server,))
+        ctx, page = new_page(browser, (pipeline_server,))
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
         page.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text
                 and errors.append(f"console: {m.text}"))
-        page.goto(live_server)
+        page.goto(pipeline_server)
         page.wait_for_selector(".ov-sec")
         try:
             _click_through(page)
@@ -76,7 +77,7 @@ def _click_through(page):
         page.locator('[data-act="bookmark"]').first.click()
         for g in ("feed", "hour", "story"):
             page.click(f'[data-act="hlgroup"][data-val="{g}"]')
-        page.fill("#hlSearch", "orvane")
+        page.fill("#hlSearch", FX.articles[0].title)
         page.click('[data-act="view"][data-v="saved"]')
         assert page.locator(".fcard").count() >= 1
         # blindspots, coverage, sources (+ feed settings modal)
@@ -89,7 +90,7 @@ def _click_through(page):
         _close(page)
         # palette
         page.keyboard.press("Control+k")
-        page.fill("#palIn", "quint")
+        page.fill("#palIn", FX.articles[0].title)
         page.keyboard.press("ArrowDown")
         page.keyboard.press("Enter")
         # pipeline: run now, let the demo-speed run finish

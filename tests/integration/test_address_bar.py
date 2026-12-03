@@ -8,17 +8,17 @@ import pytest
 
 
 @pytest.mark.ui
-def test_refresh_and_back_keep_the_view_scope_and_settings_tab(live_server):
+def test_refresh_and_back_keep_the_view_scope_and_settings_tab(pipeline_server):
     sync_api = pytest.importorskip("playwright.sync_api")
     from shots import new_page
 
     with sync_api.sync_playwright() as p:
         browser = p.chromium.launch()
-        _, page = new_page(browser, (live_server,))
+        _, page = new_page(browser, (pipeline_server,))
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.add_init_script("try { localStorage.clear(); } catch {}")
-        page.goto(live_server)
+        page.goto(pipeline_server)
         page.wait_for_selector(".ov-sec")
 
         def fragment() -> str:

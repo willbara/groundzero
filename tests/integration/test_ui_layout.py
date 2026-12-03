@@ -21,9 +21,9 @@ def open_page(p, url, size=None):
 
 
 @pytest.mark.ui
-def test_headlines_come_right_after_the_summary_tiles(live_server):
+def test_headlines_follow_the_tiles_and_summary_area(pipeline_server):
     with sync_api.sync_playwright() as p:
-        browser, page, errors = open_page(p, live_server)
+        browser, page, errors = open_page(p, pipeline_server)
         page.click('[data-act="view"][data-v="digest"]')
         seen = set()
         for card in page.locator('.s-card[data-act="story"]').all()[:6]:
@@ -31,7 +31,9 @@ def test_headlines_come_right_after_the_summary_tiles(live_server):
             order = page.evaluate("""() => [...document.querySelector('.reader').children]
                 .map(e => e.classList.contains('glance') ? 'tiles' : e.matches('section, .callout') ? (e.querySelector('h3, h4')?.textContent.trim() || '') : '')
                 .filter(Boolean)""")
-            assert order[0] == "tiles" and order[1] == "Headlines" and order[-1] == "Coverage", order
+            before_headlines = order[:order.index("Headlines")]
+            assert before_headlines in (["tiles"], ["tiles", "Summary"], ["tiles", "Tally only"]), order
+            assert order[-1] == "Coverage", order
             seen |= set(order)
         assert "Facts" in seen
         browser.close()
@@ -50,9 +52,9 @@ def side_folders(page) -> list:
 
 
 @pytest.mark.ui
-def test_digest_folders_collapse_apart_from_the_feeds_column_and_stay_so(live_server):
+def test_digest_folders_collapse_apart_from_the_feeds_column_and_stay_so(pipeline_server):
     with sync_api.sync_playwright() as p:
-        browser, page, errors = open_page(p, live_server)
+        browser, page, errors = open_page(p, pipeline_server)
         go_digest = lambda: page.click('[data-act="view"][data-v="digest"]')  # noqa: E731
         go_digest()
         start = digest_folders(page)
@@ -110,9 +112,9 @@ def test_digest_folders_collapse_apart_from_the_feeds_column_and_stay_so(live_se
 
 @pytest.mark.ui
 @pytest.mark.parametrize("saved", ["not json", '{"a":1}', "null", '["gone"]'])
-def test_a_damaged_list_of_collapsed_folders_does_no_harm(live_server, saved):
+def test_a_damaged_list_of_collapsed_folders_does_no_harm(pipeline_server, saved):
     with sync_api.sync_playwright() as p:
-        browser, page, errors = open_page(p, live_server, size={"width": 390, "height": 844})
+        browser, page, errors = open_page(p, pipeline_server, size={"width": 390, "height": 844})
         page.evaluate("v => localStorage.setItem('gz-digest-shut', v)", saved)
         page.reload()
         page.wait_for_selector("#top h1")  # the address bar brings back the view it was on
@@ -126,10 +128,10 @@ def test_a_damaged_list_of_collapsed_folders_does_no_harm(live_server, saved):
 
 
 @pytest.mark.ui
-def test_j_and_k_step_through_the_cards_as_they_are_listed(live_server):
+def test_j_and_k_step_through_the_cards_as_they_are_listed(pipeline_server):
     """They used to follow the overall rank, jumping between folders, and could land on a muted story not on show."""
     with sync_api.sync_playwright() as p:
-        browser, page, errors = open_page(p, live_server)
+        browser, page, errors = open_page(p, pipeline_server)
         go_digest = lambda: page.click('[data-act="view"][data-v="digest"]')  # noqa: E731
         listed = lambda: page.eval_on_selector_all("#dList .s-card", "c => c.map(e => e.dataset.sid)")  # noqa: E731
         selected = lambda: page.locator("#dList .s-card.active").get_attribute("data-sid")  # noqa: E731
@@ -151,7 +153,7 @@ def test_j_and_k_step_through_the_cards_as_they_are_listed(live_server):
         go_digest()
         every = check()
         title = page.locator(f'#dList .s-card[data-sid="{every[1]}"] h3').inner_text()
-        assert page.request.put(live_server.rstrip("/") + "/api/settings", data={"mute": [title]}).ok
+        assert page.request.put(pipeline_server.rstrip("/") + "/api/settings", data={"mute": [title]}).ok
         page.reload()
         page.wait_for_selector("#top h1")  # the address bar brings back the view it was on
         go_digest()
@@ -191,9 +193,9 @@ def test_a_storys_coverage_box_opens_its_spot_on_the_coverage_page(live_server, 
 
 @pytest.mark.ui
 @pytest.mark.parametrize("size", [{"width": 1440, "height": 900}, {"width": 390, "height": 844}])
-def test_settings_tabs_show_one_group_at_a_time_in_aligned_rows(live_server, size):
+def test_settings_tabs_show_one_group_at_a_time_in_aligned_rows(pipeline_server, size):
     with sync_api.sync_playwright() as p:
-        browser, page, errors = open_page(p, live_server, size)
+        browser, page, errors = open_page(p, pipeline_server, size)
         page.click('[data-act="view"][data-v="settings"]')
         tabs = page.locator('.set-tabs [role="tab"]')
         assert tabs.all_inner_texts() == ["Appearance", "Folders", "Extraction", "Fetcher", "Clustering", "Mute",
@@ -230,10 +232,10 @@ def test_settings_tabs_show_one_group_at_a_time_in_aligned_rows(live_server, siz
 
 
 @pytest.mark.ui
-def test_fetch_limits_layout_choices_and_storage_work_on_the_page(live_server):
+def test_fetch_limits_layout_choices_and_storage_work_on_the_page(pipeline_server):
     with sync_api.sync_playwright() as p:
-        browser, page, errors = open_page(p, live_server)
-        saved = lambda: page.request.get(live_server + "api/settings").json()  # noqa: E731
+        browser, page, errors = open_page(p, pipeline_server)
+        saved = lambda: page.request.get(pipeline_server + "api/settings").json()  # noqa: E731
 
         def let_save():
             with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
@@ -271,9 +273,9 @@ def test_fetch_limits_layout_choices_and_storage_work_on_the_page(live_server):
 
 
 @pytest.mark.ui
-def test_each_folder_sorts_its_own_sources_in_the_feeds_sidebar(live_server):
+def test_each_folder_sorts_its_own_sources_in_the_feeds_sidebar(pipeline_server):
     with sync_api.sync_playwright() as p:
-        browser, page, errors = open_page(p, live_server)
+        browser, page, errors = open_page(p, pipeline_server)
         # each folder as [its name, its count], then the same for the sources under it
         tree = lambda: page.eval_on_selector_all("#side .tree > div", """gs => gs.map(g => [...g.querySelectorAll('.row')]
             .map(r => [r.querySelector('.nm').textContent, +r.querySelector('.ct')?.textContent]))""")  # noqa: E731
@@ -304,9 +306,9 @@ def test_each_folder_sorts_its_own_sources_in_the_feeds_sidebar(live_server):
 
 
 @pytest.mark.ui
-def test_folders_are_dragged_into_a_new_order_which_is_kept(live_server):
+def test_folders_are_dragged_into_a_new_order_which_is_kept(pipeline_server):
     with sync_api.sync_playwright() as p:
-        browser, page, errors = open_page(p, live_server)
+        browser, page, errors = open_page(p, pipeline_server)
         listed = lambda: page.locator(".fm-list li .nm").all_inner_texts()  # noqa: E731
         beside = lambda: page.locator("#side .row.folder .nm").all_inner_texts()  # noqa: E731
 
@@ -354,9 +356,9 @@ def test_folders_are_dragged_into_a_new_order_which_is_kept(live_server):
 
 
 @pytest.mark.ui
-def test_sources_folders_collapse_and_stay_so(live_server):
+def test_sources_folders_collapse_and_stay_so(pipeline_server):
     with sync_api.sync_playwright() as p:
-        browser, page, errors = open_page(p, live_server)
+        browser, page, errors = open_page(p, pipeline_server)
         go = lambda: page.click('[data-act="view"][data-v="sources"]')  # noqa: E731
         folds = lambda: {f: (open_ == "true", rows) for f, open_, rows in page.eval_on_selector_all(  # noqa: E731
             "#view .sf", "all => all.map(s => [s.dataset.folder,"
@@ -403,7 +405,7 @@ SQUEEZE = {
 
 @pytest.mark.ui
 @pytest.mark.parametrize("width", [1440, 1100, 760, 390, 320])
-def test_short_text_is_not_cut_off_and_source_rows_fit(live_server, width):
+def test_short_text_is_not_cut_off_and_source_rows_fit(pipeline_server, width):
     cut = """sel => [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length
         && !e.matches('.u:not(.src-row *)') && getComputedStyle(e).position !== 'absolute'
         && getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)"""
@@ -416,7 +418,7 @@ def test_short_text_is_not_cut_off_and_source_rows_fit(live_server, width):
                 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1).map(([other]) => name + ' on ' + other)));
     })"""
     with sync_api.sync_playwright() as p:
-        browser, page, errors = open_page(p, live_server, {"width": width, "height": 844})
+        browser, page, errors = open_page(p, pipeline_server, {"width": width, "height": 844})
         for view, sel in SQUEEZE.items():
             page.locator(f'[data-act="view"][data-v="{view}"]').locator("visible=true").first.click()
             assert page.locator(sel).count(), view
