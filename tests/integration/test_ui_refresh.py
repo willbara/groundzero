@@ -52,6 +52,56 @@ def test_model_tab_shows_the_three_servers(pipeline_server):
 
 
 @pytest.mark.ui
+def test_a_restarted_server_shows_restarting_until_it_answers(pipeline_server):
+    """systemctl returns as soon as the unit restarts; the model answers only once it has loaded. The tile waits for
+    that instead of showing "Not answering" (seen 2026-12-03: the page showed an error until it was refreshed)."""
+    import copy
+
+    chat = {"state": "ok", "polls": 0, "real": None}
+
+    def board(route):
+        d = copy.deepcopy(chat["real"])
+        d["managed"] = True
+        for s in d["services"]:
+            s["actions"] = ["restart"] if s["id"] == "app" else ["restart", "stop"]
+            if s["id"] == "chat":
+                chat["polls"] += 1
+                up = chat["state"] == "ok"
+                s["health"] = {"ok": up, "state": chat["state"], "latency_ms": 5 if up else None,
+                               "error": None if up else "ConnectError"}
+                s["unit"] = {"name": "gz-chat", "loaded": True, "active": "active", "pid": 1, "memory": None,
+                             "restarts": None, "since_s": 1}
+        route.fulfill(json=d)
+
+    def control(route):
+        chat["state"] = "down"
+        route.fulfill(json={"service": "chat", "action": "restart", "result": "restarting"})
+
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, pipeline_server)
+        chat["real"] = page.request.get(pipeline_server.rstrip("/") + "/api/servers").json()
+        page.route("**/api/servers", board)
+        page.route("**/api/servers/chat/restart", control)
+        page.goto(pipeline_server + "#settings/model")
+        pill = page.locator("#srvBoard .srv-chat .srv-state")
+        sync_api.expect(pill).to_have_text("Running")
+        page.click('#srvBoard [data-act="srv"][data-s="chat"][data-a="restart"]')
+        n = chat["polls"]
+        for _ in range(3):  # down for three checks, 1.5 s apart
+            page.clock.run_for(1600)
+            page.wait_for_timeout(100)
+        sync_api.expect(pill).to_have_text("Restarting…")
+        assert chat["polls"] > n
+        assert page.locator('#srvBoard [data-act="srv"][data-s="chat"]').first.is_disabled()
+        chat["state"] = "ok"
+        page.clock.run_for(1600)
+        sync_api.expect(pill).to_have_text("Running")
+        sync_api.expect(page.locator(".toast", has_text="running again")).to_have_count(1)
+        browser.close()
+    assert not errors, errors
+
+
+@pytest.mark.ui
 def test_a_watch_word_tags_its_stories_and_a_muted_story_folds_away(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)

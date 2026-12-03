@@ -33,9 +33,11 @@ async def servers(request: Request):
     run_active = app.state.runner.active is not None
     u = lambda s: unit[s].__dict__ if unit[s] else None  # noqa: E731
 
-    def actions(s: str, up: bool) -> list[str]:
+    def actions(s: str, answers: bool) -> list[str]:
         if not srv.managed or not srv.unit_name(s):
             return []
+        # a unit that is up but whose model is still loading (or was just restarted) is running, not stopped
+        up = answers or (unit[s] is not None and unit[s].active in ("active", "activating", "reloading"))
         if s == "app":
             return ["restart"]
         return ["restart", "stop"] if up else ["start"]

@@ -42,7 +42,7 @@ const port = url => { try { return new URL(url).port || "80"; } catch { return "
 // [dot, word]: what the page can say for sure, from the server's own answer first and systemd second
 function stateOf(s) {
   const h = s.health || {}, u = s.unit, busy = st.srvBusy?.[s.id];
-  if (busy) return ["run", busy.word];
+  if (busy) return ["run", h.state === "loading" ? "Loading model…" : busy.word];
   if (h.ok) return ["ok", "Running"];
   if (h.state === "loading") return ["warn", "Loading model"];
   if (u?.active === "activating") return ["warn", "Starting"];
@@ -137,18 +137,28 @@ async function run(s, action) {
   paintServers();
   try {
     await api.post(`/api/servers/${s.id}/${action}`);
-    if (s.id !== "app") { delete st.srvBusy[s.id]; toast(TONE[s.id], LABEL[action][0], `${s.name}: ${action === "stop" ? "stopped" : action === "start" ? "started" : "restarted"}`); }
+    if (st.srvBusy[s.id]) st.srvBusy[s.id].posted = true;  // systemd has done it; settleBusy waits for the server itself
   } catch (e) {
     delete st.srvBusy[s.id];
     toast("rose", "alert", e.message.replace(/^POST \S+: \d+ /, ""));
   }
   loadServers();
 }
-// the app's restart is over once a new process answers
+// An action is over when the server shows it, not when systemctl returns: a model server answers only once its model
+// has loaded, and the app once a new process is up. Until then the tile says so and the board checks every 1.5 s.
+const WAIT_S = { app: 90, chat: 180, embed: 90 };
 function settleBusy() {
-  const b = st.srvBusy?.app;
-  if (!b) return;
-  const app = st.servers?.services.find(x => x.id === "app");
-  if (!st.serversErr && app && app.process?.pid !== b.pid) { delete st.srvBusy.app; toast("accent", "refresh", "App restarted"); }
-  else if (Date.now() - b.at > 90000) { delete st.srvBusy.app; toast("rose", "alert", "The app hasn't come back after 90 s. Check `systemctl --user status` on the server."); }
+  for (const [id, b] of Object.entries(st.srvBusy || {})) {
+    const s = st.servers?.services.find(x => x.id === id), name = s?.name || NAMES[id];
+    let done = false;
+    if (id === "app") done = !st.serversErr && s && s.process?.pid !== b.pid;
+    else if (b.posted && s) done = b.action === "stop" ? !s.health?.ok && s.health?.state === "down" : !!s.health?.ok;
+    if (done) {
+      delete st.srvBusy[id];
+      toast(TONE[id], LABEL[b.action][0], id === "app" ? "App restarted" : `${name}: ${b.action === "stop" ? "stopped" : b.action === "start" ? "running" : "running again"}`);
+    } else if (Date.now() - b.at > WAIT_S[id] * 1000) {
+      delete st.srvBusy[id];
+      toast("rose", "alert", `${id === "app" ? "The app" : name} hasn't ${b.action === "stop" ? "stopped" : "answered"} after ${WAIT_S[id]} s. Check \`journalctl --user -u ${s?.unit?.name || "…"}\` on the server.`);
+    }
+  }
 }
