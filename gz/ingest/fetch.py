@@ -115,16 +115,34 @@ def parse_feed(body: bytes | str, base_url: str = "") -> list[Entry]:
     return out
 
 
-def due(row: sqlite3.Row, feed: Feed, now: datetime, default_interval_min: int) -> str | None:
+def feed_interval(feed: Feed, settings: dict) -> int:
+    base = INTERVALS.get(settings.get("schedule", "Hourly"), 60)
+    rule = (settings.get("folderRules") or {}).get(feed.folder) or {}
+    return INTERVALS.get(feed.cfg.interval, INTERVALS.get(rule.get("schedule"), base))
+
+
+def _cadence_at(row: sqlite3.Row, minutes: int) -> datetime | None:
+    last = parse_iso(row["last_fetch_at"])
+    return last + timedelta(minutes=minutes) if last else None
+
+
+def next_fetch_at(c: sqlite3.Connection, settings: dict, now: datetime) -> datetime | None:
+    """Earliest persisted deadline among the feeds that can be fetched."""
+    deadlines = []
+    for feed, row in repo.feeds_with_fetch_state(c):
+        if not feed.paused:
+            cadence = _cadence_at(row, feed_interval(feed, settings))
+            backoff = parse_iso(row["next_try_at"])
+            deadlines.append(max((at for at in (cadence, backoff) if at is not None), default=now))
+    return min(deadlines, default=None)
+
+
+def due(row: sqlite3.Row, now: datetime, interval_min: int) -> str | None:
     """Why a feed should not be fetched now, or None if it is due."""
-    if feed.paused:
-        return "paused"
-    nt = parse_iso(row["next_try_at"]) if row["next_try_at"] else None
+    nt = parse_iso(row["next_try_at"])
     if nt and nt > now:
         return f"backing off until {to_iso(nt)}"
-    interval = INTERVALS.get(feed.cfg.interval, default_interval_min)
-    last = parse_iso(row["last_fetch_at"]) if row["last_fetch_at"] else None
-    if last and last + timedelta(minutes=interval) - timedelta(seconds=30) > now:
+    if (at := _cadence_at(row, interval_min)) and at - timedelta(seconds=30) > now:
         return "not due"
     return None
 
@@ -200,6 +218,7 @@ class StoreStats:
     new: list[int] = field(default_factory=list)
     revised: list[int] = field(default_factory=list)
     seen: int = 0
+    stored: bool = False
 
 
 def content_hash(title: str, summary: str) -> str:
@@ -211,8 +230,9 @@ def store_result(c: sqlite3.Connection, feed: Feed, res: FetchResult, now: datet
     """Write one fetch result: feed state and health, new articles, revisions of known ones."""
     stats = StoreStats()
     row = repo.feed_row(c, feed.id)
-    if row is None:  # removed while it was being fetched
+    if row is None or row["url"] != feed.url:  # the feed was removed or moved during the request
         return stats
+    stats.stored = True
     c.execute("INSERT INTO feed_fetch_log(feed_id,at,status,ms,new_items,error) VALUES(?,?,?,?,?,?)",
               (feed.id, to_iso(now), res.status, round(res.ms, 1), 0, res.error))
     log_id = c.execute("SELECT last_insert_rowid()").fetchone()[0]

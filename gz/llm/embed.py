@@ -95,14 +95,14 @@ class Embedder:
             st.calls += 1
             st.ms += t.wall_ms
             with db.tx() as c:
-                # EXISTS: an article goes if its source is removed while the server is working
-                c.executemany("INSERT OR REPLACE INTO embeddings(article_id, model, dim, vec) "
-                              "SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM articles WHERE id=?)",
-                              [(r["id"], self.model, m.shape[1], to_blob(v), r["id"])
-                               for r, v in zip(batch, m, strict=True)])
+                # An article may have been revised or removed while the model was working.
+                wrote = c.executemany("INSERT OR IGNORE INTO embeddings(article_id, model, dim, vec) "
+                                      "SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM articles WHERE id=? AND title=? AND text=?)",
+                                      [(r["id"], self.model, m.shape[1], to_blob(v), r["id"], r["title"], r["text"])
+                                       for r, v in zip(batch, m, strict=True)]).rowcount
                 repo.llm_call(c, run_id=run_id, kind="embed", model=self.model, prompt_tokens=t.prompt_tokens,
                               prompt_ms=t.wall_ms, ok=1)
-            st.embedded += len(batch)
+            st.embedded += wrote
             if on_batch:
-                on_batch(st.embedded, len(todo))
+                on_batch(min(i + b, len(todo)), len(todo))
         return st

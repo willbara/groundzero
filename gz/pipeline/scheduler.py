@@ -1,31 +1,17 @@
-"""Scheduler: two timers, both asyncio with jitter.
-
-Fetches (settings.schedule): the cheap stages only (FETCH_STAGES: fetch, quality, embed, group, tally), so feeds and
-stories stay fresh without waking the model. Folders may override the schedule (settings.folderRules[folder].schedule).
-The scheduler wakes at the shortest interval in use; the ingest stage then fetches only feeds whose own folder/feed
-interval is due, so a 3-hourly folder is not fetched every 30 minutes.
-
-Runs (settings.extractEvery): the whole pipeline, model work included, which fetches and groups too. "Every fetch"
-makes every fetch a whole run (the behaviour before 2026-12-02); with the model off there are only fetches. A run
-due while a fetch is going starts when it ends; a fetch due while a run is going is skipped (the run fetched).
-
-The first run after a start counts from the last fetch, not from the start: if one is overdue it comes at
-once (after STARTUP_DELAY_S), so restarts and short sessions don't leave gaps in what is collected.
-A planned run that comes within one interval of a fetch of most feeds waits until they are due again.
-"""
+"""Schedule fetches from each feed's persisted deadline and full runs from the extraction setting."""
 from __future__ import annotations
 
 import asyncio
 import logging
 import random
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 
+from ..ingest.fetch import INTERVALS
 from ..time import utc_now
 from .runner import Busy, Runner
 
 log = logging.getLogger("gz.scheduler")
-INTERVALS = {"Every 30 min": 30, "Hourly": 60, "Every 3 hours": 180}
 EXTRACT_INTERVALS = {"Every fetch": 0, "Hourly": 60, "Every 3 hours": 180, "Every 6 hours": 360, "Twice a day": 720}
 FETCH_STAGES = ["ingest", "quality", "embed", "cluster", "tally"]
 STARTUP_DELAY_S = 30  # let the network and the model servers come up
@@ -52,14 +38,20 @@ def next_after(last: datetime, minutes: int, rng: random.Random) -> datetime:
 
 
 class Scheduler:
-    def __init__(self, runner: Runner, load_settings: Callable[[], dict], seed: int | None = None,
-                 last_fetch: Callable[[], datetime | None] = lambda: None,
-                 last_run: Callable[[], datetime | None] = lambda: None):
-        self.runner, self.load_settings, self.last_fetch, self.last_run = runner, load_settings, last_fetch, last_run
+    def __init__(self, runner: Runner, load_settings: Callable[[], dict],
+                 fetch_due: Callable[[dict, datetime], datetime | None], seed: int | None = None,
+                 last_run: Callable[[], datetime | None] = lambda: None,
+                 resume: Callable[[], Awaitable[int | None]] | None = None):
+        self.runner, self.load_settings = runner, load_settings
+        self.fetch_due, self.last_run, self.resume = fetch_due, last_run, resume
         self.rng = random.Random(seed)
         self.next_at: datetime | None = None      # the next fetch
         self.extract_at: datetime | None = None   # the next whole run, or None when there are none of their own
+        self._ready_at: datetime | None = None
+        self._feed_due: datetime | None = None
         self._extract_min: int | None = None
+        self._extract_last: datetime | None = None
+        self._attempted: datetime | None = None
         self.task: asyncio.Task | None = None
 
     def start(self) -> None:
@@ -72,63 +64,65 @@ class Scheduler:
                 await self.task
             except asyncio.CancelledError:
                 pass
+            self.task = None
 
-    def plan(self, last: datetime | None = None) -> datetime:
-        self.next_at = next_after(last or utc_now(), interval_min(self.load_settings()), self.rng)
-        return self.next_at
+    def _plan_fetch(self, settings: dict, now: datetime) -> None:
+        due = self.fetch_due(settings, now)
+        if due == self._feed_due:
+            return
+        self._feed_due = due
+        if due is None:
+            self.next_at = None
+        else:
+            # A new deadline gets one jitter value. A past deadline stays due across ticks until work is stored.
+            jitter = self.rng.uniform(0, min(interval_min(settings) * 60 * 0.10, 180)) if due > now else 0
+            self.next_at = max(self._ready_at or now, due + timedelta(seconds=jitter))
 
-    def plan_first(self) -> datetime:
+    def plan_first(self) -> datetime | None:
         now = utc_now()
-        soon = now + timedelta(seconds=STARTUP_DELAY_S)
-        last = self.last_fetch()
-        overdue = last is None or now - last >= timedelta(minutes=interval_min(self.load_settings()))
-        self.next_at = soon if overdue else max(soon, self.plan(last))
+        self._ready_at = now + timedelta(seconds=STARTUP_DELAY_S)
+        self._plan_fetch(self.load_settings(), now)
         return self.next_at
 
-    def plan_extract(self, settings: dict) -> datetime | None:
-        """Plan the next whole run from the last one; at once (after the startup delay) if one is overdue."""
+    def plan_extract(self, settings: dict, now: datetime | None = None) -> datetime | None:
         m = extract_min(settings)
-        if m != self._extract_min or (m and self.extract_at is None):
-            self._extract_min = m
+        last = max((t for t in (self._attempted, self.last_run() if m else None) if t), default=None)
+        if m != self._extract_min or last != self._extract_last:
+            self._extract_min, self._extract_last = m, last
             if m is None:
                 self.extract_at = None
             else:
-                now, last = utc_now(), self.last_run()
-                soon = now + timedelta(seconds=STARTUP_DELAY_S)
-                self.extract_at = soon if last is None or now - last >= timedelta(minutes=m) else \
-                    max(soon, next_after(last, m, self.rng))
+                now = now or utc_now()
+                ready = self._ready_at or now
+                self.extract_at = max(ready, next_after(last, m, self.rng)) if last and now - last < timedelta(minutes=m) \
+                    else max(ready, now)
         return self.extract_at
 
-    async def tick(self) -> int | None:
-        """Start a whole run or a fetch if one is due. Returns the run id, or None."""
-        settings = self.load_settings()
-        if self.plan_extract(settings) and utc_now() >= self.extract_at:
-            try:
-                run_id = await self.runner.start("schedule")
-            except Busy:
-                return None  # a fetch is going: start when it ends (the next tick, a few seconds on)
-            self.extract_at = next_after(utc_now(), self._extract_min, self.rng)
-            self.plan()  # the run fetched: the next fetch is an interval on
-            return run_id
-        return await self.fetch_tick(settings)
+    def refresh_deadlines(self) -> None:
+        settings, now = self.load_settings(), utc_now()
+        self._plan_fetch(settings, now)
+        self.plan_extract(settings, now)
 
-    async def fetch_tick(self, settings: dict) -> int | None:
-        if self.next_at is None:
-            self.plan()
-        if utc_now() < self.next_at:
+    async def tick(self) -> int | None:
+        settings, now = self.load_settings(), utc_now()
+        self._plan_fetch(settings, now)
+        self.plan_extract(settings, now)
+        if self._ready_at and now < self._ready_at:
             return None
-        last, gap = self.last_fetch(), timedelta(minutes=interval_min(self.load_settings()))
-        if last is not None and utc_now() - last < gap - timedelta(seconds=30):
-            self.plan(last)  # fetched since this run was planned (a forced run): running now would find nothing due
-            return None
-        whole = settings.get("provider") != "off" and extract_min(settings) is None  # "Every fetch"
         try:
-            run_id = await (self.runner.start("schedule") if whole else self.runner.start("fetch", FETCH_STAGES))
+            if self.resume and (resumed := await self.resume()) is not None:
+                return resumed
+            if self.extract_at and now >= self.extract_at:
+                run_id = await self.runner.start("schedule")
+                self._attempted = now
+                self.plan_extract(settings)
+                return run_id
+            if self.next_at and now >= self.next_at:
+                whole = settings.get("provider") != "off" and self._extract_min is None
+                return await (self.runner.start("schedule") if whole else self.runner.start("fetch", FETCH_STAGES))
         except Busy:
-            log.info("scheduled fetch skipped: a run is active")
-            run_id = None
-        self.plan()
-        return run_id
+            pass  # keep every due deadline; the active run may have done a different subset of stages
+        return None
 
     async def _loop(self) -> None:
         self.plan_first()
@@ -137,6 +131,9 @@ class Scheduler:
                 await self.tick()
             except Exception:  # noqa: BLE001 - the scheduler must survive anything a run throws
                 log.exception("scheduler tick failed")
+            now = utc_now()
             due = [t for t in (self.next_at, self.extract_at) if t]
-            delay = max(5.0, min(60.0, (min(due) - utc_now()).total_seconds())) if due else 60.0
+            if self._ready_at and self._ready_at > now:
+                due.append(self._ready_at)
+            delay = max(5.0, min(60.0, (min(due) - now).total_seconds())) if due else 60.0
             await asyncio.sleep(delay)

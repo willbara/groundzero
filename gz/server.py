@@ -14,6 +14,7 @@ from .api import routes_data, routes_feeds, routes_llm, routes_runs, routes_stat
 from .api.sse import Bus
 from .config import Config, get_config
 from .db import Database
+from .ingest.fetch import next_fetch_at
 from .llm.services import LLM
 from .llm.services import build as build_llm
 from .pipeline.runner import Runner
@@ -34,19 +35,25 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
         app.state.llm = llm or build_llm(cfg)
         app.state.bus = Bus()
         app.state.bus.loop = asyncio.get_running_loop()
+
+        def publish_run_event(event, value):
+            if event == "run.done" and app.state.scheduler.task:
+                app.state.scheduler.refresh_deadlines()
+            app.state.bus.publish_threadsafe(event, value)
+
         # stages run in worker threads, so events must be handed to the loop thread-safely
-        app.state.runner = Runner(app.state.db, cfg, resolver=resolver, emit=app.state.bus.publish_threadsafe,
+        app.state.runner = Runner(app.state.db, cfg, resolver=resolver, emit=publish_run_event,
                                   services={"llm": app.state.llm, **(services or {})})
         app.state.scheduler = Scheduler(app.state.runner, lambda: user_settings.load(app.state.db.conn),
-                                        last_fetch=lambda: repo.last_fetch_started(app.state.db.conn),
-                                        last_run=lambda: repo.last_run_started(app.state.db.conn))
+                                        lambda settings, now: next_fetch_at(app.state.db.conn, settings, now),
+                                        last_run=lambda: repo.last_run_started(app.state.db.conn),
+                                        resume=app.state.runner.resume_pending)
         demo = repo.clock(app.state.db.conn)[1]
         if cfg.server.scheduler and not demo:
             app.state.scheduler.start()
         yield
         await app.state.scheduler.stop()
-        if app.state.runner.task and not app.state.runner.task.done():
-            app.state.runner.task.cancel()
+        await app.state.runner.stop()
         await app.state.llm.aclose()
 
     app = FastAPI(title="Groundzero", lifespan=lifespan)

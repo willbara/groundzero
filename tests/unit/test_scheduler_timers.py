@@ -23,9 +23,9 @@ class FakeRunner:
         return len(self.started)
 
 
-def sched(settings, last_run=None, last_fetch=None):
+def sched(settings, last_run=None, fetch_due=lambda _settings, now: now):
     fr = FakeRunner()
-    return fr, scheduler.Scheduler(fr, lambda: settings, seed=0, last_run=lambda: last_run, last_fetch=lambda: last_fetch)
+    return fr, scheduler.Scheduler(fr, lambda: settings, fetch_due, seed=0, last_run=lambda: last_run)
 
 
 def past():
@@ -47,13 +47,17 @@ def test_a_fetch_runs_only_the_cheap_stages():
     assert s.extract_at - utc_now() > timedelta(minutes=170)  # counted from the last whole run
 
 
-def test_a_due_run_does_everything_and_pushes_the_next_fetch_on():
+def test_a_due_run_does_everything_and_replans_fetch_from_the_stored_result():
+    due = {"at": past()}
     fr, s = sched({"provider": "local", "schedule": "Hourly", "extractEvery": "Hourly"},
-                  last_run=utc_now() - timedelta(hours=2))
+                  last_run=utc_now() - timedelta(hours=2), fetch_due=lambda *_: due["at"])
     s.plan_extract(s.load_settings())
     assert s.extract_at - utc_now() <= timedelta(seconds=scheduler.STARTUP_DELAY_S + 1)  # overdue: soon after start
     s.extract_at = s.next_at = past()
     assert asyncio.run(s.tick()) == 1 and fr.started == [("schedule", None)]
+    assert s.next_at <= utc_now()  # the full run has started, but may not have fetched
+    due["at"] = utc_now() + timedelta(hours=1)
+    s.refresh_deadlines()
     assert s.next_at > utc_now() + timedelta(minutes=59) and s.extract_at > utc_now() + timedelta(minutes=59)
 
 
@@ -85,15 +89,15 @@ def test_changing_the_setting_replans_the_run():
     assert s.plan_extract(settings) - utc_now() < timedelta(minutes=1)  # an hour since the last: due now
 
 
-def test_run_now_during_a_fetch_starts_when_it_ends():
+def test_run_now_during_a_fetch_starts_when_it_ends(cfg, empty_db):
     class Q(Runner):
         def __init__(self):
-            super().__init__(None, None)
+            super().__init__(empty_db, cfg)
             self.made, self.gate = [], None
 
-        def _create(self, trigger):
+        def _create(self, trigger, stages, resume_id, from_queue):
             self.made.append(trigger)
-            return len(self.made)
+            return super()._create(trigger, stages, resume_id, from_queue)
 
         async def _run(self, run_id, stages, force, trigger="manual"):
             await self.gate.wait()
@@ -109,8 +113,13 @@ def test_run_now_during_a_fetch_starts_when_it_ends():
         assert r.queue_after_fetch("manual") and not r.queue_after_fetch("manual")  # one at a time
         await asyncio.sleep(0.05)
         assert r.made == ["fetch"] and r.active_trigger == "fetch"
+        fetch = r.task
         r.gate.set()
+        await fetch
+        with pytest.raises(Busy):
+            await r.start("schedule")
         await asyncio.wait_for(r.queued, 1)
         assert r.made == ["fetch", "manual"]
+        await r.task
 
     asyncio.run(go())

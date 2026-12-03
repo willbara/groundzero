@@ -71,7 +71,10 @@ async def download_again(db: Database, cfg: Config, settings: dict, guard: Guard
     now = utc_now()
     with db.tx() as t:
         for a, res in results:
-            had_full = a.quality == "F"
+            current = repo.get_article(t, a.id)
+            if current is None or current.url != a.url or current.text != a.text:
+                continue  # another fetch or edit has already changed this snapshot
+            had_full = current.quality == "F"
             out.retried += not had_full
             cols: dict[str, Any] = {"fulltext_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "fulltext_note": res.note}
             if res.quality == "F":

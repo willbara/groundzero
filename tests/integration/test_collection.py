@@ -23,7 +23,8 @@ from gz.time import utc_now
 def first_run_in(last_fetch) -> float:
     """Seconds from startup to the first scheduled run, when feeds were last fetched at `last_fetch`."""
     now = utc_now()
-    s = scheduler.Scheduler(None, lambda: {"schedule": "Hourly"}, last_fetch=lambda: last_fetch, seed=0)
+    s = scheduler.Scheduler(None, lambda: {"schedule": "Hourly"},
+                            lambda _, now: last_fetch + timedelta(hours=1) if last_fetch else now, seed=0)
     return (s.plan_first() - now).total_seconds()
 
 
@@ -48,7 +49,8 @@ def test_a_planned_run_waits_when_the_feeds_were_just_fetched():
             return len(started)
 
     fetched = {"at": utc_now() - timedelta(minutes=40)}
-    s = scheduler.Scheduler(FakeRunner(), lambda: {"schedule": "Hourly"}, last_fetch=lambda: fetched["at"], seed=0)
+    s = scheduler.Scheduler(FakeRunner(), lambda: {"schedule": "Hourly", "provider": "off"},
+                            lambda *_: fetched["at"] + timedelta(hours=1), seed=0)
     s.next_at = utc_now() - timedelta(seconds=1)
     assert asyncio.run(s.tick()) is None and not started
     assert timedelta(minutes=60) <= s.next_at - fetched["at"] <= timedelta(minutes=63)

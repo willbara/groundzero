@@ -88,8 +88,13 @@ def upsert_feed(c: sqlite3.Connection, f: Feed) -> None:
          f.cfg.model_dump_json(), f.health, f.note, f.sort))
 
 
+def feeds_with_fetch_state(c: sqlite3.Connection) -> Iterable[tuple[Feed, sqlite3.Row]]:
+    for row in c.execute("SELECT * FROM feeds ORDER BY sort, id"):
+        yield _feed(row), row
+
+
 def list_feeds(c: sqlite3.Connection) -> list[Feed]:
-    return [_feed(r) for r in c.execute("SELECT * FROM feeds ORDER BY sort, id")]
+    return [feed for feed, _ in feeds_with_fetch_state(c)]
 
 
 def get_feed(c: sqlite3.Connection, feed_id: str) -> Feed | None:
@@ -727,9 +732,25 @@ def read_set(c: sqlite3.Connection, story_id: str, on: bool) -> None:
 
 # ── runs / logs / llm calls ─────────────────────────────────────────────────
 
-def run_create(c: sqlite3.Connection, trigger: str, model: str | None, prompt_version: str | None) -> int:
-    return c.execute("INSERT INTO runs(started_at,trigger,model,prompt_version) VALUES(?,?,?,?)",
-                     (to_iso(utc_now()), trigger, model, prompt_version)).lastrowid
+def run_create(c: sqlite3.Connection, trigger: str, model: str | None, prompt_version: str | None,
+               stages: list[str] | None = None, resume_id: int | None = None) -> int:
+    stats = {} if stages is None else {"_pending": stages, "_extract": "extract" in stages and "diff" in stages}
+    if resume_id is not None:
+        c.execute("UPDATE runs SET stats=json_remove(stats, '$._pending') WHERE id=?", (resume_id,))
+    return c.execute("INSERT INTO runs(started_at,trigger,model,prompt_version,stats) VALUES(?,?,?,?,?)",
+                     (to_iso(utc_now()), trigger, model, prompt_version, J(stats))).lastrowid
+
+
+def run_checkpoint(c: sqlite3.Connection, run_id: int, stats: dict) -> None:
+    c.execute("UPDATE runs SET stats=? WHERE id=? AND status='running'", (J(stats), run_id))
+
+
+def run_progress(c: sqlite3.Connection, run_id: int) -> dict:
+    return _j(c.execute("SELECT stats FROM runs WHERE id=?", (run_id,)).fetchone()["stats"], {})
+
+
+def public_run_stats(stats: dict) -> dict:
+    return {k: v for k, v in stats.items() if not k.startswith("_")}
 
 
 def run_set_model(c: sqlite3.Connection, run_id: int, model: str | None, prompt_version: str | None) -> None:
@@ -770,16 +791,21 @@ def last_fetch_started(c: sqlite3.Connection) -> datetime | None:
 
 
 def last_run_started(c: sqlite3.Connection) -> datetime | None:
-    """When the latest whole run (anything but a scheduled fetch) began: the extract timer counts from it."""
-    r = c.execute("SELECT started_at FROM runs WHERE trigger != 'fetch' ORDER BY id DESC LIMIT 1").fetchone()
+    """When the latest completed extraction run began. Older rows have only the trigger to go by."""
+    r = c.execute(
+        "SELECT started_at FROM runs WHERE status IN ('ok','warn') "
+        "AND COALESCE(json_extract(stats, '$._extract'), trigger != 'fetch') ORDER BY id DESC LIMIT 1"
+    ).fetchone()
     return parse_iso(r["started_at"]) if r else None
 
 
 def rank_run_times(c: sqlite3.Connection) -> list[str]:
     """When the last two runs that fetched feeds finished, newest first. Overview ranks as of the first and shows
-    each story's movement since the second, so both hold until the next such run."""
-    return [r["finished_at"] for r in c.execute(
-        "SELECT finished_at FROM runs WHERE finished_at IS NOT NULL AND json_extract(stats, '$.fetched') > 0 "
+    each story's movement since the second. An interrupted run ends for ranking at its last durable checkpoint."""
+    return [r["at"] for r in c.execute(
+        "SELECT CASE WHEN json_extract(stats, '$._interrupted') "
+        "THEN COALESCE(json_extract(stats, '$._checkpoint_at'), finished_at) ELSE finished_at END AS at "
+        "FROM runs WHERE finished_at IS NOT NULL AND json_extract(stats, '$.fetched') > 0 "
         "ORDER BY id DESC LIMIT 2")]
 
 
@@ -797,7 +823,7 @@ def runs_list(c: sqlite3.Connection, limit: int = 20) -> list[dict]:
 def _run(r: sqlite3.Row) -> dict:
     return {"id": r["id"], "started_at": r["started_at"], "finished_at": r["finished_at"], "status": r["status"],
             "trigger": r["trigger"], "model": r["model"], "prompt_version": r["prompt_version"],
-            "stats": _j(r["stats"], {})}
+            "stats": public_run_stats(_j(r["stats"], {}))}
 
 
 def run_get(c: sqlite3.Connection, run_id: int) -> dict | None:
@@ -832,9 +858,23 @@ def trim_history(c: sqlite3.Connection, cutoff: datetime) -> dict[str, int]:
     return {table: c.execute(q, args).rowcount for table, (q, args) in sql.items()}
 
 
-def mark_stale_runs(c: sqlite3.Connection) -> None:
+def mark_stale_runs(c: sqlite3.Connection, run_id: int | None = None) -> None:
     """A run left 'running' by a crash is closed as an error on startup."""
-    c.execute("UPDATE runs SET status='err', finished_at=? WHERE status='running'", (to_iso(utc_now()),))
+    c.execute(
+        "UPDATE runs SET status='err', finished_at=?, "
+        "stats=json_set(stats, '$._interrupted', 1, '$.error', 'Run was interrupted') "
+        "WHERE status='running' AND (? IS NULL OR id=?)",
+        (to_iso(utc_now()), run_id, run_id),
+    )
+
+
+def run_to_resume(c: sqlite3.Connection) -> tuple[int, str, list[str]] | None:
+    row = c.execute(
+        "SELECT id, trigger, json_extract(stats, '$._pending') AS stages FROM runs "
+        "WHERE status='err' AND trigger IN ('fetch','schedule','manual') AND json_extract(stats, '$._interrupted') "
+        "AND json_array_length(stats, '$._pending') > 0 ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    return (row["id"], row["trigger"], _j(row["stages"])) if row else None
 
 
 def llm_call(c: sqlite3.Connection, **cols: Any) -> None:

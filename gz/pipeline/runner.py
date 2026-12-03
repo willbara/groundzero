@@ -33,6 +33,8 @@ from .text import esc
 log = logging.getLogger("gz.runner")
 
 STAGES = ["ingest", "quality", "embed", "cluster", "tally", "extract", "verify", "diff"]
+FACT_STAGES = {"extract", "verify", "diff"}
+QUEUED_RUN = "queued_manual_run"
 # What a failure in a stage means for the rest of the run:
 #   abort  later stages depend on it; the run ends with status err
 #   warn   later stages can still run on what is there; the run ends with status warn
@@ -78,6 +80,17 @@ class RunContext:
                                     "progress": round(max(0.0, min(1.0, frac)), 3), "trigger": self.trigger,
                                     "wanted": self.wanted})
 
+    def after_stage(self, **values: Any) -> dict:
+        pending = self.stats.get("_pending", self.wanted)
+        if pending:
+            if pending[0] not in FACT_STAGES and pending[0] == self.stage:
+                pending = pending[1:]
+            elif pending[0] in FACT_STAGES and self.stage == pending[-1]:
+                # Extract and Verify share in-memory jobs with Diff. Replay the requested stages from saved
+                # model replies if the whole set hasn't finished.
+                pending = []
+        return {**self.stats, **values, "_pending": pending, "_checkpoint_at": to_iso(utc_now())}
+
 
 StageFn = Callable[[RunContext], Awaitable[None]]
 STAGE_FUNCS: dict[str, StageFn] = {}
@@ -90,19 +103,26 @@ def stage(name: str):
     return deco
 
 
+async def _in_thread(fn, *args):
+    """A worker thread keeps running after cancellation. Wait for its writes before releasing the run slot."""
+    task = asyncio.create_task(asyncio.to_thread(fn, *args))
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await asyncio.gather(task, return_exceptions=True)
+        raise
+
+
 # ── ingest ───────────────────────────────────────────────────────────────────
 
 @stage("ingest")
 async def stage_ingest(ctx: RunContext) -> None:
     c = ctx.db.conn
-    feeds = repo.list_feeds(c)
-    default_interval = ingest_fetch.INTERVALS.get(ctx.settings.get("schedule", "Hourly"), 60)
-    rules = ctx.settings.get("folderRules") or {}
+    feeds = list(repo.feeds_with_fetch_state(c))
     jobs, skipped = [], {}
-    for f in feeds:
-        row = repo.feed_row(c, f.id)
-        folder_iv = ingest_fetch.INTERVALS.get((rules.get(f.folder) or {}).get("schedule"), default_interval)
-        why = "paused" if f.paused else (None if ctx.force else ingest_fetch.due(row, f, ctx.now, folder_iv))
+    for f, row in feeds:
+        interval = ingest_fetch.feed_interval(f, ctx.settings)
+        why = "paused" if f.paused else (None if ctx.force else ingest_fetch.due(row, ctx.now, interval))
         if why:
             skipped[f.id] = why
             continue
@@ -114,37 +134,43 @@ async def stage_ingest(ctx: RunContext) -> None:
     async with ctx.guard.client() as client:
         results = await fetcher.fetch_all(client, jobs)
     ctx.progress(0.7)
-    by_id = {f.id: f for f in feeds}
+    by_id = {f.id: f for f, _, _ in jobs}
     n304 = n_err = 0
+    stored = []
+    deleted: set[int] = set()
     with ctx.db.tx() as t:
         for res in results:
             f = by_id[res.feed_id]
             st = ingest_fetch.store_result(t, f, res, ctx.now, int(ctx.settings.get("staleAfter") or ingest_fetch.STALE_HOURS))
+            if not st.stored:
+                continue
+            stored.append(res)
             ctx.new_articles += st.new
             ctx.revised += st.revised
             if res.error:
                 n_err += 1
             elif res.not_modified:
                 n304 += 1
-    deleted: set[int] = set()
-    if days := int(ctx.settings.get("deleteAfter") or 0):  # off unless chosen in Settings
-        with ctx.db.tx() as t:
+        if days := int(ctx.settings.get("deleteAfter") or 0):  # off unless chosen in Settings
             deleted = set(repo.delete_old(t, ctx.now - timedelta(days=days)))
-        ctx.new_articles = [a for a in ctx.new_articles if a not in deleted]  # some arrive already too old
-        ctx.revised = [a for a in ctx.revised if a not in deleted]
-    for res in results:
+            ctx.new_articles = [a for a in ctx.new_articles if a not in deleted]  # some arrive already too old
+            ctx.revised = [a for a in ctx.revised if a not in deleted]
+        stats = ctx.after_stage(fetched=len(stored), not_modified=n304, errors=n_err, new=len(ctx.new_articles),
+                                revised=len(ctx.revised), deleted=len(deleted))
+        repo.run_checkpoint(t, ctx.run_id, stats)
+    ctx.stats = stats
+    for res in stored:
         if res.error:
             ctx.log(f'<span class="e">error</span> {esc(by_id[res.feed_id].name)}: {esc(res.error)}', "warn")
-    stale = [f for f in repo.list_feeds(c) if f.health == "warn" and f.id in {r.feed_id for r in results}]
+    fetched = {r.feed_id for r in stored}
+    stale = [f for f in repo.list_feeds(c) if f.health == "warn" and f.id in fetched]
     for f in stale:
         ctx.log(f'<span class="w">stale</span> {esc(f.name)}')
-    ctx.log(f"conditional GET: {n304} of {len(results)} feeds answered 304 Not Modified")
+    ctx.log(f"conditional GET: {n304} of {len(stored)} feeds answered 304 Not Modified")
     ctx.log(f'<span class="ok">{len(ctx.new_articles)} new {"article" if len(ctx.new_articles) == 1 else "articles"}</span>'
             + (f" · {len(ctx.revised)} edited" if ctx.revised else ""))
     if deleted:
         ctx.log(f"deleted {len(deleted)} {'article' if len(deleted) == 1 else 'articles'} over {days} days old")
-    ctx.stats.update(fetched=len(results), not_modified=n304, errors=n_err, new=len(ctx.new_articles),
-                     revised=len(ctx.revised), deleted=len(deleted))
     if ctx.emit:
         for aid in ctx.new_articles:
             ctx.emit("article.new", {"id": aid})
@@ -192,21 +218,27 @@ async def stage_quality(ctx: RunContext) -> None:
 
     async with ctx.guard.client() as client:
         results = await asyncio.gather(*(one(r, f) for r, f in todo))
+    accepted = []
     with ctx.db.tx() as t:
         for r, _, res in results:
+            current = repo.article_row_by_url(t, r["url"])
+            if current is None or current["id"] != r["id"] or current["fulltext_at"] is not None:
+                continue  # a manual Refresh finished while this batch was downloading
+            accepted.append(r["id"])
             cols: dict[str, Any] = {"fulltext_at": ctx.now.strftime("%Y-%m-%dT%H:%M:%SZ"), "fulltext_note": res.note}
             if res.quality == "F":
                 cols.update(text=res.text, text_quality="F")
-                if res.text != r["text"]:
+                if res.text != current["text"]:
                     repo.forget_vectors(t, r["id"])  # made from the old text; the embed stage redoes it
             repo.update_article(t, r["id"], **cols)
         furniture = repo.drop_page_furniture(t, since=ctx.now - timedelta(days=int(ctx.settings["furnitureDays"])),
-                                             also=[r["id"] for r, _, _ in results])
+                                             also=accepted)
         # Worked out afresh each time, from the feeds as they are now (one may have been removed during the fetch)
         auto = [f.id for f in repo.list_feeds(t) if f.cfg.paywall == "auto" and f.cfg.ft != "feed" and not f.video]
         repo.meta_set(t, "paywall_hint", json.dumps(repo.walled_feeds(t, auto)))
     q = repo.article_text_counts(c, _window_start(ctx))
-    nf = sum(1 for r, _, res in results if res.quality == "F" and r["id"] not in furniture)
+    kept = set(accepted) - set(furniture)
+    nf = sum(1 for r, _, res in results if res.quality == "F" and r["id"] in kept)
     if furniture:
         # not a warning: it is handled, and a site that does this would otherwise mark every run
         ctx.log(f'<span class="w">{len(furniture)} pages gave page furniture, not the article</span> (same opening as '
@@ -315,7 +347,7 @@ async def stage_embed(ctx: RunContext) -> None:
 @stage("cluster")
 async def stage_cluster(ctx: RunContext) -> None:
     # Sync SQLite and vector work: in a worker thread so the event loop keeps serving pages and events.
-    await asyncio.to_thread(_cluster, ctx)
+    await _in_thread(_cluster, ctx)
 
 
 def _cluster(ctx: RunContext) -> None:
@@ -346,7 +378,7 @@ def _cluster(ctx: RunContext) -> None:
 @stage("tally")
 async def stage_tally(ctx: RunContext) -> None:
     # derive() is CPU-heavy over the whole window: keep it off the event loop.
-    await asyncio.to_thread(_tally, ctx)
+    await _in_thread(_tally, ctx)
 
 
 def _tally(ctx: RunContext) -> None:
@@ -382,7 +414,7 @@ async def stage_extract(ctx: RunContext) -> None:
         return
     llm = _llm(ctx)
     # Planning reads and derives over the window (sync): in a worker thread, not on the event loop.
-    dset, chosen, need, waiting, feeds, follow = await asyncio.to_thread(_extract_plan, ctx)
+    dset, chosen, need, waiting, feeds, follow = await _in_thread(_extract_plan, ctx)
     opt = await facts_job.options(llm, ctx.cfg, s)
     with ctx.db.tx() as t:
         repo.run_set_model(t, ctx.run_id, opt.model, prompts.active().VERSION)
@@ -439,7 +471,7 @@ def _extract_plan(ctx: RunContext):
 
 @stage("verify")
 async def stage_verify(ctx: RunContext) -> None:
-    await asyncio.to_thread(_verify, ctx)
+    await _in_thread(_verify, ctx)
 
 
 def _verify(ctx: RunContext) -> None:
@@ -486,58 +518,93 @@ class Runner:
     def guard(self) -> Guard:
         return Guard(self.cfg.ingest.allow_private_cidrs, self.resolver)
 
-    async def start(self, trigger: str = "manual", stages: list[str] | None = None, force: bool = False) -> int:
+    async def start(self, trigger: str = "manual", stages: list[str] | None = None, force: bool = False,
+                    *, resume_id: int | None = None, from_queue: bool = False) -> int:
         """Create the run row and launch it in the background. Raises Busy if one is active."""
         if self._lock.locked():
             raise Busy(f"run #{self.active} is active")
+        if self.queued and not self.queued.done() and self.queued is not asyncio.current_task():
+            raise Busy("a manual run is queued")
         await self._lock.acquire()
         try:
-            run_id = self._create(trigger)
+            demo = repo.clock(self.db.conn)[1]
+            if demo and stages is None:
+                stages = [s for s in STAGES if s not in ("ingest", "quality")]
+            wanted = [s for s in STAGES if s in (stages or STAGES)]
+            run_id = self._create(trigger, wanted, resume_id, from_queue)
         except BaseException:
             self._lock.release()
             raise
         self.active, self.active_trigger = run_id, trigger
-        self.task = asyncio.create_task(self._run(run_id, stages, force, trigger))
+        self.task = asyncio.create_task(self._run(run_id, wanted, force, trigger))
         return run_id
 
     def queue_after_fetch(self, trigger: str = "manual", stages: list[str] | None = None, force: bool = False) -> bool:
         """Start this run as soon as the fetch in progress ends ("Run now" during a fetch). False if one is queued."""
         if self.queued and not self.queued.done():
             return False
+        with self.db.tx() as c:
+            if repo.meta_get(c, QUEUED_RUN):
+                return False
+            repo.meta_set(c, QUEUED_RUN, json.dumps({"trigger": trigger, "stages": stages, "force": force}))
+        fetch = self.task
 
         async def go() -> None:
-            while True:
-                if self.task:
-                    await asyncio.wait({self.task})
-                try:
-                    await self.start(trigger, stages, force)
-                    return
-                except Busy:  # another run took the slot first: wait for that one too
-                    await asyncio.sleep(0.2)
+            if fetch:
+                await asyncio.wait({fetch})
+            await self._start_queued()
 
         self.queued = asyncio.create_task(go())
         return True
 
+    async def _start_queued(self) -> int | None:
+        if raw := repo.meta_get(self.db.conn, QUEUED_RUN):
+            return await self.start(**json.loads(raw), from_queue=True)
+        return None
+
+    async def resume_pending(self) -> int | None:
+        """Finish interrupted stages or take a manual request out of the persisted queue."""
+        if pending := repo.run_to_resume(self.db.conn):
+            rid, trigger, stages = pending
+            return await self.start(trigger, stages, resume_id=rid)
+        return await self._start_queued()
+
     async def run(self, trigger: str = "manual", stages: list[str] | None = None, force: bool = False) -> int:
         run_id = await self.start(trigger, stages, force)
-        await self.task
+        await asyncio.shield(self.task)  # a disconnected API caller does not own the pipeline task
         return run_id
 
-    def _create(self, trigger: str) -> int:
-        with self.db.tx() as c:
-            return repo.run_create(c, trigger, None, prompts.active().VERSION)
+    async def stop(self) -> None:
+        for task in (self.queued, self.task):
+            if task and not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+        if self.active is not None:  # cancelled before the coroutine's first step
+            try:
+                with self.db.tx() as c:
+                    repo.mark_stale_runs(c, self.active)
+            finally:
+                self._release()
 
-    async def _run(self, run_id: int, stages: list[str] | None, force: bool, trigger: str = "manual") -> None:
+    def _release(self) -> None:
+        self.active = self.active_trigger = None
+        self._lock.release()
+
+    def _create(self, trigger: str, stages: list[str], resume_id: int | None, from_queue: bool) -> int:
+        with self.db.tx() as c:
+            if from_queue:
+                repo.meta_set(c, QUEUED_RUN, None)
+            return repo.run_create(c, trigger, None, prompts.active().VERSION, stages, resume_id)
+
+    async def _run(self, run_id: int, wanted: list[str], force: bool, trigger: str = "manual") -> None:
         t0 = time.perf_counter()
-        demo = repo.clock(self.db.conn)[1]
-        if demo and stages is None:
-            # A fixture DB is a frozen snapshot: process it, but never fetch live feeds into it.
-            stages = [s for s in STAGES if s not in ("ingest", "quality")]
-        wanted = [s for s in STAGES if s in (stages or STAGES)]
-        s = user_settings.load(self.db.conn)
-        ctx = RunContext(run_id=run_id, db=self.db, cfg=self.cfg, settings=s, guard=self.guard(), now=repo.clock(self.db.conn)[0],
-                         force=force, emit=self.emit, services=dict(self.services), trigger=trigger, wanted=wanted)
+        ctx = None
         try:
+            c = self.db.conn
+            now, demo = repo.clock(c)
+            ctx = RunContext(run_id=run_id, db=self.db, cfg=self.cfg, settings=user_settings.load(c), guard=self.guard(), now=now,
+                             force=force, emit=self.emit, services=dict(self.services), trigger=trigger, wanted=wanted,
+                             stats=repo.run_progress(c, run_id))
             ctx.stage = wanted[0] if wanted else "ingest"
             ctx.log(f'<span class="k">run #{run_id}</span> started · stages {", ".join(wanted)}'
                     + (" · fixture data: feeds are not fetched" if demo else ""))
@@ -560,27 +627,43 @@ class Runner:
                         ctx.status = "err"
                         break
                     ctx.status = "warn"
+                else:
+                    saved = ctx.after_stage()
+                    with self.db.tx() as c:
+                        repo.run_checkpoint(c, run_id, saved)
+                    ctx.stats = saved
                 ctx.progress(1)
             took = time.perf_counter() - t0
             ctx.stats["took_s"] = round(took, 1)
             ctx.stage = wanted[-1] if wanted else STAGES[-1]
             done_cls = "ok" if ctx.status == "ok" else ("w" if ctx.status == "warn" else "e")
             ctx.log(f'<span class="{done_cls}">run #{run_id} finished</span> · {took:.1f}s · status {ctx.status}')
+        except asyncio.CancelledError:
+            if ctx is not None:
+                ctx.status = "err"
+                ctx.stats.update(_interrupted=True, error="Run was interrupted")
+            raise
         except Exception as e:  # noqa: BLE001
-            ctx.status = "err"
-            ctx.stats["error"] = f"{type(e).__name__}: {e}"
+            if ctx is not None:
+                ctx.status = "err"
+                ctx.stats["error"] = f"{type(e).__name__}: {e}"
             log.error("run %s crashed: %s", run_id, traceback.format_exc())
         finally:
-            with self.db.tx() as c:
-                repo.run_finish(c, run_id, ctx.status, ctx.stats)
-            if days := int(s.get("deleteAfter") or 0):  # history follows "Delete old articles": Never keeps it all
-                try:  # its own transaction: failing to tidy up must not lose the run's result
-                    with self.db.tx() as c:
-                        repo.trim_history(c, utc_now() - timedelta(days=days))
-                except Exception:  # noqa: BLE001
-                    log.exception("trimming run history failed")
-            self.active = self.active_trigger = None
-            self._lock.release()
+            try:
+                with self.db.tx() as c:
+                    if ctx is None:
+                        repo.mark_stale_runs(c, run_id)
+                    else:
+                        repo.run_finish(c, run_id, ctx.status, ctx.stats)
+                if ctx is not None and (days := int(ctx.settings.get("deleteAfter") or 0)):
+                    try:  # its own transaction: failing to tidy up must not lose the run's result
+                        with self.db.tx() as c:
+                            repo.trim_history(c, utc_now() - timedelta(days=days))
+                    except Exception:  # noqa: BLE001
+                        log.exception("trimming run history failed")
+            finally:
+                self._release()
             memory.trim()  # a run frees a lot (page text, vectors); give it back rather than hold it until the next
-            if self.emit:
-                self.emit("run.done", {"run_id": run_id, "status": ctx.status, "stats": ctx.stats, "trigger": trigger})
+            if self.emit and ctx is not None:
+                self.emit("run.done", {"run_id": run_id, "status": ctx.status, "stats": repo.public_run_stats(ctx.stats),
+                                       "trigger": trigger})

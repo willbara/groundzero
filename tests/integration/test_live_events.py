@@ -95,11 +95,14 @@ def test_scheduler_interval_jitter_and_tick():
 
     import asyncio
     fr = FakeRunner()
-    s = scheduler.Scheduler(fr, lambda: {"schedule": "Hourly"}, seed=0)
+    deadline = {"at": t0}
+    s = scheduler.Scheduler(fr, lambda: {"schedule": "Hourly", "provider": "off"}, lambda *_: deadline["at"], seed=0)
     s.next_at = datetime.now(UTC) - timedelta(seconds=1)
-    assert asyncio.run(s.tick()) == 1 and s.next_at > datetime.now(UTC)
+    assert asyncio.run(s.tick()) == 1
+    deadline["at"] = datetime.now(UTC) + timedelta(hours=1)
     assert asyncio.run(s.tick()) is None  # not due yet
-    s.next_at = datetime.now(UTC) - timedelta(seconds=1)
+    assert s.next_at > datetime.now(UTC)
+    deadline["at"] = datetime.now(UTC) - timedelta(seconds=1)
     fr.busy = True
     assert asyncio.run(s.tick()) is None and fr.started == 1
 
