@@ -161,22 +161,11 @@ function modelsPanel() {
     return `<div class="pm-row"><span class="dot ${dot}"></span><span class="pm-name"><b>${esc(name)}</b><small>${role}</small></span><span class="model-state ${dot}">${word}</span></div>`;
   };
   const chat = st.llm?.chat, ctx = chat?.ok ? ` · ${(chat.n_ctx ?? "?").toLocaleString()} ctx` : "";
-  const b = D.bench || { rows: [] }, bench = (b.rows || []).filter(r => r.profile === "cpu");
   return `<section class="panel t-orange s5 models"><header><h3>${I("server")}Models</h3><button type="button" class="btn sm ghost" data-act="view" data-v="settings" data-tab="model">${I("settings")}Servers</button></header>
     ${row(chat, (chat?.ok && chat.model) || D.llm?.chat_name || "Chat model", `Extracts facts${ctx}`, !llmOn())}
     ${row(st.llm?.embed, (D.llm?.embed_name || "Embedding model").replace(/-spm$/, ""), "Groups articles")}
-    <div class="model-speed">${timingHTML()}</div>
-    ${bench.length ? "" : `<p class="note pm-bench">No CPU benchmark yet (scripts/bench.py).</p>`}</section>`;
+    <div class="model-speed">${timingHTML()}</div></section>`;
 }
-function benchPanel() {
-  const b = D.bench || { rows: [] }, rows = (b.rows || []).filter(r => r.profile === "cpu");
-  if (!rows.length) return "";
-  const cur = modelName();
-  const metric = (tone, title, note, key, unit, digits = 0) => { const max = Math.max(...rows.map(r => r[key] || 0)) || 1; return `<div class="bench-metric t-${tone}"><h5><span>${title}</span><span>${note}</span></h5>${rows.map(r => `<div class="bench-row${r.model === cur ? " cur" : ""}"><span>${esc(r.model)}</span><span class="bar"><i style="width:${((r[key] || 0) / max * 100).toFixed(1)}%"></i></span><span class="v">${(r[key] ?? 0).toFixed(digits)}${unit}</span></div>`).join("")}</div>`; };
-  return `<section class="panel t-orange s12"><header><h3>${I("cpu")}Model benchmark</h3><span class="pmeta">${esc(b.when || "")} · prompt ${esc(b.prompt_version || "")}</span></header>
-    <div class="bench">${metric("green", "Quotes that pass the gate", "higher is better", "verified_pct", "%")}${metric("orange", "Seconds per article on CPU", "lower is better", "sec_per_article", "s", 1)}${metric("violet", "Facts per article", "", "facts_per_article", "", 1)}${metric("indigo", "Peak RAM", "model server", "peak_rss_gb", " GB", 1)}</div></section>`;
-}
-
 export function viewPipeline() {
   if (!st.llmChecked) { st.llmChecked = true; refreshLLM(); }
   return `${runBar()}
@@ -186,7 +175,6 @@ export function viewPipeline() {
       <section class="panel t-sky s5 p-log"><header><h3>${I("pipeline")}Run log</h3><span class="pmeta">${st.run.active ? "live" : st.lastRun.n ? `run #${st.lastRun.n}` : "no runs yet"}</span></header><div class="log" id="log">${logHTML()}</div></section>
       ${historyPanel()}
       ${modelsPanel()}
-      ${benchPanel()}
     </div>`;
 }
 export function paintRun() {

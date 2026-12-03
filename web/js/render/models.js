@@ -49,26 +49,51 @@ export function paintModels() {
 
 const size = n => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`;
 const tag = (text, cls = "") => `<span class="mf-tag ${cls}">${text}</span>`;
-// what the benchmark measured for a file: on the target's CPU emulation, or (said plainly) on this machine's GPU
-function benchLine(b) {
-  if (!b) return "Not benchmarked";
-  const parts = [b.sec_per_article != null && `${b.sec_per_article.toFixed(1)} s/article`, b.verified_pct != null && `${b.verified_pct}% verified`, b.peak_rss_gb != null && `${b.peak_rss_gb} GB peak`].filter(Boolean);
-  return `${parts.join(" · ")}${b.profile === "gpu" ? " · on the GPU" : ""}`;
+// The benchmark, one column per measure: which is best among these files is marked, so the trade-off between
+// accuracy, speed and memory reads across a row. Only a benchmark of the prompt in use is sent (gz/modelfiles.py).
+const COLS = [
+  ["verified_pct", "Verified", "Facts whose quote was found word for word in the article", "max", v => `${Math.round(v)}%`],
+  ["sec_per_article", "Time", "Seconds per article on the CPU", "min", v => `${v.toFixed(1)} s`],
+  ["facts_per_article", "Facts", "Facts per article", "max", v => v.toFixed(1)],
+  ["peak_rss_gb", "Memory", "The model server's peak memory", "min", v => `${v.toFixed(1)} GB`],
+];
+const benchDay = w => { const m = /^(\d{4})(\d{2})(\d{2})/.exec(w || ""); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : ""; };
+function bests(files) {
+  const out = {};
+  for (const [k, , , dir] of COLS) {
+    const vals = files.map(f => f.bench?.[k]).filter(v => v != null);
+    if (vals.length > 1) out[k] = dir === "max" ? Math.max(...vals) : Math.min(...vals);
+  }
+  return out;
 }
 function row(f, d) {
   const chat = f.roles.includes("chat"), embed = f.roles.includes("embed");
   const tags = [f.arch && tag(esc(f.arch), "mf-arch"), f.quant && tag(esc(f.quant)), chat && tag("Chat", "t-orange role"), embed && tag("Embedding", "t-indigo role"),
     f.tested.length ? tag(`${I("check")}Tested`, "t-green") : ""].filter(Boolean).join("");
+  const del = `<button type="button" class="icon-btn sm" data-act="mfdel" data-n="${esc(f.name)}" aria-label="Delete ${esc(f.name)}" title="Delete">${I("trash")}</button>`;
   const acts = embed ? `<span class="mf-locked" title="The embedding model isn't switched here">${I("lock")}</span>`
     : chat ? `<span class="mf-inuse">In use</span>`
-    : f.embedder ? `<span class="mf-inuse" title="An embedding model can't answer as the chat model">Embedding model</span>
-       <button type="button" class="icon-btn sm" data-act="mfdel" data-n="${esc(f.name)}" aria-label="Delete ${esc(f.name)}" title="Delete">${I("trash")}</button>`
-    : `<button type="button" class="btn sm ghost" data-act="mfuse" data-n="${esc(f.name)}"${d.runActive ? " disabled" : ""}>Use for chat</button>
-       <button type="button" class="icon-btn sm" data-act="mfdel" data-n="${esc(f.name)}" aria-label="Delete ${esc(f.name)}" title="Delete">${I("trash")}</button>`;
-  return `<li class="mf-row${chat || embed ? " is-active" : ""}">
-    <div class="mf-main"><div class="mf-head"><b class="mf-name">${esc(f.name)}</b>${tags}</div>
-      <small class="mf-sub">${size(f.size)} · ${benchLine(f.bench)}</small></div>
-    <div class="mf-acts">${acts}</div></li>`;
+    : f.embedder ? `<span class="mf-inuse" title="An embedding model can't answer as the chat model">Embedding model</span>${del}`
+    : `<button type="button" class="btn sm ghost" data-act="mfuse" data-n="${esc(f.name)}"${d.runActive ? " disabled" : ""}>Use for chat</button>${del}`;
+  const b = f.bench;
+  // on a narrow card the columns fold into one line under the name
+  const line = b ? COLS.filter(([k]) => b[k] != null).map(([k, name, , , show]) => `${show(b[k])} ${name.toLowerCase()}`).join(" · ") : "";
+  const cells = d.benched ? COLS.map(([k, , , , show]) => {
+    const v = b?.[k];
+    return `<td class="mf-num${v != null && v === d.best[k] ? " best" : ""}">${v == null ? `<span class="mf-none">–</span>` : show(v)}</td>`;
+  }).join("") : "";
+  return `<tr class="mf-file${chat || embed ? " is-active" : ""}">
+    <th scope="row" class="mf-who"><div class="mf-head"><b class="mf-name">${esc(f.name)}</b>${tags}</div>
+      <small class="mf-sub">${size(f.size)}${line ? `<span class="mf-line"> · ${line}</span>` : ""}</small></th>
+    ${cells}<td class="mf-acts-cell"><div class="mf-acts">${acts}</div></td></tr>`;
+}
+function table(d, runActive) {
+  const benched = !!d.benchmark, best = bests(d.files);
+  const head = `<thead><tr><th scope="col">Model</th>${benched ? COLS.map(([, name, help]) => `<th scope="col" class="mf-num" title="${help}">${name}</th>`).join("") : ""}<th scope="col"><span class="sr">Actions</span></th></tr></thead>`;
+  const note = benched
+    ? `<p class="note mf-bench-note">Benchmark of ${benchDay(d.benchmark.when)} on the CPU. <b>Verified</b>: facts whose quote was found word for word in the article. <b>Time</b>: seconds per article. <b>Memory</b>: the model server's peak. The best in each column is marked.</p>`
+    : `<p class="note mf-bench-note">No benchmark for the current prompt yet, so the files can't be compared here.</p>`;
+  return `<div class="mf-scroll"><table class="mf-table">${head}<tbody>${d.files.map(f => row(f, { runActive, benched, best })).join("")}</tbody></table></div>${note}`;
 }
 export function filesHTML() {
   const d = st.models;
@@ -83,7 +108,7 @@ export function filesHTML() {
     ${back}
     <div class="mf-disk"><span>${I("stack")}<b>${size(d.used)}</b> in ${d.files.length} file${d.files.length === 1 ? "" : "s"}</span><span class="mf-disk-free">${size(d.disk.free)} free of ${size(d.disk.total)}</span>
       <div class="meter t-${pct > 90 ? "rose" : pct > 75 ? "amber" : "slate"}" role="img" aria-label="Disk ${pct}% used"><i style="width:${pct}%"></i></div></div>
-    ${d.files.length ? `<ul class="mf-list">${d.files.map(f => row(f, { runActive })).join("")}</ul>` : `<p class="note" style="margin:0 0 12px">No model files in models/ yet. Download one below.</p>`}
+    ${d.files.length ? table(d, runActive) : `<p class="note" style="margin:0 0 12px">No model files in models/ yet. Download one below.</p>`}
     <p class="note mf-lock">${I("lock")}The embedding model isn't switched here: every stored article would need embedding again, and the similarity threshold tuning again.</p>
   </div>`;
 }

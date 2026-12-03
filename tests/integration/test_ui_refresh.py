@@ -195,9 +195,9 @@ def test_model_files_switch_the_chat_model_and_back(pipeline_server, cfg):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
         page.goto(pipeline_server + "#settings/model")
-        rows = page.locator("#mdlFiles .mf-row")
+        rows = page.locator("#mdlFiles .mf-file")
         sync_api.expect(rows).to_have_count(4)
-        row = lambda n: page.locator("#mdlFiles .mf-row", has_text=n)  # noqa: E731
+        row = lambda n: page.locator("#mdlFiles .mf-file", has_text=n)  # noqa: E731
         assert "In use" in row(TESTED["chat"]).inner_text() and row(TESTED["embed"]).locator(".mf-locked").count() == 1
         assert row("bge-small").locator('[data-act="mfuse"]').count() == 0      # an embedding model isn't offered
         row("Other-3B").locator('[data-act="mfuse"]').click()
@@ -301,5 +301,42 @@ def test_starting_the_chat_model_asks_which_articles_runs_read(pipeline_server):
         page.click('[data-act="srvnew"]')
         page.wait_for_timeout(300)
         assert [s for s in seen if "log" not in s] == ["PUT servers/chat/profile", "PUT trial", "POST servers/chat/start"], seen
+        browser.close()
+    assert not errors, errors
+
+
+@pytest.mark.ui
+def test_model_files_compare_the_benchmark_of_the_prompt_in_use(pipeline_server, cfg, tmp_path, monkeypatch):
+    """One row per file, a column per measure with the best marked; a benchmark of another prompt isn't shown,
+    and the Pipeline page no longer has its own benchmark chart."""
+    import json
+    from pathlib import Path
+
+    from gz.modelfiles import TESTED
+    link = Path(cfg.chat.model)
+    link.parent.mkdir(exist_ok=True)
+    for name, arch in ((TESTED["chat"], "qwen35"), ("Other-3B-Q8_0.gguf", "llama")):
+        (link.parent / name).write_bytes(gguf(arch))
+    link.symlink_to(TESTED["chat"])
+    bench = tmp_path / "bench.json"
+    rows = [{"file": TESTED["chat"], "profile": "cpu", "verified_pct": 86.3, "sec_per_article": 23.7, "facts_per_article": 4.1, "peak_rss_gb": 4.6},
+            {"file": "Other-3B-Q8_0.gguf", "profile": "cpu", "verified_pct": 82.0, "sec_per_article": 19.7, "facts_per_article": 3.8, "peak_rss_gb": 2.2}]
+    bench.write_text(json.dumps({"prompt_version": cfg.chat.prompt, "when": "20261201-2300", "rows": rows}))
+    monkeypatch.setenv("GZ_BENCH_FILE", str(bench))
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, pipeline_server)
+        page.goto(pipeline_server + "#settings/model")
+        sync_api.expect(page.locator(".mf-table thead th")).to_have_text(["Model", "Verified", "Time", "Facts", "Memory", "Actions"])
+        row = lambda n: page.locator(".mf-file", has_text=n).locator(".mf-num")  # noqa: E731
+        assert row("Qwen").all_inner_texts() == ["86%", "23.7 s", "4.1", "4.6 GB"]
+        best = lambda n: [c.get_attribute("class").endswith("best") for c in row(n).all()]  # noqa: E731
+        assert best("Qwen") == [True, False, True, False] and best("Other-3B") == [False, True, False, True]
+        assert "Benchmark of Dec 1" in page.locator(".mf-bench-note").inner_text()
+        bench.write_text(json.dumps({"prompt_version": "v1-older", "when": "20261124-1413", "rows": rows}))
+        page.reload()
+        sync_api.expect(page.locator(".mf-bench-note")).to_contain_text("No benchmark for the current prompt")
+        assert page.locator(".mf-table .mf-num").count() == 0
+        page.click('[data-act="view"][data-v="pipeline"]')
+        assert page.locator("#view").inner_text().count("Model benchmark") == 0
         browser.close()
     assert not errors, errors
