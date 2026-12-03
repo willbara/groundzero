@@ -704,8 +704,7 @@ button.cv-src:hover { border-color: var(--tone-line); background: var(--tone-sof
 .stage { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 10px 11px 9px; border-radius: 12px; min-width: 0; text-align: left;
   background: radial-gradient(120% 80% at 0% 0%, var(--tone-soft), transparent 70%), var(--surface); border: 1px solid var(--line); transition: border-color .15s, box-shadow .15s, transform .15s; }
 .stage:hover { border-color: var(--tone-line); transform: translateY(-1px); }
-.stage.sel { border-color: var(--tone-line); box-shadow: 0 0 0 1px var(--tone-line), 0 10px 26px -14px var(--tone-glow); }
-.stage.sel::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--tone); box-shadow: 0 0 8px var(--tone-glow); }
+.stage.sel { border-color: var(--tone-line); box-shadow: inset 0 -2px 0 var(--tone), 0 0 0 1px var(--tone-line), 0 10px 26px -14px var(--tone-glow); }  /* the underline follows the corners, like a pressed button's */
 .stage .st-top { display: flex; align-items: center; gap: 6px; color: var(--tone); }
 .stage .st-top .i { font-size: 13px; filter: drop-shadow(0 0 4px var(--tone-glow)); }
 .stage .st-top .llm { margin-left: auto; font: 600 8px var(--mono); letter-spacing: .1em; color: var(--tone-ink); border: 1px solid var(--tone-line); border-radius: 4px; padding: 0 4px; }
