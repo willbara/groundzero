@@ -1,0 +1,154 @@
+// Settings → Model: the app's three servers as one board (GET /api/servers, gz/servers.py), with Start, Stop and
+// Restart. The app in the middle of the page's world, linked to the two model servers it calls; a link is solid while
+// that server answers and broken while it doesn't. Refreshed every few seconds while the tab is open.
+import { api } from "../api.js";
+import { modal, openModal } from "../modals.js";
+import { renderView } from "./chrome.js";
+import { D, S, isoMin, st } from "../state.js";
+import { toast } from "../ui.js";
+import { $, I, esc, fmt } from "../util.js";
+
+const TONE = { app: "accent", chat: "orange", embed: "indigo" };
+const ICON = { app: "server", chat: "zap", embed: "grid" };
+const showing = () => st.view === "settings" && st.setTab === "model";
+let timer = null, loading = false;
+
+export async function loadServers() {
+  if (loading) return;
+  loading = true;
+  const first = !st.servers;
+  try { st.servers = await api.get("/api/servers"); st.serversErr = null; } catch (e) { st.serversErr = e.message.replace(/^GET \S+: /, ""); }
+  loading = false;
+  settleBusy();
+  if (first && st.servers && showing()) renderView(true);  // the tab's other cards read it too
+  else paintServers();
+  clearTimeout(timer);
+  if (showing()) timer = setTimeout(loadServers, Object.keys(st.srvBusy || {}).length ? 1500 : 6000);
+  else st.srvTimerOn = false;  // the tab loads again when it's opened
+}
+// redrawn in place; the button that had the keyboard gets it back
+export function paintServers() {
+  const el = $("#srvBoard");
+  if (!el || !showing()) return;
+  const a = document.activeElement?.closest?.("#srvBoard [data-act]"), key = a && `[data-act="${a.dataset.act}"][data-s="${a.dataset.s ?? ""}"]`;
+  el.outerHTML = boardHTML();
+  if (key) $(`#srvBoard ${key}`)?.focus({ preventScroll: true });
+}
+
+const bytes = n => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.round(n / 1e6)} MB`;
+const upFor = s => s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor(s % 86400 / 3600)}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : s >= 60 ? `${Math.floor(s / 60)}m` : `${Math.round(s)}s`;
+const port = url => { try { return new URL(url).port || "80"; } catch { return ""; } };
+
+// [dot, word]: what the page can say for sure, from the server's own answer first and systemd second
+function stateOf(s) {
+  const h = s.health || {}, u = s.unit, busy = st.srvBusy?.[s.id];
+  if (busy) return ["run", busy.word];
+  if (h.ok) return ["ok", "Running"];
+  if (h.state === "loading") return ["warn", "Loading model"];
+  if (u?.active === "activating") return ["warn", "Starting"];
+  if (u?.active === "failed") return ["err", "Failed"];
+  if (u && (!u.loaded || u.active === "inactive")) return ["off", "Stopped"];
+  return ["err", "Not answering"];
+}
+// the app's own work: when it next fetches and extracts, and how the last run went
+function schedule() {
+  const r = D.lastRun, ok = r && r.status === "ok";
+  return [
+    ["Next fetch", D.nextRun ? fmt(isoMin(D.nextRun)) : "Manual runs"],
+    ["Next extraction", S.provider === "off" ? "Model off" : D.nextExtract ? fmt(isoMin(D.nextExtract)) : D.nextRun ? "With the next fetch" : "Manual runs"],
+    r ? ["Last run", `#${r.id} · ${fmt(isoMin(r.finished_at || r.started_at))} · <span class="${ok ? "ok" : r.status === "warn" ? "warn" : "err"}">${esc(r.status)}</span>`] : null,
+  ];
+}
+// what it means for the app, said once under the server it concerns
+function effect(s, dot) {
+  if (dot === "ok" || dot === "run") return "";
+  const off = S.provider === "off";
+  if (s.id === "chat") return off ? "Not needed while the model is Off." : "Runs skip fact extraction until it answers.";
+  if (s.id === "embed") return "New articles can't be grouped into stories until it answers.";
+  return "";
+}
+const LABEL = { start: ["play", "Start"], restart: ["refresh", "Restart"], stop: ["stop", "Stop"] };
+function tile(s) {
+  const [dot, word] = stateOf(s), u = s.unit, h = s.health || {}, p = s.process || {};
+  const facts = [
+    ["Address", `<code>${esc(s.url.replace(/^https?:\/\//, ""))}</code>`],
+    h.ok && h.latency_ms != null ? ["Answers in", `${Math.round(h.latency_ms)} ms`] : null,
+    h.ok && h.n_ctx ? ["Context", `${h.n_ctx.toLocaleString("en-US")} tokens${h.slots ? ` · ${h.slots} slot${h.slots > 1 ? "s" : ""}` : ""}`] : null,
+    u?.since_s != null ? ["Up for", upFor(u.since_s)] : null,
+    (u?.memory ?? p.memory) ? ["Memory", bytes(u?.memory ?? p.memory)] : null,
+    u?.restarts ? ["Restarts", String(u.restarts)] : null,
+    u ? ["Unit", `<code>${esc(u.name)}</code>`] : null,
+    ...(s.id === "app" ? schedule() : []),
+  ].filter(Boolean);
+  const why = effect(s, dot), err = !h.ok && h.error && dot !== "off" && dot !== "run" ? h.error : "";
+  const busy = !!st.srvBusy?.[s.id];
+  return `<article class="srv srv-${s.id} t-${TONE[s.id]} is-${dot}" aria-label="${esc(s.name)}: ${word}">
+    <header><span class="srv-ico">${I(ICON[s.id])}</span><div class="srv-name"><b>${esc(s.name)}</b><small>${esc(s.role)}</small></div>
+      <span class="srv-state ${dot}"><span class="dot ${dot}"></span>${word}</span></header>
+    <dl class="srv-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+    ${why || err ? `<p class="srv-why">${esc(why)}${err ? ` <span class="err">${esc(err)}</span>` : ""}</p>` : ""}
+    ${s.actions.length ? `<footer>${s.actions.map(a => `<button type="button" class="btn sm${a === "start" ? " tone" : " ghost"}" data-act="srv" data-s="${s.id}" data-a="${a}"${busy ? " disabled" : ""}>${I(LABEL[a][0])}${LABEL[a][1]}</button>`).join("")}</footer>` : ""}
+  </article>`;
+}
+// the line between the app and a model server: what the app sees when it calls it
+function link(s) {
+  const [dot] = stateOf(s), h = s.health || {};
+  const say = h.ok ? `:${port(s.url)} · ${Math.round(h.latency_ms ?? 0)} ms` : `:${port(s.url)} · ${dot === "run" ? "…" : dot === "warn" ? "loading" : "no answer"}`;
+  return `<div class="srv-link link-${s.id} is-${dot}" aria-hidden="true"><span>${say}</span></div>`;
+}
+export function boardHTML() {
+  const d = st.servers;
+  if (!d) return `<div id="srvBoard" class="srv-board-wrap"><p class="note" style="margin:0">${st.serversErr ? `Couldn't read the servers: ${esc(st.serversErr)}` : "Checking the servers…"}</p></div>`;
+  const by = Object.fromEntries(d.services.map(s => [s.id, s])), down = d.services.filter(s => !["ok", "run"].includes(stateOf(s)[0]));
+  const head = !down.length ? `<span class="srv-sum ok">${I("check")}All servers running</span>`
+    : `<span class="srv-sum warn">${I("alert")}${down.map(s => esc(s.id === "app" ? "App" : s.id === "chat" ? "Chat model" : "Embedding model")).join(" and ")} ${down.length > 1 ? "need" : "needs"} attention</span>`;
+  return `<div id="srvBoard" class="srv-board-wrap">
+    <div class="srv-top">${head}<span class="srv-meta">${d.managed ? "Controlled through systemd" : "Not run by systemd here: shown, not controlled"}${d.runActive ? " · a run is in progress" : ""}</span>
+      <button type="button" class="btn sm ghost" data-act="srvcheck">${I("refresh")}Check now</button></div>
+    <div class="srv-board">${tile(by.app)}${link(by.chat)}${link(by.embed)}${tile(by.chat)}${tile(by.embed)}</div>
+  </div>`;
+}
+
+/* ── actions ── */
+const NAMES = { app: "the app", chat: "the chat model", embed: "the embedding model" };
+function confirmText(s, action) {
+  const d = st.servers;
+  if (s.id === "app") return ["Restart the app?", "The page loses its connection for a few seconds and comes back by itself. Runs on a schedule carry on afterwards."];
+  if (action === "stop") return [`Stop ${NAMES[s.id]}?`, s.id === "chat" ? "Runs skip fact extraction until it's started again." : "New articles aren't grouped into stories until it's started again."];
+  if (s.id === "chat" && action === "start" && S.provider !== "off" && !d.extractSince)
+    return ["Start the chat model?", "The model is On and no trial limit is set, so the next run extracts facts from stories already in the inbox, not only new ones. Set the model Off first to start the server without that."];
+  return null;
+}
+export function serverAction(id, action, sure = false) {
+  const s = st.servers?.services.find(x => x.id === id);
+  if (!s) return;
+  const ask = !sure && confirmText(s, action);
+  if (ask) {
+    openModal(`<div class="m-head"><h3>${ask[0]}</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+      <div class="m-body"><p style="margin:0">${ask[1]}</p></div>
+      <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-${action === "stop" ? "rose" : TONE[id]}" data-act="srvgo" data-s="${id}" data-a="${action}">${I(LABEL[action][0])}${LABEL[action][1]}</button></div>`);
+    return;
+  }
+  if (modal.open) modal.close();
+  run(s, action);
+}
+async function run(s, action) {
+  st.srvBusy = { ...st.srvBusy, [s.id]: { word: { start: "Starting…", stop: "Stopping…", restart: "Restarting…" }[action], action, pid: s.process?.pid ?? s.unit?.pid, at: Date.now() } };
+  paintServers();
+  try {
+    await api.post(`/api/servers/${s.id}/${action}`);
+    if (s.id !== "app") { delete st.srvBusy[s.id]; toast(TONE[s.id], LABEL[action][0], `${s.name}: ${action === "stop" ? "stopped" : action === "start" ? "started" : "restarted"}`); }
+  } catch (e) {
+    delete st.srvBusy[s.id];
+    toast("rose", "alert", e.message.replace(/^POST \S+: \d+ /, ""));
+  }
+  loadServers();
+}
+// the app's restart is over once a new process answers
+function settleBusy() {
+  const b = st.srvBusy?.app;
+  if (!b) return;
+  const app = st.servers?.services.find(x => x.id === "app");
+  if (!st.serversErr && app && app.process?.pid !== b.pid) { delete st.srvBusy.app; toast("accent", "refresh", "App restarted"); }
+  else if (Date.now() - b.at > 90000) { delete st.srvBusy.app; toast("rose", "alert", "The app hasn't come back after 90 s. Check `systemctl --user status` on the server."); }
+}

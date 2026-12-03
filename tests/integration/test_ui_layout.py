@@ -210,10 +210,14 @@ def test_settings_tabs_show_one_group_at_a_time_in_aligned_rows(pipeline_server,
                 edges = card.locator(":scope > .field > .ctl").evaluate_all(
                     "els => els.map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left) + ':' + Math.round(r.right) })")
                 assert len(set(edges)) <= 1, (tabs.nth(i).inner_text(), edges)
-            # the tabs and the cards under them end where the status bar above does
+            # narrow: the tabs sit above the cards, as wide as them; wide: a column beside them. Either way the
+            # page ends where the status bar above does
             sides = "s => s.map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)] })"
             strip, bar, panel = page.evaluate(sides, ["#strip", ".set-tabs", "#setpanel"])
-            assert bar == panel and (size["width"] <= 900 or bar == strip), (tabs.nth(i).inner_text(), strip, bar, panel)
+            if size["width"] > 1060:
+                assert bar[0] == strip[0] and panel[1] == strip[1] and bar[1] < panel[0], (tabs.nth(i).inner_text(), strip, bar, panel)
+            else:
+                assert bar == panel, (tabs.nth(i).inner_text(), strip, bar, panel)
         for i in range(tabs.count()):
             tabs.nth(i).click()
             tops = page.eval_on_selector_all(".set-card .seg", "segs => segs.map(s => new Set([...s.children].map(b => b.offsetTop)).size)")

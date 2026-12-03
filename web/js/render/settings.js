@@ -6,8 +6,9 @@ import { seg } from "./common.js";
 import { SORTS } from "./digest.js";
 import { OV_RANKS } from "./overview.js";
 import { viewFolders } from "./folders.js";
+import { boardHTML, loadServers } from "./servers.js";
 import { D, S, cutoffOf, indep, isoMin, live, rankCmp, secPerArticle, st } from "../state.js";
-import { $, I, durStr, esc, fmt, plural } from "../util.js";
+import { $, I, durStr, esc, fmt } from "../util.js";
 
 /* ── settings ── */
 export const ACCENTS = [["Amber", 32, 92], ["Ember", 12, 85], ["Signal", 150, 62], ["Ice", 200, 80], ["Violet", 262, 70], ["Newsprint", 40, 10]];
@@ -35,13 +36,24 @@ const nextExtraction = () => {
   if (D.nextExtract) return fmt(isoMin(D.nextExtract));
   return S.extractEvery === "Every fetch" && D.nextRun ? "With the next fetch" : "Manual runs";
 };
+// Model: the servers first (what runs, and starting or restarting it), then what the app asks of the chat model, then
+// the settings frozen with the prompt, shown so they can be read but changed only with a new test
 function modelTab() {
-  const conn = st.conn ? `<span class="tag" style="color:${st.conn === "…" ? "var(--faint)" : st.connOk ? "var(--ok)" : "var(--err)"}">${esc(st.conn)}</span>` : "";
-  const chat = st.llm?.chat;
-  const model = S.provider === "local"
-    ? field("Chat server", `<code>${esc(D.llm?.chat_url || "")}</code>`) + field("Model", `<span>${esc(chat?.ok ? chat.model : chat ? `not loaded · chat server ${chat.state}` : "press Test connection")}</span>`) + field("Context", `<span>${chat?.ok ? `n_ctx ${chat.n_ctx ?? "?"} · ${plural(chat.slots ?? 1, "slot")}` : "unknown until the server answers"}</span>`) + field("Input truncation", range("trunc", 500, 2000, 250), "How much of each article the model reads.") + field("Connection", `<button class="btn" data-act="testconn">${I("zap")}Test connection</button>${conn}`)
-    : `<div class="callout t-slate">${I("info")}<div><h4>Tally-only mode</h4><p>Digest, coverage, timeline, blindspots and headlines all work without a model. Fact extraction is skipped.</p></div></div>`;
-  return cards(card("Chat model", field("Provider", segSet("provider", [["local", "Local · llama.cpp"], ["off", "Off"]])) + model));
+  if (!st.servers || !st.srvTimerOn) { st.srvTimerOn = true; loadServers(); }
+  const d = st.servers, chat = d?.services.find(s => s.id === "chat"), embed = d?.services.find(s => s.id === "embed");
+  const frozen = (title, cfgs) => `<div class="frz"><h4>${title}</h4><dl>${Object.entries(cfgs || {}).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(String(v))}</dd></div>`).join("")}</dl></div>`;
+  const limit = d && S.provider !== "off" ? (d.extractSince
+    ? `<div class="callout t-sky">${I("info")}<div><p>Trial limit on: runs read only articles first seen since <b>${fmt(isoMin(d.extractSince))}</b>.</p></div></div>`
+    : `<div class="callout t-amber">${I("alert")}<div><p>No trial limit: whenever the chat model answers, runs extract facts from any story at the cutoff, including ones already in the inbox.</p></div></div>`) : "";
+  return `<div class="set-cards one">${card(`${I("server")}Servers`, boardHTML(), "", "srv-card")}</div>`
+    + cards(
+      card("Chat model",
+        field("Model", segSet("provider", [["local", "On · local llama.cpp"], ["off", "Off"]]), "Off: stories are grouped and counted, and no facts are extracted.")
+        + field("Input truncation", range("trunc", 500, 2000, 250), "How much of each article the model reads.")
+        + limit),
+      card("Frozen with the prompt",
+        `<p class="note frz-note">Set in <code>config/models.toml</code>. Changing one needs a new test first (docs/EXTRACTION.md).</p>
+        <div class="frz-grid">${frozen("Chat", chat?.config)}${frozen("Embedding", embed?.config)}</div>`));
 }
 const extractionTab = () => cards(
   card("Which stories",
@@ -151,7 +163,7 @@ export const SETTING_TABS = [
 export function viewSettings() {
   const cur = SETTING_TABS.find(t => t.id === st.setTab) || SETTING_TABS[0];
   return `<div class="set-page">
-    <div class="set-tabs" role="tablist" aria-label="Settings">${SETTING_TABS.map(t => `<button type="button" role="tab" id="settab-${t.id}" class="t-${t.tone}" data-act="settab" data-val="${t.id}" aria-selected="${t === cur}" aria-controls="setpanel" tabindex="${t === cur ? 0 : -1}">${I(t.icon)}<span>${t.name}</span></button>`).join("")}</div>
+    <div class="set-tabs" role="tablist" aria-label="Settings" aria-orientation="${matchMedia("(min-width: 1061px)").matches ? "vertical" : "horizontal"}">${SETTING_TABS.map(t => `<button type="button" role="tab" id="settab-${t.id}" class="t-${t.tone}" data-act="settab" data-val="${t.id}" aria-selected="${t === cur}" aria-controls="setpanel" tabindex="${t === cur ? 0 : -1}">${I(t.icon)}<span>${t.name}</span></button>`).join("")}</div>
     <div class="t-${cur.tone}" id="setpanel" role="tabpanel" aria-labelledby="settab-${cur.id}">${cur.body()}</div>
   </div>`;
 }
