@@ -294,7 +294,7 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .chip.plain { padding: 0 10px; }
 .chip.on { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent-line); }
 .chip.nodata { border-style: dashed; opacity: .7; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tag { font: 500 9.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
 .ftag { display: inline-flex; align-items: center; gap: 6px; font: 600 9.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--tone-ink); }
 .ftag::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--tone); box-shadow: 0 0 6px var(--tone-glow); }
