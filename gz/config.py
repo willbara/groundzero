@@ -40,6 +40,10 @@ class ServerCfg(BaseModel):
     scheduler: bool = True               # periodic runs (off automatically for a demo-clock fixture DB)
     log_level: str = "info"
     log_json: bool = True                 # JSON lines to data/logs/gz.log (rotated)
+    # Settings → Model's server controls (gz/servers.py): the systemd --user unit of each server. Defaults are the
+    # homelab's installed units (scripts/install_units.sh); scripts/inbox.sh sets the live inbox's. {} = show only.
+    units: dict[str, str] = {"app": "groundzero", "chat": "groundzero-llama@chat", "embed": "groundzero-llama@embed"}
+    start_script: str | None = None       # starts a unit systemd no longer knows: `<script> serve chat|embed`
 
 
 class TimeCfg(BaseModel):

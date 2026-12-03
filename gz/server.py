@@ -19,6 +19,7 @@ from .llm.services import LLM
 from .llm.services import build as build_llm
 from .pipeline.runner import Runner
 from .pipeline.scheduler import Scheduler
+from .servers import Servers
 
 
 def create_app(cfg: Config | None = None, db: Database | None = None, resolver=None, llm: LLM | None = None,
@@ -33,6 +34,7 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
         with app.state.db.tx() as c:
             repo.mark_stale_runs(c)
         app.state.llm = llm or build_llm(cfg)
+        app.state.servers = Servers(cfg)
         app.state.bus = Bus()
         app.state.bus.loop = asyncio.get_running_loop()
 

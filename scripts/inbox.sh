@@ -4,6 +4,7 @@
 # then `start` also runs a chat server on :8084 (GPU build; GZ_INBOX_CHAT=cpu for the CPU one, not pinned to cores) and a sampler.
 #
 #   scripts/inbox.sh start | stop | status | logs
+#   scripts/inbox.sh serve chat|embed    # one model server; Settings → Model's Start button runs this
 #
 # Nothing is installed: the units outlive the shell that starts them, but not a reboot (or a logout, unless
 # lingering is on). Run `start` again then; the database is kept. It fetches while this computer is awake.
@@ -70,10 +71,25 @@ case "${1:-status}" in
     # with about 100 feeds the app has peaked at 1.5 GiB, and its memory climbed over the first hours of a trial
     # (why is not yet known), so it gets room for a run of several days
     unit gz-inbox 4G -E GZ_SERVER__DB_PATH="$DB" -E GZ_CHAT__URL="$chat_url" \
+      -E GZ_SERVER__UNITS='{"app": "gz-inbox", "chat": "gz-inbox-chat", "embed": "gz-inbox-embed"}' \
+      -E GZ_SERVER__START_SCRIPT=scripts/inbox.sh \
       -E GZ_INGEST__USER_AGENT="Groundzero/0.1 (+personal news digest)" \
       "$ROOT/.venv/bin/python" -m gz --host 127.0.0.1 --port "$PORT"
     wait_for "http://127.0.0.1:$PORT/api/healthz"
     echo "live: http://127.0.0.1:$PORT" ;;
+  serve)
+    # Started from the page (gz/servers.py), which passes the address the app reads it at; the chat server is
+    # started without the trial sampler. Whether the model then works is the Model setting's (On/Off) and the
+    # trial limit's business, as before.
+    case "${2:-}" in
+      chat) url="${GZ_SERVE_URL:-http://127.0.0.1:$CHAT_PORT}"
+            unit gz-inbox-chat 10G -E GZ_PROFILE="${GZ_INBOX_CHAT:-gpu}" -E GZ_CHAT_URL="$url" \
+              -E GZ_CHAT_MODEL="$(readlink -f models/chat.gguf)" "$ROOT/scripts/llama.sh" run chat
+            wait_for "$url/health" ;;
+      embed) unit gz-inbox-embed 1G "$ROOT/scripts/llama.sh" run embed
+             wait_for http://127.0.0.1:8082/health ;;
+      *) echo "usage: $0 serve chat|embed"; exit 2 ;;
+    esac ;;
   stop)
     for u in gz-inbox gz-inbox-embed gz-inbox-chat gz-inbox-trial; do systemctl --user stop "$u" 2>/dev/null && echo "stopped $u" || echo "$u not running"; done ;;
   status)
@@ -92,5 +108,5 @@ print(f"articles {q('select count(*) from articles')} "
 PY
     ;;
   logs) journalctl --user -u gz-inbox -u gz-inbox-embed -u gz-inbox-chat -u gz-inbox-trial -n "${2:-40}" --no-pager ;;
-  *) echo "usage: $0 start|stop|status|logs"; exit 2 ;;
+  *) echo "usage: $0 start|stop|status|logs|serve"; exit 2 ;;
 esac

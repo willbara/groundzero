@@ -1,0 +1,113 @@
+"""The app's own servers, as Settings → Model shows and controls them: this app, the chat model and the embedding
+model. Each runs as a systemd --user unit. Their names are `server.units` (the homelab's installed units by default;
+scripts/inbox.sh passes the live inbox's). State comes from systemd and from each server's own health check.
+
+Start, stop and restart go through `systemctl --user`. A unit that systemd no longer knows (the inbox's are transient
+and vanish once stopped) is started by `server.start_script SERVICE`, which defines it (scripts/inbox.sh serve).
+Without systemd (a container, tests) the servers are only shown, never controlled.
+
+Limits, so a click can't break a run or strand the page: nothing is stopped or restarted while a run is active, and
+the app itself can only be restarted (a stopped app could not be started again from here). The restart is handed to
+a short-lived unit of its own, so it outlives this process.
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import shutil
+import subprocess
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from .config import ROOT, Config
+
+SERVICES = ("app", "chat", "embed")
+ACTIONS = ("start", "stop", "restart")
+PROPS = ("LoadState", "ActiveState", "SubState", "MainPID", "MemoryCurrent", "NRestarts", "ActiveEnterTimestampMonotonic")
+
+Runner = Callable[[list[str]], "subprocess.CompletedProcess[str]"]
+
+
+def _run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=120, cwd=ROOT, check=False)
+
+
+class Refused(Exception):
+    """The action is not allowed now (HTTP 409)."""
+
+
+@dataclass
+class Unit:
+    name: str
+    loaded: bool
+    active: str           # active | activating | deactivating | inactive | failed | unknown
+    pid: int | None
+    memory: int | None    # bytes
+    restarts: int | None
+    since_s: float | None  # seconds in its current active state
+
+
+class Servers:
+    def __init__(self, cfg: Config, run: Runner = _run):
+        self.cfg, self.run = cfg, run
+        self.managed = shutil.which("systemctl") is not None and bool(cfg.server.units)
+
+    def unit_name(self, service: str) -> str | None:
+        return self.cfg.server.units.get(service)
+
+    def unit(self, service: str) -> Unit | None:
+        name = self.unit_name(service)
+        if not self.managed or not name:
+            return None
+        out = self.run(["systemctl", "--user", "show", name, *(f"-p{p}" for p in PROPS)])
+        if out.returncode != 0:
+            return Unit(name, False, "unknown", None, None, None, None)
+        p = dict(line.split("=", 1) for line in out.stdout.splitlines() if "=" in line)
+        num = lambda k: int(p[k]) if p.get(k, "").isdigit() else None  # noqa: E731  ("[not set]" for memory)
+        since = None
+        if (t := num("ActiveEnterTimestampMonotonic")) and p.get("ActiveState") == "active":
+            since = max(0.0, time.clock_gettime(time.CLOCK_MONOTONIC) - t / 1e6)
+        return Unit(name, p.get("LoadState") == "loaded", p.get("ActiveState") or "unknown", num("MainPID") or None,
+                    num("MemoryCurrent"), num("NRestarts"), since)
+
+    def app_process(self) -> dict:
+        """This process, as the app row shows it even without systemd."""
+        rss = None
+        try:
+            for line in Path("/proc/self/status").read_text().splitlines():
+                if line.startswith("VmRSS:"):
+                    rss = int(line.split()[1]) * 1024
+        except OSError:
+            pass
+        return {"pid": os.getpid(), "memory": rss}
+
+    async def control(self, service: str, action: str, run_active: bool) -> str:
+        """Do it, or raise Refused. Returns what was done, for the page's message."""
+        if service not in SERVICES or action not in ACTIONS:
+            raise ValueError(f"unknown {service} {action}")
+        if not self.managed or not (name := self.unit_name(service)):
+            raise Refused("This server is not run by systemd here, so it can't be controlled from the page.")
+        if service == "app" and action != "restart":
+            raise Refused("The app can only be restarted from here: once stopped, this page couldn't start it again.")
+        if action != "start" and run_active:
+            raise Refused("A run is in progress. Wait for it to finish.")
+        u = await asyncio.to_thread(self.unit, service)
+        if service == "app":
+            # a unit of its own, a second from now: systemctl run from inside this unit would be stopped with it
+            cmd = ["systemd-run", "--user", "--collect", "--quiet", "--on-active=1", "systemctl", "--user", "restart", name]
+        elif u and u.loaded:
+            cmd = ["systemctl", "--user", action, name]
+        elif action == "stop":
+            return f"{name} is not running"
+        elif self.cfg.server.start_script:
+            cmd = [str(ROOT / self.cfg.server.start_script), "serve", service]
+        else:
+            raise Refused(f"systemd doesn't know {name}, and no start script is set (server.start_script).")
+        env_url = {"chat": self.cfg.chat.url, "embed": self.cfg.embed.url}.get(service)
+        out = await asyncio.to_thread(self.run, cmd if not env_url else ["env", f"GZ_SERVE_URL={env_url}", *cmd])
+        if out.returncode != 0:
+            raise Refused((out.stderr or out.stdout).strip().splitlines()[-1] if (out.stderr or out.stdout).strip()
+                          else f"{' '.join(cmd[:3])} failed ({out.returncode})")
+        return {"start": "started", "stop": "stopped", "restart": "restarting"}[action]

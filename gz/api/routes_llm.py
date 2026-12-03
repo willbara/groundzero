@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
+
+from .. import repo
+from .. import settings as user_settings
+from ..servers import ACTIONS, SERVICES, Refused
 
 router = APIRouter(prefix="/api")
 
@@ -13,6 +17,59 @@ async def llm_status(request: Request):
     llm = request.app.state.llm
     chat, emb = await asyncio.gather(llm.chat.status(), llm.embed_client.status())
     return {"chat": chat.as_dict(), "embed": {**emb.as_dict(), "name": llm.embedder.model}}
+
+
+@router.get("/servers")
+async def servers(request: Request):
+    """Settings → Model's server rows (gz/servers.py): each server's health, its systemd unit, and what may be done."""
+    app = request.app
+    cfg, srv, llm = app.state.cfg, app.state.servers, app.state.llm
+    chat, emb = await asyncio.gather(llm.chat.status(), llm.embed_client.status())
+    units = await asyncio.gather(*(asyncio.to_thread(srv.unit, s) for s in SERVICES))
+    unit = dict(zip(SERVICES, units, strict=True))
+    with app.state.db.tx(write=False) as c:
+        since = repo.meta_get(c, "extract_since") or None
+        provider = user_settings.load(c).get("provider")
+    run_active = app.state.runner.active is not None
+    u = lambda s: unit[s].__dict__ if unit[s] else None  # noqa: E731
+
+    def actions(s: str, up: bool) -> list[str]:
+        if not srv.managed or not srv.unit_name(s):
+            return []
+        if s == "app":
+            return ["restart"]
+        return ["restart", "stop"] if up else ["start"]
+
+    c, e = cfg.chat, cfg.embed
+    return {
+        "managed": srv.managed, "runActive": run_active, "provider": provider, "extractSince": since,
+        "services": [
+            {"id": "app", "name": "Groundzero", "role": "Web app, scheduler and pipeline",
+             "url": f"http://{cfg.server.host}:{cfg.server.port}", "health": {"ok": True, "state": "ok"},
+             "unit": u("app"), "process": srv.app_process(), "actions": actions("app", True)},
+            {"id": "chat", "name": chat.model or c.name or "Chat model", "role": "Extracts facts and checks matched groups",
+             "url": c.url, "health": chat.as_dict(), "unit": u("chat"), "actions": actions("chat", chat.state != "down"),
+             "config": {"Context": c.ctx, "Parallel slots": c.parallel, "Threads": c.threads, "Max output": c.max_tokens,
+                        "Temperature": c.temperature, "Seed": c.seed, "Thinking": "off" if c.no_think else "on",
+                        "Prompt": c.prompt}},
+            {"id": "embed", "name": (llm.embedder.model or e.name).removesuffix("-spm"),
+             "role": "Groups similar articles and facts", "url": e.url, "health": emb.as_dict(), "unit": u("embed"),
+             "actions": actions("embed", emb.state != "down"),
+             "config": {"Context": e.ctx, "Threads": e.threads, "Batch": e.batch, "Pooling": e.pooling}},
+        ],
+    }
+
+
+@router.post("/servers/{service}/{action}")
+async def control(request: Request, service: str, action: str):
+    """Start, stop or restart one of the app's servers. 409 with the reason when it isn't allowed now."""
+    if service not in SERVICES or action not in ACTIONS:
+        raise HTTPException(404, f"no such server action: {service} {action}")
+    try:
+        did = await request.app.state.servers.control(service, action, request.app.state.runner.active is not None)
+    except Refused as e:
+        raise HTTPException(409, str(e)) from e
+    return {"service": service, "action": action, "result": did}
 
 
 @router.get("/bench")

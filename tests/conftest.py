@@ -52,6 +52,7 @@ def make_cfg(tmp_path: Path, **over) -> Config:
     cfg = Config()
     cfg.server.db_path = str(tmp_path / "gz.db")
     cfg.server.scheduler = False
+    cfg.server.units = {}  # this computer's systemd units must not show up in, or be controlled by, a test
     cfg.ingest.fulltext_rate_per_host_s = 0  # no real site to be polite to; a test of the limit sets its own
     for k, v in over.items():
         setattr(cfg, k, v)
