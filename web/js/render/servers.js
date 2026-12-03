@@ -69,32 +69,33 @@ function effect(s, dot) {
 }
 const LABEL = { start: ["play", "Start"], restart: ["refresh", "Restart"], stop: ["stop", "Stop"] };
 function tile(s) {
-  const [dot, word] = stateOf(s), u = s.unit, h = s.health || {}, p = s.process || {};
-  const facts = [
-    ["Address", `<code>${esc(s.url.replace(/^https?:\/\//, ""))}</code>`],
-    h.ok && h.latency_ms != null ? ["Answers in", `${Math.round(h.latency_ms)} ms`] : null,
-    h.ok && h.n_ctx ? ["Context", `${h.n_ctx.toLocaleString("en-US")} tokens${h.slots ? ` · ${h.slots} slot${h.slots > 1 ? "s" : ""}` : ""}`] : null,
-    u?.since_s != null ? ["Up for", upFor(u.since_s)] : null,
-    (u?.memory ?? p.memory) ? ["Memory", bytes(u?.memory ?? p.memory)] : null,
-    u?.restarts ? ["Restarts", String(u.restarts)] : null,
-    u ? ["Unit", `<code>${esc(u.name)}</code>`] : null,
-    ...(s.id === "app" ? schedule() : []),
+  const [dot, word] = stateOf(s), u = s.unit, h = s.health || {}, mem = u?.memory ?? s.process?.memory, on = dot !== "off";
+  // one line of what matters: where it is, how it answers, how long it has run; the unit is in the pill's tooltip
+  const meta = [
+    `<code>${esc(s.url.replace(/^https?:\/\//, ""))}</code>`,
+    s.id !== "app" && h.ok && h.latency_ms != null ? `${Math.round(h.latency_ms)} ms` : "",
+    h.ok && h.n_ctx ? `${h.n_ctx.toLocaleString("en-US")} tokens${h.slots > 1 ? ` × ${h.slots}` : ""}` : "",
+    on && u?.since_s != null ? `up ${upFor(u.since_s)}` : "",
+    on && mem ? bytes(mem) : "",
+    u?.restarts ? `<span class="warn">${u.restarts} restart${u.restarts > 1 ? "s" : ""}</span>` : "",
   ].filter(Boolean);
   const why = effect(s, dot), err = !h.ok && h.error && dot !== "off" && dot !== "run" ? h.error : "";
   const busy = !!st.srvBusy?.[s.id];
+  const acts = s.actions.map(a => `<button type="button" class="btn sm${a === "start" ? " tone" : " ghost"}" data-act="srv" data-s="${s.id}" data-a="${a}"${busy ? " disabled" : ""}>${I(LABEL[a][0])}${LABEL[a][1]}</button>`).join("");
   return `<article class="srv srv-${s.id} t-${TONE[s.id]} is-${dot}" aria-label="${esc(s.name)}: ${word}">
     <header><span class="srv-ico">${I(ICON[s.id])}</span><div class="srv-name"><b>${esc(s.name)}</b><small>${esc(s.role)}</small></div>
-      <span class="srv-state ${dot}"><span class="dot ${dot}"></span>${word}</span></header>
-    <dl class="srv-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
-    ${why || err ? `<p class="srv-why">${esc(why)}${err ? ` <span class="err">${esc(err)}</span>` : ""}</p>` : ""}
-    ${s.actions.length ? `<footer>${s.actions.map(a => `<button type="button" class="btn sm${a === "start" ? " tone" : " ghost"}" data-act="srv" data-s="${s.id}" data-a="${a}"${busy ? " disabled" : ""}>${I(LABEL[a][0])}${LABEL[a][1]}</button>`).join("")}</footer>` : ""}
+      <span class="srv-state ${dot}"${u ? ` title="systemd unit ${esc(u.name)}"` : ""}><span class="dot ${dot}"></span>${word}</span></header>
+    <p class="srv-meta-line">${meta.join('<span class="sep">·</span>')}</p>
+    ${s.id === "app" ? `<dl class="srv-sched">${schedule().filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
+    ${why || err || acts ? `<footer>${why || err ? `<p class="srv-why">${esc(why)}${err ? ` <span class="err">${esc(err)}</span>` : ""}</p>` : ""}${acts ? `<div class="srv-acts">${acts}</div>` : ""}</footer>` : ""}
   </article>`;
 }
-// the line between the app and a model server: what the app sees when it calls it
+// the line from the app to a model server: solid while that server answers, broken while it doesn't. The two lines
+// meet in one stub from the app; a line is labelled only when something is wrong
 function link(s) {
   const [dot] = stateOf(s), h = s.health || {};
-  const say = h.ok ? `:${port(s.url)} · ${Math.round(h.latency_ms ?? 0)} ms` : `:${port(s.url)} · ${dot === "run" ? "…" : dot === "warn" ? "loading" : "no answer"}`;
-  return `<div class="srv-link link-${s.id} is-${dot}" aria-hidden="true"><span>${say}</span></div>`;
+  const say = dot === "ok" ? "" : `:${port(s.url)} · ${dot === "run" ? "…" : dot === "warn" || h.state === "loading" ? "loading" : dot === "off" ? "stopped" : "no answer"}`;
+  return `<div class="srv-link link-${s.id} is-${dot}" aria-hidden="true"${dot === "ok" ? ` title=":${port(s.url)} · ${Math.round(h.latency_ms ?? 0)} ms"` : ""}><i></i>${s.id === "chat" ? "<em></em>" : ""}${say ? `<span>${say}</span>` : ""}</div>`;
 }
 export function boardHTML() {
   const d = st.servers;
@@ -103,7 +104,7 @@ export function boardHTML() {
   const head = !down.length ? `<span class="srv-sum ok">${I("check")}All servers running</span>`
     : `<span class="srv-sum warn">${I("alert")}${down.map(s => esc(s.id === "app" ? "App" : s.id === "chat" ? "Chat model" : "Embedding model")).join(" and ")} ${down.length > 1 ? "need" : "needs"} attention</span>`;
   return `<div id="srvBoard" class="srv-board-wrap">
-    <div class="srv-top">${head}<span class="srv-meta">${d.managed ? "Controlled through systemd" : "Not run by systemd here: shown, not controlled"}${d.runActive ? " · a run is in progress" : ""}</span>
+    <div class="srv-top">${head}${!d.managed || d.runActive ? `<span class="srv-meta">${[!d.managed ? "Not run by systemd here: shown, not controlled" : "", d.runActive ? "A run is in progress: stop and restart wait for it" : ""].filter(Boolean).join(" · ")}</span>` : ""}
       <button type="button" class="btn sm ghost" data-act="srvcheck">${I("refresh")}Check now</button></div>
     <div class="srv-board">${tile(by.app)}${link(by.chat)}${link(by.embed)}${tile(by.chat)}${tile(by.embed)}</div>
   </div>`;
