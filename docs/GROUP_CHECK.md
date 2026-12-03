@@ -76,6 +76,13 @@ Test: 123 stories, 419 articles, 179 groups, all judged blind before the check r
   kept (16% on the 179). Zero found is not zero: 0 of 78 still allows a true rate up to about 4%. Needs its own test.
 - *A second chance* (run the "shared fact" prompt only on hidden groups): met the target on the practice set by about
   one group, after about two dozen setups. Not tested on new stories, so not built.
+- *Triage* (2026-12-02,  N item 11; mark: right shown +5 points, wrong ≤5%, time ≤+10%): scored from the
+  saved answers on the 377 practice groups, 2 runs. Nothing reaches +5 points at ≤5% wrong, even on seen groups.
+  Today's check: 3.8% wrong, 85.3–85.9% right shown, 1.82 asks per group. Second chance with the "shared" prompt
+  once, needing an earlier yes: 4.6%, 88.8%, 2.05 asks. Both "shared" orders without an earlier yes: 93.4% right
+  shown but 6.7% wrong. One ask instead of two for groups whose lines are all within cosine 0.93: the same results
+  with 9% fewer asks (speed only; untested on new stories, not made). A 9B tie-breaker cannot run beside the 4B on
+  the homelab (9.5 GB at peak). Scripts: `data/choice-test/refine/triage.py`, `triage2.py`.
 
 ## A second checker model
 

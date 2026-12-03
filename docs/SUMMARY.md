@@ -107,3 +107,13 @@ touching the prompt (its hash test still holds) or the check on a written senten
 - `as_picked` adds one line from another outlet (matched first) when the lines the model cited are all from one.
 It was run on the saved facts of the 8 stories (lists now span 4 or more outlets) and in unit tests, **not** on the
 model: the sum1 marks (written 72% etc.) were measured on the old lists. Re-test with the sum2 work in  S.
+
+## Candidate `sum2` (2026-12-02): not adopted
+
+`summary.CANDIDATE` ("sum2", beside `sum1`, which ships): headline lines left out of the input, a prompt preamble
+(copy cited names exactly, use lines from two outlets) and removal of a later sentence within cosine 0.95 of an
+earlier one. On test1's saved inputs (GPU) it fixed the distortion (no headline is shortened) and left no story
+without a card, but **19 of 69 cards still repeat a point (27.5%; mark 5%)**. Removing repeated lines from the
+input instead (cosine 0.87, the only bar that could reach the mark) cut 38% of the input lines and still left 15 of
+70 repeat cards (21%). e5 similarity measures what a sentence is about, not what it says, so no embedding bar
+separates two wordings of one point from two points on one topic. Details: notes.md §5 S.
