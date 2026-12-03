@@ -98,14 +98,22 @@ export function readerHTML() {
   // a one-source story shows its article, and quoted sentences open in their paragraph: both need the whole text
   if ((indep(s) < 2 || showFacts(s)) && s.arts.some(a => a.cut)) loadText(s.arts).then(ok => {
     const rd = $("#dRead");
-    if (ok && rd && st.view === "digest" && st.sel === s.id) { const y = rd.scrollTop; rd.innerHTML = readerHTML(); rd.scrollTop = y; }
+    if (!rd || st.view !== "digest" || st.sel !== s.id) return;
+    if (ok) {
+      const active = document.activeElement?.dataset.k, y = rd.scrollTop;
+      rd.innerHTML = readerHTML(); rd.scrollTop = y;
+      if (active) rd.querySelector(`[data-act="fact"][data-k="${CSS.escape(active)}"]`)?.focus({ preventScroll: true });
+    } else {
+      const status = rd.querySelector(".r-body-status");
+      if (status) status.textContent = "Article text could not be loaded.";
+    }
   });
   const tone = toneOf(s.folder), n = s.feeds.size, ind = indep(s), total = feedsOf(s).length, first = s.arts[0];
   const eyebrow = `<div class="r-eyebrow">${ftag(s.folder)}${s.topic ? `<span>${esc(s.topic)}</span>` : ""}<span>${isStory(s) ? `Story #${rankOf(s)}` : ind >= 2 ? `Under ${S.minSources} sources` : "Single source"}</span></div>`;
   const head = `<button class="btn ghost r-back" data-act="back">${I("back")}Stories</button>${eyebrow}
     <div class="r-head"><div><h2 class="r-title">${esc(s.title)}</h2>
       <div class="r-meta"><span>${srcLine(s, total)}</span><span>First at <b>${fmt(s.first)}</b> by ${esc(short(FD[first.f].name))}</span><span><b>${s.arts.length}</b> article${s.arts.length > 1 ? "s" : ""}</span>${s.updated != null ? `<span data-tip="${esc("<b>Last updated</b><span class='m'>The latest of: an article joining or arriving in a fetch, an edit seen, the facts being read, or Refresh.</span>")}">Updated <b>${fmt(s.updated)}</b></span>` : ""}</div>
-      <div class="r-actions">${outLink(s.lead, `${I("ext")}Original`, "btn sm")}${refreshButton(s)}<button class="btn sm ghost" data-act="unread" data-id="${s.id}" aria-label="Mark unread">${I("eye")}<span class="lbl">Mark unread</span></button></div></div>
+      <div class="r-actions">${outLink(s.lead, `${I("ext")}Original`, "btn sm")}${refreshButton(s)}<button type="button" class="btn sm ghost" data-act="unread" data-id="${s.id}" aria-label="Mark unread">${I("eye")}<span class="lbl">Mark unread</span></button></div></div>
       ${sThumb(s)}</div>`;
   if (ind < 2) return `<article class="reader t-${tone}">${head}${editsPanel(s)}${singleBody(s)}</article>`;
 
@@ -129,44 +137,49 @@ export function readerHTML() {
 
   return `<article class="reader t-${tone}">${head}${glance}${modelPart}${f ? summaryPanel(s) : ""}${headlinesPanel(s)}${editsPanel(s)}${factsPart}${coveragePanel(s)}</article>`;
 }
-/* The story in a few lines, above Headlines, to get an idea of it. "written": a short paragraph the local model wrote
-   by shortening some of the Facts card's lines, every word checked against its line by plain code; the icons after
-   each sentence open the outlet's own sentence. "picked": the lines themselves. Lines the Facts card no longer shows
-   are gone before it gets here (summary.recheck). */
 // "Has it moved?", beside Original on a story with facts: download the articles again; read the story afresh, from
 // its newest development, if anything changed (extract.js refreshStory)
 const REFRESH_TIP = "<b>Check for updates</b><span class='m'>Downloads the articles again and looks for ones that joined. If anything changed, the facts and summary are read again from the story's newest development, and it follows that from now on.</span>";
 function refreshButton(s) {
   if (!showFacts(s) || !s.facts?.checked) return "";
-  const busy = st.extracting?.id === s.id;
-  return `<button class="btn sm refresh-btn${busy ? " busy" : ""}" data-act="refresh" data-id="${s.id}" ${st.extracting ? "disabled" : ""} data-tip="${esc(REFRESH_TIP)}">${I("refresh")}<span class="lbl">${busy ? "Checking" : "Refresh"}</span></button>`;
+  const busy = Boolean(st.extracting?.id === s.id && st.extracting.refresh);
+  return `<button type="button" class="btn sm refresh-btn${busy ? " busy" : ""}" data-act="refresh" data-id="${s.id}" ${st.extracting ? "disabled" : ""} aria-busy="${busy}" aria-label="${busy ? "Checking for updates" : "Check for updates"}" data-tip="${esc(REFRESH_TIP)}">${I("refresh")}<span class="lbl">${busy ? "Checking…" : "Refresh"}</span></button>`;
 }
 // "Extracting facts…" with its progress (extract.progress events, painted in place by extract.js)
 export function extractingHTML() {
   const x = st.extracting || {};
-  return `<div class="callout t-orange r-sec x-prog">${I(x.refresh ? "refresh" : "zap")}<div><h4>${x.refresh ? "Checking for updates…" : "Extracting facts…"}</h4><p class="x-step">${esc(x.step || "Starting")}</p><div class="progress"><i style="width:${Math.round((x.prog || 0) * 100)}%"></i></div></div></div>`;
+  return `<div class="callout t-orange r-sec x-prog" role="status">${I(x.refresh ? "refresh" : "zap")}<div><h4>${x.refresh ? "Checking for updates…" : "Extracting facts…"}</h4><p class="x-step">${esc(x.step || "Starting")}</p><div class="progress" aria-hidden="true"><i style="width:${Math.round((x.prog || 0) * 100)}%"></i></div></div></div>`;
 }
 // Settings → Extraction → Summary: "written" shows the model's checked sentences, "lines" the outlets' own sentences
 // they shorten. A written card that failed its check (form "picked") shows the lines either way, and says why.
 export function summaryPanel(s) {
   const sm = s.facts.summary;
-  if (!sm?.lines?.length) return "";
+  const heading = `<h3>${I("list")}Summary</h3>`;
+  if (!sm?.lines?.length) return s.facts.sourced && st.extracting?.id !== s.id
+    ? `<section class="panel t-sky r-sec summary"><header>${heading}</header><p class="note">No checked summary is available for this story.</p></section>`
+    : "";
   const open = k => st.open.has(k);
   if (sm.form !== "written" || S.summaryStyle === "lines") {
     const lines = sm.form === "written" ? sm.sentences.map(x => sm.lines[x.from]) : sm.lines;
-    const note = sm.form === "written" || S.summaryStyle === "lines" ? "Chosen from the outlets' own sentences. Nothing added."
+    const note = sm.form === "written" || S.summaryStyle === "lines" ? "Selected source sentences"
       : "The written summary didn't pass its check against the sources, so these are the outlets' own sentences.";
     const rows = lines.map((l, k) => { const key = `${s.id}m${k}`;
       return `<div class="fact${open(key) ? " open" : ""}"><button class="f-row f-line" data-act="fact" data-k="${key}" aria-expanded="${open(key)}"><span class="f-side">${lineBy(l)}</span><span class="quote f-src">${esc(l.t)}</span></button>${open(key) ? lineDetail(s, l) : ""}</div>`; });
-    return `<section class="panel t-sky r-sec summary"><header><h3>${I("list")}Summary</h3></header>
+    return `<section class="panel t-sky r-sec summary"><header>${heading}</header>
       <div class="fact-list t-sky"><p class="why">${note}</p>${rows.join("")}</div></section>`;
   }
-  const src = (x, k) => { const l = sm.lines[x.from], key = `${s.id}m${k}`;
-    return `<button type="button" class="sum-src${open(key) ? " on" : ""}" data-act="fact" data-k="${key}" aria-expanded="${open(key)}" data-tip="${esc(`<b>${esc(names(l.m || [l.o]))}</b><span class='m'>Show the outlet's own sentence</span>`)}">${(l.m || [l.o]).map(o => fav(o, "sm")).join("")}</button>`; };
-  const text = sm.sentences.map((x, k) => `${esc(x.text)}${src(x, k)}`).join(" ");
-  const shown = sm.sentences.map((x, k) => open(`${s.id}m${k}`) ? lineDetail(s, sm.lines[x.from]) : "").join("");
-  return `<section class="panel t-sky r-sec summary"><header><h3>${I("list")}Summary</h3><span class="pmeta">written by model</span></header>
-    <p class="sum-text">${text}</p>${shown}</section>`;
+  const sentences = sm.sentences.map((x, k) => {
+    const l = sm.lines[x.from], key = `${s.id}m${k}`, target = `summary-source-${key}`, shown = open(key);
+    return `<li class="sum-line">
+      <p class="sum-text">${esc(x.text)}</p>
+      <button type="button" class="sum-src" data-act="fact" data-k="${key}" aria-expanded="${shown}" aria-controls="${target}">
+        <span class="favs" aria-hidden="true">${(l.m || [l.o]).map(o => fav(o, "sm")).join("")}</span><span>${esc(names(l.m || [l.o]))}</span>${I(shown ? "chevD" : "chevR")}
+      </button>
+      <div id="${target}"${shown ? "" : " hidden"}>${shown ? lineDetail(s, l) : ""}</div>
+    </li>`;
+  });
+  return `<section class="panel t-sky r-sec summary"><header>${heading}<span class="pmeta">Written by the local model</span></header>
+    <ul class="sum-lines">${sentences.join("")}</ul></section>`;
 }
 export function editsPanel(s) {
   const ed = editsOf(s);
@@ -192,8 +205,8 @@ export function singleBody(s) {
   const a = s.arts[0];
   return `<section class="panel t-violet r-sec"><header><h3>${I("user")}One source here: ${esc(FD[a.f].name)}</h3></header>
       <p class="note" style="margin:0 0 14px">${SINGLE_NOTE}</p>
-      ${a.text ? `<p class="serif" style="font-size:17px;line-height:1.6;margin:0 0 14px">${esc(a.text)}${a.cut ? " …" : ""}</p>` : ""}
-      ${a.cut ? `<p class="note" style="margin:0 0 14px">Loading article text…</p>` : !a.text ? `<p class="note" style="margin:0 0 14px">The feed gave a headline only.</p>` : ""}
+      ${a.text ? `<p class="r-body-text">${esc(a.text)}${a.cut ? " …" : ""}</p>` : ""}
+      ${a.cut ? `<p class="note r-body-status" role="status">Loading article text…</p>` : !a.text ? `<p class="note r-body-status">The feed gave a headline only.</p>` : ""}
       <div class="chips">${qBadge(a.q, a.f)}<span class="tag">${fmt(a.time)}</span>${outLink(a, `${I("ext")}Read at ${esc(short(FD[a.f].name))}`, "btn sm")}</div>
     </section>${coveragePanel(s)}`;
 }
@@ -233,7 +246,7 @@ export function factsPanel(s) {
   const movedList = f.claims.filter(c => c.moved), droppedList = S.showDropped ? f.dropped : [];
   const part = (label, body) => `<div class="sc-label">${label}</div>${body}`;
   const checked = (o, tag, body) => `<div class="sc-item"><div class="sc-top"><span class="f-by">${fav(o, "sm")}<b>${esc(FD[o].name)}</b></span>${tag}</div>${body}</div>`;
-  const opens = (o, text) => `<button type="button" class="quote sc-open" data-act="article" data-s="${s.id}" data-o="${o}" title="Show in article">${text}</button>`;
+  const opens = (o, text) => `<div class="quote">${text}</div><div class="sc-action">${articleButton(s, o)}</div>`;
   const movedItem = c => checked(c.q.o, `<span class="f-who">${c.who ? esc(c.who) : "Attributed"}<span class="k">was in ${c.moved === "shared" ? "Matched across outlets" : "Individual voices"}</span></span>`,
     part("Article says", opens(c.q.o, esc(c.sentence))) +
     (src ? `<details class="sc-more"><summary>Model's wording</summary><div class="sc-plain">${esc(c.t)}</div></details>` : ""));
@@ -268,6 +281,7 @@ export function factsPanel(s) {
 }
 const tabBar = (s, act, groups, cur) => `<div class="seg fact-tabs" role="group">${groups.map(g => `<button type="button" class="t-${g.tone}" data-act="${act}" data-id="${s.id}" data-val="${g.k}" aria-pressed="${g === cur}">${I(g.icon)}${g.title}<span class="n">${g.list.length}</span></button>`).join("")}</div>`;
 const lineBy = l => `<span class="f-by">${fav(l.o, "sm")}<b>${esc(FD[l.o].name)}</b>${l.f === "title" ? `<span class="tag">headline</span>` : ""}</span>`;
+const articleButton = (s, outlet) => `<button type="button" class="btn sm quote-open" data-act="article" data-s="${s.id}" data-o="${outlet}">Show in article ${I("chevR")}</button>`;
 /* the paragraph around a source line, with the lead-in or list it belongs to, so a cut-out sentence can be read in place */
 function context(a, l) {
   const text = l.f === "title" ? a.h : a.text ?? "", at = text.indexOf(l.t);
@@ -283,9 +297,9 @@ function context(a, l) {
 }
 export function lineDetail(s, l) {
   const a = s.arts.find(x => x.id === l.a), near = a ? context(a, l) : "";
-  return `<div class="f-detail">${near ? `<div class="para">${near}</div>` : ""}
+  return `<div class="f-detail"><div class="para">${near || `<mark>${esc(l.t)}</mark>`}</div>
     <div class="q-meta"><span class="src">${fav(l.o, "sm")}${esc(FD[l.o].name)}</span><span class="ok">${I("check")}found verbatim</span>
-      <button data-act="article" data-s="${s.id}" data-o="${l.o}">Show in article</button>${a ? outLink(a, `Original ${I("ext")}`) : ""}</div></div>`;
+      <span class="q-actions">${articleButton(s, l.o)}${a ? outLink(a, `Original ${I("ext")}`, "btn sm ghost") : ""}</span></div></div>`;
 }
 export function factDetail(s, r) {
   if (r.lines?.length === 1) return lineDetail(s, r.lines[0]);
@@ -293,7 +307,7 @@ export function factDetail(s, r) {
   return `<div class="f-detail"><blockquote class="quote">“${esc(q.t)}”</blockquote>
     <div class="q-meta"><span class="src">${fav(q.o, "sm")}${esc(FD[q.o].name)}</span>
       <span class="${ok ? "ok" : "bad"}">${I(ok ? "check" : "x")}${ok ? "found verbatim" : "not found"}</span>
-      <button data-act="article" data-s="${s.id}" data-o="${q.o}">Show in article</button>${a ? outLink(a, `Original ${I("ext")}`) : ""}</div>
+      <span class="q-actions">${articleButton(s, q.o)}${a ? outLink(a, `Original ${I("ext")}`, "btn sm ghost") : ""}</span></div>
     ${others.length ? `<div class="q-also">Also reported by ${esc(names(others))}</div>` : ""}</div>`;
 }
 

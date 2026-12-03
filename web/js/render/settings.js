@@ -3,12 +3,11 @@ import { api } from "../api.js";
 import { grain } from "../grain.js";
 import { refresh } from "../live.js";
 import { seg } from "./common.js";
-import { timeline } from "./digest.js";
+import { SORTS } from "./digest.js";
 import { OV_RANKS } from "./overview.js";
 import { viewFolders } from "./folders.js";
-import { D, S, articles, cutoffOf, indep, live, rankCmp, secPerArticle, st, stories } from "../state.js";
-import { tip } from "../ui.js";
-import { $, I, durStr, esc, plural, span } from "../util.js";
+import { D, S, cutoffOf, indep, isoMin, live, rankCmp, secPerArticle, st } from "../state.js";
+import { $, I, durStr, esc, fmt, plural } from "../util.js";
 
 /* ── settings ── */
 export const ACCENTS = [["Amber", 32, 92], ["Ember", 12, 85], ["Signal", 150, 62], ["Ice", 200, 80], ["Violet", 262, 70], ["Newsprint", 40, 10]];
@@ -18,7 +17,10 @@ export function estimate() {
   const arts = take.reduce((n, s) => n + Math.min(s.feeds.size, 6), 0), per = secPerArticle();
   return `At <b>${S.cutoff}+ sources</b>, <b>${q.length}</b> of the stories qualify. A run extracts at most <b>${take.length}</b> of them, about <b>${arts}</b> articles${per ? `, roughly <b>${durStr(arts * per)}</b> of CPU time at the measured ${per.toFixed(1)} s per article` : `. Time per article is measured after the first extraction (or by scripts/bench.py)`}. Stories already extracted are read again only when their articles change.`;
 }
-export const field = (label, ctl, hint = "") => `<div class="field"><span class="lab">${label}</span><div class="ctl">${ctl}</div>${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
+export const field = (label, ctl, hint = "") => {
+  const id = `setting-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  return `<div class="field"><span class="lab" id="${id}">${label}</span><div class="ctl" role="group" aria-labelledby="${id}"${hint ? ` aria-describedby="${id}-help"` : ""}>${ctl}</div>${hint ? `<div class="hint" id="${id}-help">${hint}</div>` : ""}</div>`;
+};
 export const select = (k, opts) => `<select data-set="${k}">${opts.map(o => `<option ${String(S[k]) === String(o) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
 export const SHOW = { minSources: v => `${v}+`, trunc: v => `${v} tok`, cutoff: v => `${v}+`, cap: v => `${v}/run`, sim: v => (+v).toFixed(3), grain: v => Math.round(v * 100) + "%", glow: v => Math.round(v * 100) + "%" };
 export const range = (k, min, max, step) => `<div class="range"><input type="range" data-set="${k}" min="${min}" max="${max}" step="${step}" value="${S[k]}"><output data-out="${k}">${SHOW[k](S[k])}</output></div>`;
@@ -27,6 +29,12 @@ export const segSet = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<bu
 // A tab is a set of cards and a card is a set of rows (`field`), so a new setting is one more row or card.
 export const card = (title, body, tools = "", cls = "") => `<section class="panel set-card ${cls}"><header><h3>${title}</h3>${tools}</header>${body}</section>`;
 const cards = (...list) => `<div class="set-cards">${list.join("")}</div>`;
+const nextFetch = () => D.nextRun ? fmt(isoMin(D.nextRun)) : "Manual runs";
+const nextExtraction = () => {
+  if (S.provider === "off") return "Model off";
+  if (D.nextExtract) return fmt(isoMin(D.nextExtract));
+  return S.extractEvery === "Every fetch" && D.nextRun ? "With the next fetch" : "Manual runs";
+};
 function modelTab() {
   const conn = st.conn ? `<span class="tag" style="color:${st.conn === "…" ? "var(--faint)" : st.connOk ? "var(--ok)" : "var(--err)"}">${esc(st.conn)}</span>` : "";
   const chat = st.llm?.chat;
@@ -37,13 +45,11 @@ function modelTab() {
 }
 const extractionTab = () => cards(
   card("Which stories",
-    field("Extract facts", select("extractEvery", ["Every fetch", "Hourly", "Every 3 hours", "Every 6 hours", "Twice a day"]), "How often a run reads stories with the model. Between runs, feeds are still fetched and grouped on the fetch schedule. Run now always does both.")
+    field("Next extraction", `<span>${esc(nextExtraction())}</span>`)
+    + field("Extract facts", select("extractEvery", ["Every fetch", "Hourly", "Every 3 hours", "Every 6 hours", "Twice a day"]), "Model runs follow this schedule. Use Run now to fetch and extract immediately.")
     + field("Importance cutoff", range("cutoff", 2, 8, 1), "Sources needed before facts are extracted.")
     + field("Stories per run", range("cap", 1, 30, 1), "The most stories one run extracts facts from: new stories, or ones whose articles changed. The rest wait for the next run.")
     + `<div class="est" id="est">${estimate()}</div>`),
-  card("Summary",
-    field("Summary style", segSet("summaryStyle", [["written", "Written"], ["lines", "Outlets' sentences"]]),
-      "Written: the model shortens a few of the Facts card's lines into sentences, each checked against its line. Outlets' sentences: those lines, word for word. If a written summary fails its check, the lines are shown either way.")),
   card("Fact checking",
     field("Quote matching", select("gate", ["normalized", "strict"]), "normalized ignores quote style, case and spacing.")
     + field("Show dropped facts", toggle("showDropped"), "Lists the facts that failed the check.")));
@@ -60,8 +66,8 @@ const limit = (label, k, values, show = v => v, hint = "") => field(label, `<sel
 const seconds = v => `${v} s`;
 const fetcherTab = () => cards(
   card("Fetching",
-    field("Reader", `<span>Built-in fetcher</span>`)
-    + field("Schedule", select("schedule", ["Every 30 min", "Hourly", "Every 3 hours"]), "How often feeds are fetched and grouped into stories. The model has its own timer (Extraction → Extract facts).")
+    field("Next fetch", `<span>${esc(nextFetch())}</span>`)
+    + field("Default schedule", select("schedule", ["Every 30 min", "Hourly", "Every 3 hours"]), "Change a folder’s schedule under Folders or an individual feed’s schedule under Sources.")
     + field("Mark a source stale after", segSet("staleAfter", [[24, "1 day"], [48, "2 days"], [168, "7 days"], [336, "14 days"]]), "With nothing new for this long. Applies from each source's next fetch.")),
   card("Connections",
     limit("Request timeout", "fetchTimeout", [10, 20, 30, 60], seconds)
@@ -82,11 +88,17 @@ const appearanceTab = () => cards(
     field("Theme", segSet("theme", [["dark", "Dark"], ["light", "Light"], ["system", "System"]]))
     + field("Brand accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`)
     + field("Film grain", range("grain", 0, 0.3, 0.01)) + field("Glow", range("glow", 0, 1.6, 0.1))),
-  card("Layout",
+  card("Interface",
     field("Time format", segSet("clock", [["24h", "24-hour"], ["12h", "12-hour"]]))
-    + field("Rank stories by", segSet("ovRank", OV_RANKS.map(r => [r[0], r[1]])), "The order of Overview's stories. Trending is the default.")
-    + field("Stories per category", segSet("ovTop", [5, 10, 15, 20].map(n => [n, n])), "How many Overview lists in each.")
-    + field("Feeds sidebar", segSet("sideCollapsed", [[false, "Shown"], [true, "Hidden"]]), "On pages that have it. The [ key switches it too.")));
+    + field("Feeds sidebar", segSet("sideCollapsed", [[false, "Shown"], [true, "Hidden"]]), "Press [ to toggle the sidebar on pages that use it.")),
+  card("Reader",
+    field("Text size", segSet("readerSize", [["small", "Small"], ["standard", "Standard"], ["large", "Large"]]))
+    + field("Summary style", segSet("summaryStyle", [["written", "Written"], ["lines", "Outlets' sentences"]]),
+      "Written summaries show checked shortenings of source sentences. Select Outlets’ sentences to read the source wording every time.")),
+  card("Overview and Daily digest",
+    field("Overview ranking", segSet("ovRank", OV_RANKS.map(r => [r[0], r[1]])))
+    + field("Stories per category", segSet("ovTop", [5, 10, 15, 20].map(n => [n, n])))
+    + field("Digest sort", `<select data-set="digestSort" aria-label="Digest sort">${SORTS.map(([id, label]) => `<option value="${id}"${S.digestSort === id ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`)));
 const fileButton = (id, accept) => `<label class="btn">${I("upload")}Choose file<input type="file" id="${id}" accept="${accept}" hidden></label>`;
 const download = (act, label) => `<button class="btn" data-act="${act}">${I("download")}${label}</button>`;
 /* ── storage: measured by the server each time the Data tab is opened ── */
@@ -148,6 +160,7 @@ export function applySettings() {
   const theme = S.theme === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : S.theme;
   const changed = root.dataset.theme !== theme;
   root.dataset.theme = theme;
+  root.dataset.readerSize = S.readerSize;
   root.style.setProperty("--hue", S.hue); root.style.setProperty("--acc-s", S.sat + "%");
   root.style.setProperty("--grain", S.grain); root.style.setProperty("--glow", S.glow);
   $('meta[name="theme-color"]').content = theme === "light" ? "#f5f2ea" : "#000000";
