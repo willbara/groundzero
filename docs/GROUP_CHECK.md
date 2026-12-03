@@ -84,6 +84,23 @@ Test: 123 stories, 419 articles, 179 groups, all judged blind before the check r
   with 9% fewer asks (speed only; untested on new stories, not made). A 9B tie-breaker cannot run beside the 4B on
   the homelab (9.5 GB at peak). Scripts: `data/choice-test/refine/triage.py`, `triage2.py`.
 
+## Final test, 2026-12-03: inconclusive (too few links)
+
+`scripts/fact_final.py` on a frozen inbox copy: 70 stories never used in development (the pool's whole final half),
+extracted once with the shipping prompt (v14) and settings, each group judged blind and whole before the check ran.
+
+| Article choice | Shown groups | Links | Wrong | Right kept | Cross-story | Invalid lines | Result |
+|---|---|---|---|---|---|---|---|
+| Current (ships) | 85 | 137 | 3.5% | 84.4% | 0 | 0 | inconclusive: links below 150 |
+| Old (control) | 85 | 137 | 4.7% | 83.3% | 1 | 0 | fail: one cross-story link |
+
+Marks, set before the run: at least 80 groups and 150 links; wrong at most 5%; at least 75% of right groups kept;
+no cross-story link; no invalid line. The shipping choice meets every quality mark but not the link count. The three
+wrong groups it still shows pair different points (a protester's plans vs his past protests) or share a detail only
+(a failed bank's size vs what its buyer takes over; an actor's death date vs the episode honouring him). The old
+choice's cross-story link paired a Gotham Awards winner line with a New York Film Critics Circle line. Files:
+`data/final-test/final/` (judgments, outcomes, `spot-check.md`).
+
 ## A second checker model
 
 Practice set (377 groups; the 179 in brackets). Each setup is one GPU run with the frozen prompt, both line orders, plus
