@@ -6,7 +6,7 @@ import { refresh } from "./live.js";
 import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickSet, pickSources, removeFeed, removeFolder, renameFolder, saveFeed, saveFeedURL, saveFolder, savePick, testFeed } from "./modals.js";
 import { observePreviews } from "./previews.js";
 import { closestKey } from "./render/blind.js";
-import { closeNotes, renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView, toggleNotes } from "./render/chrome.js";
+import { closeNotes, notesAction, renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView, toggleNotes } from "./render/chrome.js";
 import { drawList, readerHTML, shownStories } from "./render/digest.js";
 import { dragFolder, nudgeFolder, paintPick } from "./render/folders.js";
 import { headlineResults, moreHeadlines } from "./render/headlines.js";
@@ -65,7 +65,7 @@ export function bindActions() {
     if (st.view === "headlines" && v.scrollHeight - v.scrollTop - v.clientHeight < 1200) moreHeadlines();
   }, { passive: true });
   const closeOvCfg = keep => document.querySelectorAll(".ov-cfg[open]").forEach(d => { if (!d.contains(keep)) d.open = false; });
-  document.addEventListener("keydown", e => { if (e.key === "Escape") { closeOvCfg(null); closeNotes(); } });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { closeOvCfg(null); closeNotes(!!e.target.closest?.("#notes")); } });
   document.addEventListener("pointerdown", e => { const grip = e.target.closest?.("[data-grip]"); if (grip) dragFolder(e, grip); });
   document.addEventListener("keydown", e => {
     if (!e.target.matches?.("[data-grip]") || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
@@ -73,7 +73,7 @@ export function bindActions() {
   });
   document.addEventListener("click", e => {
     closeOvCfg(e.target);
-    if (!e.target.closest("#notes, .bell-pill")) closeNotes();  // the bell's pills close on any other click
+    if (!e.target.closest("#notes, .bell-pill")) closeNotes();  // the bell's panel closes on any other click
     if (e.target === modal) { modal.close(); return; }
     const el = e.target.closest("[data-act]");
     if (!el) return;
@@ -167,6 +167,9 @@ export function bindActions() {
       case "palette": openPalette(); break;
       case "dsort": S.digestSort = val; save(); drawList(true); break;
       case "notes": toggleNotes(); break;
+      case "notesread": case "notesclear": notesAction(act); break;
+      case "notestory": closeNotes(); selectStory(el.dataset.id); break;
+      case "notesset": closeNotes(); st.setTab = "filters"; if (st.view === "settings") renderView(true); else setView("settings"); break;
       case "pal": palGo(+el.dataset.i); break;
       case "close": modal.close(); break;
       case "cgn": st.cgN = val === "all" ? "all" : +val; renderView(); break;  // a different list starts at its top

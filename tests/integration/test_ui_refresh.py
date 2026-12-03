@@ -136,3 +136,37 @@ def test_a_watch_word_tags_its_stories_and_a_muted_story_folds_away(pipeline_ser
         assert sid in saved["muteStories"] and word in saved["alerts"] and saved["alertMin"] == 2
         browser.close()
     assert not errors, errors
+
+
+@pytest.mark.ui
+def test_the_bell_keeps_what_happened_not_what_you_just_did(pipeline_server):
+    """A toast for an action ("Saved for later", "No longer following") isn't kept; alerts, runs, outlets joining a
+    story and errors are, merged per story, kept across a reload, and a note about a story opens it."""
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, pipeline_server)
+        page.evaluate("""async () => {
+            const u = await import('/js/ui.js'), m = await import('/js/state.js'), s = m.multi()[0];
+            u.toast('slate', 'bookmark', 'Saved for later');
+            u.toast('rose', 'alert', 'Something went wrong');
+            for (const o of ['A', 'B']) u.notify({ kind: 'story', tone: 'sky', icon: 'radio', body: s.title, story: s.id,
+                group: 'join:' + s.id, parts: [o], title: n => `${n.length} joined: ${n.join(', ')}` });
+        }""")
+        assert page.locator(".bell-n").inner_text() == "2"
+        page.reload()
+        page.wait_for_selector(".ov-sec")
+        page.click(".bell-pill")
+        items = page.locator("#notes .ntf-item")
+        assert items.count() == 2 and items.first.locator("b").inner_text() == "2 joined: A, B"
+        assert "Saved for later" not in page.locator("#notes").inner_text()
+        assert page.locator("#notes .ntf-item.unread").count() == 2
+        title = items.first.locator(".ntf-body").inner_text()
+        items.first.click()
+        assert page.locator("#notes").count() == 0 and page.locator(".bell-n").count() == 0  # closing marks them read
+        sync_api.expect(page.locator("#dRead")).to_contain_text(title)
+        page.click(".bell-pill")
+        page.click('#notes [data-act="notesclear"]')
+        assert "all caught up" in page.locator("#notes").inner_text()
+        page.keyboard.press("Escape")
+        assert page.locator("#notes").count() == 0
+        browser.close()
+    assert not errors, errors

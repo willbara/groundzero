@@ -8,7 +8,7 @@ import { short } from "./render/common.js";
 import { checkAlerts } from "./alerts.js";
 import { STAGES, scheduleRunPaint } from "./render/pipeline.js";
 import { FD, FEEDS, FOLDERS, SM, STATE_URL, addFeeds, applyDerived, articles, copyOf, isStory, isoMin, mkStory, place, setOps, st, toneOf } from "./state.js";
-import { toast } from "./ui.js";
+import { notify } from "./ui.js";
 import { $, plural } from "./util.js";
 
 let refreshT = 0, refreshing = null;
@@ -30,8 +30,9 @@ export function connect() {
     await refresh();
     const tone = d.status === "ok" ? "green" : d.status === "warn" ? "amber" : "rose";
     // a scheduled fetch speaks up only when it brought something or went wrong; a run always does
-    if (d.trigger === "fetch") { if (d.status !== "ok" || d.stats?.new) toast(tone, "bell", `Fetched feeds${d.status === "ok" ? "" : ` · status ${d.status}`}${d.stats?.new ? ` · ${plural(d.stats.new, "new article")}` : ""}`); }
-    else toast(tone, "bell", `Run #${d.run_id} ${d.status === "ok" ? "finished" : `finished with status ${d.status}`}${d.stats?.new != null ? ` · ${plural(d.stats.new, "new article")}` : ""}`);
+    const icon = d.status === "ok" ? "check" : "alert", added = d.stats?.new != null ? plural(d.stats.new, "new article") : "";
+    if (d.trigger === "fetch") { if (d.status !== "ok" || d.stats?.new) notify({ kind: "run", tone, icon: d.status === "ok" ? "rss" : "alert", title: d.status === "ok" ? "Feeds fetched" : `Fetch finished with status ${d.status}`, body: added }); }
+    else notify({ kind: "run", tone, icon, title: d.status === "ok" ? `Run #${d.run_id} finished` : `Run #${d.run_id} finished with status ${d.status}`, body: added });
   });
   ["article.new", "article.edited", "story.updated"].forEach(ev => on(ev, () => { if (!st.run.active) scheduleRefresh(); }));
   ["feed.removed", "folders.changed"].forEach(ev => on(ev, () => scheduleRefresh(100)));
@@ -105,9 +106,10 @@ export async function refresh() {
     st.wire.forEach(w => { w.fresh = false; });
     if (fresh.length === 1 && !edited.length) {
       const a = fresh[0], s = SM[a.story], cpf = copyOf(s)[a.f];
-      if (isStory(s)) toast(toneOf(s.folder), cpf ? "copy" : "radio", cpf ? `${short(FD[a.f].name)} ran ${short(FD[cpf].name)}'s copy · counted once` : `${short(FD[a.f].name)} joined “${s.title.slice(0, 52)}${s.title.length > 52 ? "…" : ""}”`);
+      if (isStory(s)) notify(cpf ? { kind: "story", tone: toneOf(s.folder), icon: "copy", title: `${short(FD[a.f].name)} ran ${short(FD[cpf].name)}'s copy · counted once`, body: s.title, story: s.id }
+        : { kind: "story", tone: toneOf(s.folder), icon: "radio", title: names => names.length > 1 ? `${names.length} outlets joined: ${names.join(", ")}` : `${names[0]} joined`, body: s.title, story: s.id, group: `join:${s.id}`, parts: [short(FD[a.f].name)] });
     } else if (fresh.length || edited.length) {
-      toast("teal", "radio", [fresh.length && plural(fresh.length, "new article"), edited.length && plural(edited.length, "edit")].filter(Boolean).join(" · "));
+      notify({ kind: "story", tone: "teal", icon: "radio", title: [fresh.length && plural(fresh.length, "new article"), edited.length && plural(edited.length, "edit")].filter(Boolean).join(" · ") });
     }
   })().finally(() => { refreshing = null; });
   return refreshing;

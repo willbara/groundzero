@@ -2,7 +2,7 @@
 // (when it opens, and after each fetch or run). A story is announced once: in the bell, and as a desktop notification
 // when that's on and the page is in the background. What has been announced is kept in this browser.
 import { S, SM, indep, isStory, live, mutedBy, save, st, wordIn } from "./state.js";
-import { toast } from "./ui.js";
+import { notify, toast } from "./ui.js";
 
 const SEEN = "gz-alerted", FOLLOWED = "gz-followed";
 const read = (k, empty) => { try { return JSON.parse(localStorage.getItem(k)) ?? empty; } catch { return empty; } };
@@ -14,10 +14,11 @@ export const alertOf = s => S.alerts.length && isStory(s) && indep(s) >= S.alert
 export const alerting = () => live().filter(alertOf).sort((a, b) => b.last - a.last);
 const size = s => s.arts.length + s.arts.reduce((n, a) => n + (a.edits?.length || 0), 0);
 
-function announce(tone, icon, text, title) {
-  toast(tone, icon, text);
+// into the bell, and to the desktop when that's on and the page is in the background
+function announce(note, desktop) {
+  notify(note);
   if (S.alertDesktop && document.hidden && "Notification" in window && Notification.permission === "granted") {
-    try { new Notification(title, { body: text, tag: text }); } catch { /* some browsers allow it only from a service worker */ }
+    try { new Notification(desktop, { body: note.body, tag: `${note.kind}:${note.story}` }); } catch { /* some browsers allow it only from a service worker */ }
   }
 }
 
@@ -27,7 +28,7 @@ export function checkAlerts(quiet = false) {
   for (const s of alerting()) {
     if (known.has(s.id)) continue;
     known.add(s.id);
-    if (!quiet && !first) announce("amber", "bell", `Alert · “${alertOf(s)}”: ${s.title.slice(0, 80)}${s.title.length > 80 ? "…" : ""} (${indep(s)} outlets)`, "Groundzero alert");
+    if (!quiet && !first) announce({ kind: "alert", tone: "amber", icon: "bell", title: `Alert: “${alertOf(s)}” · ${indep(s)} outlets`, body: s.title, story: s.id }, `Groundzero alert: “${alertOf(s)}”`);
   }
   write(SEEN, [...known].slice(-500));
   const was = read(FOLLOWED, {}), now = {};
@@ -36,7 +37,7 @@ export function checkAlerts(quiet = false) {
     if (!s || !s.arts.length) continue;
     now[id] = size(s);
     const grew = now[id] - (was[id] ?? now[id]);
-    if (grew > 0 && !quiet) announce("sky", "follow", `Followed story moved on: ${s.title.slice(0, 70)}${s.title.length > 70 ? "…" : ""} · ${grew} new ${grew === 1 ? "article or edit" : "articles or edits"}`, "Groundzero: followed story");
+    if (grew > 0 && !quiet) announce({ kind: "follow", tone: "sky", icon: "follow", title: `Followed story: ${grew} new ${grew === 1 ? "article or edit" : "articles or edits"}`, body: s.title, story: id }, "Groundzero: a followed story moved on");
   }
   write(FOLLOWED, now);
 }

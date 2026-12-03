@@ -5,7 +5,7 @@ import { api } from "../api.js";
 import { modal, openModal } from "../modals.js";
 import { renderView } from "./chrome.js";
 import { D, S, isoMin, st } from "../state.js";
-import { toast } from "../ui.js";
+import { notify, toast } from "../ui.js";
 import { $, I, esc, fmt } from "../util.js";
 
 const TONE = { app: "accent", chat: "orange", embed: "indigo" };
@@ -156,7 +156,7 @@ function settleBusy() {
     else if (b.posted && s) done = b.action === "stop" ? !s.health?.ok && s.health?.state === "down" : !!s.health?.ok;
     if (done) {
       delete st.srvBusy[id];
-      toast(TONE[id], LABEL[b.action][0], id === "app" ? "App restarted" : `${name}: ${b.action === "stop" ? "stopped" : b.action === "start" ? "running" : "running again"}`);
+      notify({ kind: "server", tone: TONE[id], icon: LABEL[b.action][0], title: id === "app" ? "App restarted" : `${name}: ${b.action === "stop" ? "stopped" : b.action === "start" ? "running" : "running again"}` });
     } else if (Date.now() - b.at > WAIT_S[id] * 1000) {
       delete st.srvBusy[id];
       toast("rose", "alert", `${id === "app" ? "The app" : name} hasn't ${b.action === "stop" ? "stopped" : "answered"} after ${WAIT_S[id]} s. Check \`journalctl --user -u ${s?.unit?.name || "…"}\` on the server.`);

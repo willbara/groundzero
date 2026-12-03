@@ -4,7 +4,7 @@ import { syncAddress } from "../nav.js";
 import { palette } from "../modals.js";
 import { observePreviews } from "../previews.js";
 import { viewBlind } from "./blind.js";
-import { fav, modelName } from "./common.js";
+import { fav, modelName, sThumb } from "./common.js";
 import { viewCoverage } from "./coverage.js";
 import { shownStories, viewDigest, visibleStories } from "./digest.js";
 import { paintPick } from "./folders.js";
@@ -15,7 +15,7 @@ import { viewSaved } from "./saved.js";
 import { select, viewSettings } from "./settings.js";
 import { viewSources } from "./sources.js";
 import { D, FD, FEEDS, FM, S, SM, VIEWS, articles, hasSide, inScope, isoMin, live, multi, nowMin, savedInScope, savedShown, scopeOf, sideTree, st, toneOf, totals } from "../state.js";
-import { hideTip, noteState, notes, tip } from "../ui.js";
+import { hideTip, noteState, notes, saveNotes, tip, unread } from "../ui.js";
 import { $, I, esc, fmt, plural, span } from "../util.js";
 
 /* ── rail, sidebar, header, strip ── */
@@ -49,32 +49,66 @@ export function scopeLabel() {
   const { k, id } = scopeOf();
   return k === "all" ? { name: "All feeds", tone: "accent" } : k === "folder" ? { name: FM[id].name, tone: toneOf(id) } : { name: FD[id].name, tone: toneOf(FD[id].folder) };
 }
-// The bell beside Search: recent toasts as pills that fade in, newest first. Clicking elsewhere or the bell closes it.
-const bellHTML = () => `<button class="pill bell-pill${noteState.open ? " on" : ""}" data-act="notes" aria-label="Notifications" aria-expanded="${noteState.open}">${I("bell")}${noteState.unread ? `<span class="bell-n">${noteState.unread > 9 ? "9+" : noteState.unread}</span>` : ""}</button>`;
-const noteHTML = (n, i, animate) => `<div class="note-pill t-${n.tone}"${animate ? ` style="animation-delay:${Math.min(i, 10) * 35}ms"` : ` style="animation:none"`}>${I(n.icon)}<span>${esc(n.msg)}</span><time>${fmt(isoMin(n.at))}</time></div>`;
-function paintNotes(animate) {
+/* ── The bell beside Search: a panel of what happened (ui.js notify), newest first, grouped by day. Unread ones are
+   marked until the panel closes. A note about a story opens it. Kept in this browser until cleared. ── */
+const bellHTML = () => { const n = unread(); return `<button class="pill bell-pill${noteState.open ? " on" : ""}${n ? " has" : ""}" data-act="notes" aria-label="Notifications${n ? `, ${n} unread` : ""}" aria-expanded="${noteState.open}" aria-controls="notes">${I("bell")}${n ? `<span class="bell-n">${n > 9 ? "9+" : n}</span>` : ""}</button>`; };
+const dayKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+function dayName(d) {
+  const today = new Date(), y = new Date(today); y.setDate(today.getDate() - 1);
+  return dayKey(d) === dayKey(today) ? "Today" : dayKey(d) === dayKey(y) ? "Yesterday" : d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+}
+// under an hour: how long ago; otherwise the time (the day is the group's heading)
+const when = iso => { const m = (Date.now() - new Date(iso)) / 60000; return m < 1 ? "just now" : m < 60 ? `${Math.floor(m)}m ago` : fmt(isoMin(iso)).replace(/^\S+ (?=\d)/, ""); };
+function noteHTML(n) {
+  const s = n.story && SM[n.story], open = s && s.arts.length;
+  const inner = `<span class="ntf-ico">${I(n.icon)}</span><span class="ntf-txt"><b>${esc(n.title)}</b>${n.body ? `<span class="ntf-body">${esc(n.body)}</span>` : ""}<time datetime="${n.at}">${when(n.at)}</time></span>${open ? sThumb(s, "ntf-thumb") : ""}`;
+  const cls = `ntf-item t-${n.tone}${n.read ? "" : " unread"}`;
+  return open ? `<li><button type="button" class="${cls}" data-act="notestory" data-id="${s.id}">${inner}</button></li>` : `<li><div class="${cls}">${inner}</div></li>`;
+}
+function panelHTML() {
+  const n = unread(), days = [];
+  for (const x of notes) { const d = dayName(new Date(x.at)); if (!days.length || days.at(-1)[0] !== d) days.push([d, []]); days.at(-1)[1].push(x); }
+  return `<header class="ntf-head"><h2>Notifications</h2>${n ? `<span class="ntf-new">${n} new</span>` : ""}
+      <span class="ntf-tools">${n ? `<button type="button" class="btn sm ghost" data-act="notesread">${I("check")}Mark all read</button>` : ""}${notes.length ? `<button type="button" class="icon-btn sm" data-act="notesclear" aria-label="Clear all notifications" data-tip="<b>Clear all</b>">${I("trash")}</button>` : ""}</span></header>
+    ${notes.length ? `<div class="ntf-list">${days.map(([d, l]) => `<section><h3>${d}</h3><ul>${l.map(noteHTML).join("")}</ul></section>`).join("")}</div>`
+      : `<div class="ntf-empty"><span class="ntf-ico">${I("bell")}</span><b>You're all caught up</b><p>Alerts, followed stories, finished runs and anything that goes wrong show up here.</p></div>`}
+    <footer class="ntf-foot"><button type="button" class="btn sm ghost" data-act="notesset">${I("filter")}Alerts and followed stories</button></footer>`;
+}
+function paintNotes() {
   let box = $("#notes");
   if (!noteState.open) { if (box) box.remove(); return; }
-  if (!box) { box = document.createElement("div"); box.id = "notes"; box.className = "notes"; box.setAttribute("role", "log"); box.setAttribute("aria-label", "Notifications"); document.body.appendChild(box); }
-  // the outer box holds the feathered blur behind the stack; the list inside it scrolls
-  box.innerHTML = `<div class="notes-list">${notes.length ? notes.map((n, i) => noteHTML(n, i, animate === true || (animate === "first" && i === 0))).join("")
-    : `<div class="note-pill t-slate">${I("bell")}<span>No notifications yet</span></div>`}</div>`;
-  const list = box.firstElementChild, more = () => box.classList.toggle("more", list.scrollTop + list.clientHeight < list.scrollHeight - 4);
-  list.addEventListener("scroll", more, { passive: true }); more();
-  // centred under the bell, kept 16px inside the window
+  const fresh = !box;
+  if (fresh) { box = document.createElement("section"); box.id = "notes"; box.className = "ntf"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Notifications"); document.body.appendChild(box); }
+  const y = box.querySelector(".ntf-list")?.scrollTop || 0;
+  box.innerHTML = panelHTML();
+  const list = box.querySelector(".ntf-list"); if (list) list.scrollTop = y;
+  // under the bell, its right edge in line with the bell's, kept 12px inside the window
   const r = $(".bell-pill")?.getBoundingClientRect();
   if (r) {
-    const half = box.offsetWidth / 2;
-    box.style.top = `${r.bottom + 8}px`;
-    box.style.left = `${Math.min(Math.max(r.left + r.width / 2, 16 + half), innerWidth - 16 - half)}px`;
+    box.style.top = `${r.bottom + 10}px`;
+    const right = Math.max(12, Math.min(innerWidth - r.right - 4, innerWidth - 12 - box.offsetWidth));  // 12px inside the window either side
+    box.style.right = `${right}px`;
+    box.style.setProperty("--arrow-r", `${Math.max(14, innerWidth - right - (r.left + r.width / 2) - 6)}px`);  // the notch points at the bell
   }
+  if (fresh) box.querySelector(".ntf-item, button")?.focus({ preventScroll: true });
 }
 function paintBell() { const b = $(".bell-pill"); if (b) b.outerHTML = bellHTML(); }
-export function toggleNotes() { noteState.open ? closeNotes() : (noteState.open = true, noteState.unread = 0, paintBell(), paintNotes(true)); }
-export function closeNotes() { if (!noteState.open) return; noteState.open = false; paintBell(); paintNotes(); }
-noteState.onChange = () => { paintBell(); if (noteState.open) paintNotes("first"); };
-addEventListener("resize", closeNotes);
-addEventListener("scroll", e => { if (!e.target.closest?.("#notes")) closeNotes(); }, true);
+// closing marks what was shown as read
+export function toggleNotes() { noteState.open ? closeNotes() : (noteState.open = true, paintBell(), paintNotes()); }
+export function closeNotes(focusBell = false) {
+  if (!noteState.open) return;
+  noteState.open = false; notes.forEach(n => { n.read = true; }); saveNotes();
+  paintBell(); paintNotes();
+  if (focusBell) $(".bell-pill")?.focus();
+}
+export function notesAction(act, el) {
+  if (act === "notesread") { notes.forEach(n => { n.read = true; }); saveNotes(); }
+  else if (act === "notesclear") notes.length = 0, saveNotes();
+  paintBell(); paintNotes();
+  return el;
+}
+noteState.onChange = () => { paintBell(); if (noteState.open) paintNotes(); };
+addEventListener("resize", () => closeNotes());
 
 // The run's share done, as an outline around Run now: each stage an equal part, filled by its own progress.
 function runRing() {
