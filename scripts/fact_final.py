@@ -114,7 +114,7 @@ def frozen(c: sqlite3.Connection, path: Path) -> dict:
         raise ValueError("Use a closed SQLite backup copy with no active WAL.")
     return {
         "cutoff": CUTOFF, "marks": PASS_MARKS, "db": digest(path), "settings": settings.load(c),
-        "chat": cfg.chat.model_dump(), "embed": cfg.embed.model_dump(),
+        "chat": cfg.chat.model_dump(exclude={"url"}), "embed": cfg.embed.model_dump(exclude={"url"}),  # where it runs is no part of it
         "files": {p: digest(ROOT / p) for p in (*FROZEN_FILES, f"gz/llm/prompts/{cfg.chat.prompt}.py")},
     }
 
