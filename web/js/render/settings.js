@@ -2,14 +2,14 @@
 import { api } from "../api.js";
 import { grain } from "../grain.js";
 import { refresh } from "../live.js";
-import { seg } from "./common.js";
+import { sThumb, seg } from "./common.js";
 import { SORTS } from "./digest.js";
 import { OV_RANKS } from "./overview.js";
 import { viewFolders } from "./folders.js";
 import { boardHTML, loadServers } from "./servers.js";
 import { alertOf, alerting } from "../alerts.js";
-import { D, S, SM, cutoffOf, indep, isoMin, live, multi, rankCmp, secPerArticle, st, wordIn } from "../state.js";
-import { $, I, durStr, esc, fmt, plural } from "../util.js";
+import { D, S, SM, cutoffOf, indep, isoMin, live, multi, nowMin, rankCmp, secPerArticle, st, wordIn } from "../state.js";
+import { $, I, durStr, esc, fmt, plural, span } from "../util.js";
 
 /* ── settings ── */
 export const ACCENTS = [["Amber", 32, 92], ["Ember", 12, 85], ["Signal", 150, 62], ["Ice", 200, 80], ["Violet", 262, 70], ["Newsprint", 40, 10]];
@@ -99,24 +99,32 @@ const fetcherTab = () => cards(
 /* ── Filters & alerts: what to be told about, and what to keep out of the way (alerts.js) ── */
 const chips = (list, act, label) => list.map(w => `<span class="chip plain">${esc(w)}<small>${storiesWith(w)}</small><button data-act="${act}" data-w="${esc(w)}" aria-label="${label} ${esc(w)}">${I("x")}</button></span>`).join("");
 const storiesWith = w => { const k = multi().filter(s => wordIn(w, s)).length; return k ? ` · ${k}` : ""; };
-const storyLine = (s, act, label) => `<li><button type="button" class="fl-story" data-act="story" data-id="${s.id}"><b>${esc(s.title)}</b><small>${indep(s)} outlets · ${plural(s.arts.length, "article")}${alertOf(s) ? ` · alert “${esc(alertOf(s))}”` : ""}</small></button><button type="button" class="icon-btn sm" data-act="${act}" data-id="${s.id}" aria-label="${label}" data-tip="${esc(`<b>${label}</b>`)}">${I("x")}</button></li>`;
+// a story in one of the tab's lists: its picture, headline and coverage open it; the button beside it acts on it
+const storyLine = (s, act, label, icon = "x") => `<li><button type="button" class="fl-story" data-act="story" data-id="${s.id}">${sThumb(s, "fl-thumb")}<span class="fl-txt"><b>${esc(s.title)}</b><small>${indep(s)} outlets · ${plural(s.arts.length, "article")} · updated ${span(nowMin() - s.last)} ago${alertOf(s) ? ` · <span class="fl-word">“${esc(alertOf(s))}”</span>` : ""}</small></span><span class="fl-go">${I("chevR")}</span></button><button type="button" class="icon-btn sm" data-act="${act}" data-id="${s.id}" aria-label="${label}: ${esc(s.title)}" data-tip="${esc(`<b>${label}</b>`)}">${I(icon)}</button></li>`;
+// a list box on the right: a count in its header, and a list that scrolls inside the box
+const listCard = (title, tone, rows, empty, foot = "") => card(`${title}<span class="fl-n">${rows.length}</span>`,
+  (rows.length ? `<ul class="fl-list">${rows.join("")}</ul>` : `<p class="note fl-empty">${empty}</p>`) + foot, "", `fl-card fl-box t-${tone}`);
+// Left: what to watch for and what to mute. Right: the stories those settings and the Follow button pick, each list
+// in a box of its own that scrolls.
 function filtersTab() {
   const hits = alerting(), followed = S.follow.map(id => SM[id]).filter(s => s?.arts.length), muted = S.muteStories.map(id => SM[id]).filter(s => s?.arts.length);
   const gone = S.follow.length - followed.length, perm = "Notification" in window ? Notification.permission : "unsupported";
-  return `<div class="set-cards">` + card(`${I("bell")}Alerts`,
+  const left = card(`${I("bell")}Alerts`,
       field("Watch for", `<div class="mute-box">${chips(S.alerts, "unalert", "Stop watching")}<input id="alertIn" placeholder="${S.alerts.length ? "Add a word or phrase" : "Add a word or phrase, e.g. Fed"}" aria-label="Watch for a word or phrase"></div>`, "Whole words, in a story's headlines. The number is how many listed stories match now.")
       + field("Outlets needed", segSet("alertMin", [2, 3, 5, 8].map(v => [v, `${v}+`])), "A matching story alerts once this many independent outlets carry it.")
-      + field("Desktop notifications", `<button class="switch" role="switch" aria-checked="${!!S.alertDesktop}" data-act="alertdesk"></button>${perm === "denied" ? `<span class="tag" style="color:var(--err)">blocked by the browser</span>` : ""}`, "While this page is open in the background. Alerts always go to the bell.")
-      + (S.alerts.length ? `<div class="fl-head">Matching now<span>${hits.length}</span></div>${hits.length ? `<ul class="fl-list">${hits.slice(0, 8).map(s => storyLine(s, "mutestory", "Mute this story")).join("")}</ul>${hits.length > 8 ? `<p class="note fl-more">and ${hits.length - 8} more</p>` : ""}` : `<p class="note fl-more">No listed story matches yet.</p>`}` : ""),
-      "", "fl-card t-amber") + `<div class="set-col">` + card(`${I("follow")}Followed stories`,
-      (followed.length ? `<ul class="fl-list">${followed.map(s => storyLine(s, "unfollow", "Stop following")).join("")}</ul>` : `<p class="note fl-empty">Follow a story with the bell beside Refresh on its page. You're told when it gets new articles or edits.</p>`)
-      + (gone ? `<p class="note fl-more">${plural(gone, "followed story has", "followed stories have")} left the window or joined another story.</p>` : ""),
-      "", "fl-card t-sky")
+      + field("Desktop notifications", `<button class="switch" role="switch" aria-checked="${!!S.alertDesktop}" data-act="alertdesk" aria-label="Desktop notifications"></button>${perm === "denied" ? `<span class="tag" style="color:var(--err)">blocked by the browser</span>` : ""}`, "While this page is open in the background. Alerts always go to the bell."),
+      "", "fl-card t-amber")
     + card(`${I("mute")}Muted`,
       field("Words and phrases", `<div class="mute-box">${chips(S.mute, "unmute", "Unmute")}<input id="muteIn" placeholder="${S.mute.length ? "Add a word or phrase" : "Add a word or phrase, e.g. GTA"}" aria-label="Mute a word or phrase"></div>`, "Stories with it in a headline. The number is how many listed stories it mutes now.")
       + field("Muted stories show as", segSet("muteMode", [["fold", "One folded line"], ["hide", "Nothing"]]), "Folded: a line at the end of each list opens them. Muted stories still count everywhere.")
-      + `<div class="fl-head">Stories you muted<span>${muted.length}</span></div>${muted.length ? `<ul class="fl-list">${muted.map(s => storyLine(s, "unmutestory", "Unmute")).join("")}</ul>` : `<p class="note fl-empty">Mute one story with the button beside Refresh on its page.</p>`}`,
-      "", "fl-card t-slate") + `</div></div>`;
+      + `<div class="fl-head">Stories you muted<span>${muted.length}</span></div>${muted.length ? `<ul class="fl-list fl-scroll">${muted.map(s => storyLine(s, "unmutestory", "Unmute")).join("")}</ul>` : `<p class="note fl-empty">Mute one story with the button beside Refresh on its page.</p>`}`,
+      "", "fl-card t-slate");
+  const right = listCard(`${I("bell")}Matching your alerts`, "amber", hits.map(s => storyLine(s, "mutestory", "Mute this story", "mute")),
+      S.alerts.length ? `No listed story with ${S.alertMin}+ outlets matches yet.` : "Add a word or phrase under Watch for, and the stories that match it are listed here.")
+    + listCard(`${I("follow")}Followed stories`, "sky", followed.map(s => storyLine(s, "unfollow", "Stop following")),
+      "Follow a story with the bell beside Refresh on its page. You're told when it gets new articles or edits.",
+      gone ? `<p class="note fl-more">${plural(gone, "followed story has", "followed stories have")} left the window or joined another story.</p>` : "");
+  return `<div class="set-cards fl-cols"><div class="set-col">${left}</div><div class="set-col fl-right">${right}</div></div>`;
 }
 const appearanceTab = () => cards(
   card("Colour and effects",

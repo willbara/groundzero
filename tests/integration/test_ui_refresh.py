@@ -112,7 +112,16 @@ def test_a_watch_word_tags_its_stories_and_a_muted_story_folds_away(pipeline_ser
             return m.multi()[0].title.split(/\\W+/).find(w => w.length > 5); }""")
         page.fill("#alertIn", word)
         page.press("#alertIn", "Enter")
-        assert page.locator(".fl-list li").count() >= 1
+        # every match is listed (in a box that scrolls), each with its picture, and a click opens it
+        n = page.evaluate("async () => (await import('/js/alerts.js')).alerting().length")
+        rows = page.locator(".fl-right .fl-box").first.locator(".fl-story")
+        assert n >= 1 and rows.count() == n and rows.locator(".thumb").count() == n
+        assert page.locator(".fl-right .fl-box").first.locator(".fl-list").evaluate("e => getComputedStyle(e).overflowY") == "auto"
+        title = rows.first.locator("b").inner_text()
+        rows.first.click()
+        sync_api.expect(page.locator("#dRead")).to_contain_text(title)
+        page.goto(pipeline_server + "#settings/filters")
+        page.wait_for_selector("#alertIn")
         page.click('[data-act="view"][data-v="digest"]')
         first = page.locator('.s-card[data-act="story"]').first
         assert word.lower() in first.locator(".al-tag").inner_text().lower()
