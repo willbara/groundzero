@@ -53,7 +53,7 @@ async def options(llm: LLM, cfg: Config, settings: dict) -> ExtractOptions:
     if not st.ok:
         raise LLMUnavailable(f"chat server {llm.chat.base} is {st.state}" + (f": {st.error}" if st.error else ""))
     parallel = st.slots or cfg.chat.parallel
-    return ExtractOptions(model=st.model or cfg.chat.name, trunc=int(settings.get("trunc", 1000)),
+    return ExtractOptions(model=st.model or cfg.chat.name, trunc=int(settings.get("trunc", 1500)),
                           max_tokens=cfg.chat.max_tokens, temperature=cfg.chat.temperature, seed=cfg.chat.seed,
                           no_think=cfg.chat.no_think, slot_ctx=st.n_ctx or cfg.chat.ctx // max(1, parallel),
                           parallel=parallel, embed_model=cfg.embed.name)

@@ -202,7 +202,7 @@ class StoryResult:
 @dataclass
 class ExtractOptions:
     model: str
-    trunc: int = 1000
+    trunc: int = 1500  # tokens of each article read
     max_tokens: int = 640
     temperature: float = 0.1
     seed: int = 42
