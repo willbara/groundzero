@@ -55,6 +55,10 @@ def test_quality_rule():
 def test_clean():
     assert clean.html_to_text("<p>One &amp; two</p><p>Three<script>evil()</script></p>") == "One & two\nThree"
     assert clean.one_line("  A\u0007 <b>bold</b>\n headline ") == "A bold headline"
+    # source wrapping inside a paragraph is a space; a <br>, and text outside paragraphs, still break
+    assert clean.html_to_text("<p>They should\nat <a href='/x'>least\nstart</a>\nsoon.<br>\nNext.</p>\n<p>Last.</p>") \
+        == "They should at least start soon.\nNext.\nLast."
+    assert clean.html_to_text("First line\n<a href='/x'>second line</a>") == "First line\nsecond line"
     assert clean.safe_url("javascript:alert(1)") is None and clean.safe_url("HTTPS://x.org/a#frag") == "https://x.org/a"
     assert clean.canonical_url("https://x.org/a?utm_source=rss&id=3&fbclid=9") == "https://x.org/a?id=3"
 

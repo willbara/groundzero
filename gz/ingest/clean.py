@@ -27,6 +27,13 @@ def html_to_text(s: str | None, limit: int = 20000) -> str:
             doc = lhtml.fromstring(f"<div>{s}</div>")
             for bad in doc.xpath("//script|//style|//noscript|//iframe"):
                 bad.drop_tree()
+            # inside a paragraph a newline in the HTML source is only wrapping, as a browser shows it
+            for p in doc.iter("p"):
+                for el in p.iter():
+                    if el.text:
+                        el.text = el.text.replace("\n", " ")
+                    if el is not p and el.tail:
+                        el.tail = el.tail.replace("\n", " ")
             for br in doc.xpath("//br"):
                 br.tail = "\n" + (br.tail or "")
             for blk in doc.xpath("//p|//div|//li|//h1|//h2|//h3|//h4|//blockquote"):
