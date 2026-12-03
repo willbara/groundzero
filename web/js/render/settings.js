@@ -2,14 +2,14 @@
 import { api } from "../api.js";
 import { grain } from "../grain.js";
 import { refresh } from "../live.js";
-import { sThumb, seg } from "./common.js";
-import { SORTS } from "./digest.js";
+import { articleText, ftag, sThumb, short } from "./common.js";
+import { SORTS, cardHTML, readerTitle, summaryPanel } from "./digest.js";
 import { OV_RANKS } from "./overview.js";
 import { viewFolders } from "./folders.js";
 import { boardHTML, loadServers } from "./servers.js";
 import { modelsCard } from "./models.js";
 import { alertOf, alerting } from "../alerts.js";
-import { D, S, SM, cutoffOf, indep, isoMin, live, multi, nowMin, rankCmp, secPerArticle, st, wordIn } from "../state.js";
+import { D, FD, S, SM, cutoffOf, indep, isoMin, live, loadText, multi, nowMin, rankCmp, secPerArticle, showFacts, st, wordIn } from "../state.js";
 import { $, CLOCK, I, durStr, esc, fmt, plural, span } from "../util.js";
 
 /* ── settings ── */
@@ -20,15 +20,16 @@ export function estimate() {
   const arts = take.reduce((n, s) => n + Math.min(s.feeds.size, 6), 0), per = secPerArticle();
   return `At <b>${S.cutoff}+ sources</b>, <b>${q.length}</b> of the stories qualify. A run extracts at most <b>${take.length}</b> of them, about <b>${arts}</b> articles${per ? `, roughly <b>${durStr(arts * per)}</b> of CPU time at the measured ${per.toFixed(1)} s per article` : `. Time per article is shown after the first extraction`}. Stories already extracted are read again only when their articles change.`;
 }
+const fieldId = label => `setting-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 export const field = (label, ctl, hint = "") => {
-  const id = `setting-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  const id = fieldId(label);
   return `<div class="field"><span class="lab" id="${id}">${label}</span><div class="ctl" role="group" aria-labelledby="${id}"${hint ? ` aria-describedby="${id}-help"` : ""}>${ctl}</div>${hint ? `<div class="hint" id="${id}-help">${hint}</div>` : ""}</div>`;
 };
 export const select = (k, opts) => `<select data-set="${k}">${opts.map(o => `<option ${String(S[k]) === String(o) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
-export const SHOW = { minSources: v => `${v}+`, trunc: v => `${v} tok`, cutoff: v => `${v}+`, cap: v => `${v}/run`, sim: v => (+v).toFixed(3), grain: v => Math.round(v * 100) + "%", glow: v => Math.round(v * 100) + "%" };
+export const SHOW = { minSources: v => `${v}+`, trunc: v => `${v} tok`, cutoff: v => `${v}+`, cap: v => `${v}/run`, sim: v => (+v).toFixed(3), grain: v => Math.round(v * 100) + "%", glow: v => Math.round(v * 100) + "%", uiScale: v => `${v}%` };
 // --p is how far along the value is: the track is drawn from it (styles.css), not left to the browser
 export const rangeFill = (v, min, max) => `${Math.round((v - min) / (max - min) * 1000) / 10}%`;
-export const range = (k, min, max, step) => `<div class="range"><input type="range" data-set="${k}" min="${min}" max="${max}" step="${step}" value="${S[k]}" style="--p:${rangeFill(S[k], min, max)}"><output data-out="${k}">${SHOW[k](S[k])}</output></div>`;
+export const range = (k, min, max, step, label) => `<div class="range"><input type="range" data-set="${k}"${label ? ` aria-labelledby="${fieldId(label)}" aria-describedby="${fieldId(label)}-help"` : ""} min="${min}" max="${max}" step="${step}" value="${S[k]}" style="--p:${rangeFill(S[k], min, max)}"><output data-out="${k}">${SHOW[k](S[k])}</output></div>`;
 export const toggle = k => `<button class="switch" role="switch" aria-checked="${!!S[k]}" data-act="toggle" data-k="${k}"></button>`;
 export const segSet = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-act="set" data-k="${k}" data-val="${v}" aria-pressed="${String(S[k]) === String(v)}">${l}</button>`).join("")}</div>`;
 // A tab is a set of cards and a card is a set of rows (`field`), so a new setting is one more row or card.
@@ -86,7 +87,10 @@ const extractionTab = () => cards(
 const clusteringTab = () => cards(
   card("Stories",
     field("Minimum sources", range("minSources", 2, 10, 1), "Outlets needed to list a story. Copies count once.")
-    + field("Rolling window", segSet("window", [[48, "48 h"], [72, "72 h"]]), "How far back articles are shown and grouped.")),
+    + field("Rolling window", segSet("window", [[48, "48 h"], [72, "72 h"]]), "How far back articles are shown and grouped.")
+    + field("Overview ranking", segSet("ovRank", OV_RANKS.map(r => [r[0], r[1]])), "How Overview orders stories in each category.")
+    + field("Stories per category", segSet("ovTop", [5, 10, 15, 20].map(n => [n, n])), "How many stories Overview shows in each category.")
+    + field("Digest sort", `<select data-set="digestSort" aria-label="Digest sort">${SORTS.map(([id, label]) => `<option value="${id}"${S.digestSort === id ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`, "How the Daily digest orders stories in each folder.")),
   card("Matching",
     field("Similarity threshold", range("sim", 0.85, 0.99, 0.002), "How alike an article must be to join a story. Higher groups fewer together.")
     + field("Entity / time check", toggle("sanity"), "An article joins a story only if it shares a name with it and falls within 36 hours of it.")
@@ -141,22 +145,108 @@ function filtersTab() {
       gone ? `<p class="note fl-more">${plural(gone, "followed story has", "followed stories have")} left the window or joined another story.</p>` : "");
   return `<div class="set-cards fl-cols"><div class="set-col">${left}</div><div class="set-col fl-right">${right}</div></div>`;
 }
-const appearanceTab = () => cards(
-  card("Colour and effects",
-    field("Theme", segSet("theme", [["dark", "Dark"], ["light", "Light"], ["system", "System"]]))
-    + field("Brand accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`)
-    + field("Film grain", range("grain", 0, 0.3, 0.01)) + field("Glow", range("glow", 0, 1.6, 0.1))),
-  card("Interface",
-    field("Time format", segSet("clock", [["24h", "24-hour"], ["12h", "12-hour"]]))
-    + field("Feeds sidebar", segSet("sideCollapsed", [[false, "Shown"], [true, "Hidden"]]), "Press [ to toggle the sidebar on pages that use it.")),
-  card("Reader",
-    field("Text size", segSet("readerSize", [["small", "Small"], ["standard", "Standard"], ["large", "Large"]]))
+/* ── Appearance: the controls and the same reader components used in the digest ── */
+const AP_OPTIONS = {
+  theme: [["dark", "Dark"], ["light", "Light"], ["system", "System"]],
+  readFont: [["sans", "Sans"], ["serif", "Serif"], ["mono", "Mono"]],
+  readerSize: [["small", "Small"], ["standard", "Standard"], ["large", "Large"]],
+  clock: [["24h", "24-hour"], ["12h", "12-hour"]],
+  sideCollapsed: [[false, "Shown"], [true, "Hidden"]],
+};
+const AP_QUICK = [
+  ["theme", "Theme", "Theme"], ["accent", "Accent", "Brand accent"], ["readFont", "Font", "Reading font"],
+  ["readerSize", "Text size", "Text size"], ["uiScale", "Scale", "Interface scale"],
+  ["clock", "Time", "Time format"], ["sideCollapsed", "Sidebar", "Feeds sidebar"],
+];
+const apValue = k => k === "accent" ? ACCENTS.find(([, h, s]) => S.hue === h && S.sat === s)?.[0] || "Custom"
+  : k === "uiScale" ? SHOW.uiScale(S.uiScale) : AP_OPTIONS[k].find(([v]) => v === S[k])?.[1];
+const apSetup = () => `<section class="panel ap-setup"><header><h3>Current setup</h3></header><div class="ap-chips">${AP_QUICK.map(([k, label, target]) =>
+  `<button type="button" data-act="apjump" data-val="${fieldId(target)}"><span>${label}</span>${k === "accent" ? '<i aria-hidden="true"></i>' : ""}<b data-ap-value="${k}">${apValue(k)}</b></button>`).join("")}</div></section>`;
+const apTabs = [["article", "Article"], ["summary", "Summary"], ["digest", "Digest"]];
+const apTab = () => st.apTab || "article";
+const sampleLabel = s => s ? "Sample: random story from your feed" : "Sample text, no stories loaded yet";
+const sampleStory = () => SM[st.apStory]?.arts.length ? SM[st.apStory] : null;
+function pickSample(list, skip) {
+  const others = list.filter(s => s.id !== skip);
+  // Prefer a story that can demonstrate both summary styles, when one is already loaded.
+  const written = others.filter(s => showFacts(s) && s.facts.summary?.form === "written" && s.facts.summary.lines?.length);
+  const pool = written.length ? written : others;
+  st.apStory = pool[Math.floor(Math.random() * pool.length)]?.id ?? skip;
+}
+const sampleArticle = a => a.cut && !a.text ? `<div class="note" role="status">Loading article text…</div>` : articleText(a.text);
+function sampleHTML(s) {
+  if (!s) return `<p class="empty">${sampleLabel(s)}</p>`;
+  const tab = apTab();
+  if (tab === "digest") return `<div class="ap-sheet">${cardHTML(s, true)}</div>`;
+  const a = s.lead.cut || s.lead.text ? s.lead : s.arts.find(x => x.cut || x.text) || s.lead;
+  if (tab === "article" && a.cut) loadText([a]).then(ok => {
+    const body = $("#ap-body");
+    if (!body || sampleStory() !== s || apTab() !== "article") return;
+    body.innerHTML = ok ? sampleArticle(a) : `<p class="note">Article text could not be loaded.</p>`;
+  });
+  return `<div class="ap-sheet ap-reading"><article class="reader">
+    <div class="r-eyebrow">${ftag(s.folder)}</div>${readerTitle(tab === "article" ? a.h : s.title)}
+    <div class="r-meta"><span>${esc(short(FD[a.f].name))}</span><span>${fmt(a.time)}</span></div>
+    ${tab === "summary" ? summaryPanel(s, true) : `<div id="ap-body">${sampleArticle(a)}</div>`}
+  </article></div>`;
+}
+function previewPanel() {
+  const list = live();
+  if (!sampleStory()) pickSample(list);
+  const s = sampleStory(), cur = apTab();
+  return `<section class="panel ap-preview"><header><h3>${I("eye")}Live preview</h3><button type="button" class="btn sm ghost" data-act="apshuffle"${list.length < 2 ? " disabled" : ""}>${I("shuffle")}Shuffle</button></header>
+    <p class="note ap-sample-label"${s ? "" : " hidden"}>${sampleLabel(s)}</p>
+    <div class="seg ap-tabs" role="tablist" aria-label="Live preview">${apTabs.map(([k, label]) => `<button type="button" role="tab" id="ap-tab-${k}" aria-controls="ap-stage" aria-selected="${k === cur}" tabindex="${k === cur ? 0 : -1}" data-act="aptab" data-val="${k}">${label}</button>`).join("")}</div>
+    <div class="ap-stage" id="ap-stage" role="tabpanel" tabindex="0" aria-labelledby="ap-tab-${cur}">${sampleHTML(s)}</div></section>`;
+}
+export function updateSample(tab) {
+  const stage = $("#ap-stage");
+  if (!stage) return;
+  if (tab === "shuffle") pickSample(live(), st.apStory);
+  else if (tab) st.apTab = tab;
+  if (tab && tab !== "shuffle") {
+    document.querySelectorAll(".ap-tabs button").forEach(b => {
+      const on = b.dataset.val === tab;
+      b.setAttribute("aria-selected", on);
+      b.tabIndex = on ? 0 : -1;
+      if (on) b.focus({ preventScroll: true });
+    });
+    stage.setAttribute("aria-labelledby", `ap-tab-${tab}`);
+  }
+  const y = tab ? 0 : stage.scrollTop;
+  stage.innerHTML = sampleHTML(sampleStory());
+  stage.scrollTop = y;
+}
+export function updateAppearance(k) {
+  const chip = $(`[data-ap-value="${k}"]`);
+  if (chip) chip.textContent = apValue(k);
+  if (k === "accent") document.querySelectorAll('.ap-controls [data-act="accent"]').forEach(b => b.setAttribute("aria-pressed", +b.dataset.h === S.hue && +b.dataset.s === S.sat));
+  else document.querySelectorAll(`.ap-controls [data-act="set"][data-k="${CSS.escape(k)}"]`).forEach(b => b.setAttribute("aria-pressed", b.dataset.val === String(S[k])));
+  if (k === "clock" || (k === "summaryStyle" && apTab() === "summary")) updateSample();
+}
+const apRange = (label, k, min, max, step, hint) => field(label, range(k, min, max, step, label), hint);
+const appearanceTab = () => `${apSetup()}<div class="ap-layout">${previewPanel()}<div class="set-col ap-controls">
+  ${card("Colour and effects",
+    field("Theme", segSet("theme", AP_OPTIONS.theme), "Use a dark or light background, or follow your system setting.")
+    + field("Brand accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button type="button" data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`, "Changes the colour of active controls, focus rings and highlights.")
+    + apRange("Film grain", "grain", 0, 0.3, 0.01, "Changes the strength of the background texture.")
+    + apRange("Glow", "glow", 0, 1.6, 0.1, "Changes how brightly accents and highlights glow."))}
+  ${card("Type",
+    field("Reading font", segSet("readFont", AP_OPTIONS.readFont), "Sets the font for reader text and summaries: Inter, Source Serif 4 or JetBrains Mono.")
+    + field("Line spacing", segSet("readLeading", [["tight", "Tight"], ["standard", "Standard"], ["airy", "Airy"]]), "Changes the space between lines of reading text.")
+    + field("Paragraph spacing", segSet("paraGap", [["compact", "Compact"], ["standard", "Standard"], ["roomy", "Roomy"]]), "Changes the space between article paragraphs and summary blocks."))}
+  ${card("Layout",
+    apRange("Interface scale", "uiScale", 90, 120, 5, "Scales the whole app without changing browser zoom.")
+    + field("Reader width", segSet("readWidth", [["narrow", "Narrow"], ["standard", "Standard"], ["wide", "Wide"]]), "Limits the reading column to 640, 940 or 1200 px when there’s room.")
+    + field("List density", segSet("listDensity", [["comfortable", "Comfortable"], ["compact", "Compact"]]), "Changes the vertical padding of story and headline rows."))}
+  ${card("Reading",
+    field("Text size", segSet("readerSize", AP_OPTIONS.readerSize), "Changes reading text size without resizing the interface.")
     + field("Summary style", segSet("summaryStyle", [["written", "Written"], ["lines", "Outlets' sentences"]]),
-      "Written summaries show checked shortenings of source sentences. Select Outlets’ sentences to read the source wording every time.")),
-  card("Overview and Daily digest",
-    field("Overview ranking", segSet("ovRank", OV_RANKS.map(r => [r[0], r[1]])))
-    + field("Stories per category", segSet("ovTop", [5, 10, 15, 20].map(n => [n, n])))
-    + field("Digest sort", `<select data-set="digestSort" aria-label="Digest sort">${SORTS.map(([id, label]) => `<option value="${id}"${S.digestSort === id ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`)));
+      "Written summaries show checked shortenings of source sentences. Select Outlets’ sentences to read the source wording every time."))}
+  ${card("Interface behaviour",
+    field("Time format", segSet("clock", AP_OPTIONS.clock), "Shows times in 24-hour format or with AM and PM.")
+    + field("Feeds sidebar", segSet("sideCollapsed", AP_OPTIONS.sideCollapsed), "Shows or hides the feeds list. Press [ to toggle the sidebar on pages that use it."))}
+  </div></div>`;
 const fileButton = (id, accept) => `<label class="btn">${I("upload")}Choose file<input type="file" id="${id}" accept="${accept}" hidden></label>`;
 const download = (act, label) => `<button class="btn" data-act="${act}">${I("download")}${label}</button>`;
 /* ── storage: measured by the server each time the Data tab is opened ── */
@@ -219,6 +309,12 @@ export function applySettings() {
   const changed = root.dataset.theme !== theme;
   root.dataset.theme = theme;
   root.dataset.readerSize = S.readerSize;
+  root.dataset.readFont = S.readFont;
+  root.dataset.readLeading = S.readLeading;
+  root.dataset.readWidth = S.readWidth;
+  root.dataset.paraGap = S.paraGap;
+  root.dataset.listDensity = S.listDensity;
+  root.style.setProperty("--ui-scale", S.uiScale / 100);
   root.style.setProperty("--hue", S.hue); root.style.setProperty("--acc-s", S.sat + "%");
   root.style.setProperty("--grain", S.grain); root.style.setProperty("--glow", S.glow);
   $('meta[name="theme-color"]').content = theme === "light" ? "#f5f2ea" : "#000000";

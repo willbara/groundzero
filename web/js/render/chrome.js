@@ -16,7 +16,7 @@ import { select, viewSettings } from "./settings.js";
 import { viewSources } from "./sources.js";
 import { D, FD, FEEDS, FM, S, SM, VIEWS, articles, hasSide, inScope, isoMin, live, multi, nowMin, savedInScope, savedShown, scopeOf, sideTree, st, toneOf, totals } from "../state.js";
 import { hideTip, noteState, notes, saveNotes, tip, unread } from "../ui.js";
-import { $, I, esc, fmt, plural, span } from "../util.js";
+import { $, I, cssZoom, esc, fmt, plural, span } from "../util.js";
 
 /* ── rail, sidebar, header, strip ── */
 export function renderRail() {
@@ -85,10 +85,11 @@ function paintNotes() {
   // under the bell, its right edge in line with the bell's, kept 12px inside the window
   const r = $(".bell-pill")?.getBoundingClientRect();
   if (r) {
-    box.style.top = `${r.bottom + 10}px`;
-    const right = Math.max(12, Math.min(innerWidth - r.right - 4, innerWidth - 12 - box.offsetWidth));  // 12px inside the window either side
+    const z = cssZoom(box), w = innerWidth / z;
+    box.style.top = `${r.bottom / z + 10}px`;
+    const right = Math.max(12, Math.min(w - r.right / z - 4, w - 12 - box.offsetWidth));  // 12px inside the window either side
     box.style.right = `${right}px`;
-    box.style.setProperty("--arrow-r", `${Math.max(14, innerWidth - right - (r.left + r.width / 2) - 6)}px`);  // the notch points at the bell
+    box.style.setProperty("--arrow-r", `${Math.max(14, w - right - (r.left + r.width / 2) / z - 6)}px`);  // the notch points at the bell
   }
   if (fresh) box.querySelector(".ntf-item, button")?.focus({ preventScroll: true });
 }
@@ -167,7 +168,7 @@ export function renderStrip() {
 /* ── views ── */
 // Headline groups off screen have estimated heights (see .hl-group), so a scroll offset doesn't name a place in
 // that list. When redrawing it, hold the group at the top of the screen where it is.
-const fromTop = (v, g) => g.getBoundingClientRect().top - v.getBoundingClientRect().top;
+const fromTop = (v, g) => (g.getBoundingClientRect().top - v.getBoundingClientRect().top) / cssZoom(v);
 function topGroup(v) {
   const g = v.scrollTop > 0 && [...v.querySelectorAll(".hl-group")].find(x => x.getBoundingClientRect().bottom > v.getBoundingClientRect().top + 1);
   return g ? { key: g.dataset.g, at: fromTop(v, g) } : null;

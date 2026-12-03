@@ -1,5 +1,5 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
-import { $, I, esc, span } from "./util.js";
+import { $, I, cssZoom, esc, span } from "./util.js";
 
 /* ── tooltip and toast ── */
 export const tip = $("#tip"); let tipEl = null;
@@ -49,11 +49,11 @@ export function bindUI() {
     const el = e.target.closest?.("[data-tip]");
     if (!el) { if (tipEl) hideTip(); return; }
     if (el !== tipEl) { tipEl = el; tip.innerHTML = el.getAttribute("data-tip"); tip.hidden = false; }
-    const r = tip.getBoundingClientRect();
-    let x = e.clientX + 14, y = e.clientY + 16;
-    if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 12;
-    if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 12;
-    tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+    const r = tip.getBoundingClientRect(), z = cssZoom(tip);
+    let x = e.clientX + 14 * z, y = e.clientY + 16 * z;
+    if (x + r.width > innerWidth - 8 * z) x = e.clientX - r.width - 12 * z;
+    if (y + r.height > innerHeight - 8 * z) y = e.clientY - r.height - 12 * z;
+    tip.style.left = Math.max(8, x / z) + "px"; tip.style.top = Math.max(8, y / z) + "px";
   });
   document.addEventListener("pointerleave", hideTip);
   addEventListener("scroll", hideTip, true);

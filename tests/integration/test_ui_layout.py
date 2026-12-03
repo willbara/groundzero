@@ -236,6 +236,21 @@ def test_settings_tabs_show_one_group_at_a_time_in_aligned_rows(pipeline_server,
 
 
 @pytest.mark.ui
+def test_digest_preview_uses_the_story_cards_headline_style(pipeline_server):
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, pipeline_server)
+        page.click('[data-act="view"][data-v="settings"]')
+        page.locator('.ap-tabs [data-val="digest"]').click()
+        title = page.locator('#ap-stage .s-card h3')
+        assert title.inner_text()
+        assert title.evaluate("el => getComputedStyle(el).textTransform") == "none"
+        assert title.evaluate("el => getComputedStyle(el).letterSpacing") == "normal"
+        assert page.locator('#ap-stage aside').count() == 0
+        browser.close()
+    assert not errors, errors
+
+
+@pytest.mark.ui
 def test_fetch_limits_layout_choices_and_storage_work_on_the_page(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
@@ -256,12 +271,14 @@ def test_fetch_limits_layout_choices_and_storage_work_on_the_page(pipeline_serve
 
         page.click('[data-act="settab"][data-val="appearance"]')
         page.click('[data-act="set"][data-k="sideCollapsed"][data-val="true"]')
+        page.click('[data-act="settab"][data-val="clustering"]')
         page.click('[data-act="set"][data-k="ovTop"][data-val="5"]')
         let_save()
         assert saved()["sideCollapsed"] is True and saved()["ovTop"] == 5
         page.click('[data-act="view"][data-v="overview"]')
         assert page.locator("#side").is_hidden()
         page.click('[data-act="view"][data-v="settings"]')
+        page.click('[data-act="settab"][data-val="appearance"]')
         page.click('[data-act="set"][data-k="sideCollapsed"][data-val="false"]')
         page.click('[data-act="view"][data-v="overview"]')
         assert page.locator("#side").is_visible()

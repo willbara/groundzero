@@ -12,7 +12,8 @@ from .config import IngestCfg
 # which "Reset settings" saves; a test keeps the two equal.
 DEFAULTS: dict[str, Any] = {
     "theme": "dark", "clock": "24h", "hue": 32, "sat": 92, "grain": 0.08, "glow": 1,
-    "readerSize": "standard",
+    "readerSize": "standard", "uiScale": 100, "readFont": "serif", "readLeading": "standard",
+    "readWidth": "standard", "paraGap": "standard", "listDensity": "comfortable",
     "provider": "local", "ollamaUrl": "http://example.lan:11434", "model": "qwen3:4b", "numCtx": 2048, "trunc": 1500,
     "minSources": 5,  # independent outlets before a group of articles is listed as a story
     "ovTop": 10,  # stories Overview lists in each category
@@ -38,6 +39,11 @@ DEFAULTS: dict[str, Any] = {
 CHOICES = {
     "theme": {"dark", "light", "system"},
     "readerSize": {"small", "standard", "large"},
+    "readFont": {"sans", "serif", "mono"},
+    "readLeading": {"tight", "standard", "airy"},
+    "readWidth": {"narrow", "standard", "wide"},
+    "paraGap": {"compact", "standard", "roomy"},
+    "listDensity": {"comfortable", "compact"},
     "clock": {"24h", "12h"},
     "provider": {"local", "off"},
     "gate": {"normalized", "strict"},
@@ -66,8 +72,9 @@ CHOICES = {
 INGEST = {"fetchTimeout": "timeout_s", "fetchTotal": "total_concurrency", "fetchPerHost": "per_host_concurrency",
           "fetchGap": "fulltext_rate_per_host_s", "fetchPages": "fulltext_max_per_run",
           "fetchImages": "images_max_per_run"}
+# Bounds, with an optional step measured from the lower bound.
 RANGES = {"minSources": (2, 10), "cutoff": (2, 8), "cap": (1, 30), "sim": (0.5, 0.99), "trunc": (100, 8000), "grain": (0, 1), "glow": (0, 2),
-          "hue": (0, 360), "sat": (0, 100)}
+          "hue": (0, 360), "sat": (0, 100), "uiScale": (90, 120, 5)}
 # Removed settings: the API-key option, ntfy notifications, and "perFolder" (folders are now always grouped apart). A page loaded before
 # they went still sends them when it saves, and refusing them would lose that save, so they are ignored. A key itself ("apiKey") is refused: it must not seem to be stored.
 RETIRED = {"apiProvider", "apiBase", "apiModel", "perFolder", "ntfy", "ntfyChanges"}
@@ -86,9 +93,11 @@ def _typed(k: str, v: Any) -> Any:
     if isinstance(d, (int, float)):
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             raise SettingsError(f"{k}: expected a number")
-        lo, hi = RANGES.get(k, (float("-inf"), float("inf")))
+        lo, hi, *steps = RANGES.get(k, (float("-inf"), float("inf")))
         if not lo <= v <= hi:
             raise SettingsError(f"{k}: {v} outside {lo}–{hi}")
+        if steps and (v - lo) % steps[0]:
+            raise SettingsError(f"{k}: must be in steps of {steps[0]} from {lo}")
         return v
     if isinstance(d, str):
         if not isinstance(v, str) or len(v) > 500:

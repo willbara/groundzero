@@ -47,6 +47,7 @@ export const short = n => { const f = FEEDS.find(x => x.name === n); return (f &
 export const linkOpen = (url, cls = "") => safeHref(url) ? `<a class="${cls}" href="${esc(safeHref(url))}" target="_blank" rel="noopener noreferrer">` : `<span class="${cls}">`;
 export const linkClose = url => safeHref(url) ? "</a>" : "</span>";
 export const outLink = (a, label, cls = "") => `${linkOpen(a.link, cls)}${label}${linkClose(a.link)}`;
+export const articleText = (text, markup = esc) => `<div class="article">${text ? text.split(/\n\n+/).map(p => `<p>${markup(p)}</p>`).join("") : "<p><em>No summary in the feed.</em></p>"}</div>`;
 export const qLabel = { F: "full text", P: "partial", T: "teaser" };
 export const qTone = { F: "green", P: "amber", T: "slate" };
 export const qBadge = (q, fid) => fid && q !== "F" && paywalled(fid) ? `<span class="badge-q t-violet" data-tip="${esc("<b>Paywalled</b><span class='m'>Only a teaser is reachable. Not counted as low-quality text.</span>")}">PAYWALL</span>` : `<span class="badge-q t-${qTone[q]}" data-tip="${esc(`<b>${q === "F" ? "Full text" : q === "P" ? "Partial text" : "Teaser only"}</b>`)}">${q === "F" ? "FULL" : q === "P" ? "PART" : "TEASE"}</span>`;

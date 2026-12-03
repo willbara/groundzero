@@ -6,7 +6,9 @@ import ast
 import re
 from pathlib import Path
 
-from gz.settings import DEFAULTS
+import pytest
+
+from gz.settings import DEFAULTS, SettingsError, validate
 
 STATE_JS = Path(__file__).resolve().parents[2] / "web" / "js" / "state.js"
 
@@ -25,20 +27,30 @@ def test_page_and_server_defaults_match():
 
 
 def test_summary_style_is_written_or_lines():
-    import pytest
-
-    from gz.settings import SettingsError, validate
     assert DEFAULTS["summaryStyle"] == "written" and validate({"summaryStyle": "lines"}) == {"summaryStyle": "lines"}
     with pytest.raises(SettingsError):
         validate({"summaryStyle": "headlines"})
 
 
 def test_digest_sort_choices():
-    import pytest
-
-    from gz.settings import SettingsError, validate
     assert DEFAULTS["digestSort"] == "outlets"
     for v in ("outlets", "fewest", "newest", "oldest", "updated"):
         assert validate({"digestSort": v}) == {"digestSort": v}
     with pytest.raises(SettingsError):
         validate({"digestSort": "random"})
+
+
+@pytest.mark.parametrize(("key", "valid", "invalid"), [
+    ("uiScale", range(90, 121, 5), (89, 121, 92, 100.5, "100", True)),
+    ("readFont", ("sans", "serif", "mono"), ("cursive", 3)),
+    ("readLeading", ("tight", "standard", "airy"), ("loose", 1.6)),
+    ("readWidth", ("narrow", "standard", "wide"), ("full", 940)),
+    ("paraGap", ("compact", "standard", "roomy"), ("tight", 14)),
+    ("listDensity", ("comfortable", "compact"), ("roomy", False)),
+])
+def test_appearance_setting_validation(key, valid, invalid):
+    for value in valid:
+        assert validate({key: value}) == {key: value}
+    for value in invalid:
+        with pytest.raises(SettingsError, match=f"^{key}:"):
+            validate({key: value})

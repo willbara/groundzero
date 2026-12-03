@@ -61,7 +61,7 @@ export function listHTML() {
     const head = foldHead(fo.id, shut, tone, k === "feed" ? `${esc(fo.name)} · ${esc(short(FD[id].name))}` : esc(fo.name), plural(list.length, "story", "stories"));
     if (shut) return `<div class="list-sec shut">${head}</div>`;
     return `<div class="list-sec">${head}
-      ${list.filter(onShow).map(cardHTML).join("") || (st.filter !== "all" ? `<div class="empty">No ${st.filter} stories in ${esc(fo.name)}.<br><button class="btn sm" style="margin-top:12px" data-act="filter" data-val="all">Show all</button></div>` : `<div class="empty">No stories with ${S.minSources} or more sources yet.</div>`)}
+      ${list.filter(onShow).map(s => cardHTML(s)).join("") || (st.filter !== "all" ? `<div class="empty">No ${st.filter} stories in ${esc(fo.name)}.<br><button class="btn sm" style="margin-top:12px" data-act="filter" data-val="all">Show all</button></div>` : `<div class="empty">No stories with ${S.minSources} or more sources yet.</div>`)}
       ${mutedRow(list)}
       ${singles ? `<button class="more-card t-${tone}" data-act="gosingles" data-scope="${k === "feed" ? st.scope : "folder:" + fo.id}"><b>${singles}</b><span>single-source ${singles === 1 ? "story" : "stories"} in ${esc(fo.name)}</span>${I("chevR")}</button>` : ""}
     </div>`;
@@ -72,13 +72,14 @@ export function mutedRow(list) {
   if (!m.length || muteHides()) return "";
   return `<button class="muted-row" data-act="showmuted">${I("mute")}<span>${plural(m.length, "muted story", "muted stories")} · ${esc([...new Set(m.map(mutedBy))].join(", "))}</span><span class="tag">${st.showMuted ? "hide" : "show"}</span></button>`;
 }
-export function cardHTML(s) {
+export function cardHTML(s, sample = false) {
   const c = changeOf(s), f = showFacts(s) ? s.facts : null, total = feedsOf(s).length;
-  return `<button class="s-card t-${toneOf(s.folder)}${st.sel === s.id ? " active" : ""}${st.read.has(s.id) ? " read" : ""}" data-act="story" data-id="${s.id}" data-sid="${s.id}">
+  const tag = sample ? "div" : "button", attrs = sample ? "" : ` data-act="story" data-id="${s.id}" data-sid="${s.id}"`;
+  return `<${tag} class="s-card t-${toneOf(s.folder)}${sample || st.sel === s.id ? " active" : ""}${st.read.has(s.id) ? " read" : ""}"${attrs}>
     <div class="s-top"><span class="rank">${pad2(rankOf(s))}</span><span>${esc(s.topic || FM[s.folder].name)}</span>${f ? "<span>· Facts</span>" : ""}${c ? `<span class="chg ${c.cls}">${esc(c.label)}</span>` : ""}${alertOf(s) ? `<span class="al-tag" title="Alert: ${esc(alertOf(s))}">${I("bell")}${esc(alertOf(s))}</span>` : ""}${S.follow.includes(s.id) ? `<span class="al-tag fol" title="Following">${I("follow")}</span>` : ""}</div>
     <h3>${esc(s.title)}</h3>${sThumb(s)}
     <div class="s-foot"><span class="meter"><i style="width:${pct(s.feeds.size, total)}%"></i></span><span>${srcLine(s, total, true)}</span>${s.arts.some(a => a.edits) ? `<span class="edtag">${I("edit")}edited</span>` : ""}<span>since ${fmt(s.first)}</span></div>
-  </button>`;
+  </${tag}>`;
 }
 export function wireHTML() {
   const items = st.wire.filter(w => inScope(SM[w.a.story]));
@@ -93,6 +94,7 @@ export function wireHTML() {
 }
 
 /* reader */
+export const readerTitle = title => `<h2 class="r-title">${esc(title)}</h2>`;
 export function readerHTML() {
   const s = SM[st.sel];
   if (!s) return `<div class="empty">Pick a story.</div>`;
@@ -112,7 +114,7 @@ export function readerHTML() {
   const tone = toneOf(s.folder), n = s.feeds.size, ind = indep(s), total = feedsOf(s).length, first = s.arts[0];
   const eyebrow = `<div class="r-eyebrow">${ftag(s.folder)}${s.topic ? `<span>${esc(s.topic)}</span>` : ""}<span>${isStory(s) ? `Story #${rankOf(s)}` : ind >= 2 ? `Under ${S.minSources} sources` : "Single source"}</span></div>`;
   const head = `<button class="btn ghost r-back" data-act="back">${I("back")}Stories</button>${eyebrow}
-    <div class="r-head"><div><h2 class="r-title">${esc(s.title)}</h2>
+    <div class="r-head"><div>${readerTitle(s.title)}
       <div class="r-meta"><span>${srcLine(s, total)}</span><span>First at <b>${fmt(s.first)}</b> by ${esc(short(FD[first.f].name))}</span><span><b>${s.arts.length}</b> article${s.arts.length > 1 ? "s" : ""}</span>${s.updated != null ? `<span data-tip="${esc("<b>Last updated</b><span class='m'>The latest of: an article joining or arriving in a fetch, an edit seen, the facts being read, or Refresh.</span>")}">Updated <b>${fmt(s.updated)}</b></span>` : ""}</div>
       <div class="r-actions">${outLink(s.lead, `${I("ext")}Original`, "btn sm")}${refreshButton(s)}${storyTools(s)}<button type="button" class="btn sm ghost" data-act="unread" data-id="${s.id}" aria-label="Mark unread">${I("eye")}<span class="lbl">Mark unread</span></button></div></div>
       ${sThumb(s)}</div>`;
@@ -160,30 +162,35 @@ export function extractingHTML() {
 }
 // Settings → Extraction → Summary: "written" shows the model's checked sentences, "lines" the outlets' own sentences
 // they shorten. A written card that failed its check (form "picked") shows the lines either way, and says why.
-export function summaryPanel(s) {
-  const sm = s.facts.summary;
+export function summaryPanel(s, sample = false) {
+  const sm = !sample || showFacts(s) ? s.facts?.summary : null;
   const heading = `<h3>${I("list")}Summary</h3>`;
-  if (!sm?.lines?.length) return s.facts.sourced && st.extracting?.id !== s.id
+  if (!sm?.lines?.length) return (sample || s.facts?.sourced && st.extracting?.id !== s.id)
     ? `<section class="panel t-sky r-sec summary"><header>${heading}</header><p class="note">No checked summary is available for this story.</p></section>`
     : "";
-  const open = k => st.open.has(k);
+  const open = k => !sample && st.open.has(k);
   if (sm.form !== "written" || S.summaryStyle === "lines") {
     const lines = sm.form === "written" ? sm.sentences.map(x => sm.lines[x.from]) : sm.lines;
     const note = sm.form === "written" || S.summaryStyle === "lines" ? "Selected source sentences"
       : "The written summary didn't pass its check against the sources, so these are the outlets' own sentences.";
-    const rows = lines.map((l, k) => { const key = `${s.id}m${k}`;
-      return `<div class="fact${open(key) ? " open" : ""}"><button class="f-row f-line" data-act="fact" data-k="${key}" aria-expanded="${open(key)}"><span class="f-side">${lineBy(l)}</span><span class="quote f-src">${esc(l.t)}</span></button>${open(key) ? lineDetail(s, l) : ""}</div>`; });
+    const rows = lines.map((l, k) => {
+      const key = `${s.id}m${k}`, tag = sample ? "div" : "button";
+      const attrs = sample ? "" : ` data-act="fact" data-k="${key}" aria-expanded="${open(key)}"`;
+      return `<div class="fact${open(key) ? " open" : ""}"><${tag} class="f-row f-line"${attrs}><span class="f-side">${lineBy(l)}</span><span class="quote f-src">${esc(l.t)}</span></${tag}>${open(key) ? lineDetail(s, l) : ""}</div>`;
+    });
     return `<section class="panel t-sky r-sec summary"><header>${heading}</header>
       <div class="fact-list t-sky"><p class="why">${note}</p>${rows.join("")}</div></section>`;
   }
   const sentences = sm.sentences.map((x, k) => {
     const l = sm.lines[x.from], key = `${s.id}m${k}`, target = `summary-source-${key}`, shown = open(key);
+    const tag = sample ? "span" : "button";
+    const attrs = sample ? "" : ` type="button" data-act="fact" data-k="${key}" aria-expanded="${shown}" aria-controls="${target}"`;
     return `<li class="sum-line">
       <p class="sum-text">${esc(x.text)}</p>
-      <button type="button" class="sum-src" data-act="fact" data-k="${key}" aria-expanded="${shown}" aria-controls="${target}">
-        <span class="favs" aria-hidden="true">${(l.m || [l.o]).map(o => fav(o, "sm")).join("")}</span><span>${esc(names(l.m || [l.o]))}</span>${I(shown ? "chevD" : "chevR")}
-      </button>
-      <div id="${target}"${shown ? "" : " hidden"}>${shown ? lineDetail(s, l) : ""}</div>
+      <${tag} class="sum-src"${attrs}>
+        <span class="favs" aria-hidden="true">${(l.m || [l.o]).map(o => fav(o, "sm")).join("")}</span><span>${esc(names(l.m || [l.o]))}</span>${sample ? "" : I(shown ? "chevD" : "chevR")}
+      </${tag}>
+      ${sample ? "" : `<div id="${target}"${shown ? "" : " hidden"}>${shown ? lineDetail(s, l) : ""}</div>`}
     </li>`;
   });
   return `<section class="panel t-sky r-sec summary"><header>${heading}<span class="pmeta">Written by the local model</span></header>

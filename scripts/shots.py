@@ -44,7 +44,15 @@ def shoot_views(page, out_dir: Path) -> list[Path]:
     page.add_style_tag(content=FREEZE_CSS)
     paths = []
     for v in VIEWS:
+        if v == "settings":
+            # Pin the first random story without freezing the RNG (film grain needs changing values).
+            page.evaluate("""() => {
+                const random = Math.random;
+                Math.random = () => { Math.random = random; return 0.5; };
+            }""")
         page.click(f'[data-act="view"][data-v="{v}"]')
+        if v == "settings":
+            page.locator('#ap-body [role="status"]').wait_for(state="hidden")  # article text is loaded on demand
         page.mouse.move(0, 0)
         page.evaluate("document.getElementById('tip').hidden = true; document.getElementById('toast').hidden = true")
         p = out_dir / f"{v}.png"

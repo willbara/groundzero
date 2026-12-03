@@ -55,6 +55,6 @@ These are written by scripts for a person to read. Regenerate, don't edit.
 
 ## Possibly unused
 
-- `screens/`: the phase-0 screenshots of the demo, written by `scripts/golden_dump.py`. No test compares against them now
+- `screens/`: the phase-0 screenshots of the demo, written by `scripts/golden_dump.py`, except for `settings.png`, which shows the current Appearance tab. No test compares against them now
   (`tests/integration/test_ui_screens.py` uses `screens_live/`). Keep as the record, or remove after checking.
 - `status/labels.json`: see above.

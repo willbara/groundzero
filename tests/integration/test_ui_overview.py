@@ -86,7 +86,7 @@ def test_each_ranking_choice_orders_stories_its_own_way(pipeline_server):
         assert page.locator(".ov-pop").is_visible()
         assert page.locator('.ov-pop [data-val="covered"]').get_attribute("aria-pressed") == "true"
         page.click('[data-act="view"][data-v="settings"]')
-        page.click('[data-act="settab"][data-val="appearance"]')
+        page.click('[data-act="settab"][data-val="clustering"]')
         assert page.locator('[data-k="ovRank"][data-val="covered"]').get_attribute("aria-pressed") == "true"
         browser.close()
 
