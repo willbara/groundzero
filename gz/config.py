@@ -72,6 +72,7 @@ class EmulateCfg(BaseModel):
     enabled: bool = True
     cpus: str = "0-5"
     memory_max_gb: float = 10
+    speed_pct: int = 100  # per-core speed; below 100 the CPU-profile servers get a CPUQuota (scripts/llama.sh)
 
 
 class ChatCfg(BaseModel):

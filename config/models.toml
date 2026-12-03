@@ -21,6 +21,10 @@ hard_ram_gb = 10.0
 enabled = true
 cpus = "0-5"                          # taskset core list
 memory_max_gb = 10                    # the hard limit; systemd-run --user --scope -p MemoryMax=
+# Per-core speed as a percentage of this machine's (CPUQuota = speed_pct x cores). 100 = no limit, as every
+# emulated timing recorded before 2026-12-02 was taken. About 40 stands for the i5-8500T: an estimate between its
+# single-core and memory-bandwidth ratios to the dev box, not a measurement. GZ_EMULATE_SPEED_PCT overrides it.
+speed_pct = 100
 
 [chat]
 url = "http://127.0.0.1:8081"

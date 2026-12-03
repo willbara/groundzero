@@ -36,6 +36,7 @@ chat_model="${GZ_CHAT_MODEL:-$chat_model}"
 chat_url="${GZ_CHAT_URL:-$chat_url}"
 emulate_cpus="${GZ_EMULATE_CPUS:-$emulate_cpus}"                          # parallel benches: one core set each
 emulate_memory_max_gb="${GZ_EMULATE_MEMORY_MAX_GB:-$emulate_memory_max_gb}"  # the cap is on a shared slice: raise it for several
+emulate_speed_pct="${GZ_EMULATE_SPEED_PCT:-${emulate_speed_pct:-100}}"     # per-core speed; below 100 sets CPUQuota
 TAG="${GZ_RUN_TAG:-}"
 PROFILE="${GZ_PROFILE:-$runtime_profile}"
 if [[ "$PROFILE" == gpu ]]; then BIN="$runtime_llama_server_gpu"; else BIN="$runtime_llama_server_cpu"; fi
@@ -56,11 +57,21 @@ build_cmd() {  # $1 = chat|embed  -> prints the llama-server argv
   fi
 }
 
-wrap() {  # target emulation: pinned cores + shared RAM cap (CPU profile only)
+n_cpus() {  # cores in a taskset list such as "0-5" or "0,2,4-7"
+  local n=0 part; IFS=, read -ra parts <<<"$1"
+  for part in "${parts[@]}"; do
+    if [[ $part == *-* ]]; then n=$((n + ${part#*-} - ${part%-*} + 1)); else n=$((n + 1)); fi
+  done
+  echo "$n"
+}
+
+wrap() {  # target emulation: pinned cores + shared RAM cap, and a CPU quota when speed_pct < 100 (CPU profile only)
   if [[ "$PROFILE" == cpu && "$emulate_enabled" == 1 ]]; then
+    local quota=()
+    (( emulate_speed_pct < 100 )) && quota=(-p "CPUQuota=$(( emulate_speed_pct * $(n_cpus "$emulate_cpus") ))%")
     systemctl --user set-property --runtime gz-llm.slice "MemoryMax=${emulate_memory_max_gb}G" >/dev/null 2>&1 || true
     echo systemd-run --user --scope --quiet --slice=gz-llm.slice -p "MemoryMax=${emulate_memory_max_gb}G" \
-      taskset -c "$emulate_cpus"
+      "${quota[@]}" taskset -c "$emulate_cpus"
   fi
 }
 
