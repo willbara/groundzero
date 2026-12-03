@@ -5,7 +5,7 @@ import asyncio
 import json
 import sqlite3
 import time
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -237,8 +237,34 @@ async def check_saved(db: Database, llm: LLM, arts_of: dict[str, list], log: Log
     return done
 
 
+async def remake_summary(db: Database, llm: LLM, cfg: Config, settings: dict, d: Derived, feeds: Sequence[Feed]) -> bool:
+    """Make the summary of a story whose facts are saved, from those facts, without reading it again (Refresh calls
+    this when the story's articles are unchanged: a story whose summary was left out, or made by code since
+    changed, gets one). The same lines asked of the same model again reuse the saved reply, so an unchanged story
+    costs no call. Returns whether the saved summary changed. Never fails: a model that is down or a failed call
+    leaves the saved result as it was."""
+    got = repo.story_facts_raw(db.conn, [d.id]).get(d.id)
+    if not got:
+        return False
+    f, made = got
+    try:
+        opt = await options(llm, cfg, settings)
+    except LLMError:
+        return False
+    names = {x.id: x.name for x in feeds}
+    new, out = await summary.make(llm.chat, {k: v for k, v in f.items() if k != "summary"}, d.arts, d.title, names,
+                                  await _slots(llm), opt.model, saved=lambda key: repo.model_output(db.conn, key),
+                                  embedder=llm.embedder)
+    if new.get("error") or new == f.get("summary"):
+        return False
+    with db.tx() as c:
+        if out:
+            repo.save_model_output(c, out[0], out[1], out[2], False)
+        return bool(repo.update_story_facts(c, d.id, {**f, "summary": new}, made))  # not if read again meanwhile
+
+
 async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, model: str, log: Log,
-                  on_demand: bool = False) -> dict[str, int]:
+                  on_demand: bool = False, *, summary_version: str = summary.VERSION) -> dict[str, int]:
     tot = {"shared": 0, "unique": 0, "claims": 0}
     embed_ok = True
     sem, verdicts, t0 = await _slots(llm), [], time.perf_counter()
@@ -264,7 +290,8 @@ async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, m
         verdicts.append(shaped["group_check"])
         t1 = time.perf_counter()
         shaped["summary"], new = await summary.make(llm.chat, shaped, j.story.arts, j.story.title, names, sem, model,
-                                                    saved=lambda key: repo.model_output(db.conn, key))
+                                                    saved=lambda key: repo.model_output(db.conn, key),
+                                                    version=summary_version, embedder=llm.embedder)
         t_sum += time.perf_counter() - t1
         kind = "failed" if shaped["summary"].get("error") else shaped["summary"].get("form", "none") \
             if shaped["summary"]["lines"] else "none"

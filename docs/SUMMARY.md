@@ -8,8 +8,8 @@ Plan and pass marks: [notes.md](../notes.md) §5 S. **Frozen and tested 2026-12-
 A card at the top of a story, above Headlines, that tells the story in about 20 seconds.
 
 - **Input:** the lines the story's Facts card shows (`verify.check_lines` after the group check): one line per
-  matched group, each individual voice, and each claim whose sentence shows its speaker. At most 12, in
-  article-time order, each cut at 500 characters, with the outlet name, the publication time and, for a claim, its
+  matched group, each individual voice, and each claim whose sentence shows its speaker. At most 12 and at most 3
+  from one outlet (changed 2026-12-02, see below), in article-time order, each cut at 500 characters, with the outlet name, the publication time and, for a claim, its
   speaker. The story title once, as context. No article text.
 - **The call:** one per extracted story, after the group check (`facts_job.do_diff`). The model picks 2 to 4 lines
   and **shortens each one into one sentence**, naming the line it shortened. It may not join facts from two lines.
@@ -23,7 +23,8 @@ A card at the top of a story, above Headlines, that tells the story in about 20 
 - **What is kept:** a failed sentence after the first is left out, as is one that uses a line already used, and one
   that shares a figure and a name with an earlier sentence (the same point twice). If the first sentence fails, or
   fewer than 2 sentences or 2 outlets are left, the card shows the chosen lines themselves, word for word
-  ("picked"). Fewer than 2 lines or 2 outlets: no card.
+  ("picked"); if those lines are all from one outlet, one line from another outlet in the model's list (a matched
+  line first) is added. Fewer than 2 lines or 2 outlets: no card.
 - **Fails closed:** a failed call saves no lines; the page shows no card. On every page build, `recheck` keeps only
   lines the Facts card still shows; a written card that lost a line shows the rest as picked lines.
 - Saved with the facts (`story_facts`, key `summary`); what failed the check is kept there for auditing and never
@@ -95,3 +96,14 @@ What failed, and where it comes from:
 - **Mixed cards** come from story grouping (§5 B): the summary can only be as clean as the story's lines.
 - **The distortion** shortened a headline (an "Exclusive:" teaser). Headlines are compressed already; shortening
   them again is where meaning went.
+
+## Change after the frozen test (2026-12-02), not re-tested
+
+Story s15408 (a death with 23 articles from about 13 outlets) had no summary: the 12-line list was 7 lines from
+Business Insider, 4 from NBC and 1 from NPR (the earliest articles come first), the model took its three sentences
+from Business Insider, and the card needs 2 outlets. 8 of 59 saved stories failed that way. Two changes, neither
+touching the prompt (its hash test still holds) or the check on a written sentence:
+- `lines_of` lets one outlet put at most `PER_OUTLET` = 3 lines in the list (matched lines first, then reading order).
+- `as_picked` adds one line from another outlet (matched first) when the lines the model cited are all from one.
+It was run on the saved facts of the 8 stories (lists now span 4 or more outlets) and in unit tests, **not** on the
+model: the sum1 marks (written 72% etc.) were measured on the old lists. Re-test with the sum2 work in  S.

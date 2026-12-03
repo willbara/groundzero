@@ -61,6 +61,34 @@ def test_refresh_reads_a_story_again_only_when_it_changed(cfg, pipeline_db):
         assert EXTRA[:40] in c.execute("SELECT text FROM articles WHERE id=?", (target["id"],)).fetchone()[0]
 
 
+def test_refresh_writes_the_summary_a_story_has_none_of_without_reading_it_again(cfg, pipeline_db):
+    # the live case (s15408): a story read, its summary left out; Refresh is the only button it has
+    chat, emb = FakeLlama(model="qwen-test-1.7b.gguf"), FakeLlama(model="e5.gguf")
+    chat.chat_router = router()
+    llm = build(cfg, chat_transport=chat.transport(), embed_transport=emb.transport())
+    with TestClient(create_app(cfg, pipeline_db, llm=llm, resolver=fake_resolver)) as client:
+        c = pipeline_db.conn
+        for sid, v in client.get("/api/derived").json()["stories"].items():  # the first that gets one when read
+            if v["indep"] >= 2 and client.post(f"/api/stories/{sid}/extract").status_code == 200:
+                facts, made = repo.story_facts_raw(c, [sid])[sid]
+                if facts["summary"].get("lines"):
+                    break
+        else:
+            raise AssertionError("no fixture story gets a summary when it is read")
+        with pipeline_db.tx() as t:
+            repo.update_story_facts(t, sid, {**facts, "summary": {"v": "sum1", "form": "picked", "lines": [],
+                                                                  "fail": "fewer than 2 outlets"}}, made)
+            t.execute("DELETE FROM model_outputs WHERE data LIKE '{\"summary\"%'")  # as if it were never asked
+        with respx.mock(assert_all_called=False) as mock:
+            mock.route().respond(404)  # no page changed
+            r = client.post(f"/api/stories/{sid}/refresh").json()["refresh"]
+            assert r["changed"] == 0 and not r["read"] and r["summary"]
+            again = client.post(f"/api/stories/{sid}/refresh").json()["refresh"]
+        assert repo.story_facts_raw(c, [sid])[sid][0]["summary"]["lines"]
+        assert repo.story_facts_raw(c, [sid])[sid][1] == made  # saved in place, not read again
+        assert not again["summary"]  # the same lines asked again are not asked of the model
+
+
 def test_refresh_with_the_model_off_only_downloads(cfg, pipeline_db):
     with TestClient(create_app(cfg, pipeline_db, resolver=fake_resolver)) as client:
         sid = next(k for k, v in client.get("/api/derived").json()["stories"].items() if v["indep"] >= 2)

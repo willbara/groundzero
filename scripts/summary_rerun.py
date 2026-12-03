@@ -28,18 +28,21 @@ async def main() -> None:
     ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
     run = json.loads(Path(a.run).read_text())
+    version = run.get("summary_version", "sum1")
     todo = [s for s in run["stories"] if len(s["lines"]) >= 2 and len({x["o"] for x in s["lines"]}) >= 2]
     if a.limit:
         todo = todo[:a.limit]
     llm = services.build(config.get_config())
     out = []
     for s in todo:
-        msgs = [{"role": "system", "content": summary.PROMPT}, {"role": "user", "content": s["input"]}]
+        msgs = [{"role": "system", "content": summary.prompt_for(version)}, {"role": "user", "content": s["input"]}]
         t0 = time.perf_counter()
         res = await llm.chat.chat(msgs, schema=summary.SCHEMA, max_tokens=summary.MAX_TOKENS,
                                   temperature=summary.TEMPERATURE, seed=summary.SEED, no_think=True)
+        card = summary.build(res.data if isinstance(res.data, dict) else {}, s["lines"], version)
+        if version == summary.CANDIDATE:
+            card = await summary.remove_repeated_sentences(card, llm.embedder.embed_texts)
         sec = time.perf_counter() - t0
-        card = summary.build(res.data if isinstance(res.data, dict) else {}, s["lines"])
         out.append({"story": s["story"], "seconds": round(sec, 2), "timings": res.timings, "card": card})
         print(f"{s['story']:8} {card['form'] if card['lines'] else 'none':7} {sec:6.1f}s", flush=True)
     Path(a.out).write_text(json.dumps(out, indent=1, ensure_ascii=False, default=str))

@@ -5,13 +5,16 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import sqlite3
 from types import SimpleNamespace
 
+import numpy as np
 from test_groupcheck import ARTS, built
 
 from gz.llm.client import LLMError
 from gz.pipeline import summary
 from gz.pipeline.verify import check_lines
+from scripts.summary_test import keep_pool, metadata_pool, prior_stories
 
 
 def L(t: str, o: str = "a", k: str = "voice", who: str | None = None, a: int = 1) -> dict:
@@ -145,10 +148,11 @@ def test_a_failed_first_sentence_falls_back_to_the_lines():
     assert [x["t"] for x in s["lines"]] == [LINES[0]["t"], LINES[2]["t"]]  # word for word, in the model's order
 
 
-def test_one_outlet_is_no_card():
+def test_one_outlet_is_a_picked_card_with_a_line_from_another():
     s = summary.build(reply((1, "The council voted 5-2 on Tuesday to close the Elm Street pool."),
                             (4, "The pool opened in 1962.")), LINES)
-    assert s["lines"] == []
+    assert s["form"] == "picked" and s["fail"] == "fewer than 2 outlets" and s["sentences"] == []
+    assert [x["t"] for x in s["lines"]] == [LINES[0]["t"], LINES[3]["t"], LINES[1]["t"]]
 
 
 def test_bad_numbers_and_a_line_used_twice_are_left_out():
@@ -171,9 +175,95 @@ def test_the_same_point_twice_is_left_out():
     assert s["dropped"][0]["fail"] == "repeats sentence 1"
 
 
+def test_one_outlets_lines_alone_take_a_line_from_another_outlet():
+    # the live case: a story of many outlets, the model's three sentences all from one (s15408, 2026-12-02)
+    pool = [L("Caine died.", "a", "matched", a=1), L("He died at home.", "a", "voice", a=1),
+            L("He retired in 2023.", "a", "voice", a=1), L("Caine was 93.", "b", "matched", a=2),
+            L("Tributes poured in.", "c", "voice", a=3)]
+    s = summary.build(reply((1, "Caine died."), (2, "He died at home."), (3, "He retired in 2023.")), pool)
+    assert s["fail"] == "fewer than 2 outlets" and s["form"] == "picked"
+    assert [x["t"] for x in s["lines"]] == ["Caine died.", "He died at home.", "He retired in 2023.", "Caine was 93."]
+    assert {x["o"] for x in s["lines"]} == {"a", "b"}  # the matched line of the other outlet, not "c"'s voice
+
+
+def test_the_added_line_takes_the_last_place_of_four():
+    pool = [L(f"Line {n} of the story.", "a", a=n) for n in range(1, 6)] + [L("Seen by outlet b.", "b", a=9)]
+    s = summary.build(reply(*[(n, f"Line {n} of the story.") for n in range(1, 5)]), pool)
+    assert [x["t"] for x in s["lines"]] == ["Line 1 of the story.", "Line 2 of the story.", "Line 3 of the story.",
+                                            "Seen by outlet b."]
+
+
+def test_no_other_outlet_in_the_list_is_no_card():
+    pool = [L("Caine died.", "a", a=1), L("He died at home.", "a", a=1)]
+    assert summary.build(reply((1, "Caine died."), (2, "He died at home.")), pool)["lines"] == []
+
+
 def test_garbage_is_no_card():
     for data in (None, [], {"summary": "x"}, {"summary": [1, None]}):
         assert summary.build(data, LINES)["lines"] == []
+
+
+# ── the list the model chooses from ─────────────────────────────────────────
+
+def test_no_outlet_fills_the_list_the_model_chooses_from():
+    arts = [SimpleNamespace(id=n, at=n) for n in range(1, 41)]  # time is the article's number
+    unique = [{"lines": [{"o": "a", "a": n, "f": "text", "s": 0, "e": 9, "t": f"A says {n}.", "q": "x"}]}
+              for n in range(1, 9)]
+    unique += [{"lines": [{"o": "b", "a": 20 + n, "f": "text", "s": 0, "e": 9, "t": f"B says {n}.", "q": "x"}]}
+               for n in range(1, 3)]
+    lines = summary.lines_of({"shared": [], "unique": unique, "claims": []}, arts)
+    assert sorted(x["o"] for x in lines) == ["a"] * summary.PER_OUTLET + ["b"] * 2
+    assert [x["t"] for x in lines if x["o"] == "a"] == ["A says 1.", "A says 2.", "A says 3."]  # the earliest
+
+
+def test_sum2_uses_the_body_of_a_matched_story_when_the_first_line_is_a_headline():
+    arts = [SimpleNamespace(id=n, at=n) for n in range(1, 4)]
+    headline = {**L("Council votes", "a"), "f": "title"}
+    body = L("Councillors voted on Monday.", "b", a=2)
+    voice = L("The decision takes effect in June.", "c", a=3)
+    shown = {"shared": [{"lines": [headline, body]}], "unique": [{"lines": [voice]}]}
+    assert summary.lines_of(shown, arts, summary.CANDIDATE) == [
+        {**body, "k": "matched"}, voice,
+    ]
+    card = summary.build(reply((1, headline["t"]), (2, body["t"])), [headline, body], summary.CANDIDATE)
+    assert card["form"] == "picked"
+    assert card["lines"] == [headline, body]
+    assert card["dropped"][0]["fail"] == "headline used as prose"
+
+
+def test_sum2_drops_a_semantic_repeat_and_keeps_citations_aligned():
+    lines = [
+        L("The council approved the park.", "a"),
+        L("Councillors voted to approve the park.", "b"),
+        L("The park will open in June.", "c"),
+    ]
+    texts = [line["t"] for line in lines]
+    result = summary.build(reply(*enumerate(texts, 1)), lines, summary.CANDIDATE)
+
+    async def embed(args):
+        assert args == texts
+        return np.array([[1., 0.], [.97, np.sqrt(1 - .97**2)], [.85, np.sqrt(1 - .85**2)]])
+
+    card = asyncio.run(summary.remove_repeated_sentences(result, embed))
+    assert card["lines"] == [lines[0], lines[2]]
+    assert card["sentences"] == [{"text": texts[0], "from": 0}, {"text": texts[2], "from": 1}]
+    assert card["dropped"] == [{"text": texts[1], "line": texts[1], "fail": "repeats sentence 1"}]
+
+
+def test_sum2_removes_a_picked_repeat_without_rewriting_the_source():
+    lines = [L("The council approved the park.", "a"), L("The council approved the park.", "b"),
+             L("The park opens in June.", "c")]
+    result = summary.build(reply((1, "The city opposed the park."), (2, lines[1]["t"]), (3, lines[2]["t"])),
+                           lines, summary.CANDIDATE)
+
+    async def embed(texts):
+        assert texts == [line["t"] for line in lines]
+        return np.array([[1., 0.], [1., 0.], [0., 1.]])
+
+    card = asyncio.run(summary.remove_repeated_sentences(result, embed))
+    assert card["form"] == "picked"
+    assert card["lines"] == [lines[0], lines[2]]
+    assert card["sentences"] == []
 
 
 # ── the call, and the page ───────────────────────────────────────────────────
@@ -219,6 +309,27 @@ def test_a_failed_call_is_no_card():
     assert s["lines"] == [] and "down" in s["error"]
 
 
+def test_sum2_reuses_the_checked_card_without_a_chat_or_embedding_call():
+    calls = []
+
+    async def embed(texts):
+        calls.append(texts)
+        return np.eye(len(texts))
+
+    candidate = SimpleNamespace(model="embed", embed_texts=embed)
+    model = Model(reply((1, "The river dam broke on Sunday."), (2, "A dam on the river broke Sunday.")))
+
+    async def make_candidate(saved):
+        return await summary.make(model, built(), ARTS, "Dam breaks", {"a": "A", "b": "B", "c": "C"},
+                                  asyncio.Semaphore(1), "m", saved, version=summary.CANDIDATE, embedder=candidate)
+
+    card, new = asyncio.run(make_candidate(lambda key: None))
+    saved = {new[0]: {"data": new[2]}}
+    again, extra = asyncio.run(make_candidate(saved.get))
+    assert again == card and extra is None
+    assert len(model.calls) == len(calls) == 1
+
+
 def checked(f: dict) -> dict:
     f = check_lines(copy.deepcopy(f), ARTS, require_check=True, verify_rows=False)
     summary.recheck(f)
@@ -241,6 +352,13 @@ def test_the_page_drops_a_line_it_no_longer_shows():
     assert "summary" not in checked(f)  # one line left: no card
 
 
+def test_the_page_does_not_keep_a_summary_citation_to_a_different_article():
+    f = built()
+    f["summary"] = make(Model(reply((1, "The river dam broke on Sunday."), (2, "A dam on the river broke Sunday."))))
+    f["summary"]["lines"][0]["a"] += 1000
+    assert "summary" not in checked(f)
+
+
 def test_an_old_or_missing_summary_shows_nothing():
     f = built()
     f["summary"] = {"v": "old", "lines": [{"o": "a"}]}
@@ -253,3 +371,46 @@ def test_the_prompt_is_the_one_frozen_for_the_test():
     import hashlib
     assert hashlib.sha256(summary.PROMPT.encode()).hexdigest() == \
         "302eff4667b09f7093e8dd6d749aa25a6b1bdb4f3691602270ee3049a3afb737"
+
+
+def test_summary_inventory_excludes_whole_locked_and_used_stories(empty_db, tmp_path):
+    before = "2026-12-01T23:00:00Z"
+    cutoff = "2026-12-02T06:00:00Z"
+    folder = "f"
+    run = tmp_path / "summary-test" / "test1"
+    run.mkdir(parents=True)
+    (run / "run.json").write_text('{"stories": [{"story": "used", "title": "old test"}]}')
+    (run / "stories.json").write_text('["interrupted"]')
+    used = prior_stories(tmp_path, [])
+    assert used == {"used", "interrupted"}
+    with empty_db.tx() as c:
+        c.execute("INSERT INTO folders(id,name) VALUES (?,?)", (folder, "News"))
+        c.executemany("INSERT INTO feeds(id,folder_id,name) VALUES (?,?,?)", ((f, folder, f) for f in ("a", "b")))
+        for i, sid in enumerate(("eligible", "boundary", "used", "interrupted", "corpus", "cached")):
+            c.execute("INSERT INTO stories(id,folder_id,created_at,last_at,seq) VALUES (?,?,?,?,?)",
+                      (sid, folder, before, before, i))
+            for f in ("a", "b"):
+                seen = cutoff if sid == "boundary" and f == "b" else before
+                aid = c.execute("INSERT INTO articles(feed_id,url,title,text,published_at,first_seen_at) "
+                                "VALUES (?,?,?,?,?,?)", (f, f"{sid}/{f}", "Title", "Article", before, seen)).lastrowid
+                c.execute("INSERT INTO story_articles(story_id,article_id,joined_at) VALUES (?,?,?)", (sid, aid, seen))
+            if sid == "cached":
+                c.execute("INSERT INTO model_outputs(key,article_id,data,at) VALUES (?,?,?,?)", ("old", aid, "{}", before))
+    c = empty_db.conn
+
+    def authorize(op, table, column, *_):
+        return sqlite3.SQLITE_DENY if op == sqlite3.SQLITE_READ and table == "articles" and column in {
+            "title", "summary", "text",
+        } else sqlite3.SQLITE_OK
+
+    c.set_authorizer(authorize)
+    try:
+        assert (pool := metadata_pool(c, used, {"corpus/a"}, 72, 2)) == {"eligible"}
+    finally:
+        c.set_authorizer(None)
+    with sqlite3.connect(":memory:") as copied:
+        c.backup(copied)
+        keep_pool(copied, pool)
+        assert list(copied.execute("SELECT id FROM stories")) == [("eligible",)]
+        assert list(copied.execute("SELECT first_seen_at FROM articles")) == [(before,), (before,)]
+    assert c.execute("SELECT count(*) FROM stories").fetchone()[0] == 6

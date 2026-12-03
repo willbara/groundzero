@@ -6,8 +6,8 @@ line it shortens (`sentence_fails`): every number, name, quoted word and content
 ("could", "reportedly") or a negation in the line must stay, and a claim must keep its speaker. A sentence may not
 join facts from two lines: on the tuning set, joined facts were where the model distorted. A failed
 sentence after the first is left out; if the first fails, or fewer than two sentences or two outlets are left, the
-card shows the lines themselves instead, word for word with their outlets ("picked"). Fewer than two lines or two
-outlets: no card.
+card shows the lines themselves instead, word for word with their outlets ("picked"); if those are all from one
+outlet, one line from another outlet is added. Fewer than two lines or two outlets: no card.
 
 One call per extracted story (a rule 7 exception, approved 2026-11-30), made in `facts_job.do_diff` after the group
 check. Fails closed: a failed call saves no lines and the page shows no card. The page re-checks the saved lines
@@ -20,15 +20,21 @@ import copy
 import hashlib
 import json
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime
 
+import numpy as np
+
+from ..llm.embed import Embedder
 from ..time import DEFAULT_TZ
 from . import related
 from .verify import _fold, _lacking, check_lines, says
 
 VERSION = "sum1"
+CANDIDATE = "sum2"
+REPEAT_SIMILARITY = 0.95
 MAX_LINES, CLIP, MAX_SENTENCES, MAX_WORDS = 12, 500, 4, 40
+PER_OUTLET = 3  # lines one outlet may put in the model's list: a story's first outlet cannot fill all 12
 MAX_TOKENS, TEMPERATURE, SEED = 300, 0.0, 42
 
 PROMPT = (
@@ -71,6 +77,11 @@ SCHEMA = {"type": "object", "properties": {"summary": {
         "required": ["from", "text"], "additionalProperties": False}}},
     "required": ["summary"], "additionalProperties": False}
 
+CANDIDATE_PROMPT = (
+    "Use the story title only to identify the story. Copy names exactly from the numbered line you cite, "
+    "including a surname on its own. Use lines from at least two different outlets.\n\n" + PROMPT
+)
+
 
 # ── the lines the model may cite ────────────────────────────────────────────
 
@@ -82,23 +93,26 @@ def _line(x: dict, kind: str, who: str | None = None) -> dict:
     return out
 
 
-def lines_of(shown: dict, arts: Sequence) -> list[dict]:
+def lines_of(shown: dict, arts: Sequence, version: str = VERSION) -> list[dict]:
     """The story's lines as its Facts card shows them (`shown` has been through `check_lines`), in article-time
     order: one line per matched group, each individual voice, and each claim whose sentence shows its speaker.
-    At most MAX_LINES: every matched line first, then the others in article-time order."""
+    At most MAX_LINES, and PER_OUTLET from any one outlet (a 12-line list was once 7 from one outlet, the model took
+    its three sentences from that outlet, and the card failed on outlets): every matched line first, then the others
+    in article-time order."""
     at = {a.id: a.at for a in arts}
     out: list[dict] = []
     seen: set[tuple[str, str]] = set()
 
     def add(x: dict, kind: str, who: str | None = None) -> None:
-        if x.get("again") or related.seen_as(x) in seen:
+        if x.get("again") or (version == CANDIDATE and x["f"] == "title") or related.seen_as(x) in seen:
             return
         seen.add(related.seen_as(x))
         out.append(_line(x, kind, who))
 
     for row in shown.get("shared", []):
-        if row.get("lines"):
-            add(min(row["lines"], key=lambda x: (at.get(x["a"]), x["f"] != "title", x["s"])), "matched")
+        candidates = [x for x in row.get("lines", []) if version != CANDIDATE or (x["f"] != "title" and not x.get("again"))]
+        if candidates:
+            add(min(candidates, key=lambda x: (at.get(x["a"]), x["f"] != "title", x["s"])), "matched")
     for row in shown.get("unique", []):
         if row.get("lines"):
             add(row["lines"][0], "voice")
@@ -106,11 +120,15 @@ def lines_of(shown: dict, arts: Sequence) -> list[dict]:
         if row.get("lines") and row.get("who"):
             add(row["lines"][0], "claim", row["who"])
     key = lambda x: (at.get(x["a"]) or datetime.min, x["a"], x["f"] != "title", x["s"])  # noqa: E731
-    if len(out) > MAX_LINES:
-        matched = [x for x in out if x["k"] == "matched"]
-        rest = sorted((x for x in out if x["k"] != "matched"), key=key)
-        out = matched[:MAX_LINES] + rest[:max(0, MAX_LINES - len(matched))]
-    return sorted(out, key=key)
+    matched = [x for x in out if x["k"] == "matched"]
+    rest = sorted((x for x in out if x["k"] != "matched"), key=key)
+    kept: list[dict] = []
+    per: dict[str, int] = {}
+    for x in matched + rest:
+        if len(kept) < MAX_LINES and per.get(x["o"], 0) < PER_OUTLET:
+            kept.append(x)
+            per[x["o"]] = per.get(x["o"], 0) + 1
+    return sorted(kept, key=key)
 
 
 def _when(dt) -> str:
@@ -268,7 +286,7 @@ def _repeats(a: str, b: str) -> bool:
     return bool(figs(a) & figs(b)) and bool({n.lower() for n in _names(a)} & {n.lower() for n in _names(b)})
 
 
-def build(data, lines: Sequence[dict]) -> dict:
+def build(data, lines: Sequence[dict], version: str = VERSION) -> dict:
     """The saved summary from the model's reply: {v, form, sentences: [{text, from}], lines, dropped, fail}. `from`
     is an index into `lines`, the lines shortened, in reading order. A sentence after the first that fails the check
     is left out (`dropped`, kept for checking), as is a second sentence from a line already used. The card falls
@@ -286,7 +304,13 @@ def build(data, lines: Sequence[dict]) -> dict:
             tried.append((text, None, "no line named"))
             continue
         line = lines[n - 1]
-        tried.append((text, line, "line used twice" if n in used else sentence_fails(text, line)))
+        if n in used:
+            why = "line used twice"
+        elif version == CANDIDATE and line["f"] == "title":
+            why = "headline used as prose"
+        else:
+            why = sentence_fails(text, line)
+        tried.append((text, line, why))
         used.add(n)
     for i, (t, x, why) in enumerate(tried):  # a later sentence making an earlier one's point again
         if not why and (k := next((j for j, (u, _, w) in enumerate(tried[:i]) if not w and _repeats(u, t)), None)) is not None:
@@ -299,47 +323,95 @@ def build(data, lines: Sequence[dict]) -> dict:
     if fail:
         named = list(dict.fromkeys(id(x) for _, x, _ in tried if x))
         by_id = {id(x): x for _, x, _ in tried if x}
-        return as_picked({"v": VERSION, "form": "written", "sentences": [], "lines": [by_id[i] for i in named],
-                          "dropped": dropped, "fail": fail})
-    return {"v": VERSION, "form": "written", "lines": cited, "dropped": dropped, "fail": "",
+        return as_picked({"v": version, "form": "written", "sentences": [], "lines": [by_id[i] for i in named],
+                          "dropped": dropped, "fail": fail}, lines)
+    return {"v": version, "form": "written", "lines": cited, "dropped": dropped, "fail": "",
             "sentences": [{"text": t, "from": i} for i, (t, _) in enumerate(kept)]}
 
 
-def as_picked(s: dict) -> dict:
-    """The fallback: the cited lines word for word, at most MAX_SENTENCES of them, in the order first cited."""
-    lines = list(s["lines"])[:MAX_SENTENCES]
+def as_picked(s: dict, pool: Sequence[dict] = ()) -> dict:
+    """The fallback: the cited lines word for word, at most MAX_SENTENCES of them, in the order first cited. When
+    the model cited lines from one outlet only, one line from another outlet (`pool` is the list it chose from; a
+    matched line first, then reading order) takes the last place, so a story many outlets told still gets a card.
+    Nothing the model cited is needed for that line to be shown: it is an outlet's own sentence, as every picked
+    line is. No lines cited: no card."""
+    lines = list(s["lines"])
+    if lines and _outlets(lines) < 2:
+        have = {x["o"] for x in lines}
+        more = next((x for x in sorted(pool, key=lambda x: x["k"] != "matched") if x["o"] not in have), None)
+        if more:
+            lines = lines[:MAX_SENTENCES - 1] + [more]
+    lines = lines[:MAX_SENTENCES]
     if len(lines) < 2 or _outlets(lines) < 2:
         lines = []
     return {**s, "form": "picked", "lines": lines}
 
 
-def request_key(model: str, messages: list[dict]) -> str:
+async def remove_repeated_sentences(result: dict, embed: Callable[[list[str]], Awaitable[np.ndarray]]) -> dict:
+    """Keep the earliest of near-identical sentences, using normalized vectors for the words shown."""
+    lines, sentences = result["lines"], result["sentences"]
+    texts = [s["text"] for s in sentences] if result["form"] == "written" else [x["t"] for x in lines]
+    if len(texts) < 2:
+        return result
+    vectors = await embed(texts)
+    similarities = vectors @ vectors.T
+    kept: list[int] = []
+    dropped = list(result["dropped"])
+    for index, line in enumerate(lines):
+        previous = next((i for i in kept if similarities[i, index] >= REPEAT_SIMILARITY), None)
+        if previous is None:
+            kept.append(index)
+        else:
+            dropped.append({"text": texts[index], "line": line["t"], "fail": f"repeats sentence {previous + 1}"})
+    selected = [lines[i] for i in kept]
+    if len(selected) < 2 or _outlets(selected) < 2:
+        return {**result, "lines": [], "sentences": [], "dropped": dropped,
+                "fail": "fewer than 2 distinct lines or outlets"}
+    return {**result, "lines": selected, "dropped": dropped,
+            "sentences": [{"text": sentences[i]["text"], "from": j} for j, i in enumerate(kept)] if sentences else []}
+
+
+def prompt_for(version: str) -> str:
+    return CANDIDATE_PROMPT if version == CANDIDATE else PROMPT
+
+
+def request_key(model: str, messages: list[dict], embed_model: str = "") -> str:
     sent = [model, messages, SCHEMA, MAX_TOKENS, TEMPERATURE, SEED, True]
+    if embed_model:
+        sent.extend((CANDIDATE, embed_model, REPEAT_SIMILARITY))
     return hashlib.sha256(json.dumps(sent, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
 async def make(chat, facts: dict, arts: Sequence, title: str, names: dict[str, str], sem: asyncio.Semaphore,
-               model: str = "", saved: Callable[[str], dict | None] = lambda key: None
+               model: str = "", saved: Callable[[str], dict | None] = lambda key: None,
+               *, version: str = VERSION, embedder: Embedder | None = None
                ) -> tuple[dict, tuple[str, int, dict] | None]:
     """(the summary for one checked pipeline result, the new reply to save as (key, article id, data) or None).
     The same lines asked of the same model again reuse the saved reply (`saved`), so an unchanged story costs no
     call. Any failure saves no lines."""
     try:
         shown = check_lines(copy.deepcopy(facts), arts, require_check=True, verify_rows=False)
-        lines = lines_of(shown, arts)
+        lines = lines_of(shown, arts, version)
         if len(lines) < 2 or _outlets(lines) < 2:
-            return {"v": VERSION, "lines": [], "error": "", "fail": "fewer than 2 lines or outlets to choose from"}, None
-        msgs = [{"role": "system", "content": PROMPT}, {"role": "user", "content": prompt_text(title, lines, names, arts)}]
-        key = request_key(model, msgs)
+            return {"v": version, "lines": [], "error": "", "fail": "fewer than 2 lines or outlets to choose from"}, None
+        msgs = [{"role": "system", "content": prompt_for(version)},
+                {"role": "user", "content": prompt_text(title, lines, names, arts)}]
+        candidate = version == CANDIDATE
+        if candidate and embedder is None:
+            return {"v": version, "lines": [], "error": "summary embedding service is required"}, None
+        key = request_key(model, msgs, embedder.model if candidate else "")
         if (before := saved(key)) is not None:
-            return build(before["data"], lines), None
+            return (before["data"] if candidate else build(before["data"], lines)), None
         async with sem:
             res = await chat.chat(msgs, schema=SCHEMA, max_tokens=MAX_TOKENS, temperature=TEMPERATURE, seed=SEED,
                                   no_think=True)
         data = res.data if isinstance(res.data, dict) else {}
-        return build(data, lines), (key, lines[0]["a"], data)
+        result = build(data, lines, version)
+        if candidate:
+            result = await remove_repeated_sentences(result, embedder.embed_texts)
+        return result, (key, lines[0]["a"], result if candidate else data)
     except Exception as e:  # noqa: BLE001  a failed summary must never lose the run's extraction
-        return {"v": VERSION, "lines": [], "error": f"{type(e).__name__}: {e}"[:200]}, None
+        return {"v": version, "lines": [], "error": f"{type(e).__name__}: {e}"[:200]}, None
 
 
 def recheck(f: dict) -> None:
@@ -348,21 +420,26 @@ def recheck(f: dict) -> None:
     gets `m`, the outlets of the match it shows (itself alone for a voice or a claim). Drops what the page doesn't
     need, and the summary itself below two lines or two outlets. Mutates `f`."""
     s = f.pop("summary", None)
-    if not isinstance(s, dict) or s.get("v") != VERSION or not s.get("lines"):
+    if not isinstance(s, dict) or s.get("v") not in {VERSION, CANDIDATE} or not s.get("lines"):
         return
-    shown: dict[tuple[str, str], list[str]] = {}
+    shown: dict[tuple[str, int, str, str], tuple[dict, list[str]]] = {}
+
+    def cite(x: dict) -> tuple[str, int, str, str]:
+        return x["o"], x["a"], x["f"], x["t"]
+
     for row in f.get("shared", []):
+        sources = list(dict.fromkeys(y["o"] for y in row["lines"]))
         for x in row.get("lines", []):
-            shown.setdefault(related.seen_as(x), list(dict.fromkeys(y["o"] for y in row["lines"])))
+            shown.setdefault(cite(x), (x, sources))
     for key in ("unique", "claims"):
         for row in f.get(key, []):
             for x in row.get("lines", [])[:1]:
-                shown.setdefault(related.seen_as(x), [x["o"]])
+                shown.setdefault(cite(x), (x, [x["o"]]))
     lines = []
     for x in s["lines"]:
-        k = (x["o"], x["t"])
-        if k in shown:
-            lines.append({**{k2: x[k2] for k2 in ("o", "a", "f", "s", "e", "t")}, "m": shown[k]})
+        if valid := shown.get(cite(x)):
+            line, sources = valid
+            lines.append({**{k: line[k] for k in ("o", "a", "f", "s", "e", "t")}, "m": sources})
     if len(lines) != len(s["lines"]) and s.get("form") == "written":
         s = {**s, "form": "picked"}
     if s.get("form") == "picked":

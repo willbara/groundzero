@@ -188,7 +188,7 @@ async def refresh_story(story_id: str, request: Request, asof: str | None = None
     newest = facts_job.chosen_articles(c, d, feeds, hint, cfg.embed.name, latest=True)[0]
     busiest = facts_job.chosen_articles(c, d, feeds, hint, cfg.embed.name)[0]
     report = {"tried": got.tried, "changed": len(got.changed), "failed": got.failed, "joined": joined,
-              "moved": {a.id for a in newest} != {a.id for a in busiest}, "read": False}
+              "moved": {a.id for a in newest} != {a.id for a in busiest}, "read": False, "summary": False}
     if snap.settings.get("provider") != "off" and newest and extract.signature(newest) != (meta["sig"] if meta else None):
         with db.tx() as t:
             repo.follow(t, story_id)
@@ -204,6 +204,9 @@ async def refresh_story(story_id: str, request: Request, asof: str | None = None
         if not jobs:
             raise HTTPException(502, "; ".join(lines) or "extraction failed")
         report["read"] = True
+    elif meta and snap.settings.get("provider") != "off":  # not read again: its summary may be missing or out of date
+        progress(READ_FROM, "Writing the summary")
+        report["summary"] = await facts_job.remake_summary(db, llm, cfg, snap.settings, d, list(feeds.values()))
     progress(1.0, "Done")
     out = derived_payload(snapshot(c, at))
     out["refresh"] = report
