@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import sqlite3
-
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from .. import repo
+from ..db import Database
 from ..pipeline.runner import STAGES, Busy
 from . import deps
 
@@ -35,13 +34,14 @@ async def start_run(request: Request, body: dict | None = Body(default=None)):
 
 
 @router.get("/runs")
-def list_runs(limit: int = 20, c: sqlite3.Connection = Depends(deps.conn)):
-    return repo.runs_list(c, min(max(limit, 1), 200))
+def list_runs(limit: int = 20, db: Database = Depends(deps.db)):
+    return repo.runs_list(db.conn, min(max(limit, 1), 200))
 
 
 @router.get("/runs/{run_id}")
-def get_run(run_id: int, c: sqlite3.Connection = Depends(deps.conn)):
-    r = repo.run_get(c, run_id)
+def get_run(run_id: int, db: Database = Depends(deps.db)):
+    with db.tx(write=False) as c:
+        r = repo.run_get(c, run_id)
     if not r:
         raise HTTPException(404, "no such run")
     return r

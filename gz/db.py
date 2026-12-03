@@ -87,12 +87,13 @@ class Database:
         return c
 
     @contextmanager
-    def tx(self) -> Iterator[sqlite3.Connection]:
+    def tx(self, *, write: bool = True) -> Iterator[sqlite3.Connection]:
+        """Read a consistent snapshot, or reserve the writer up front for a write transaction."""
         c = self.conn
         if c.in_transaction:  # nested: join the outer transaction
             yield c
             return
-        c.execute("BEGIN IMMEDIATE")
+        c.execute("BEGIN IMMEDIATE" if write else "BEGIN")
         try:
             yield c
         except BaseException:

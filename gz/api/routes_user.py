@@ -1,8 +1,6 @@
 """Per-user state that the demo kept in localStorage: settings, bookmarks, read state."""
 from __future__ import annotations
 
-import sqlite3
-
 from fastapi import APIRouter, Body, Depends, HTTPException
 
 from .. import repo
@@ -14,8 +12,8 @@ router = APIRouter(prefix="/api")
 
 
 @router.get("/settings")
-def get_settings(c: sqlite3.Connection = Depends(deps.conn)):
-    return user_settings.load(c)
+def get_settings(db: Database = Depends(deps.db)):
+    return user_settings.load(db.conn)
 
 
 @router.put("/settings")
@@ -45,8 +43,8 @@ def bookmark_off(article_id: int, db: Database = Depends(deps.db)):
 
 
 @router.get("/bookmarks")
-def list_bookmarks(c: sqlite3.Connection = Depends(deps.conn)):
-    return [{"id": r["article_id"], "savedAt": r["saved_at"]} for r in repo.bookmarks(c)]
+def list_bookmarks(db: Database = Depends(deps.db)):
+    return [{"id": r["article_id"], "savedAt": r["saved_at"]} for r in repo.bookmarks(db.conn)]
 
 
 @router.post("/read/{story_id}")

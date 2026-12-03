@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-import sqlite3
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -54,16 +53,18 @@ def source_icon(name: str, db: Database = Depends(deps.db)):
 
 
 @router.get("/storage")
-def storage_use(c: sqlite3.Connection = Depends(deps.conn), db: Database = Depends(deps.db)):
-    return storage(c, db.path)
+def storage_use(db: Database = Depends(deps.db)):
+    with db.tx(write=False) as c:
+        return storage(c, db.path)
 
 
 @router.get("/state")
 def state(request: Request, asof: str | None = None, shape: str | None = None,
-          c: sqlite3.Connection = Depends(deps.conn), cfg: Config = Depends(deps.cfg), defer_previews: bool = False):
-    if shape == "demo":
-        return demo_shape(c, cfg)
-    out = full_state(c, cfg, deps.parse_asof(asof), defer_previews=defer_previews)
+          db: Database = Depends(deps.db), cfg: Config = Depends(deps.cfg), defer_previews: bool = False):
+    with db.tx(write=False) as c:
+        if shape == "demo":
+            return demo_shape(c, cfg)
+        out = full_state(c, cfg, deps.parse_asof(asof), defer_previews=defer_previews)
     sch = getattr(request.app.state, "scheduler", None)
     runner = getattr(request.app.state, "runner", None)
     on = bool(sch and sch.task)
@@ -80,7 +81,7 @@ def state(request: Request, asof: str | None = None, shape: str | None = None,
 
 
 @router.get("/articles/text")
-def article_text(ids: str, c: sqlite3.Connection = Depends(deps.conn), preview: bool = False):
+def article_text(ids: str, db: Database = Depends(deps.db), preview: bool = False):
     """Return {id: text} for up to 500 article IDs. `preview` limits each to the snapshot preview length."""
     try:
         want = [int(x) for x in ids.split(",")]
@@ -88,24 +89,28 @@ def article_text(ids: str, c: sqlite3.Connection = Depends(deps.conn), preview: 
         raise HTTPException(422, "ids must be article numbers") from None
     if len(want) > 500:
         raise HTTPException(422, "at most 500 ids at a time")
-    texts = full_texts(c, want)
+    with db.tx(write=False) as c:
+        texts = full_texts(c, want)
     return {aid: text[:PREVIEW_CHARS] for aid, text in texts.items()} if preview else texts
 
 
 @router.get("/derived")
-def derived(asof: str | None = None, c: sqlite3.Connection = Depends(deps.conn)):
+def derived(asof: str | None = None, db: Database = Depends(deps.db)):
     """Server-owned story values (indep, copyOf, tier, lead, post-gate facts) and totals, as of an instant."""
-    return derived_payload(snapshot(c, deps.parse_asof(asof)))
+    with db.tx(write=False) as c:
+        snap = snapshot(c, deps.parse_asof(asof))
+    return derived_payload(snap)
 
 
 @router.get("/stories/{story_id}/closest")
 def closest(story_id: str, feeds: str, asof: str | None = None,
-            c: sqlite3.Connection = Depends(deps.conn), cfg: Config = Depends(deps.cfg)):
+            db: Database = Depends(deps.db), cfg: Config = Depends(deps.cfg)):
     """`feeds`: up to 200 feed ids, comma-separated. Each one's nearest article to a story it isn't in."""
     want = list(dict.fromkeys(f for f in feeds.split(",") if f))
     if len(want) > 200:
         raise HTTPException(422, "at most 200 feeds at a time")
-    return closest_articles(c, cfg.embed.name, story_id, want, deps.parse_asof(asof))
+    with db.tx(write=False) as c:
+        return closest_articles(c, cfg.embed.name, story_id, want, deps.parse_asof(asof))
 
 
 @router.post("/stories/{story_id}/extract")
@@ -206,7 +211,9 @@ async def refresh_story(story_id: str, request: Request, asof: str | None = None
 
 
 @router.get("/digest.html", response_class=HTMLResponse)
-def digest_html(c: sqlite3.Connection = Depends(deps.conn), cfg: Config = Depends(deps.cfg)):
+def digest_html(db: Database = Depends(deps.db), cfg: Config = Depends(deps.cfg)):
     """Static HTML digest (no JavaScript), e.g. to save or mail."""
     from ..export import digest_html as render
-    return HTMLResponse(render(c, cfg), headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
+    with db.tx(write=False) as c:
+        html = render(c, cfg)
+    return HTMLResponse(html, headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})

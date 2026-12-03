@@ -106,6 +106,7 @@ def _checked_facts(facts: dict, arts: Sequence[Article], gate: str, checked: boo
     hit = _FACTS_CACHE.get(key)
     if hit is not None:
         return copy.deepcopy(hit)
+    facts = copy.deepcopy(facts)
     support_check(facts, arts)
     if checked:  # a pipeline result: its source lines must still match the articles
         check_lines(facts, arts, require_check=True, verify_rows=False)
@@ -137,7 +138,7 @@ def derive(stories: Sequence[Story], articles: Iterable[Article], feeds: Sequenc
         order = lead_order([a.title for a in arts])
         d = Derived(id=s.id, folder=s.folder, arts=arts, indep=src.indep, copy_of=src.copy_of, feeds=src.order,
                     first=arts[0].at, last=max(a.at for a in arts), lead=arts[order[0]],
-                    facts=copy.deepcopy(s.checked or s.facts) if (s.checked or s.facts) else None,
+                    facts=(s.checked or s.facts) or None,
                     extracted=s.id in extracted, order=tuple(order))
         out[s.id] = d
         ranked.append(Ranked(id=s.id, folder=s.folder, indep=d.indep, n_feeds=len(d.feeds), first=d.first,
@@ -150,8 +151,9 @@ def derive(stories: Sequence[Story], articles: Iterable[Article], feeds: Sequenc
     by_id = {s.id: s for s in stories}
     tot = {"ok": 0, "bad": 0, "moved": 0}
     for d in out.values():
-        if d.facts and check_facts:
-            d.facts = _checked_facts(d.facts, d.arts, settings.gate, bool(by_id[d.id].checked))
+        if d.facts:
+            d.facts = (_checked_facts(d.facts, d.arts, settings.gate, bool(by_id[d.id].checked))
+                       if check_facts else copy.deepcopy(d.facts))
         st = fact_stats(d.facts, d.arts, d.show_facts, settings.gate,
                         prechecked=bool(d.facts and check_facts))
         for k in tot:

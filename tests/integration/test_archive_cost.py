@@ -79,7 +79,7 @@ def test_the_page_gets_only_what_it_shows(live, cfg):
     assert [a["ed"][0]["was"] for a in state["articles"] if "ed" in a] == ["solo before"]
     (mark,) = state["bookmarks"]  # the saved article outside the window still comes whole, edit included
     assert mark["article"]["h"] == "kept-from-long-ago" and mark["article"]["ed"][0]["was"] == "saved before"
-    assert export(live.conn).body.count(b"kept-from-long-ago") >= 1
+    assert export(live).body.count(b"kept-from-long-ago") >= 1
     old = live.conn.execute("SELECT id FROM articles WHERE title='old0'").fetchone()[0]
     assert full_texts(live.conn, [old])[str(old)].startswith("old0 ")
 
@@ -126,7 +126,7 @@ def steps(db) -> dict:
 
     return {
         "the page's data": lambda: full_state(c, cfg),
-        "export": lambda: export(c),
+        "export": lambda: export(db),
         "full text of a listed article": lambda: full_texts(c, [fresh]),
         "storing a changed feed": lambda: [fetch.store_result(c, f, fetch.FetchResult(
             feed_id=f.id, status=200, entries=[entry(f"fresh-{f.id}"), entry(f"brand-new-{f.id}")]), now) for f in feeds],

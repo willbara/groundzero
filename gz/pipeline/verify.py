@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 from array import array
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Sequence
 from functools import lru_cache
 from typing import Any
@@ -344,15 +345,18 @@ def _ends_sentence(T: str, m: re.Match) -> bool:
     return True
 
 
+_SENTENCE_ENDS = BoundedCache(max_entries=512, max_weight=2_000_000)
+
+
 def _sentence_span(T: str, i: int, j: int) -> tuple[int, int]:
     """Start and end of the sentence (or sentences) holding T[i:j]."""
-    a = 0
-    for m in _END.finditer(T):
-        if (m.end() <= i or m.end() >= j) and _ends_sentence(T, m):
-            if m.end() > i:
-                return a, m.end()
-            a = m.end()
-    return a, len(T)
+    ends = _SENTENCE_ENDS.get(T)
+    if ends is None:
+        ends = array("I", (m.end() for m in _END.finditer(T) if _ends_sentence(T, m)))
+        _SENTENCE_ENDS.put(T, ends, weight=len(T) + ends.itemsize * len(ends))
+    before = bisect_right(ends, i)
+    after = bisect_left(ends, j, lo=before)
+    return (ends[before - 1] if before else 0, ends[after] if after < len(ends) else len(T))
 
 
 _QUOTE_MAX = 600  # longest shown line a quotation may be widened to
@@ -646,9 +650,16 @@ _PRONOUN_SUBJECTS = frozenset("He She They It I We You".split())
 _PIECES = 3  # most separate parts a rejected quote may be built from and still be called "joined"
 
 
-@lru_cache(maxsize=256)
-def _piece_rx(piece: str) -> re.Pattern:
-    return re.compile(rf"(?<!\w){re.escape(piece)}(?!\w)")
+def _whole_piece_at(text: str, piece: str, start: int) -> int:
+    at = text.find(piece, start)
+    while at >= 0:
+        end = at + len(piece)
+        before = text[at - 1] if at else ""
+        after = text[end:end + 1]
+        if not (before.isalnum() or before == "_" or after.isalnum() or after == "_"):
+            return at
+        at = text.find(piece, at + 1)
+    return -1
 
 
 def quote_gaps(arts: Sequence[Art], q: dict) -> list[str] | None:
@@ -663,11 +674,11 @@ def quote_gaps(arts: Sequence[Art], q: dict) -> list[str] | None:
     while i < len(words) and parts < _PIECES:
         for j in range(len(words), i, -1):
             piece = " ".join(words[i:j]).strip(_EDGE + "[]-")
-            hit = len(piece) >= _MIN_PIECE and _piece_rx(piece).search(Tf, pos)
-            if hit:
+            hit = _whole_piece_at(Tf, piece, pos) if len(piece) >= _MIN_PIECE else -1
+            if hit >= 0:
                 if parts:
-                    gaps.append(T[idx[pos]:idx[hit.start()]].strip() if hit.start() < len(idx) else "")
-                pos, parts, i = hit.end(), parts + 1, j
+                    gaps.append(T[idx[pos]:idx[hit]].strip() if hit < len(idx) else "")
+                pos, parts, i = hit + len(piece), parts + 1, j
                 break
         else:
             if words[i].strip(_EDGE + "[]-"):

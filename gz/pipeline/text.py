@@ -71,6 +71,8 @@ class HasHeadline(Protocol):
 def lead_order(heads: Sequence[str]) -> list[int]:
     """Indexes of the headlines, nearest the cluster centroid first, approximated by word overlap (demo `setTitle`).
     The first one titles the story. Ties keep the order given."""
+    if len(heads) < 2:
+        return list(range(len(heads)))
     ws = [words(h) for h in heads]
     scores = [sum(1 for j, wj in enumerate(ws) if j != i for x in wj if x in wi) / math.sqrt(max(1, len(wi)))
               for i, wi in enumerate(ws)]

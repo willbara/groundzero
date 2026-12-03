@@ -3,9 +3,15 @@ from __future__ import annotations
 
 import json
 import subprocess
+from contextlib import closing
+from datetime import timedelta
 from pathlib import Path
 
+from feedfix import FX, feed_ids
+
 from gz import repo
+from gz.db import connect
+from gz.time import to_iso
 
 ROOT = Path(__file__).resolve().parents[2]
 GOLDEN = ROOT / "tests" / "golden"
@@ -41,11 +47,39 @@ def test_derived_asof_all_articles(client):
     assert new_drop and new_drop[0]["q"]["t"].startswith("the government does not see Jensen's return")
 
 
-def test_asof_unapplies_later_revisions(client):
-    early = {a["id"]: a for a in client.get("/api/state").json()["articles"]}
-    late = {a["id"]: a for a in client.get("/api/state", params={"asof": "2026-11-24T05:59:00Z"}).json()["articles"]}
-    assert early[15]["h"] != late[15]["h"] and "ed" in late[15] and "ed" not in early[15]
-    assert late[15]["h"] == "When You Run the Port They Let You Cut Safety Corners"
+def test_asof_unapplies_later_revisions(pipeline_client):
+    client = pipeline_client
+    edit = next(e for e in FX.edits if e.field == "title")
+    before = to_iso(edit.seen_at - timedelta(seconds=1))
+    early = {a["id"]: a for a in client.get("/api/state", params={"asof": before}).json()["articles"]}
+    late = {a["id"]: a for a in client.get("/api/state", params={"asof": to_iso(edit.seen_at)}).json()["articles"]}
+    aid = edit.article_id
+    assert early[aid]["h"] == edit.old and "ed" not in early[aid]
+    assert late[aid]["h"] == edit.new and "ed" in late[aid]
+
+
+def test_state_keeps_its_snapshot_during_feed_removal(pipeline_client, pipeline_db, monkeypatch):
+    fid = feed_ids()[0]
+    feed_row = repo.feed_row
+    removed = False
+
+    def remove_during_read(c, feed_id):
+        nonlocal removed
+        if feed_id == fid and not removed:
+            with closing(connect(pipeline_db.path)) as writer:
+                writer.execute("BEGIN IMMEDIATE")
+                repo.delete_feed(writer, fid)
+                writer.commit()
+            removed = True
+        return feed_row(c, feed_id)
+
+    monkeypatch.setattr(repo, "feed_row", remove_during_read)
+    first = pipeline_client.get("/api/state").json()
+    following = pipeline_client.get("/api/state").json()
+    assert removed and fid in {f["id"] for f in first["feeds"]}
+    assert fid in {a["f"] for a in first["articles"]}
+    assert fid not in {f["id"] for f in following["feeds"]}
+    assert fid not in {a["f"] for a in following["articles"]}
 
 
 def test_settings_roundtrip_and_validation(any_client):
@@ -78,11 +112,12 @@ def test_what_is_left_of_the_removed_api_option(any_client, any_db):
     assert client.get("/api/state").json()["settings"]["provider"] == "local"
 
 
-def test_cutoff_change_changes_tiers(client):
+def test_cutoff_change_changes_tiers(pipeline_client):
+    client = pipeline_client
     before = client.get("/api/derived").json()["totals"]["tierB"]
     client.put("/api/settings", json={"cutoff": 8})
     after = client.get("/api/derived").json()["totals"]["tierB"]
-    assert before == 10 and after < before
+    assert before == FX.case["tier_b"] and after < before
 
 
 def test_bookmarks_and_read_state(pipeline_client, pipeline_db):

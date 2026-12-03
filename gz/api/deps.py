@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import sqlite3
 from datetime import datetime
 
 from fastapi import HTTPException, Request
@@ -11,11 +10,9 @@ from ..time import parse_iso
 
 
 def db(request: Request) -> Database:
+    # A sync dependency and its handler can run on different worker threads. Hand the handler
+    # the database so it gets its own thread's connection when it actually starts work.
     return request.app.state.db
-
-
-def conn(request: Request) -> sqlite3.Connection:
-    return request.app.state.db.conn
 
 
 def cfg(request: Request) -> Config:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import sqlite3
 import tempfile
 from pathlib import Path
 
@@ -24,15 +23,18 @@ def _attachment(name: str) -> dict[str, str]:
 
 
 @router.get("/export")
-def export(c: sqlite3.Connection = Depends(deps.conn)):
+def export(db: Database = Depends(deps.db)):
     """Settings, folders, sources and saved articles as one JSON file."""
-    return JSONResponse(backup.export_config(c), headers=_attachment("groundzero-config.json"))
+    with db.tx(write=False) as c:
+        data = backup.export_config(c)
+    return JSONResponse(data, headers=_attachment("groundzero-config.json"))
 
 
 @router.get("/export/opml")
-def export_opml(c: sqlite3.Connection = Depends(deps.conn)):
-    return Response(opml.export(repo.list_folders(c), repo.list_feeds(c)), media_type="text/x-opml",
-                    headers=_attachment("groundzero-sources.opml"))
+def export_opml(db: Database = Depends(deps.db)):
+    with db.tx(write=False) as c:
+        data = opml.export(repo.list_folders(c), repo.list_feeds(c))
+    return Response(data, media_type="text/x-opml", headers=_attachment("groundzero-sources.opml"))
 
 
 @router.post("/restore")
