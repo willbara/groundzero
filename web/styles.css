@@ -1227,18 +1227,18 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
   background: linear-gradient(var(--surface-hi), var(--surface-hi)) var(--bg); }
 .ntf-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 /* a note: its kind's icon in its tone, what happened, the story it's about, and when; an unread one is tinted and dotted */
-.ntf-item { position: relative; width: 100%; display: flex; align-items: flex-start; gap: 11px; padding: 10px 10px 10px 12px; border-radius: 11px; text-align: left; color: var(--text); }
+.ntf-item { position: relative; width: 100%; display: flex; align-items: flex-start; gap: 11px; padding: 10px; border-radius: 11px; text-align: left; color: var(--text); }
 button.ntf-item { cursor: pointer; transition: background .12s; }
 button.ntf-item:hover { background: var(--hover); }
 button.ntf-item:hover b { text-decoration: underline; text-decoration-color: var(--tone-line); text-underline-offset: 3px; }
 .ntf-item.unread { background: color-mix(in oklab, var(--tone) 5%, transparent); }
-.ntf-item.unread::before { content: ""; position: absolute; left: 3px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--tone); }
+.ntf-item.unread::before { content: ""; position: absolute; left: 4px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--tone); }
 .ntf-ico { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--tone-soft); border: 1px solid var(--tone-line); color: var(--tone); }
 .ntf-ico .i { font-size: 15px; }
-.ntf-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ntf-txt { flex: 1; min-width: 0; align-self: center; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 10px; }
 .ntf-txt b { font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--text-strong); overflow-wrap: anywhere; }
-.ntf-body { font-size: 12.5px; line-height: 1.4; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ntf-txt time { font: 11px var(--mono); color: var(--faint); }
+.ntf-body { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.4; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ntf-txt time { grid-area: 1 / 2; white-space: nowrap; font: 11px var(--mono); color: var(--faint); }
 .ntf-thumb { flex: none; width: 52px; height: 38px; border-radius: 7px; align-self: center; }
 .ntf-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 34px 28px 30px; text-align: center; }
 .ntf-empty .ntf-ico { --tone: var(--c-green); width: 40px; height: 40px; border-radius: 12px; margin-bottom: 4px; }
