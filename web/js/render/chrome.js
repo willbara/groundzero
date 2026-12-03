@@ -127,7 +127,7 @@ export function renderTop() {
     headlines: ["Headlines"],
     saved: ["Saved", `${plural(savedInScope().length, "article")} bookmarked`],
     sources: ["Sources"],
-    pipeline: ["Pipeline", st.lastRun.n ? `Last run #${st.lastRun.n} at ${fmt(st.lastRun.at)} · ${modelName()}` : `No runs yet · ${modelName()}`],
+    pipeline: ["Pipeline"],
     settings: ["Settings"],
   }[st.view];
   const now = nowMin();
