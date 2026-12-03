@@ -47,7 +47,31 @@ export const short = n => { const f = FEEDS.find(x => x.name === n); return (f &
 export const linkOpen = (url, cls = "") => safeHref(url) ? `<a class="${cls}" href="${esc(safeHref(url))}" target="_blank" rel="noopener noreferrer">` : `<span class="${cls}">`;
 export const linkClose = url => safeHref(url) ? "</a>" : "</span>";
 export const outLink = (a, label, cls = "") => `${linkOpen(a.link, cls)}${label}${linkClose(a.link)}`;
-export const articleText = (text, markup = esc) => `<div class="article">${text ? text.split(/\n\n+/).map(p => `<p>${markup(p)}</p>`).join("") : "<p><em>No summary in the feed.</em></p>"}</div>`;
+// Article text mostly holds one paragraph per line, but some pages also break a line mid-sentence (around a link,
+// say), so such a line runs on into the next. A long paragraph is broken after a few sentences, so a page that came
+// without paragraphs isn't a wall: only at a full stop, outside a quotation, and not after a title, initial or
+// abbreviation ("Mr.", "U.S.", "Nov.").
+const MAX_SENTENCES = 4;
+const SENTENCE_GAP = /(?<=\.["”’')\]]*)(?<!\.\.\.)(?<!\b(?:[A-Z]|[A-Za-z]\.[A-Za-z]|Mr|Mrs|Ms|Dr|Prof|Sen|Sens|Rep|Reps|Gov|Lt|Col|Sgt|Capt|Maj|Gen|Adm|Rev|Mt|Ft|St|vs|No|Inc|Corp|Co|Ltd|Jr|Sr|Ave|Calif|Fla|Mass|Mich|Ariz|Colo|Conn|Tenn|Jan|Feb|Mar|Apr|Aug|Sept?|Oct|Nov|Dec|approx)\.)\s+(?=["“‘'(]?[A-Z0-9])/;
+const ENDED = /[.!?…:]["”’')\]]*$/, LEFT_OPEN = /(?:[,;]|\b(?:a|an|the|of|to|and|or|in|on|at|by|for|from|with|as|that|its|their))$/;
+const CARRIES_ON = /^(?:[a-z](?![A-Z])|[,.;)](?:\s|$))/;  // a small letter (not "iPhone") or loose punctuation
+const runsOn = (line, next) => !ENDED.test(line) && !/^[-•*] /.test(next) && (LEFT_OPEN.test(line) || CARRIES_ON.test(next));
+const paragraphs = text => text.split(/\n+/).map(l => l.trim()).filter(Boolean).reduce((out, l) => {
+  const last = out.at(-1);
+  if (last && runsOn(last, l)) out[out.length - 1] += (/^[,.;)]/.test(l) ? "" : " ") + l;
+  else out.push(l);
+  return out;
+}, []).flatMap(line => {
+  const out = [];
+  let held = [], quoted = 0;
+  for (const s of line.split(SENTENCE_GAP)) {
+    held.push(s);
+    quoted += s.split("“").length - s.split("”").length;
+    if (held.length >= MAX_SENTENCES && quoted <= 0) { out.push(held.join(" ")); held = []; }
+  }
+  return held.length ? [...out, held.join(" ")] : out;
+});
+export const articleText = (text, markup = esc, cls = "article") => `<div class="${cls}">${text ? paragraphs(text).map(p => `<p>${markup(p)}</p>`).join("") : "<p><em>No summary in the feed.</em></p>"}</div>`;
 export const qLabel = { F: "full text", P: "partial", T: "teaser" };
 export const qTone = { F: "green", P: "amber", T: "slate" };
 export const qBadge = (q, fid) => fid && q !== "F" && paywalled(fid) ? `<span class="badge-q t-violet" data-tip="${esc("<b>Paywalled</b><span class='m'>Only a teaser is reachable. Not counted as low-quality text.</span>")}">PAYWALL</span>` : `<span class="badge-q t-${qTone[q]}" data-tip="${esc(`<b>${q === "F" ? "Full text" : q === "P" ? "Partial text" : "Teaser only"}</b>`)}">${q === "F" ? "FULL" : q === "P" ? "PART" : "TEASE"}</span>`;

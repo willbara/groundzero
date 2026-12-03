@@ -1,7 +1,7 @@
 // Digest: story list, wire and reader. Split from demo/app.js in phase 3.
 import { alertOf } from "../alerts.js";
 import { extract } from "../extract.js";
-import { artTip, bmBtn, changeOf, countPill, fav, ftag, kpi, names, noData, outLink, qBadge, sThumb, secHead, seg, short, squares, srcLine, thumb, wordDiff } from "./common.js";
+import { articleText, artTip, bmBtn, changeOf, countPill, fav, ftag, kpi, names, noData, outLink, qBadge, sThumb, secHead, seg, short, squares, srcLine, thumb, wordDiff } from "./common.js";
 import { D, FD, FM, S, SM, STOP, copyOf, cutoffOf, editsOf, factStats, feedsOf, folderNames, inScope, indep, isStory, isoMin, live, llmOn, loadText, mutedBy, nowMin, orderedFeedsOf, rankCmp, rankOf, scopeFolders, scopeOf, secPerArticle, showFacts, st, stories, toneOf, typesOf, words, muteHides, showMuted } from "../state.js";
 import { tip } from "../ui.js";
 import { $, I, durStr, esc, fmt, fmtTick, pad2, pct, plural, span } from "../util.js";
@@ -220,7 +220,7 @@ export function singleBody(s) {
   const a = s.arts[0];
   return `<section class="panel t-violet r-sec"><header><h3>${I("user")}One source here: ${esc(FD[a.f].name)}</h3></header>
       <p class="note" style="margin:0 0 14px">${SINGLE_NOTE}</p>
-      ${a.text ? `<p class="r-body-text">${esc(a.text)}${a.cut ? " …" : ""}</p>` : ""}
+      ${a.text ? articleText(a.cut ? `${a.text} …` : a.text, esc, "r-body-text") : ""}
       ${a.cut ? `<p class="note r-body-status" role="status">Loading article text…</p>` : !a.text ? `<p class="note r-body-status">The feed gave a headline only.</p>` : ""}
       <div class="chips">${qBadge(a.q, a.f)}<span class="tag">${fmt(a.time)}</span>${outLink(a, `${I("ext")}Read at ${esc(short(FD[a.f].name))}`, "btn sm")}</div>
     </section>${coveragePanel(s)}`;

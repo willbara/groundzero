@@ -134,6 +134,25 @@ def test_screens_compare_in_source_words_only(sourced, live_server):
         page.click('.match [data-act="article"]')
         marked = page.locator("#modal .article mark.ok").all_text_contents()
         assert any("The storm killed 12 people" in m for m in marked), marked
+        # each stored line is its own paragraph; a long one breaks after four sentences, at a full stop only
+        assert page.locator("#modal .article p").count() >= 4
+
+        def shown(text):
+            return page.evaluate("""async text => {
+                const { articleText } = await import('/js/render/common.js');
+                const box = document.createElement('div');
+                box.innerHTML = articleText(text);
+                return [...box.querySelectorAll('p')].map(p => p.textContent);
+            }""", text)
+
+        assert shown("One. Two. Three. Mr. Four left on Nov. 30. Five.\nSix.") == \
+            ["One. Two. Three. Mr. Four left on Nov. 30.", "Five.", "Six."]
+        assert shown("One. Two. Three. “Why?” Four asked! Still four... Done. Next.") == \
+            ["One. Two. Three. “Why?” Four asked! Still four... Done.", "Next."]
+        assert shown("One. Two. Three. “Four. Five.” Six.") == ["One. Two. Three. “Four. Five.”", "Six."]
+        # a line broken mid-sentence runs on; a subheading and a list keep their own lines
+        assert shown("It streams on\nNetflix\n, they say, and you\ncan watch.\nNew Attacks\nThey grew:\n- one") == \
+            ["It streams on Netflix, they say, and you can watch.", "New Attacks", "They grew:", "- one"]
         page.click('#modal [data-act="close"]')
         page.click('[data-act="gate"]')
         assert page.locator(".checks .fact-tabs button").all_text_contents() == ["Dropped3"]  # no empty tab

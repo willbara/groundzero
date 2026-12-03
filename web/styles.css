@@ -474,7 +474,8 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .q-meta .q-actions .btn.ghost { color: var(--muted); }
 .q-meta .q-actions .btn:hover { text-decoration: none; color: var(--text); }
 /* a one-source story's text */
-.r-body-text { margin: 0 0 var(--read-gap); font: calc(17px * var(--rs)) / var(--read-leading) var(--read-font); }
+.r-body-text { font: calc(17px * var(--rs)) / var(--read-leading) var(--read-font); }
+.r-body-text p { margin: 0 0 var(--read-gap); }
 .note.r-body-status { margin: 0 0 14px; }
 .q-also { margin-top: 8px; font-size: 12px; color: var(--faint); }
 
