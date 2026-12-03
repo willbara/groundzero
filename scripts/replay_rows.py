@@ -14,6 +14,7 @@ import json
 import sqlite3
 import sys
 from collections import Counter
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -35,16 +36,22 @@ class _Art:
 
 
 def replay(db: str) -> list[dict]:
-    c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-    c.row_factory = sqlite3.Row
+    # Filter in SQLite before loading either the article text or its model output.
+    query = (
+        "SELECT a.id, a.feed_id, a.title, a.text, a.published_at, o.data "
+        "FROM model_outputs o JOIN articles a ON a.id=o.article_id "
+        "WHERE a.first_seen_at < ? ORDER BY a.id, o.key"
+    )
+    with closing(sqlite3.connect(f"{Path(db).resolve().as_uri()}?mode=ro", uri=True)) as c:
+        c.row_factory = sqlite3.Row
+        return _replay(c.execute(query, (CUTOFF,)))
+
+
+def _replay(articles: sqlite3.Cursor) -> list[dict]:
     out = []
-    for o in c.execute("SELECT article_id, data FROM model_outputs ORDER BY article_id"):
-        a = c.execute("SELECT id, feed_id, title, text, published_at, first_seen_at FROM articles WHERE id=?",
-                      (o["article_id"],)).fetchone()
-        if a is None or a["first_seen_at"] >= CUTOFF:
-            continue
+    for a in articles:
         art = _Art(a["id"], a["feed_id"], a["title"], a["text"] or "", a["published_at"])
-        for it in json.loads(o["data"]).get("facts", []):
+        for it in json.loads(a["data"]).get("facts", []):
             q = {"o": art.feed, "t": it.get("quote", "")}
             if it["kind"] == "claim":
                 r, kind = {"kind": "claim", "t": it["text"], "o": [art.feed], "q": q}, "claim"
