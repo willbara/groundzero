@@ -20,6 +20,7 @@ export const DEFAULTS = {
   fetchTimeout: 0, fetchTotal: 0, fetchPerHost: 0, fetchGap: 0, fetchPages: 0, fetchImages: 0,
   headlineImages: true, staleAfter: 48,
   folderTones: {}, folderRules: {}, mute: [],
+  muteStories: [], muteMode: "fold", alerts: [], alertMin: 3, alertDesktop: false, follow: [],
   folderOrder: [],
   sideCollapsed: false, syncRead: true, syncStars: true,
 };
@@ -283,14 +284,18 @@ export const paywalled = fid => { const c = cfgOf(fid); return c.paywall === "ye
 
 /* ── mute words: muted stories still count everywhere, they're only collapsed in lists ── */
 export const escRe = w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-export const mutedBy = s => S.mute.find(w => s.arts.some(a => new RegExp(`\\b${escRe(w)}\\b`, "i").test(a.h)));
+export const wordIn = (w, s) => { const re = new RegExp(`\\b${escRe(w)}\\b`, "i"); return re.test(s.title || "") || s.arts.some(a => re.test(a.h)); };
+// a story muted by itself (Mute in its reader) or by a muted word in a headline; "hide" leaves no folded line either
+export const mutedBy = s => S.muteStories.includes(s.id) ? "stories you muted" : S.mute.find(w => wordIn(w, s));
+export const muteHides = () => S.muteMode === "hide";
+export const showMuted = () => st.showMuted && !muteHides();
 
 /* ── boot: the code the demo ran at load, in the same order ── */
 export function init(data) {
   D = data;
   Object.assign(S, D.settings || {});
   ["folderTones", "folderRules"].forEach(k => { if (!S[k] || typeof S[k] !== "object" || Array.isArray(S[k])) S[k] = {}; });
-  if (!Array.isArray(S.mute)) S.mute = [];
+  ["mute", "muteStories", "alerts", "follow"].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });
   if (!Array.isArray(S.folderOrder)) S.folderOrder = [];
   if (!Array.isArray(S.mySources)) S.mySources = [];
   (D.paywallHint || []).forEach(f => PAYWALL_HINT.add(f));

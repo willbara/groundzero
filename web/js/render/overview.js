@@ -1,7 +1,7 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { bmBtn, fav, linkClose, linkOpen, names, qBadge, sThumb, secHead, seg, short, srcLine } from "./common.js";
 import { range } from "./settings.js";
-import { FD, S, SM, articles, copyOf, editsOf, feedsOf, inScope, indep, isStory, live, mutedBy, nowMin, scopeFolders, scopeOf, st, stories, storyDataVersion, toneOf } from "../state.js";
+import { FD, S, SM, articles, copyOf, editsOf, feedsOf, inScope, indep, isStory, live, mutedBy, nowMin, scopeFolders, scopeOf, st, stories, storyDataVersion, toneOf, muteHides, showMuted } from "../state.js";
 import { tip } from "../ui.js";
 import { I, esc, fmt, pad2, plural, span } from "../util.js";
 
@@ -104,7 +104,7 @@ export function viewOverview() {
     const base = previous ? previous.get(fo.id) || [] : null;
     const move = s => moveTag(s, ranked.indexOf(s), base);  // by its place in the whole folder, whatever is filtered out
     let list = ranked, muted = list.filter(mutedBy);
-    if (!st.showMuted) list = list.filter(s => !mutedBy(s));
+    if (!showMuted()) list = list.filter(s => !mutedBy(s));
     if (k === "feed") list = list.filter(s => s.feeds.has(id));
     list = list.slice(0, S.ovTop);
     const head = secHead(tone, "folder", esc(fo.name));
@@ -118,7 +118,7 @@ export function viewOverview() {
           <span class="ov-meta"><span>${srcLine(lead, feedsOf(lead).length)}</span>${sinceTag(lead)}${ln ? `<span><b>+${ln}</b> this hour</span>` : ""}<span>updated ${span(now - lead.last)} ago</span></span>${growth(lead, 200, 34)}</div></div>
         ${st.ovOpen.has(lead.id) ? entries(lead) : ""}</div>
       ${rest.length ? `<div class="ov-list">${rest.map((s, i) => `<div class="ov-item${st.ovOpen.has(s.id) ? " open" : ""}"><div class="ov-row t-${tone}"><button type="button" class="ov-open" data-act="story" data-id="${s.id}"><span class="rkcol"><span class="rk">${pad2(i + 2)}</span>${move(s)}</span><span class="h">${esc(s.title)}<small>${s.topic ? `${esc(s.topic)} · ` : ""}updated ${span(now - s.last)} ago ${sinceTag(s)}</small></span></button><button type="button" class="ov-more" ${who(s)} aria-label="Who's reporting: ${esc(s.title)}">${favStack(s, 5)}<span class="count" data-tip="${esc(`<b>${indep(s)} independent of ${s.feeds.size} outlets</b>`)}">${I("users")}${indep(s)}</span>${growth(s)}${chev(s)}</button></div>${st.ovOpen.has(s.id) ? entries(s) : ""}</div>`).join("")}</div>` : ""}
-      ${muted.length ? `<button class="muted-row" data-act="showmuted">${I("mute")}<span>${plural(muted.length, "muted story", "muted stories")}</span><span class="tag">${st.showMuted ? "hide" : "show"}</span></button>` : ""}
+      ${muted.length && !muteHides() ? `<button class="muted-row" data-act="showmuted">${I("mute")}<span>${plural(muted.length, "muted story", "muted stories")}</span><span class="tag">${st.showMuted ? "hide" : "show"}</span></button>` : ""}
     </section>`;
   }).join("");
   const editEvs = articles.filter(a => a.edits && inScope(SM[a.story])).flatMap(a => a.edits.map(e => ({ t: e.at, html: `<button class="ev t-pink${a.id === st.freshArt ? " fresh" : ""}" data-act="story" data-id="${a.story}"><span class="t">${fmt(e.at)}</span>${fav(a.f, "sm")}<span class="what"><b>${esc(short(FD[a.f].name))}</b> changed a ${e.field === "title" ? "headline" : "summary"}</span><span class="h">${esc(e.field === "title" ? e.now : a.h)}</span></button>` })));

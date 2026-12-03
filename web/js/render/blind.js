@@ -3,7 +3,7 @@
 // story; nothing here uses a model.
 import { fav, noData, outLink, sThumb, seg, short } from "./common.js";
 import { mutedRow } from "./digest.js";
-import { FD, FM, S, articles, feedsIn, indep, live, multi, mutedBy, scopeFolders, scopeOf, st, toneOf } from "../state.js";
+import { FD, FM, S, articles, feedsIn, indep, live, multi, mutedBy, scopeFolders, scopeOf, st, toneOf, showMuted } from "../state.js";
 import { I, esc, fmt, pct, plural, span } from "../util.js";
 
 /* a source can be said to have missed a story only while the app is hearing from it */
@@ -79,7 +79,7 @@ function storyRow(s, { from, near, nearLabel = "Closest headline", extra = "" } 
   </article>`;
 }
 function storyList(tone, list, opts, empty) {
-  const shown = list.filter(s => st.showMuted || !mutedBy(s));
+  const shown = list.filter(s => showMuted() || !mutedBy(s));
   return `<div class="panel t-${tone} bs-list">${shown.map(s => storyRow(s, typeof opts === "function" ? opts(s) : opts)).join("") || (list.length ? "" : `<div class="empty">${empty}</div>`)}${mutedRow(list)}</div>`;
 }
 const noDataNote = ids => {

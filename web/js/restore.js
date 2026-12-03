@@ -11,23 +11,26 @@ import { $, I, esc, plural } from "./util.js";
 const NAMES = {
   provider: "Model provider", trunc: "Input truncation", cutoff: "Importance cutoff", cap: "Stories per run",
   gate: "Quote matching", showDropped: "Show dropped facts", minSources: "Minimum sources", window: "Rolling window",
-  sim: "Similarity threshold", sanity: "Entity / time check", schedule: "Schedule", digestSort: "Digest order", extractEvery: "Extract facts", staleAfter: "Mark a source stale after",
+  sim: "Similarity threshold", sanity: "Entity / time check", schedule: "Default schedule", digestSort: "Digest sort", extractEvery: "Extract facts", staleAfter: "Mark a source stale after",
   fetchTimeout: "Request timeout", fetchTotal: "Feeds at once", fetchPerHost: "Feeds at once per site",
   fetchGap: "Pause per site", fulltext: "Full text", fetchPages: "Article pages per run", furnitureDays: "Junk text check",
   headlineImages: "Headline pictures", fetchImages: "Pictures per run", folderTones: "Folder colours",
-  folderRules: "Folder rules", folderOrder: "Folder order", mySources: "Sources you read", mute: "Muted words", theme: "Theme", hue: "Brand accent",
-  sat: "Brand accent strength", grain: "Film grain", glow: "Glow", clock: "Time format", ovRank: "Rank stories by", ovTop: "Stories per category",
-  sideCollapsed: "Feeds sidebar", keepSaved: "Keep saved articles", deleteAfter: "Delete old articles",
+  folderRules: "Folder rules", folderOrder: "Folder order", mySources: "Sources you read", mute: "Muted words", muteStories: "Muted stories", muteMode: "Muted stories show as",
+  alerts: "Watch for", alertMin: "Outlets needed", alertDesktop: "Desktop notifications", follow: "Followed stories", theme: "Theme", hue: "Brand accent",
+  sat: "Brand accent strength", grain: "Film grain", glow: "Glow", clock: "Time format", ovRank: "Overview ranking", ovTop: "Stories per category",
+  sideCollapsed: "Feeds sidebar", readerSize: "Text size", summaryStyle: "Summary style", keepSaved: "Keep saved articles", deleteAfter: "Delete old articles",
 };
 const WORDS = {
   provider: { local: "Local", off: "Off" }, fulltext: { own: "Own extractor", feed: "Feed only", reader: "Own extractor" },
   ovRank: { trending: "Trending", covered: "Most covered", rising: "Rising", newest: "Newest" },
-  theme: { dark: "Dark", light: "Light", system: "System" }, clock: { "24h": "24-hour", "12h": "12-hour" },
+  theme: { dark: "Dark", light: "Light", system: "System" }, clock: { "24h": "24-hour", "12h": "12-hour" }, readerSize: { small: "Small", standard: "Standard", large: "Large" }, summaryStyle: { written: "Written", lines: "Outlets' sentences" }, muteMode: { fold: "One folded line", hide: "Nothing" },
 };
 const UNITS = { window: " h", furnitureDays: " days", fetchTimeout: " s", fetchGap: " s" };
 function shown(k, v) {
   if (k === "folderTones" || k === "folderRules" || k === "folderOrder") return null;  // too much for a line
-  if (k === "mute") return v.length ? v.join(", ") : "none";
+  if (k === "mute" || k === "alerts") return v.length ? v.join(", ") : "none";
+  if (k === "muteStories" || k === "follow") return plural(v.length, "story", "stories");
+  if (k === "alertMin") return `${v}+ outlets`;
   if (k === "mySources") return plural(v.length, "source");
   if (k === "sideCollapsed") return v ? "Hidden" : "Shown";
   if (typeof v === "boolean") return v ? "On" : "Off";

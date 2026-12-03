@@ -1,6 +1,7 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { api } from "./api.js";
 import { extract, refreshStory } from "./extract.js";
+import { checkAlerts, setDesktop, toggleFollow, toggleMuteStory } from "./alerts.js";
 import { refresh } from "./live.js";
 import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickSet, pickSources, removeFeed, removeFolder, renameFolder, saveFeed, saveFeedURL, saveFolder, savePick, testFeed } from "./modals.js";
 import { observePreviews } from "./previews.js";
@@ -185,10 +186,15 @@ export function bindActions() {
       case "savefeed": saveFeed(); break;
       case "askremove": hideTip(); confirmRemove(el.dataset.f); break;
       case "removefeed": removeFeed(el.dataset.f, el); break;
-      case "set": { const k = el.dataset.k; S[k] = typeof DEFAULTS[k] === "number" ? +val : typeof DEFAULTS[k] === "boolean" ? val === "true" : val; save(); applySettings(); if (k === "provider") { st.conn = null; syncDerived().then(() => renderAll(true)); } renderAll(true); break; }
+      case "set": { const k = el.dataset.k; S[k] = typeof DEFAULTS[k] === "number" ? +val : typeof DEFAULTS[k] === "boolean" ? val === "true" : val; save(); applySettings(); if (k === "alertMin") checkAlerts(true); if (k === "provider") { st.conn = null; syncDerived().then(() => renderAll(true)); } renderAll(true); break; }
       case "toggle": { const k = el.dataset.k; S[k] = !S[k]; save(); el.setAttribute("aria-checked", S[k]); renderRail(); break; }
       case "accent": S.hue = +el.dataset.h; S.sat = +el.dataset.s; save(); applySettings(); renderView(true); break;
       case "ftone": S.folderTones[el.dataset.f] = el.dataset.t; save(); renderAll(true); break;
+      case "unalert": S.alerts = S.alerts.filter(w => w !== el.dataset.w); save(); renderAll(true); break;
+      case "alertdesk": setDesktop(!S.alertDesktop).then(() => renderView(true)); break;
+      case "follow": toggleFollow(el.dataset.id); rerenderReader(); if (st.view === "settings") renderView(true); break;
+      case "unfollow": toggleFollow(el.dataset.id); renderView(true); break;
+      case "mutestory": case "unmutestory": toggleMuteStory(el.dataset.id); renderAll(true); break;
       case "pstage": st.pStage = val; paintDetail(); $(`[data-act="pstage"][data-val="${val}"]`)?.focus({ preventScroll: true }); break;
       case "srv": serverAction(el.dataset.s, el.dataset.a); break;
       case "srvgo": serverAction(el.dataset.s, el.dataset.a, true); break;
@@ -255,10 +261,11 @@ export function bindActions() {
   });
   document.addEventListener("keydown", e => {
     const el = e.target;
-    if (e.key !== "Enter" || !el.matches?.("#muteIn, [data-tagin]")) return;
+    if (e.key !== "Enter" || !el.matches?.("#muteIn, #alertIn, [data-tagin]")) return;
     const w = el.value.trim(); if (!w) return;
     e.preventDefault();
-    if (el.id === "muteIn") { if (!S.mute.includes(w)) S.mute.push(w); save(); renderView(true); setTimeout(() => $("#muteIn")?.focus(), 0); toast("slate", "mute", `Muted “${w}” · stories collapse, counts don't change`); }
+    if (el.id === "alertIn") { if (!S.alerts.includes(w)) S.alerts.push(w); save(); checkAlerts(true); renderAll(true); setTimeout(() => $("#alertIn")?.focus(), 0); toast("amber", "bell", `Watching for “${w}”`); }
+    else if (el.id === "muteIn") { if (!S.mute.includes(w)) S.mute.push(w); save(); renderView(true); setTimeout(() => $("#muteIn")?.focus(), 0); toast("slate", "mute", `Muted “${w}” · stories collapse, counts don't change`); }
     else { const fid = el.dataset.tagin, c = cfgOf(fid); if (!c.tags.includes(w)) setCfg(fid, "tags", [...c.tags, w]); openFeed(fid); setTimeout(() => $(`[data-tagin="${fid}"]`)?.focus(), 0); }
   }, true);
   // Enter in the one-field folder form would otherwise load a new page

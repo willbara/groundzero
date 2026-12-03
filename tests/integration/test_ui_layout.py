@@ -198,8 +198,8 @@ def test_settings_tabs_show_one_group_at_a_time_in_aligned_rows(pipeline_server,
         browser, page, errors = open_page(p, pipeline_server, size)
         page.click('[data-act="view"][data-v="settings"]')
         tabs = page.locator('.set-tabs [role="tab"]')
-        assert tabs.all_inner_texts() == ["Appearance", "Folders", "Extraction", "Fetcher", "Clustering", "Mute",
-                                          "Model", "Data"]
+        assert tabs.all_inner_texts() == ["Appearance", "Folders", "Extraction", "Fetcher", "Clustering",
+                                          "Filters & alerts", "Model", "Data"]
         assert all(t.locator("svg").count() == 1 for t in tabs.all())
         wide = "document.querySelector('#view').scrollWidth - document.querySelector('#view').clientWidth"
         for i in range(tabs.count()):

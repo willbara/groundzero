@@ -1,7 +1,8 @@
 // Digest: story list, wire and reader. Split from demo/app.js in phase 3.
+import { alertOf } from "../alerts.js";
 import { extract } from "../extract.js";
 import { artTip, bmBtn, changeOf, countPill, fav, ftag, kpi, names, noData, outLink, qBadge, sThumb, secHead, seg, short, squares, srcLine, thumb, wordDiff } from "./common.js";
-import { D, FD, FM, S, SM, STOP, copyOf, cutoffOf, editsOf, factStats, feedsOf, folderNames, inScope, indep, isStory, isoMin, live, llmOn, loadText, mutedBy, nowMin, orderedFeedsOf, rankCmp, rankOf, scopeFolders, scopeOf, secPerArticle, showFacts, st, stories, toneOf, typesOf, words } from "../state.js";
+import { D, FD, FM, S, SM, STOP, copyOf, cutoffOf, editsOf, factStats, feedsOf, folderNames, inScope, indep, isStory, isoMin, live, llmOn, loadText, mutedBy, nowMin, orderedFeedsOf, rankCmp, rankOf, scopeFolders, scopeOf, secPerArticle, showFacts, st, stories, toneOf, typesOf, words, muteHides, showMuted } from "../state.js";
 import { tip } from "../ui.js";
 import { $, I, durStr, esc, fmt, fmtTick, pad2, pct, plural, span } from "../util.js";
 
@@ -31,7 +32,7 @@ export function visibleStories() {
   if (st.filter === "unread") list = list.filter(s => !st.read.has(s.id));
   return list;
 }
-const onShow = s => st.showMuted || !mutedBy(s);
+const onShow = s => showMuted() || !mutedBy(s);
 // the stories whose cards are on show, in the order listed: folder by folder, then rank
 export const shownStories = () => {
   const vis = visibleStories();
@@ -68,13 +69,13 @@ export function listHTML() {
 }
 export function mutedRow(list) {
   const m = list.filter(mutedBy);
-  if (!m.length) return "";
+  if (!m.length || muteHides()) return "";
   return `<button class="muted-row" data-act="showmuted">${I("mute")}<span>${plural(m.length, "muted story", "muted stories")} · ${esc([...new Set(m.map(mutedBy))].join(", "))}</span><span class="tag">${st.showMuted ? "hide" : "show"}</span></button>`;
 }
 export function cardHTML(s) {
   const c = changeOf(s), f = showFacts(s) ? s.facts : null, total = feedsOf(s).length;
   return `<button class="s-card t-${toneOf(s.folder)}${st.sel === s.id ? " active" : ""}${st.read.has(s.id) ? " read" : ""}" data-act="story" data-id="${s.id}" data-sid="${s.id}">
-    <div class="s-top"><span class="rank">${pad2(rankOf(s))}</span><span>${esc(s.topic || FM[s.folder].name)}</span>${f ? "<span>· Facts</span>" : ""}${c ? `<span class="chg ${c.cls}">${esc(c.label)}</span>` : ""}</div>
+    <div class="s-top"><span class="rank">${pad2(rankOf(s))}</span><span>${esc(s.topic || FM[s.folder].name)}</span>${f ? "<span>· Facts</span>" : ""}${c ? `<span class="chg ${c.cls}">${esc(c.label)}</span>` : ""}${alertOf(s) ? `<span class="al-tag" title="Alert: ${esc(alertOf(s))}">${I("bell")}${esc(alertOf(s))}</span>` : ""}${S.follow.includes(s.id) ? `<span class="al-tag fol" title="Following">${I("follow")}</span>` : ""}</div>
     <h3>${esc(s.title)}</h3>${sThumb(s)}
     <div class="s-foot"><span class="meter"><i style="width:${pct(s.feeds.size, total)}%"></i></span><span>${srcLine(s, total, true)}</span>${s.arts.some(a => a.edits) ? `<span class="edtag">${I("edit")}edited</span>` : ""}<span>since ${fmt(s.first)}</span></div>
   </button>`;
@@ -113,7 +114,7 @@ export function readerHTML() {
   const head = `<button class="btn ghost r-back" data-act="back">${I("back")}Stories</button>${eyebrow}
     <div class="r-head"><div><h2 class="r-title">${esc(s.title)}</h2>
       <div class="r-meta"><span>${srcLine(s, total)}</span><span>First at <b>${fmt(s.first)}</b> by ${esc(short(FD[first.f].name))}</span><span><b>${s.arts.length}</b> article${s.arts.length > 1 ? "s" : ""}</span>${s.updated != null ? `<span data-tip="${esc("<b>Last updated</b><span class='m'>The latest of: an article joining or arriving in a fetch, an edit seen, the facts being read, or Refresh.</span>")}">Updated <b>${fmt(s.updated)}</b></span>` : ""}</div>
-      <div class="r-actions">${outLink(s.lead, `${I("ext")}Original`, "btn sm")}${refreshButton(s)}<button type="button" class="btn sm ghost" data-act="unread" data-id="${s.id}" aria-label="Mark unread">${I("eye")}<span class="lbl">Mark unread</span></button></div></div>
+      <div class="r-actions">${outLink(s.lead, `${I("ext")}Original`, "btn sm")}${refreshButton(s)}${storyTools(s)}<button type="button" class="btn sm ghost" data-act="unread" data-id="${s.id}" aria-label="Mark unread">${I("eye")}<span class="lbl">Mark unread</span></button></div></div>
       ${sThumb(s)}</div>`;
   if (ind < 2) return `<article class="reader t-${tone}">${head}${editsPanel(s)}${singleBody(s)}</article>`;
 
@@ -136,6 +137,13 @@ export function readerHTML() {
   }
 
   return `<article class="reader t-${tone}">${head}${glance}${modelPart}${f ? summaryPanel(s) : ""}${headlinesPanel(s)}${editsPanel(s)}${factsPart}${coveragePanel(s)}</article>`;
+}
+// Follow (alerts.js: told when it gets new articles or edits) and Mute (folded or hidden in lists), for a listed story
+function storyTools(s) {
+  if (!isStory(s)) return "";
+  const f = S.follow.includes(s.id), m = S.muteStories.includes(s.id);
+  return `<button type="button" class="btn sm ghost${f ? " on" : ""}" data-act="follow" data-id="${s.id}" aria-pressed="${f}" aria-label="${f ? "Following" : "Follow"}">${I("follow")}<span class="lbl">${f ? "Following" : "Follow"}</span></button>`
+    + `<button type="button" class="btn sm ghost${m ? " on" : ""}" data-act="mutestory" data-id="${s.id}" aria-pressed="${m}" aria-label="${m ? "Unmute" : "Mute"}">${I("mute")}<span class="lbl">${m ? "Muted" : "Mute"}</span></button>`;
 }
 // "Has it moved?", beside Original on a story with facts: download the articles again; read the story afresh, from
 // its newest development, if anything changed (extract.js refreshStory)

@@ -5,6 +5,7 @@ import { extractProgress } from "./extract.js";
 import { forgetPreviews } from "./previews.js";
 import { renderAll } from "./render/chrome.js";
 import { short } from "./render/common.js";
+import { checkAlerts } from "./alerts.js";
 import { STAGES, scheduleRunPaint } from "./render/pipeline.js";
 import { FD, FEEDS, FOLDERS, SM, STATE_URL, addFeeds, applyDerived, articles, copyOf, isStory, isoMin, mkStory, place, setOps, st, toneOf } from "./state.js";
 import { toast } from "./ui.js";
@@ -100,6 +101,7 @@ export async function refresh() {
     if (st.wire.length > 80) st.wire.length = 80;
     forgetPreviews(stale);
     renderAll(true);
+    checkAlerts();
     st.wire.forEach(w => { w.fresh = false; });
     if (fresh.length === 1 && !edited.length) {
       const a = fresh[0], s = SM[a.story], cpf = copyOf(s)[a.f];

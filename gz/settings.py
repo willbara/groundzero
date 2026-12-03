@@ -27,12 +27,16 @@ DEFAULTS: dict[str, Any] = {
     "fetchTimeout": 0, "fetchTotal": 0, "fetchPerHost": 0, "fetchGap": 0, "fetchPages": 0, "fetchImages": 0,
     "headlineImages": True, "staleAfter": 48,
     "folderTones": {}, "folderRules": {}, "mute": [],
+    # Settings → Filters & alerts (web/js/alerts.js): stories muted one by one, and whether muted stories fold into
+    # one line or are hidden; words to be alerted to, from how many outlets, and stories followed
+    "muteStories": [], "muteMode": "fold", "alerts": [], "alertMin": 3, "alertDesktop": False, "follow": [],
     "folderOrder": [],  # folder ids in the order they were dragged into; any not listed follow, A to Z
     "mySources": [],  # feeds you read; Blindspots lists what they missed
     "sideCollapsed": False, "syncRead": True, "syncStars": True,
 }
 CHOICES = {
     "theme": {"dark", "light", "system"},
+    "readerSize": {"small", "standard", "large"},
     "clock": {"24h", "12h"},
     "provider": {"local", "off"},
     "gate": {"normalized", "strict"},
@@ -53,6 +57,8 @@ CHOICES = {
     "fetchPages": {0, 100, 300, 600, 1200},
     "fetchImages": {0, 100, 300, 600, 1200},
     "staleAfter": {24, 48, 168, 336},  # hours without a new item
+    "muteMode": {"fold", "hide"},
+    "alertMin": {2, 3, 5, 8},  # independent outlets a matching story needs before it alerts
 }
 # which [ingest] value each fetching limit stands in for
 INGEST = {"fetchTimeout": "timeout_s", "fetchTotal": "total_concurrency", "fetchPerHost": "per_host_concurrency",

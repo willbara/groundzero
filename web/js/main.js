@@ -2,6 +2,7 @@
 import { bindActions } from "./actions.js";
 import { api } from "./api.js";
 import { grain } from "./grain.js";
+import { checkAlerts } from "./alerts.js";
 import { connect, takeReload } from "./live.js";
 import { applyAddress, bindAddress } from "./nav.js";
 import { renderAll, renderStrip, renderTop } from "./render/chrome.js";
@@ -25,4 +26,5 @@ if (back) Object.assign(st, { view: back.view, setTab: back.tab || st.setTab, fo
 renderAll();
 if (back) { $("#view").scrollTop = back.y; if (back.note) toast("slate", back.icon || "trash", back.note); }
 connect();
+checkAlerts();   // stories that matched a watch word, or followed stories that moved on, since the last visit
 refreshLLM().then(() => { renderTop(); renderStrip(); });   // the model the server reports, for the strip and header

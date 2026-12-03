@@ -45,6 +45,7 @@ export function applyAddress() {
   const q = new URLSearchParams(m[3] || "");
   st.view = m[1];
   st.reading = false;
+  if (m[2] === "mute") m[2] = "filters";  // the tab's old name, in saved links
   if (m[2] && SETTING_TABS.some(t => t.id === m[2])) st.setTab = m[2];
   const scope = q.get("scope") || "all";
   if (validScope(scope)) st.scope = scope;
