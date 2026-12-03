@@ -160,12 +160,13 @@ async def propose(c: sqlite3.Connection, run: Path, plan: dict) -> None:
     )]
     feeds = {f.id: f for f in repo.list_feeds(c)}
     stories = repo.list_stories(c, with_facts=False, ids=chosen)
-    view = derive(stories, arts, list(feeds.values()), Settings.from_dict(plan["settings"]), check_facts=False)
+    run_settings = {**plan["settings"], **plan.get("overrides", {})}
+    view = derive(stories, arts, list(feeds.values()), Settings.from_dict(run_settings), check_facts=False)
     cfg = config.get_config()
     llm = services.build(cfg)
     groups, by_arm, errors = {}, {"current": [], "old": []}, []
     try:
-        opt = await facts_job.options(llm, cfg, plan["settings"])
+        opt = await facts_job.options(llm, cfg, run_settings)
         sys_tokens = len(await llm.chat.tokenize(prompts.active().SYSTEM))
         sem = asyncio.Semaphore(max(1, opt.parallel))
         hint = set(json.loads(repo.meta_get(c, "paywall_hint") or "[]"))
@@ -302,6 +303,8 @@ def main() -> None:
             command.add_argument("--stories", type=int, required=True)
             command.add_argument("--pool", type=Path, required=True)
             command.add_argument("--split", choices=("dev", "final"), required=True)
+            command.add_argument("--set", nargs="*", default=[], metavar="KEY=JSON",
+                                 help="settings that ship but differ from the copy's saved ones, e.g. trunc=1500")
     args = parser.parse_args()
     with closing(connect(args.db)) as c:
         if args.action == "inventory":
@@ -326,7 +329,11 @@ def main() -> None:
             if not 1 <= args.stories <= len(ids):
                 raise SystemExit(f"Requested {args.stories} stories, with only {len(ids)} metadata candidates.")
             run.mkdir(parents=True, exist_ok=True)
-            write(run / "candidate.json", {**fingerprint, "split": args.split, "stories": ids[:args.stories]})
+            overrides = {k: json.loads(v) for k, v in (s.split("=", 1) for s in args.set)}
+            if unknown := set(overrides) - set(fingerprint["settings"]):
+                raise SystemExit(f"unknown settings: {sorted(unknown)}")
+            write(run / "candidate.json", {**fingerprint, "split": args.split, "overrides": overrides,
+                                           "stories": ids[:args.stories]})
             return
         plan = read(run / "candidate.json")
         if any(plan[k] != value for k, value in fingerprint.items()):
