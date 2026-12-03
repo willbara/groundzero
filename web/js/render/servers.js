@@ -97,8 +97,6 @@ function tile(s) {
   const prof = s.profile && d.managed && d.gpu ? `<div class="seg srv-prof" role="group" aria-label="${esc(s.name)} runs on">${["cpu", "gpu"].map(p =>
     `<button type="button" data-act="srvprof" data-s="${s.id}" data-p="${p}" aria-pressed="${s.profile === p}"${busy ? " disabled" : ""}>${p.toUpperCase()}</button>`).join("")}</div>` : "";
   const logBtn = d.managed && u ? `<button type="button" class="btn sm ghost srv-logbtn" data-act="srvlog" data-s="${s.id}" aria-expanded="${logOpen}" aria-controls="srvLog-${s.id}">${I("terminal")}Log</button>` : "";
-  const logLines = st.srvLogs?.[s.id];
-  const logBox = logOpen ? `<pre class="srv-log" id="srvLog-${s.id}" data-s="${s.id}" tabindex="0" aria-label="${esc(s.name)} log">${logLines ? esc(logLines.join("\n")) || "(nothing in the journal yet)" : "Reading the journal…"}</pre>` : "";
   const acts = s.actions.map(a => `<button type="button" class="btn sm${a === "start" ? " tone" : " ghost"}" data-act="srv" data-s="${s.id}" data-a="${a}"${busy ? " disabled" : ""}>${I(LABEL[a][0])}${LABEL[a][1]}</button>`).join("");
   return `<article class="srv srv-${s.id} t-${TONE[s.id]} is-${dot}" aria-label="${esc(s.name)}: ${word}">
     <header><span class="srv-ico">${I(ICON[s.id])}</span><div class="srv-name"><b>${esc(s.name)}</b><small>${esc(s.role)}</small></div>
@@ -107,7 +105,6 @@ function tile(s) {
     ${s.id === "app" ? `<dl class="srv-sched">${schedule().filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
     ${why || err ? `<p class="srv-why">${esc(why)}${err ? ` <span class="err">${esc(err)}</span>` : ""}</p>` : ""}
     ${prof || logBtn || acts ? `<footer>${prof}${logBtn}${acts ? `<div class="srv-acts">${acts}</div>` : ""}</footer>` : ""}
-    ${logBox}
   </article>`;
 }
 // the line from the app to a model server: solid while that server answers, broken while it doesn't. The two lines
@@ -116,6 +113,13 @@ function link(s) {
   const [dot] = stateOf(s), h = s.health || {};
   const say = dot === "ok" ? "" : `:${port(s.url)} · ${dot === "run" ? "…" : dot === "warn" || h.state === "loading" ? "loading" : dot === "off" ? "stopped" : "no answer"}`;
   return `<div class="srv-link link-${s.id} is-${dot}" aria-hidden="true"${dot === "ok" ? ` title=":${port(s.url)} · ${Math.round(h.latency_ms ?? 0)} ms"` : ""}><i></i>${s.id === "chat" ? "<em></em>" : ""}${say ? `<span>${say}</span>` : ""}</div>`;
+}
+// an open log sits under the board, full width, so the tiles keep their size (the board's rows are kept equal)
+function logHTML(s) {
+  const lines = st.srvLogs?.[s.id];
+  return `<section class="srv-logwrap t-${TONE[s.id]}"><header><span class="srv-ico">${I(ICON[s.id])}</span><b>${esc(s.name)}</b><small>Log · last ${lines?.length || 0} lines</small>
+      <button type="button" class="icon-btn sm" data-act="srvlog" data-s="${s.id}" aria-label="Close the ${esc(s.name)} log">${I("x")}</button></header>
+    <pre class="srv-log" id="srvLog-${s.id}" data-s="${s.id}" tabindex="0" aria-label="${esc(s.name)} log">${lines ? esc(lines.join("\n")) || "(nothing in the journal yet)" : "Reading the journal…"}</pre></section>`;
 }
 export function boardHTML() {
   const d = st.servers;
@@ -127,6 +131,7 @@ export function boardHTML() {
     <div class="srv-top">${head}${!d.managed || d.runActive ? `<span class="srv-meta">${[!d.managed ? "Not run by systemd here: shown, not controlled" : "", d.runActive ? "A run is in progress: stop and restart wait for it" : ""].filter(Boolean).join(" · ")}</span>` : ""}
       <button type="button" class="btn sm ghost" data-act="srvcheck">${I("refresh")}Check now</button></div>
     <div class="srv-board">${tile(by.app)}${link(by.chat)}${link(by.embed)}${tile(by.chat)}${tile(by.embed)}</div>
+    ${["app", "chat", "embed"].filter(id => st.srvLogOpen?.[id] && by[id]).map(id => logHTML(by[id])).join("")}
   </div>`;
 }
 

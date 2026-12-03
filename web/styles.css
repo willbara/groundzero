@@ -913,7 +913,15 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .srv-prof-on { font-weight: 600; color: var(--tone-ink); }
 .srv > footer { justify-content: flex-start; }
 .srv .seg.srv-prof button { height: 26px; padding: 0 10px; font-size: 10.5px; }
-.srv-log { margin: 0; max-height: 220px; overflow: auto; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: color-mix(in oklab, var(--bg) 70%, var(--surface)); font: 10.5px/1.5 var(--mono); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.srv .srv-logbtn[aria-expanded="true"] { color: var(--tone-ink); background: var(--tone-soft); box-shadow: inset 0 0 0 1px var(--tone-line); }
+.srv-logwrap { margin: 0 0 14px; padding: 10px 12px 12px; border-radius: 14px; border: 1px solid var(--line); background: radial-gradient(120% 90% at 0% 0%, var(--tone-soft), transparent 60%), var(--surface); }
+.srv-logwrap > header { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
+.srv-logwrap .srv-ico { width: 24px; height: 24px; border-radius: 7px; }
+.srv-logwrap .srv-ico .i { font-size: 12px; }
+.srv-logwrap b { font-size: 13px; color: var(--text-strong); }
+.srv-logwrap small { font: 11px var(--mono); color: var(--faint); }
+.srv-logwrap .icon-btn { margin-left: auto; width: 26px; height: 26px; }
+.srv-log { margin: 0; max-height: 260px; overflow: auto; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: color-mix(in oklab, var(--bg) 70%, var(--surface)); font: 10.5px/1.5 var(--mono); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
 .srv-log:focus-visible { outline: 2px solid var(--tone-line); outline-offset: 1px; }
 
 /* ── Settings → Model: the model files (render/models.js) ── */
