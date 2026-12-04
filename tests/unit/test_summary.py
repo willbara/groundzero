@@ -92,6 +92,29 @@ def test_a_claim_must_keep_its_speaker():
     assert fails("His publicist Dana Whitlock said Rafe Collins died on Saturday aged 85.", line) == ""
 
 
+def test_naming_the_right_person_does_not_make_them_the_speaker():
+    line = L("Ana Ruiz said Miguel Reyes knew about the repairs.", k="claim", who="Ana Ruiz")
+    swapped = "Miguel Reyes said Ana Ruiz knew about the repairs."
+    assert fails(swapped, line) == "claim written as fact"
+
+    other = L("The pool will open in June.", "b", a=2)
+    f = {"unique": [{"lines": [other]}], "claims": [{"lines": [line]}], "summary": {
+        "v": summary.VERSION, "form": "written", "lines": [line, other],
+        "sentences": [{"text": swapped, "from": 0}, {"text": other["t"], "from": 1}],
+    }}
+    summary.recheck(f)
+    assert f["summary"]["form"] == "picked"
+    assert [x["t"] for x in f["summary"]["lines"]] == [line["t"], other["t"]]
+
+
+def test_a_place_qualifier_must_belong_to_the_speaker_in_both_sentences():
+    line = L("Mayor Ana Ruiz of Springfield said Miguel Reyes knew about the repairs.", k="claim", who="Ana Ruiz")
+    assert fails("Mayor Ana Ruiz of Springfield said Reyes knew about the repairs.", line) == ""
+    assert not summary._keeps_speaker("Miguel Reyes said Mayor Ana Ruiz of Springfield knew about the repairs.", line)
+    assert not summary._keeps_speaker("Mayor Ana Ruiz of Springfield said Reyes knew, but Miguel Reyes denied it.", line)
+    assert not summary._keeps_speaker("Springfield said Reyes knew about the repairs.", line)
+
+
 def test_a_speaker_title_from_the_claim_counts_as_in_the_line():
     line = L("Irani also claimed Iran’s navy had fired missiles at the carrier.", k="claim",
              who="Rear Adm. Dara Irani")
@@ -214,6 +237,17 @@ def test_no_outlet_fills_the_list_the_model_chooses_from():
     lines = summary.lines_of({"shared": [], "unique": unique, "claims": []}, arts)
     assert sorted(x["o"] for x in lines) == ["a"] * summary.PER_OUTLET + ["b"] * 2
     assert [x["t"] for x in lines if x["o"] == "a"] == ["A says 1.", "A says 2.", "A says 3."]  # the earliest
+
+
+def test_candidate_spreads_matches_across_the_outlets_that_reported_each_point():
+    arts = [SimpleNamespace(id=1, at=1), SimpleNamespace(id=2, at=2)]
+    groups = [{"lines": [L(f"Point {n} as A wrote it.", "a"), L(f"Point {n} as B wrote it.", "b", a=2)]}
+              for n in range(5)]
+    lines = summary.lines_of({"shared": groups}, arts, summary.CANDIDATE)
+    assert [(x["o"], x["t"]) for x in lines] == [
+        ("a", "Point 0 as A wrote it."), ("a", "Point 2 as A wrote it."), ("a", "Point 4 as A wrote it."),
+        ("b", "Point 1 as B wrote it."), ("b", "Point 3 as B wrote it."),
+    ]
 
 
 def test_sum2_uses_the_body_of_a_matched_story_when_the_first_line_is_a_headline():

@@ -28,7 +28,7 @@ import numpy as np
 from ..llm.embed import Embedder
 from ..time import DEFAULT_TZ
 from . import related
-from .verify import _fold, _lacking, check_lines, says
+from .verify import _fold, _lacking, check_lines, other_speaker, says
 
 VERSION = "sum1"
 CANDIDATE = "sum2"
@@ -99,9 +99,19 @@ def lines_of(shown: dict, arts: Sequence, version: str = VERSION) -> list[dict]:
     At most MAX_LINES, and PER_OUTLET from any one outlet (a 12-line list was once 7 from one outlet, the model took
     its three sentences from that outlet, and the card failed on outlets): every matched line first, then the others
     in article-time order."""
+    original = _lines_of(shown, arts, version)
+    if version == CANDIDATE:
+        balanced = _lines_of(shown, arts, version, balance=True)
+        if _outlets(balanced) >= _outlets(original):
+            return balanced
+    return original
+
+
+def _lines_of(shown: dict, arts: Sequence, version: str, *, balance: bool = False) -> list[dict]:
     at = {a.id: a.at for a in arts}
     out: list[dict] = []
     seen: set[tuple[str, str]] = set()
+    matched_per_outlet: dict[str, int] = {}
 
     def add(x: dict, kind: str, who: str | None = None) -> None:
         if x.get("again") or (version == CANDIDATE and x["f"] == "title") or related.seen_as(x) in seen:
@@ -110,9 +120,18 @@ def lines_of(shown: dict, arts: Sequence, version: str = VERSION) -> list[dict]:
         out.append(_line(x, kind, who))
 
     for row in shown.get("shared", []):
-        candidates = [x for x in row.get("lines", []) if version != CANDIDATE or (x["f"] != "title" and not x.get("again"))]
+        candidates = row.get("lines", [])
+        if version == CANDIDATE:
+            candidates = [x for x in candidates if x["f"] != "title" and not x.get("again")]
+        if balance:
+            candidates = [x for x in candidates
+                          if related.seen_as(x) not in seen and matched_per_outlet.get(x["o"], 0) < PER_OUTLET]
         if candidates:
-            add(min(candidates, key=lambda x: (at.get(x["a"]), x["f"] != "title", x["s"])), "matched")
+            line = min(candidates, key=lambda x: (matched_per_outlet.get(x["o"], 0), at.get(x["a"]),
+                                                  x["f"] != "title", x["s"]))
+            add(line, "matched")
+            if balance:
+                matched_per_outlet[line["o"]] = matched_per_outlet.get(line["o"], 0) + 1
     for row in shown.get("unique", []):
         if row.get("lines"):
             add(row["lines"][0], "voice")
@@ -235,10 +254,8 @@ def sentence_fails(text: str, line: dict) -> str:
         return "negation dropped"
     if _kept_without(_HEDGE, src, t):
         return "hedge dropped"
-    if line.get("k") == "claim":
-        speakers = [w for w in line["who"].split(" · ") if w]
-        if not (_ATTRIB.search(t) and any(says(w, t) or _named(w, t) for w in speakers)):
-            return "claim written as fact"
+    if line.get("k") == "claim" and not _keeps_speaker(t, line):
+        return "claim written as fact"
     if _SOURCED.search(src) and not (_ATTRIB.search(t) or re.search(r"\breportedly\b", t, re.I)):
         return "attribution dropped"
     return ""
@@ -263,11 +280,19 @@ def _starts_one(name: str, words: set[str]) -> bool:
     return len(name) >= 4 and any(w.startswith(name) for w in words)
 
 
-def _named(who: str, t: str) -> bool:
-    """Whether the sentence names this speaker (whole, or the surname) and says that someone said something."""
-    parts = who.split()
-    forms = {who, parts[-1]} if len(parts) > 1 and parts[0][:1].isupper() else {who}
-    return bool(_ATTRIB.search(t)) and any(re.search(rf"(?<![\w-]){re.escape(f)}(?![\w-])", t) for f in forms)
+def _keeps_speaker(text: str, line: dict) -> bool:
+    if not _ATTRIB.search(text):
+        return False
+    for who in filter(None, line.get("who", "").split(" · ")):
+        if says(who, text):
+            return True
+        # A place qualifier can belong to the subject. Require the full qualified speaker in both sentences.
+        qualified = rf"(?<![\w'-]){re.escape(who)} of [A-Z][\w'’-]*(?: [A-Z][\w'’-]*){{0,3}}"
+        for name in re.findall(qualified, line["t"]):
+            if (says(name, line["t"], allow_surname=False) and says(name, text, allow_surname=False)
+                    and not other_speaker(name, text)):
+                return True
+    return False
 
 
 # ── the call, and what is kept ──────────────────────────────────────────────
@@ -416,7 +441,7 @@ async def make(chat, facts: dict, arts: Sequence, title: str, names: dict[str, s
 
 def recheck(f: dict) -> None:
     """Keep the saved summary on the page only while its lines are still lines the Facts card shows (`f` has been
-    through `check_lines`). A written card that lost a cited line shows its remaining lines instead. Each line
+    through `check_lines`). A written card that lost a citation or misattributes a claim shows its source lines instead. Each line
     gets `m`, the outlets of the match it shows (itself alone for a voice or a claim). Drops what the page doesn't
     need, and the summary itself below two lines or two outlets. Mutates `f`."""
     s = f.pop("summary", None)
@@ -440,8 +465,11 @@ def recheck(f: dict) -> None:
         if valid := shown.get(cite(x)):
             line, sources = valid
             lines.append({**{k: line[k] for k in ("o", "a", "f", "s", "e", "t")}, "m": sources})
-    if len(lines) != len(s["lines"]) and s.get("form") == "written":
-        s = {**s, "form": "picked"}
+    if s.get("form") == "written":
+        lost_speaker = any(x.get("k") == "claim" and not _keeps_speaker(sentence["text"], x)
+                           for x, sentence in zip(s["lines"], s["sentences"], strict=False))
+        if len(lines) != len(s["lines"]) or lost_speaker:
+            s = {**s, "form": "picked"}
     if s.get("form") == "picked":
         lines = lines[:MAX_SENTENCES]
     if len(lines) < 2 or _outlets(lines) < 2:

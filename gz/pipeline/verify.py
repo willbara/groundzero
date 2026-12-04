@@ -765,7 +765,7 @@ def _says_rx(form: str) -> tuple[re.Pattern, re.Pattern, re.Pattern]:
             re.compile(rf"\b[Aa]ccording to\s+(?:the\s+)?{name}{ends}"))
 
 
-def says(who: str, text: str) -> bool:
+def says(who: str, text: str, *, allow_surname: bool = True) -> bool:
     """Does this sentence itself show `who` as the speaker? Only three shapes count: "WHO (aside) said",
     "said WHO" and "according to WHO", with the name whole, or a person's surname. A pattern or a model can pick
     a name that is only mentioned, or half a name; when unsure, the answer is no."""
@@ -773,7 +773,7 @@ def says(who: str, text: str) -> bool:
     if not who or who == "Unnamed source":
         return False
     t = " ".join(text.split()).replace("’", "'")
-    for form in filter(None, (who, _surname(who))):
+    for form in filter(None, (who, _surname(who) if allow_surname else None)):
         said, before, according = _says_rx(form)
         for m in said.finditer(t):
             if _heads_phrase(t[:m.start()].split(), who, form != who):
