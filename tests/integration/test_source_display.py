@@ -153,7 +153,16 @@ def test_screens_compare_in_source_words_only(sourced, live_server):
         # a line broken mid-sentence runs on; a subheading and a list keep their own lines
         assert shown("It streams on\nNetflix\n, they say, and you\ncan watch.\nNew Attacks\nThey grew:\n- one") == \
             ["It streams on Netflix, they say, and you can watch.", "New Attacks", "They grew:", "- one"]
+        assert page.locator("#modal .warnbox").count() == 0
         page.click('#modal [data-act="close"]')
+        assert page.locator('[data-act="gate"]').count() == 0
+        assert "Source lines checked" in page.locator("#dRead").text_content()
+        page.evaluate("""async () => {
+            const { S } = await import('/js/state.js');
+            const { rerenderReader } = await import('/js/actions.js');
+            S.developerTools = true;
+            rerenderReader();
+        }""")
         page.click('[data-act="gate"]')
         assert page.locator(".checks .fact-tabs button").all_text_contents() == ["Dropped3"]  # no empty tab
         reasons = {e.locator(".sc-wrote").text_content(): e.locator(".sc-why").text_content()

@@ -38,15 +38,33 @@ def test_each_stage_tile_says_where_its_number_is_from_and_lists_what_it_counts(
 
 
 @pytest.mark.ui
-def test_model_tab_shows_the_three_servers(pipeline_server):
+def test_developer_tools_hide_diagnostics_and_leave_pipeline_accessible(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
         page.goto(pipeline_server + "#settings/model")
         page.wait_for_selector("#srvBoard .srv")
         assert page.locator("#srvBoard .srv").count() == 3 and page.locator("#srvBoard .srv-link").count() == 2
-        assert "not controlled" in page.locator(".srv-meta").inner_text()  # tests run no systemd units
+        assert "outside Groundzero" in page.locator(".srv-meta").inner_text()  # tests run no systemd units
         assert page.locator('#srvBoard [data-act="srv"]').count() == 0
+        assert page.locator(".frz").count() == 0
+        assert page.locator(".srv-meta-line").count() == 0
+        page.click('[data-act="view"][data-v="pipeline"]')
+        assert page.locator("#stages .stage").count() == 8
+        page.goto(pipeline_server + "#settings/data")
+        toggle = page.get_by_role("switch", name="Developer tools")
+        sync_api.expect(toggle).to_have_attribute("aria-checked", "false")
+        with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
+            toggle.click()
+            page.clock.run_for(500)
+        page.reload()
+        sync_api.expect(toggle).to_have_attribute("aria-checked", "true")
+        page.click('[data-act="settab"][data-val="model"]')
+        sync_api.expect(page.locator(".srv-meta-line")).to_have_count(3)
         assert page.locator(".frz dl div").count() >= 8  # the frozen settings, read from the server
+        page.click('[data-act="settab"][data-val="data"]')
+        toggle.click()
+        page.click('[data-act="settab"][data-val="model"]')
+        assert page.locator(".frz").count() == 0
         browser.close()
     assert not errors, errors
 
@@ -283,12 +301,14 @@ def test_starting_the_chat_model_asks_which_articles_runs_read(pipeline_server):
 
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
+        page.request.put(pipeline_server + "api/settings", data={"developerTools": True})
         page.request.put(pipeline_server + "api/trial", data={"since": None})
         real["d"] = page.request.get(pipeline_server + "api/servers").json()
         page.route("**/api/servers", board)
         page.route("**/api/servers/chat/*", record)
         page.route("**/api/trial", trial)
         page.goto(pipeline_server + "#settings/model")
+        page.reload()
         page.wait_for_selector("#srvBoard .srv-chat")
         if page.locator('[data-act="set"][data-k="provider"][data-val="local"][aria-pressed="false"]').count():
             page.click('[data-act="set"][data-k="provider"][data-val="local"]')
@@ -327,6 +347,10 @@ def test_model_files_compare_the_benchmark_of_the_prompt_in_use(pipeline_server,
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
         page.goto(pipeline_server + "#settings/model")
+        sync_api.expect(page.locator("#mdlFiles .mf-table thead th")).to_have_text(["Model", "Actions"])
+        assert page.locator(".mf-line, .mf-bench-note").count() == 0
+        page.request.put(pipeline_server + "api/settings", data={"developerTools": True})
+        page.reload()
         sync_api.expect(page.locator(".mf-table thead th")).to_have_text(["Model", "Verified", "Time", "Facts", "Memory", "Actions"])
         row = lambda n: page.locator(".mf-file", has_text=n).locator(".mf-num")  # noqa: E731
         assert row("Qwen").all_inner_texts() == ["86%", "23.7 s", "4.1", "4.6 GB"]

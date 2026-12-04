@@ -175,7 +175,8 @@ def test_the_page_reads_whole_articles_where_they_are_read(pipeline_server, pipe
         feed = pipeline_db.conn.execute("SELECT feed_id FROM articles WHERE id=?", (pair[1],)).fetchone()[0]
         page.evaluate("""async ([s, o, a, t]) => {
             const { lineDetail } = await import('/js/render/digest.js');
-            const { SM } = await import('/js/state.js');
+            const { S, SM } = await import('/js/state.js');
+            S.developerTools = true;
             SM[s].facts = {
                 ...(SM[s].facts ?? { shared: [], unique: [], claims: [] }),
                 dropped: [{ o, t: 'A lighthouse painter was interviewed.', q: { o, t: 'lighthouse painter' }, closest: 'lighthouse keeper' }],

@@ -5,7 +5,7 @@
 import { api } from "../api.js";
 import { modal, openModal } from "../modals.js";
 import { loadServers } from "./servers.js";
-import { st } from "../state.js";
+import { S, st } from "../state.js";
 import { notify, toast } from "../ui.js";
 import { $, I, esc } from "../util.js";
 
@@ -67,7 +67,7 @@ function bests(files) {
 }
 function row(f, d) {
   const chat = f.roles.includes("chat"), embed = f.roles.includes("embed");
-  const tested = f.tested.length ? "Tested with Groundzero's prompt" : "Not tested with Groundzero's prompt";
+  const tested = f.tested.length ? "Tested with Groundzero" : "Untested with Groundzero";
   // two icons in every row, so they line up: what the file is for (or the button to use it), then delete. Each says
   // what it is on hover (the app's tooltip) and to a screen reader (aria-label)
   const hint = (title, meta) => `aria-label="${title}" data-tip="${esc(`<b>${title}</b><span class='m'>${meta}</span>`)}"`;
@@ -80,7 +80,7 @@ function row(f, d) {
   const acts = `<span class="mf-slot">${what}</span><span class="mf-slot">${end}</span>`;
   const b = f.bench;
   // on a narrow card the columns fold into one line under the name
-  const line = b ? COLS.filter(([k]) => b[k] != null).map(([k, name, , , show]) => `${show(b[k])} ${name.toLowerCase()}`).join(" · ") : "";
+  const line = d.benched && b ? COLS.filter(([k]) => b[k] != null).map(([k, name, , , show]) => `${show(b[k])} ${name.toLowerCase()}`).join(" · ") : "";
   const cells = d.benched ? COLS.map(([k, , , , show]) => {
     const v = b?.[k];
     return `<td class="mf-num${v != null && v === d.best[k] ? " best" : ""}">${v == null ? `<span class="mf-none">–</span>` : show(v)}</td>`;
@@ -91,28 +91,28 @@ function row(f, d) {
     ${cells}<td class="mf-acts-cell"><div class="mf-acts">${acts}</div></td></tr>`;
 }
 function table(d, runActive) {
-  const benched = !!d.benchmark, best = bests(d.files);
+  const benched = S.developerTools && !!d.benchmark, best = benched ? bests(d.files) : {};
   const head = `<thead><tr><th scope="col">Model</th>${benched ? COLS.map(([, name, help]) => `<th scope="col" class="mf-num" title="${help}">${name}</th>`).join("") : ""}<th scope="col"><span class="sr">Actions</span></th></tr></thead>`;
-  const note = benched
+  const note = !S.developerTools ? "" : benched
     ? `<p class="note mf-bench-note">Benchmark of ${benchDay(d.benchmark.when)} on the CPU. <b>Verified</b>: facts whose quote was found word for word in the article. <b>Time</b>: seconds per article. <b>Memory</b>: the model server's peak. The best in each column is marked.</p>`
     : `<p class="note mf-bench-note">No benchmark for the current prompt yet, so the files can't be compared here.</p>`;
   return `<div class="mf-scroll"><table class="mf-table">${head}<tbody>${d.files.map(f => row(f, { runActive, benched, best })).join("")}</tbody></table></div>${note}`;
 }
 export function filesHTML() {
   const d = st.models;
-  if (!d) return `<div id="mdlFiles"><p class="note" style="margin:0 0 12px">${st.modelsErr ? `Couldn't read models/: ${esc(st.modelsErr)}` : "Reading models/…"}</p></div>`;
+  if (!d) return `<div id="mdlFiles"><p class="note" style="margin:0 0 12px">${st.modelsErr ? `Couldn't read model files${S.developerTools ? ` · ${esc(st.modelsErr)}` : ""}` : "Reading model files…"}</p></div>`;
   const runActive = !!st.servers?.runActive, have = new Set(d.files.map(f => f.name));
   const off = d.active.chat && d.active.chat !== d.tested.chat;
   const back = off && have.has(d.tested.chat)
-    ? `<div class="callout t-amber mf-off">${I("alert")}<div><p>The chat model is <b>${esc(d.active.chat)}</b>, which hasn't been tested with Groundzero's prompt, so its facts may be less accurate.</p></div>
+    ? `<div class="callout t-amber mf-off">${I("alert")}<div><p>The chat model <b>${esc(d.active.chat)}</b> is untested with Groundzero. Its facts may be less accurate.</p></div>
        <button type="button" class="btn sm tone t-amber act" data-act="mfuse" data-n="${esc(d.tested.chat)}">Back to ${esc(d.tested.chat.replace(/\.gguf$/, ""))}</button></div>` : "";
   const used = d.disk.total - d.disk.free, pct = Math.round(used / d.disk.total * 100);
   return `<div id="mdlFiles">
     ${back}
     <div class="mf-disk"><span>${I("stack")}<b>${size(d.used)}</b> in ${d.files.length} file${d.files.length === 1 ? "" : "s"}</span><span class="mf-disk-free">${size(d.disk.free)} free of ${size(d.disk.total)}</span>
       <div class="meter t-${pct > 90 ? "rose" : pct > 75 ? "amber" : "slate"}" role="img" aria-label="Disk ${pct}% used"><i style="width:${pct}%"></i></div></div>
-    ${d.files.length ? table(d, runActive) : `<p class="note" style="margin:0 0 12px">No model files in models/ yet. Download one below.</p>`}
-    <p class="note mf-lock">${I("lock")}The embedding model isn't switched here: every stored article would need embedding again, and the similarity threshold tuning again.</p>
+    ${d.files.length ? table(d, runActive) : `<p class="note" style="margin:0 0 12px">No model files yet. Download one below.</p>`}
+    <p class="note mf-lock">${I("lock")}${S.developerTools ? "Changing the embedding model requires embedding every stored article again and retuning the similarity threshold." : "The model that groups articles is fixed."}</p>
   </div>`;
 }
 

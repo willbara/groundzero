@@ -7,7 +7,7 @@ import { renderAll } from "./render/chrome.js";
 import { short } from "./render/common.js";
 import { checkAlerts } from "./alerts.js";
 import { STAGES, scheduleRunPaint } from "./render/pipeline.js";
-import { FD, FEEDS, FOLDERS, SM, STATE_URL, addFeeds, applyDerived, articles, copyOf, isStory, isoMin, mkStory, place, setOps, st, toneOf } from "./state.js";
+import { FD, FEEDS, FOLDERS, S, SM, STATE_URL, addFeeds, applyDerived, articles, copyOf, isStory, isoMin, mkStory, place, setOps, st, toneOf } from "./state.js";
 import { notify } from "./ui.js";
 import { $, plural } from "./util.js";
 
@@ -31,8 +31,9 @@ export function connect() {
     const tone = d.status === "ok" ? "green" : d.status === "warn" ? "amber" : "rose";
     // a scheduled fetch speaks up only when it brought something or went wrong; a run always does
     const icon = d.status === "ok" ? "check" : "alert", added = d.stats?.new != null ? plural(d.stats.new, "new article") : "";
-    if (d.trigger === "fetch") { if (d.status !== "ok" || d.stats?.new) notify({ kind: "run", tone, icon: d.status === "ok" ? "rss" : "alert", title: d.status === "ok" ? "Feeds fetched" : `Fetch finished with status ${d.status}`, body: added }); }
-    else notify({ kind: "run", tone, icon, title: d.status === "ok" ? `Run #${d.run_id} finished` : `Run #${d.run_id} finished with status ${d.status}`, body: added });
+    const result = d.status === "ok" ? "finished" : d.status === "warn" ? "finished with warnings" : "failed";
+    if (d.trigger === "fetch") { if (d.status !== "ok" || d.stats?.new) notify({ kind: "run", tone, icon: d.status === "ok" ? "rss" : "alert", title: d.status === "ok" ? "Feeds fetched" : `Fetch ${result}`, body: added }); }
+    else notify({ kind: "run", tone, icon, title: `${S.developerTools ? `Run #${d.run_id}` : "Digest update"} ${result}`, body: added });
   });
   ["article.new", "article.edited", "story.updated"].forEach(ev => on(ev, () => { if (!st.run.active) scheduleRefresh(); }));
   ["feed.removed", "folders.changed"].forEach(ev => on(ev, () => scheduleRefresh(100)));

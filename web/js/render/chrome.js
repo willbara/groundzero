@@ -139,10 +139,10 @@ export function renderTop() {
     <div class="title-block t-${side ? sc.tone : "accent"}"><div class="eyebrow">${side ? esc(sc.name) : "Groundzero"}</div><div class="title-row"><h1>${title}</h1>${tools ? `<div class="page-tools">${tools}</div>` : ""}</div>${sub ? `<p>${esc(sub)}</p>` : ""}</div>
     <div class="top-right">
       ${scopeSel}
-      ${D.demoClock ? `<span class="demo-chip" data-tip="${esc("<b>Fixture data</b><span class='m'>Real RSS items from 23 Nov, with the clock frozen at 17:15 CST. Runs, timings and checks are real.</span>")}">DEMO</span>` : ""}
+      ${D.demoClock ? `<span class="demo-chip" data-tip="${esc("<b>Demo data</b><span class='m'>Archived feed items with the clock set to 5:15 PM Central on Nov 23.</span>")}">DEMO</span>` : ""}
       ${bellHTML()}
       <button class="pill search-pill" data-act="palette" aria-label="Search">${I("search")}<span class="t">Search</span><kbd>Ctrl K</kbd></button>
-      <div class="pill clock-pill" data-tip="${esc(`<b>${D.demoClock ? "Fixture clock" : "Server clock"} · ${esc(D.tz)}</b><span class='m'>${D.nextRun ? `Feeds fetched ${esc(S.schedule.toLowerCase())}. ${S.provider === "off" ? "The model is off." : D.nextExtract ? `Facts extracted ${esc(S.extractEvery.toLowerCase())}, next ${fmt(isoMin(D.nextExtract))}.` : "Facts extracted with every fetch."}` : D.demoClock ? "No scheduled runs on fixture data" : "Scheduler off"}</span>`)}"><span class="val">${fmt(now)}</span><span class="lbl">${D.nextRun ? `next fetch ${fmt(isoMin(D.nextRun))}` : "manual runs"}</span></div>
+      <div class="pill clock-pill" data-tip="${esc(`<b>${D.demoClock ? "Demo clock" : "Server clock"} · ${esc(D.tz)}</b><span class='m'>${D.nextRun ? `Feeds fetched ${esc(S.schedule.toLowerCase())}. ${S.provider === "off" ? "The model is off." : D.nextExtract ? `Facts extracted ${esc(S.extractEvery.toLowerCase())}, next ${fmt(isoMin(D.nextExtract))}.` : "Facts extracted with every fetch."}` : D.demoClock ? "Demo runs are manual" : "Scheduler off"}</span>`)}"><span class="val">${fmt(now)}</span><span class="lbl">${D.nextRun ? `next fetch ${fmt(isoMin(D.nextRun))}` : "manual runs"}</span></div>
       ${(() => { const run = st.run.active && st.run.trigger !== "fetch"; // a scheduled fetch leaves Run now free: it queues
         return `<button class="btn primary lg run-btn ${run ? "running" : ""}" data-act="run" ${run ? "disabled" : ""}>${run ? runRing() : ""}${I(run ? "refresh" : "play")}<span class="t">${run ? "Running" : "Run now"}</span></button>`; })()}
     </div>`;
@@ -152,16 +152,18 @@ export function renderTop() {
 }
 let lastArtCount = null;
 export function renderStrip() {
-  const t = totals(), r = st.run;
+  const t = totals(), r = st.run, details = S.developerTools || st.view === "pipeline";
+  const model = details ? modelName() : S.provider === "off" ? "Off" : st.llm?.chat?.ok === false ? "Unavailable" : "On";
+  const running = r.trigger === "fetch" ? "Fetching feeds" : details ? `Running #${r.id ?? st.lastRun.n + 1}` : "Updating the digest";
   const bump = lastArtCount !== null && t.arts !== lastArtCount; lastArtCount = t.arts;
   $("#strip").innerHTML = `
     <span>Articles<b class="${bump ? "bump" : ""}">${t.arts}</b></span>
     <span>Stories<b>${t.stories}</b></span>
     <span>Feeds ok<b>${t.healthy}/${FEEDS.length}</b></span>
-    <span class="opt">Quotes verified<b>${t.ok}</b></span>
-    <span class="opt">Model<b>${esc(modelName())}</b></span>
-    <span class="opt">Fetcher<b>Built-in</b></span>
-    ${r.active ? `<span class="state run"><span class="dot run"></span>${r.trigger === "fetch" ? "Fetching feeds" : `Running #${r.id ?? st.lastRun.n + 1}`} · ${STAGES[r.stage]?.name || ""}</span>` : st.offline ? `<span class="state"><span class="dot err"></span>Live updates offline</span>` : st.lastRun.n ? `<span class="state"><span class="dot ${st.lastRun.stats?.error ? "err" : "ok"}"></span>Digest ready · ${fmt(st.lastRun.at)}</span>` : `<span class="state"><span class="dot off"></span>No runs yet</span>`}`;
+    <span class="opt">${details ? "Quotes verified" : "Source lines checked"}<b>${t.ok}</b></span>
+    <span class="opt">Model<b>${esc(model)}</b></span>
+    ${details ? '<span class="opt">Fetcher<b>Built-in</b></span>' : ""}
+    ${r.active ? `<span class="state run"><span class="dot run"></span>${running}${details ? ` · ${STAGES[r.stage]?.name || ""}` : ""}</span>` : st.offline ? `<span class="state"><span class="dot err"></span>Live updates offline</span>` : st.lastRun.n ? `<span class="state"><span class="dot ${st.lastRun.stats?.error ? "err" : "ok"}"></span>Digest ready · ${fmt(st.lastRun.at)}</span>` : `<span class="state"><span class="dot off"></span>No runs yet</span>`}`;
   if (bump) setTimeout(() => $("#strip b.bump")?.classList.remove("bump"), 1200);
 }
 

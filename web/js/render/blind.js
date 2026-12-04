@@ -60,7 +60,7 @@ function closestBox(s, ids) {
   if (got.error) return `<div class="bs-near"><p class="note">Couldn't look: ${esc(got.error)}</p></div>`;
   const rows = Object.entries(got).map(([f, x]) => ({ f, sim: x.sim, a: articles.find(a => a.id === x.id) }))
     .filter(r => r.a && FD[r.f]).sort((x, y) => y.sim - x.sim);
-  const row = r => `<div class="bs-near-row" data-tip="${esc(`<b>Similarity ${r.sim.toFixed(3)}</b><span class='m'>how close the wording and topic are, not whether it is the same story</span>`)}">${fav(r.f, "sm")}<span class="src">${esc(nm(r.f))}</span>${outLink(r.a, esc(r.a.h), "h")}<span class="t">${fmt(r.a.time)}</span></div>`;
+  const row = r => `<div class="bs-near-row"${S.developerTools ? ` data-tip="${esc(`<b>Similarity ${r.sim.toFixed(3)}</b><span class='m'>This score measures similarity of wording and topic.</span>`)}"` : ""}>${fav(r.f, "sm")}<span class="src">${esc(nm(r.f))}</span>${outLink(r.a, esc(r.a.h), "h")}<span class="t">${fmt(r.a.time)}</span></div>`;
   return `<div class="bs-near"><div class="bs-near-head">Closest headline${rows.length > 1 ? "s" : ""}, may be unrelated</div>${rows.length
     ? rows.slice(0, 3).map(row).join("") : `<p class="note">No headline to compare from ${ids.length > 1 ? "these sources" : "this source"}.</p>`}</div>`;
 }

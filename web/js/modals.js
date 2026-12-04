@@ -23,7 +23,8 @@ export function openArticle(sid, fid, aid) {
   const quotes = s.facts ? factRows(s).flatMap(r => r.lines?.length
     ? r.lines.filter(l => l.o === fid && (article === null || l.a === article)).map(l => l.t)
     : r.q.o === fid && r.ok && (article === null || r.q.a === article) ? [r.q.t] : []) : [];
-  const drops = s.facts ? s.facts.dropped.filter(d => d.o === fid && (article === null || d.q.a == null || d.q.a === article)) : [];
+  const drops = S.developerTools && S.showDropped && s.facts
+    ? s.facts.dropped.filter(d => d.o === fid && (article === null || d.q.a == null || d.q.a === article)) : [];
   const markUp = txt => {
     const ranges = [], lo = txt.toLowerCase();
     const add = (q, cls) => { const i = lo.indexOf(q.toLowerCase()); if (i >= 0) ranges.push([i, i + q.length, cls]); };

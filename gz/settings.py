@@ -19,6 +19,7 @@ DEFAULTS: dict[str, Any] = {
     "ovTop": 10,  # stories Overview lists in each category
     "ovRank": "trending",  # how Overview orders them (web/js/render/overview.js, OV_RANKS)
     "digestSort": "outlets",  # how the Daily digest orders each folder's stories (web/js/render/digest.js, SORTS)
+    "developerTools": False,
     "cutoff": 5, "cap": 10, "v": 2, "gate": "normalized", "showDropped": True,
     "summaryStyle": "written",  # how the Summary card reads: the model's checked sentences, or the lines they shorten
     "window": 72, "keepSaved": True, "deleteAfter": 0, "furnitureDays": 14, "sim": 0.922, "embedder": "multilingual-e5-small", "sanity": True,

@@ -14,6 +14,7 @@ export const DEFAULTS = {
   readWidth: "standard", paraGap: "standard", listDensity: "comfortable",
   provider: "local", ollamaUrl: "http://example.lan:11434", model: "qwen3:4b", numCtx: 2048, trunc: 1500,
   minSources: 5, ovTop: 10, ovRank: "trending", digestSort: "outlets", cutoff: 5, cap: 10, v: 2, gate: "normalized", showDropped: true,
+  developerTools: false,
   summaryStyle: "written",
   mySources: [],
   window: 72, keepSaved: true, deleteAfter: 0, furnitureDays: 14, sim: 0.922, embedder: "multilingual-e5-small", sanity: true,

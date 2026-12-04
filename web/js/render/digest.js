@@ -250,11 +250,13 @@ export function factsPanel(s) {
     ? ownRow(`${s.id}u${k}`, r)
     : row(`${s.id}u${k}`, r, `<span class="f-text">${esc(r.t)}</span><span class="f-by">${esc(FD[r.o[0]].name)}</span>`)).join("");
   // a pipeline claim names a speaker only when its sentence shows them speaking; otherwise it just says it is attributed
-  const claimHead = r => `<span class="f-who">${r.who ? `${esc(r.who)}<span class="k">${r.kind === "direct" ? "direct quote" : "attributed"}</span>` : "Attributed"}${r.moved ? `<span class="moved" data-tip="${esc("<b>Re-attributed by the support check</b><span class='m'>The model stated this as fact, but the source attributes it. Moved here so attribution is kept.</span>")}">moved</span>` : ""}</span>`;
+  const claimHead = r => `<span class="f-who">${r.who ? `${esc(r.who)}<span class="k">${r.kind === "direct" ? "direct quote" : "attributed"}</span>` : "Attributed"}${S.developerTools && r.moved ? `<span class="moved" data-tip="${esc("<b>Re-attributed by the support check</b><span class='m'>The source presents this as a claim. Its attribution is kept here.</span>")}">moved</span>` : ""}</span>`;
   const claims = f.claims.map((r, k) => src
     ? ownRow(`${s.id}c${k}`, r, claimHead(r))
     : row(`${s.id}c${k}`, r, `${claimHead(r)}<span class="f-text${r.kind === "direct" ? " direct" : ""}">${esc(r.t)}</span>${countPill(r.o)}`)).join("");
-  const gate = `<button class="gate-pill" data-act="gate" aria-expanded="${st.gateOpen}" data-tip="${esc("<b>Support check</b><span class='m'>Every quote must exist in the stored text, carry the fact's numbers and keep its attribution. Click for details.</span>")}"><span class="ok">${I("check")}${fs.ok} verified</span>${fs.moved ? `<span class="mv-n">${I("msg")}${fs.moved} re-attributed</span>` : ""}${fs.bad ? `<span class="bad">${I("x")}${fs.bad} dropped</span>` : ""}</button>`;
+  const gate = S.developerTools
+    ? `<button class="gate-pill" data-act="gate" aria-expanded="${st.gateOpen}" data-tip="${esc("<b>Support check</b><span class='m'>Every quote must exist in the stored text, carry the fact's numbers and keep its attribution. Click for details.</span>")}"><span class="ok">${I("check")}${fs.ok} verified</span>${fs.moved ? `<span class="mv-n">${I("msg")}${fs.moved} re-attributed</span>` : ""}${fs.bad ? `<span class="bad">${I("x")}${fs.bad} dropped</span>` : ""}</button>`
+    : `<span class="tag" title="Checked against the stored article text">${I("check")}Source lines checked</span>`;
   const why = d => d.why === "numbers" ? `${d.miss.length > 1 ? "Numbers" : "Number"} not in the quote: ${esc(d.miss.join(", "))}`
     : d.left_out != null ? (/\w/.test(d.left_out) ? `Quote leaves out ${d.left_out.split(/\s+/).length > 1 ? "words" : "a word"}: “${esc(d.left_out)}”` : `Quote leaves out “${esc(d.left_out)}”`)
     : d.joined ? "Quote joins separate passages" : "Quote not found in the article";
@@ -274,7 +276,7 @@ export function factsPanel(s) {
     { k: "dropped", tone: "rose", icon: "x", title: "Dropped", list: droppedList, item: droppedItem },
   ].filter(g => g.list.length);
   const checkCur = checkGroups.find(g => g.k === st.checkTab[s.id]) || checkGroups[0];
-  const checks = st.gateOpen ? `<section class="panel t-green r-sec checks"><header><h3>${I("shield")}Support Check</h3></header>
+  const checks = S.developerTools && st.gateOpen ? `<section class="panel t-green r-sec checks"><header><h3>${I("shield")}Support Check</h3></header>
     ${checkCur ? tabBar(s, "checktab", checkGroups, checkCur) + `<div class="fact-list t-${checkCur.tone}" data-group="${checkCur.k}">${checkCur.list.map(checkCur.item).join("")}</div>` : ""}
     ${!movedList.length && !f.dropped.length ? `<p class="note">Every fact passed all three checks.</p>` : ""}</section>` : "";
   const empty = !f.shared.length && !f.unique.length && !f.claims.length;

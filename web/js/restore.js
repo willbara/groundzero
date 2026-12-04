@@ -21,6 +21,7 @@ const NAMES = {
   sat: "Brand accent strength", grain: "Film grain", glow: "Glow", readFont: "Reading font", readLeading: "Line spacing", paraGap: "Paragraph spacing",
   uiScale: "Interface scale", readWidth: "Reader width", listDensity: "List density", readerSize: "Text size", summaryStyle: "Summary style",
   clock: "Time format", sideCollapsed: "Feeds sidebar", keepSaved: "Keep saved articles", deleteAfter: "Delete old articles",
+  developerTools: "Developer tools",
 };
 const WORDS = {
   provider: { local: "Local", off: "Off" }, fulltext: { own: "Own extractor", feed: "Feed only", reader: "Own extractor" },

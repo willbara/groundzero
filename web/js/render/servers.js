@@ -66,7 +66,7 @@ function schedule() {
   return [
     ["Next fetch", D.nextRun ? fmt(isoMin(D.nextRun)) : "Manual runs"],
     ["Next extraction", S.provider === "off" ? "Model off" : D.nextExtract ? fmt(isoMin(D.nextExtract)) : D.nextRun ? "With the next fetch" : "Manual runs"],
-    r ? ["Last run", `#${r.id} · ${fmt(isoMin(r.finished_at || r.started_at))} · <span class="${ok ? "ok" : r.status === "warn" ? "warn" : "err"}">${esc(r.status)}</span>`] : null,
+    r ? ["Last run", `${S.developerTools ? `#${r.id} · ` : ""}${fmt(isoMin(r.finished_at || r.started_at))} · <span class="${ok ? "ok" : r.status === "warn" ? "warn" : "err"}">${ok ? "Finished" : r.status === "warn" ? "Finished with warnings" : "Failed"}</span>`] : null,
   ];
 }
 // what it means for the app, said once under the server it concerns
@@ -82,7 +82,7 @@ const LABEL = { start: ["play", "Start"], restart: ["refresh", "Restart"], stop:
 function tile(s) {
   const [dot, word] = stateOf(s), u = s.unit, h = s.health || {}, mem = u?.memory ?? s.process?.memory, on = dot !== "off";
   // one line of what matters: where it is, how it answers, how long it has run; the unit is in the pill's tooltip
-  const meta = [
+  const meta = S.developerTools ? [
     `<code>${esc(s.url.replace(/^https?:\/\//, ""))}</code>`,
     s.profile ? `<span class="srv-prof-on">${s.profile.toUpperCase()}</span>` : "",
     s.id !== "app" && h.ok && h.latency_ms != null ? `${Math.round(h.latency_ms)} ms` : "",
@@ -90,18 +90,18 @@ function tile(s) {
     on && u?.since_s != null ? `up ${upFor(u.since_s)}` : "",
     on && mem ? bytes(mem) : "",
     u?.restarts ? `<span class="warn">${u.restarts} restart${u.restarts > 1 ? "s" : ""}</span>` : "",
-  ].filter(Boolean);
-  const why = effect(s, dot), err = !h.ok && h.error && dot !== "off" && dot !== "run" ? h.error : "";
+  ].filter(Boolean) : [];
+  const why = effect(s, dot), err = S.developerTools && !h.ok && h.error && dot !== "off" && dot !== "run" ? h.error : "";
   const busy = !!st.srvBusy?.[s.id], d = st.servers, logOpen = !!st.srvLogOpen?.[s.id];
   // CPU or GPU: only where there's a GPU build to choose and systemd to restart the server on it
-  const prof = s.profile && d.managed && d.gpu ? `<div class="seg srv-prof" role="group" aria-label="${esc(s.name)} runs on">${["cpu", "gpu"].map(p =>
+  const prof = S.developerTools && s.profile && d.managed && d.gpu ? `<div class="seg srv-prof" role="group" aria-label="${esc(s.name)} runs on">${["cpu", "gpu"].map(p =>
     `<button type="button" data-act="srvprof" data-s="${s.id}" data-p="${p}" aria-pressed="${s.profile === p}"${busy ? " disabled" : ""}>${p.toUpperCase()}</button>`).join("")}</div>` : "";
-  const logBtn = d.managed && u ? `<button type="button" class="btn sm ghost srv-logbtn" data-act="srvlog" data-s="${s.id}" aria-expanded="${logOpen}" aria-controls="srvLog-${s.id}">${I("terminal")}Log</button>` : "";
+  const logBtn = S.developerTools && d.managed && u ? `<button type="button" class="btn sm ghost srv-logbtn" data-act="srvlog" data-s="${s.id}" aria-expanded="${logOpen}" aria-controls="srvLog-${s.id}">${I("terminal")}Log</button>` : "";
   const acts = s.actions.map(a => `<button type="button" class="btn sm${a === "start" ? " tone" : " ghost"}" data-act="srv" data-s="${s.id}" data-a="${a}"${busy ? " disabled" : ""}>${I(LABEL[a][0])}${LABEL[a][1]}</button>`).join("");
   return `<article class="srv srv-${s.id} t-${TONE[s.id]} is-${dot}" aria-label="${esc(s.name)}: ${word}">
     <header><span class="srv-ico">${I(ICON[s.id])}</span><div class="srv-name"><b>${esc(s.name)}</b><small>${esc(s.role)}</small></div>
-      <span class="srv-state ${dot}"${u ? ` title="systemd unit ${esc(u.name)}"` : ""}><span class="dot ${dot}"></span>${word}</span></header>
-    <p class="srv-meta-line">${meta.join('<span class="sep">·</span>')}</p>
+      <span class="srv-state ${dot}"${S.developerTools && u ? ` title="systemd unit ${esc(u.name)}"` : ""}><span class="dot ${dot}"></span>${word}</span></header>
+    ${meta.length ? `<p class="srv-meta-line">${meta.join('<span class="sep">·</span>')}</p>` : ""}
     ${s.id === "app" ? `<dl class="srv-sched">${schedule().filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
     ${why || err ? `<p class="srv-why">${esc(why)}${err ? ` <span class="err">${esc(err)}</span>` : ""}</p>` : ""}
     ${prof || logBtn || acts ? `<footer>${prof}${logBtn}${acts ? `<div class="srv-acts">${acts}</div>` : ""}</footer>` : ""}
@@ -111,8 +111,8 @@ function tile(s) {
 // meet in one stub from the app; a line is labelled only when something is wrong
 function link(s) {
   const [dot] = stateOf(s), h = s.health || {};
-  const say = dot === "ok" ? "" : `:${port(s.url)} · ${dot === "run" ? "…" : dot === "warn" || h.state === "loading" ? "loading" : dot === "off" ? "stopped" : "no answer"}`;
-  return `<div class="srv-link link-${s.id} is-${dot}" aria-hidden="true"${dot === "ok" ? ` title=":${port(s.url)} · ${Math.round(h.latency_ms ?? 0)} ms"` : ""}><i></i>${s.id === "chat" ? "<em></em>" : ""}${say ? `<span>${say}</span>` : ""}</div>`;
+  const say = !S.developerTools || dot === "ok" ? "" : `:${port(s.url)} · ${dot === "run" ? "…" : dot === "warn" || h.state === "loading" ? "loading" : dot === "off" ? "stopped" : "no answer"}`;
+  return `<div class="srv-link link-${s.id} is-${dot}" aria-hidden="true"${S.developerTools && dot === "ok" ? ` title=":${port(s.url)} · ${Math.round(h.latency_ms ?? 0)} ms"` : ""}><i></i>${s.id === "chat" ? "<em></em>" : ""}${say ? `<span>${say}</span>` : ""}</div>`;
 }
 // an open log sits under the board, full width, so the tiles keep their size (the board's rows are kept equal)
 function logHTML(s) {
@@ -123,15 +123,15 @@ function logHTML(s) {
 }
 export function boardHTML() {
   const d = st.servers;
-  if (!d) return `<div id="srvBoard" class="srv-board-wrap"><p class="note" style="margin:0">${st.serversErr ? `Couldn't read the servers: ${esc(st.serversErr)}` : "Checking the servers…"}</p></div>`;
+  if (!d) return `<div id="srvBoard" class="srv-board-wrap"><p class="note" style="margin:0">${st.serversErr ? `Couldn't check the servers${S.developerTools ? ` · ${esc(st.serversErr)}` : ""}` : "Checking the servers…"}</p></div>`;
   const by = Object.fromEntries(d.services.map(s => [s.id, s])), down = d.services.filter(s => !["ok", "run"].includes(stateOf(s)[0]));
   const head = !down.length ? `<span class="srv-sum ok">${I("check")}All servers running</span>`
     : `<span class="srv-sum warn">${I("alert")}${down.map(s => esc(s.id === "app" ? "App" : s.id === "chat" ? "Chat model" : "Embedding model")).join(" and ")} ${down.length > 1 ? "need" : "needs"} attention</span>`;
   return `<div id="srvBoard" class="srv-board-wrap">
-    <div class="srv-top">${head}${!d.managed || d.runActive ? `<span class="srv-meta">${[!d.managed ? "Not run by systemd here: shown, not controlled" : "", d.runActive ? "A run is in progress: stop and restart wait for it" : ""].filter(Boolean).join(" · ")}</span>` : ""}
+    <div class="srv-top">${head}${!d.managed || d.runActive ? `<span class="srv-meta">${[!d.managed ? "Start or stop these servers outside Groundzero" : "", d.runActive ? "A run is in progress. Stop and restart wait for it." : ""].filter(Boolean).join(" · ")}</span>` : ""}
       <button type="button" class="btn sm ghost" data-act="srvcheck">${I("refresh")}Check now</button></div>
     <div class="srv-board">${tile(by.app)}${link(by.chat)}${link(by.embed)}${tile(by.chat)}${tile(by.embed)}</div>
-    ${["app", "chat", "embed"].filter(id => st.srvLogOpen?.[id] && by[id]).map(id => logHTML(by[id])).join("")}
+    ${S.developerTools ? ["app", "chat", "embed"].filter(id => st.srvLogOpen?.[id] && by[id]).map(id => logHTML(by[id])).join("") : ""}
   </div>`;
 }
 

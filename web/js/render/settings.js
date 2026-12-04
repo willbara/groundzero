@@ -31,7 +31,7 @@ export const SHOW = { minSources: v => `${v}+`, trunc: v => `${v} tok`, cutoff: 
 // --p is how far along the value is: the track is drawn from it (styles.css), not left to the browser
 export const rangeFill = (v, min, max) => `${Math.round((v - min) / (max - min) * 1000) / 10}%`;
 export const range = (k, min, max, step, label) => `<div class="range"><input type="range" data-set="${k}"${label ? ` aria-labelledby="${fieldId(label)}" aria-describedby="${fieldId(label)}-help"` : ""} min="${min}" max="${max}" step="${step}" value="${S[k]}" style="--p:${rangeFill(S[k], min, max)}"><output data-out="${k}">${SHOW[k](S[k])}</output></div>`;
-export const toggle = k => `<button class="switch" role="switch" aria-checked="${!!S[k]}" data-act="toggle" data-k="${k}"></button>`;
+export const toggle = (k, label = "") => `<button class="switch" role="switch"${label ? ` aria-label="${esc(label)}"` : ""} aria-checked="${!!S[k]}" data-act="toggle" data-k="${k}"></button>`;
 export const segSet = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-act="set" data-k="${k}" data-val="${v}" aria-pressed="${String(S[k]) === String(v)}">${l}</button>`).join("")}</div>`;
 // A tab is a set of cards and a card is a set of rows (`field`), so a new setting is one more row or card.
 export const card = (title, body, tools = "", cls = "") => `<section class="panel set-card ${cls}"><header><h3>${title}</h3>${tools}</header>${body}</section>`;
@@ -65,13 +65,13 @@ function modelTab() {
   const frozen = (title, cfgs) => `<div class="frz"><h4>${title}</h4><dl>${Object.entries(cfgs || {}).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(String(v))}</dd></div>`).join("")}</dl></div>`;
   return cards(
       card("Chat model",
-        field("Model", segSet("provider", [["local", "On · local llama.cpp"], ["off", "Off"]]), "Off: stories are grouped and counted, and no facts are extracted.")
+        field("Model", segSet("provider", [["local", S.developerTools ? "On · local llama.cpp" : "On · local"], ["off", "Off"]]), "When the model is off, articles are still grouped into stories.")
         + (d ? extractFrom(d) : "")
         + (d?.managed ? field("Chat server", segSet("chatServer", [["always", "Always on"], ["runs", "Only for runs"]]), "Only for runs: stopped between runs to free its memory, and started about 4 minutes before each run that extracts.") : "")
-        + field("Input truncation", range("trunc", 500, 2000, 250), "How much of each article the model reads.")),
-      card("Frozen with the prompt",
+        + (S.developerTools ? field("Input truncation", range("trunc", 500, 2000, 250), "How much of each article the model reads.") : "")),
+      S.developerTools ? card("Frozen with the prompt",
         `<p class="note frz-note">Set in <code>config/models.toml</code>. Changing one needs a new test first (docs/EXTRACTION.md).</p>
-        <div class="frz-grid">${frozen("Chat", chat?.config)}${frozen("Embedding", embed?.config)}</div>`))
+        <div class="frz-grid">${frozen("Chat", chat?.config)}${frozen("Embedding", embed?.config)}</div>`) : "")
     + `<div class="set-cards one">${card(`${I("server")}Servers`, boardHTML(), "", "srv-card")}</div>`
     + `<div class="set-cards one">${card(`${I("layers")}Model files`, modelsCard(), "", "mf-card")}</div>`;
 }
@@ -82,9 +82,9 @@ const extractionTab = () => cards(
     + field("Importance cutoff", range("cutoff", 2, 8, 1), "Sources needed before facts are extracted.")
     + field("Stories per run", range("cap", 1, 30, 1), "The most stories one run extracts facts from: new stories, or ones whose articles changed. The rest wait for the next run.")
     + `<div class="est" id="est">${estimate()}</div>`),
-  card("Fact checking",
+  S.developerTools ? card("Fact checking",
     field("Quote matching", select("gate", ["normalized", "strict"]), "normalized ignores quote style, case and spacing.")
-    + field("Show dropped facts", toggle("showDropped"), "Lists the facts that failed the check.")));
+    + field("Show dropped facts", toggle("showDropped"), "Lists the facts that failed the check.")) : "");
 const clusteringTab = () => cards(
   card("Stories",
     field("Minimum sources", range("minSources", 2, 10, 1), "Outlets needed to list a story. Copies count once.")
@@ -92,10 +92,10 @@ const clusteringTab = () => cards(
     + field("Overview ranking", segSet("ovRank", OV_RANKS.map(r => [r[0], r[1]])), "How Overview orders stories in each category.")
     + field("Stories per category", segSet("ovTop", [5, 10, 15, 20].map(n => [n, n])), "How many stories Overview shows in each category.")
     + field("Digest sort", `<select data-set="digestSort" aria-label="Digest sort">${SORTS.map(([id, label]) => `<option value="${id}"${S.digestSort === id ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`, "How the Daily digest orders stories in each folder.")),
-  card("Matching",
+  S.developerTools ? card("Matching",
     field("Similarity threshold", range("sim", 0.85, 0.99, 0.002), "How alike an article must be to join a story. Higher groups fewer together.")
     + field("Entity / time check", toggle("sanity"), "An article joins a story only if it shares a name with it and falls within 36 hours of it.")
-    + field("Embedder", `<span>${esc(D.llm?.embed_name || "")}</span>`)));
+    + field("Embedder", `<span>${esc(D.llm?.embed_name || "")}</span>`)) : "");
 // A fetching limit: "Default" is whatever the server's config says, shown beside it.
 const limit = (label, k, values, show = v => v, hint = "") => field(label, `<select data-set="${k}" aria-label="${label}">${[0, ...values].map(v => `<option value="${v}" ${S[k] === v ? "selected" : ""}>${v ? show(v) : `Default · ${show(D.fetchDefaults?.[k] ?? "–")}`}</option>`).join("")}</select>`, hint);
 const seconds = v => `${v} s`;
@@ -305,6 +305,7 @@ const dataTab = () => cards(
     field("Settings and sources", download("export", "Export JSON"), "Settings, folders, sources and saved articles with their text.")
     + field("Restore", fileButton("restoreIn", ".json,application/json"), "Takes a JSON export. You see what would change before anything does.")
     + field("Database", download("dbcopy", "Download copy"), "Everything but pictures. To use it, stop the app and put it in the database's place (see the README).")),
+  card("Diagnostics", field("Developer tools", toggle("developerTools", "Developer tools"), "Show model benchmarks, server logs and advanced checks.")),
   card("Reset", field("All settings", `<button class="btn" data-act="reset">${I("refresh")}Reset settings</button>`, "Puts every setting back to its default.")));
 
 export const SETTING_TABS = [

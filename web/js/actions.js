@@ -224,7 +224,17 @@ export function bindActions() {
         if (k === "provider") { st.conn = null; syncDerived().then(() => renderAll(true)); }
         renderAll(true); break;
       }
-      case "toggle": { const k = el.dataset.k; S[k] = !S[k]; save(); el.setAttribute("aria-checked", S[k]); renderRail(); break; }
+      case "toggle": {
+        const k = el.dataset.k;
+        S[k] = !S[k]; save();
+        if (k === "developerTools") {
+          renderAll(true);
+          $('[data-k="developerTools"]').focus({ preventScroll: true });
+        } else {
+          el.setAttribute("aria-checked", S[k]); renderRail();
+        }
+        break;
+      }
       case "accent": S.hue = +el.dataset.h; S.sat = +el.dataset.s; commitAppearance("accent"); break;
       case "ftone": S.folderTones[el.dataset.f] = el.dataset.t; save(); renderAll(true); break;
       case "unalert": S.alerts = S.alerts.filter(w => w !== el.dataset.w); save(); renderAll(true); break;
