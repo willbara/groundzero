@@ -1,11 +1,12 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { rerenderReader } from "./actions.js";
 import { api } from "./api.js";
+import { modal, openModal } from "./modals.js";
 import { renderStrip } from "./render/chrome.js";
 import { drawList } from "./render/digest.js";
 import { S, SM, applyDerived, factStats, minIso, nowMin, st } from "./state.js";
 import { toast } from "./ui.js";
-import { $, plural } from "./util.js";
+import { $, I, esc, plural } from "./util.js";
 
 /* ── on-demand extraction ── */
 // extract.progress from the server (live.js): move the open story's bar without redrawing the reader
@@ -35,14 +36,42 @@ export async function extract(id) {
 }
 
 /* ── "has it moved?": download the story's articles again and read it afresh if anything changed ── */
-export async function refreshStory(id) {
+const refreshURL = (id, asof) => `/api/stories/${encodeURIComponent(id)}/refresh?asof=${encodeURIComponent(asof)}`;
+
+export async function confirmRefreshAll(id) {
+  if (!SM[id] || st.extracting) return;
+  const asof = minIso(nowMin());
+  openModal(`<div class="m-head"><h3>Refresh all articles</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+    <div class="m-body"><p id="refresh-all-count" role="status">Counting available pages…</p></div>
+    <div class="m-foot"><button type="button" class="btn" data-act="close" autofocus>Cancel</button><button type="button" class="btn primary" data-act="refresh-all-go" data-id="${esc(id)}" data-asof="${asof}" disabled>${I("refresh")}Refresh all articles</button></div>`);
+  const count = $("#refresh-all-count"), go = modal.querySelector('[data-act="refresh-all-go"]');
+  try {
+    const { pages } = await api.get(refreshURL(id, asof));
+    if (!modal.open || !count.isConnected) return;
+    count.textContent = pages ? `Download ${plural(pages, "article page")} in the current window again. Large stories can take longer.`
+      : "There are no article pages to download in this story’s current window.";
+    go.dataset.pages = pages;
+    go.disabled = !pages;
+  } catch {
+    if (modal.open && count.isConnected) count.textContent = "Couldn’t count the article pages. Close this dialog and try again.";
+  }
+}
+
+export async function refreshStory(id, asof = minIso(nowMin()), pages = null) {
   const s = SM[id];
   if (!s || st.extracting) return;
   st.extracting = { id, refresh: true };
   if (st.view === "digest" && st.sel === id) rerenderReader();
   let out;
-  try { out = await api.post(`/api/stories/${encodeURIComponent(id)}/refresh?asof=${encodeURIComponent(minIso(nowMin()))}`); applyDerived(out); }
-  catch (e) { st.extracting = null; if (st.view === "digest" && st.sel === id) rerenderReader(); toast("rose", "alert", `Update check failed · ${e.message}`); return; }
+  const url = refreshURL(id, asof) + (pages === null ? "" : `&all_articles=true&expected_pages=${pages}`);
+  try { out = await api.post(url); applyDerived(out); }
+  catch (e) {
+    st.extracting = null;
+    if (st.view === "digest" && st.sel === id) rerenderReader();
+    const message = S.developerTools ? e.message : e.message.replace(/^POST \S+: \d+ /, "");
+    toast("rose", "alert", `Update check failed · ${message}`);
+    return;
+  }
   st.extracting = null; st.reveal = out.refresh?.read ? id : null;
   if (st.view === "digest" && st.sel === id) rerenderReader();
   renderStrip();

@@ -149,11 +149,13 @@ function storyTools(s) {
 }
 // "Has it moved?", beside Original on a story with facts: download the articles again; read the story afresh, from
 // its newest development, if anything changed (extract.js refreshStory)
-const REFRESH_TIP = "<b>Check for updates</b><span class='m'>Downloads the articles again and looks for ones that joined. If anything changed, the facts and summary are read again from the story's newest development, and it follows that from now on.</span>";
+const REFRESH_LIMIT = 30;
+const REFRESH_TIP = `<b>Check for updates</b><span class='m'>Downloads up to ${REFRESH_LIMIT} of the newest article pages and looks for ones that joined. If anything changed, the facts and summary are read again from the story's newest development, and it follows that from now on.</span>`;
 function refreshButton(s) {
   if (!showFacts(s) || !s.facts?.checked) return "";
   const busy = Boolean(st.extracting?.id === s.id && st.extracting.refresh);
-  return `<button type="button" class="btn sm refresh-btn${busy ? " busy" : ""}" data-act="refresh" data-id="${s.id}" ${st.extracting ? "disabled" : ""} aria-busy="${busy}" aria-label="${busy ? "Checking for updates" : "Check for updates"}" data-tip="${esc(REFRESH_TIP)}">${I("refresh")}<span class="lbl">${busy ? "Checking…" : "Refresh"}</span></button>`;
+  return `<button type="button" class="btn sm refresh-btn${busy ? " busy" : ""}" data-act="refresh" data-id="${s.id}" ${st.extracting ? "disabled" : ""} aria-busy="${busy}" aria-label="${busy ? "Checking for updates" : "Check for updates"}" data-tip="${esc(REFRESH_TIP)}">${I("refresh")}<span class="lbl">${busy ? "Checking…" : "Refresh"}</span></button>`
+    + (S.fulltext !== "feed" && s.arts.length > REFRESH_LIMIT ? `<button type="button" class="btn sm ghost" data-act="refresh-all" data-id="${s.id}" ${st.extracting ? "disabled" : ""} aria-label="Refresh all articles" data-tip="Refresh all articles">${I("stack")}<span class="lbl">Refresh all</span></button>` : "");
 }
 // "Extracting facts…" with its progress (extract.progress events, painted in place by extract.js)
 export function extractingHTML() {

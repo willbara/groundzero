@@ -1,6 +1,6 @@
 // Split mechanically from demo/app.js. Behaviour unchanged.
 import { api } from "./api.js";
-import { extract, refreshStory } from "./extract.js";
+import { confirmRefreshAll, extract, refreshStory } from "./extract.js";
 import { checkAlerts, setDesktop, toggleFollow, toggleMuteStory } from "./alerts.js";
 import { refresh } from "./live.js";
 import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickSet, pickSources, removeFeed, removeFolder, renameFolder, saveFeed, saveFeedURL, saveFolder, savePick, testFeed } from "./modals.js";
@@ -186,6 +186,8 @@ export function bindActions() {
       case "editmore": { const id = Number(el.dataset.a); st.openEdits.delete(id) || st.openEdits.add(id); rerenderReader(); break; }
       case "extract": extract(el.dataset.id); break;
       case "refresh": refreshStory(el.dataset.id); break;
+      case "refresh-all": confirmRefreshAll(el.dataset.id); break;
+      case "refresh-all-go": modal.close(); refreshStory(el.dataset.id, el.dataset.asof, +el.dataset.pages); break;
       case "article": openArticle(el.dataset.s, el.dataset.o, el.dataset.a); break;
       case "unread": st.read.delete(el.dataset.id); markRead(el.dataset.id, false); renderRail(); drawList(); toast("slate", "eye", "Marked unread"); break;
       case "run": startRun(); break;

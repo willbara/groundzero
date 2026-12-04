@@ -149,29 +149,44 @@ async def extract_now(story_id: str, request: Request, asof: str | None = None):
 DOWNLOAD_SHARE, READ_FROM = 0.35, 0.4
 
 
+def _story_to_refresh(db: Database, story_id: str, at):
+    with db.tx(write=False) as c:
+        snap = snapshot(c, at)
+        d = snap.result.stories.get(story_id)
+        if d is None:
+            raise HTTPException(404, "no such story (or no articles yet)")
+        return snap.settings, d, {f.id: f for f in repo.list_feeds(c)}, facts_job.paywall_hint(db)
+
+
+@router.get("/stories/{story_id}/refresh")
+def refresh_plan(story_id: str, asof: str | None = None, db: Database = Depends(deps.db)):
+    """Count the pages Refresh all can fetch in this story's current window."""
+    settings, d, feeds, hint = _story_to_refresh(db, story_id, deps.parse_asof(asof))
+    return {"pages": len(refresh.readable(d.arts, feeds, settings, hint, all_articles=True))}
+
+
 @router.post("/stories/{story_id}/refresh")
-async def refresh_story(story_id: str, request: Request, asof: str | None = None):
+async def refresh_story(story_id: str, request: Request, asof: str | None = None,
+                        all_articles: bool = False, expected_pages: int | None = None):
     """Download the story's articles again; if their text changed or articles joined since it was read, read it again
     from its newest development and follow it from now on (pipeline/refresh.py). Returns the derived payload and
     `refresh`: {tried, changed, failed, joined, moved, read}. With the model off it only downloads."""
     db: Database = request.app.state.db
     c = db.conn
     at = deps.parse_asof(asof)
-    snap = snapshot(c, at)
-    d = snap.result.stories.get(story_id)
-    if d is None:
-        raise HTTPException(404, "no such story (or no articles yet)")
+    settings, d, feeds, hint = _story_to_refresh(db, story_id, at)
     bus, cfg, llm = request.app.state.bus, request.app.state.cfg, request.app.state.llm
 
     def progress(frac: float, step: str) -> None:  # the reader's bar (live.js extract.progress)
         bus.publish("extract.progress", {"id": story_id, "progress": round(frac, 3), "step": step})
 
-    feeds = {f.id: f for f in repo.list_feeds(c)}
-    hint = facts_job.paywall_hint(db)
-    arts = refresh.readable(d.arts, feeds, snap.settings, hint)
+    arts = refresh.readable(d.arts, feeds, settings, hint, all_articles=all_articles)
+    if all_articles and (not arts or len(arts) != expected_pages):
+        raise HTTPException(409, "The number of available pages changed. Check it again before refreshing.")
     got = await refresh.download_again(
-        db, cfg, snap.settings, request.app.state.runner.guard(), arts, feeds,
-        lambda done, total: progress(DOWNLOAD_SHARE * done / max(1, total), f"Downloading articles again · {done} of {total}"))
+        db, cfg, settings, request.app.state.runner.guard(), arts, feeds,
+        lambda done, total: progress(DOWNLOAD_SHARE * done / max(1, total), f"Downloading articles again · {done} of {total}"),
+        all_articles=all_articles)
     with db.tx() as t:
         repo.mark_refreshed(t, story_id, utc_now())
     if got.changed:

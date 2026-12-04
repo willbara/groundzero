@@ -365,3 +365,45 @@ def test_model_files_compare_the_benchmark_of_the_prompt_in_use(pipeline_server,
         assert page.locator("#view").inner_text().count("Model benchmark") == 0
         browser.close()
     assert not errors, errors
+
+
+@pytest.mark.ui
+def test_refresh_all_shows_the_count_before_posting(pipeline_server):
+    from urllib.parse import parse_qs, urlsplit
+
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, pipeline_server)
+        page.click('[data-act="view"][data-v="digest"]')
+        page.evaluate("""async () => {
+            const { st } = await import('/js/state.js');
+            const { renderView } = await import('/js/render/chrome.js');
+            const { shownStories } = await import('/js/render/digest.js');
+            const s = shownStories().find(s => s.facts);
+            st.sel = s.id;
+            s.facts.checked = true;
+            s.arts = [...s.arts, ...Array(31).fill(s.arts[0])];
+            renderView();
+        }""")
+        derived = page.request.get(pipeline_server + "api/derived").json()
+        requests = []
+
+        def refresh(route):
+            method = route.request.method
+            requests.append((method, parse_qs(urlsplit(route.request.url).query)))
+            route.fulfill(json={"pages": 32} if method == "GET" else {
+                **derived, "refresh": {"tried": 32, "changed": 0, "failed": 0, "read": False},
+            })
+
+        page.route("**/api/stories/*/refresh?**", refresh)
+        action = page.get_by_role("button", name="Refresh all articles")
+        action.click()
+        sync_api.expect(page.locator("#refresh-all-count")).to_contain_text("32 article pages")
+        assert [method for method, _ in requests] == ["GET"]
+        page.get_by_role("button", name="Cancel").click()
+        action.click()
+        page.locator('[data-act="refresh-all-go"]').click()
+        sync_api.expect(page.locator("#toast")).to_contain_text("32 articles downloaded again")
+        assert [method for method, _ in requests] == ["GET", "GET", "POST"]
+        assert requests[-1][1] == {**requests[-2][1], "all_articles": ["true"], "expected_pages": ["32"]}
+        browser.close()
+    assert not errors, errors

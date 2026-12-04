@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
@@ -40,19 +41,22 @@ class Downloaded:
     retried: int = 0                                    # of `tried`, how many had no full text before
 
 
-def readable(arts: list[Article], feeds: dict[str, Feed], settings: dict, hint: set[str]) -> list[Article]:
+def readable(arts: list[Article], feeds: dict[str, Feed], settings: dict, hint: set[str],
+             *, all_articles: bool = False) -> list[Article]:
     """The story's articles whose pages a run would fetch, newest first."""
     if settings.get("fulltext") == "feed":
         return []
     ok = [a for a in arts if (f := feeds.get(a.feed)) and not coverage_only(f, hint) and f.cfg.ft != "feed"]
-    return sorted(ok, key=lambda a: a.at, reverse=True)[:MAX_PAGES]
+    return sorted(ok, key=lambda a: a.at, reverse=True)[:None if all_articles else MAX_PAGES]
 
 
 async def download_again(db: Database, cfg: Config, settings: dict, guard: Guard, arts: list[Article],
                          feeds: dict[str, Feed], progress: Callable[[int, int], None] = lambda done, total: None,
+                         *, all_articles: bool = False,
                          ) -> Downloaded:
     ic = ingest_cfg(cfg.ingest, settings)
     limiter = fulltext.HostRateLimit(ic.fulltext_rate_per_host_s)
+    slots = asyncio.Semaphore(max(1, ic.total_concurrency)) if all_articles else nullcontext()
     out = Downloaded(tried=len(arts))
     done = 0
     progress(0, len(arts))
@@ -60,8 +64,10 @@ async def download_again(db: Database, cfg: Config, settings: dict, guard: Guard
     async def one(client, a: Article):
         nonlocal done
         f = feeds[a.feed]
-        res = await fulltext.fetch_fulltext(client, limiter, a.url, "selector" if f.cfg.ft == "selector" else "reader",
-                                            f.cfg.sel, ingest_fetch.user_agent(f, ic.user_agent), ic.timeout_s)
+        async with slots:
+            res = await fulltext.fetch_fulltext(client, limiter, a.url,
+                                                "selector" if f.cfg.ft == "selector" else "reader",
+                                                f.cfg.sel, ingest_fetch.user_agent(f, ic.user_agent), ic.timeout_s)
         done += 1
         progress(done, len(arts))
         return a, res
