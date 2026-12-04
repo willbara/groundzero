@@ -14,6 +14,7 @@ import html
 import math
 import re
 from collections.abc import Iterable, Sequence
+from itertools import islice
 from typing import Protocol
 
 # JavaScript's \s (ECMAScript WhiteSpace + LineTerminator)
@@ -55,7 +56,8 @@ def words(h: str) -> set[str]:
 def tri(t: str | None) -> set[str]:
     """Word trigrams (demo `tri`)."""
     w = _ALNUM.findall(js_lower(str(t or "")))
-    return {f"{w[i]} {w[i + 1]} {w[i + 2]}" for i in range(len(w) - 2)}
+    triples = zip(w, islice(w, 1, None), islice(w, 2, None), strict=False)
+    return set(map(" ".join, triples))
 
 
 def overlap(a: set[str], b: set[str]) -> float:
@@ -74,7 +76,7 @@ def lead_order(heads: Sequence[str]) -> list[int]:
     if len(heads) < 2:
         return list(range(len(heads)))
     ws = [words(h) for h in heads]
-    scores = [sum(1 for j, wj in enumerate(ws) if j != i for x in wj if x in wi) / math.sqrt(max(1, len(wi)))
+    scores = [sum(len(wi & wj) for j, wj in enumerate(ws) if j != i) / math.sqrt(max(1, len(wi)))
               for i, wi in enumerate(ws)]
     return sorted(range(len(ws)), key=lambda i: -scores[i])
 
