@@ -3,10 +3,11 @@ import { api } from "./api.js";
 import { confirmRefreshAll, extract, refreshStory } from "./extract.js";
 import { checkAlerts, setDesktop, toggleFollow, toggleMuteStory } from "./alerts.js";
 import { refresh } from "./live.js";
-import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickSet, pickSources, removeFeed, removeFolder, renameFolder, saveFeed, saveFeedURL, saveFolder, savePick, testFeed } from "./modals.js";
+import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickCoverageSources, pickSet, pickSources, removeFeed, removeFolder, renameFolder, saveCoverageSources, saveFeed, saveFeedURL, saveFolder, savePick, testFeed } from "./modals.js";
 import { observePreviews } from "./previews.js";
 import { closestKey } from "./render/blind.js";
 import { closeNotes, notesAction, renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView, toggleNotes } from "./render/chrome.js";
+import { coverageEligible, revealCoverageStory, setCoverageLimit } from "./render/coverage.js";
 import { drawList, readerHTML, shownStories } from "./render/digest.js";
 import { dragFolder, nudgeFolder, paintPick } from "./render/folders.js";
 import { headlineResults, moreHeadlines } from "./render/headlines.js";
@@ -15,7 +16,7 @@ import { cancelDownload, deleteFile, download, listRepo, useForChat } from "./re
 import { loadServers, serverAction, serverProfile, setTrial, startNewOnly, toggleLog } from "./render/servers.js";
 import { SHOW, applySettings, estimate, fromZoneInput, range, rangeFill, revertAppearance, select, toggle, updateAppearance, updateSample } from "./render/settings.js";
 import { applyRestore, paintRestore, previewRestore } from "./restore.js";
-import { D, DEFAULTS, FD, FM, FOLDERS, S, SM, cfgOf, hasSide, inScope, isStory, markRead, minIso, multi, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, setSourcesShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
+import { D, DEFAULTS, FD, FM, FOLDERS, S, SM, cfgOf, hasSide, inScope, isStory, markRead, minIso, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, setSourcesShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
 import { $ } from "./util.js";
 
@@ -48,16 +49,23 @@ async function toggleClosest(sid, feeds) {
 
 // A story's own spot on the Coverage page: its folder, a list long enough to hold it, picked and in view.
 function showInCoverage(id) {
-  const s = SM[id], rank = multi(s.folder).indexOf(s);
-  if (rank < 0) return;
+  const s = SM[id];
+  if (!s || !revealCoverageStory(s)) return;
   if (!scopeFolders().some(f => f.id === s.folder)) st.scope = "all";
   st.cgFolder = s.folder; st.cgSel = id;
-  if (st.cgN !== "all" && rank >= st.cgN) st.cgN = rank < 12 ? 12 : "all";
-  setView("coverage");
+  if (st.view === "coverage") renderAll(true); else setView("coverage");
   const row = $(`.cv-story[data-id="${CSS.escape(id)}"]`);
   // beside the detail pane the row sits mid-list; on narrow screens it goes to the top, its details below
   row?.scrollIntoView({ block: $(".cv-side")?.offsetParent ? "center" : "start" });
   row?.focus({ preventScroll: true });
+}
+
+function redrawCoverage(focus) {
+  const s = SM[st.cgSel];
+  if (s && !coverageEligible(s)) st.cgSel = null;
+  renderView(true);
+  if (st.cgSel) $(`.cv-story[data-id="${CSS.escape(st.cgSel)}"]`)?.scrollIntoView({ block: "nearest" });
+  $(focus)?.focus({ preventScroll: true });
 }
 
 function commitAppearance(k) {
@@ -200,8 +208,16 @@ export function bindActions() {
       case "notesset": closeNotes(); st.setTab = "filters"; if (st.view === "settings") renderView(true); else setView("settings"); break;
       case "pal": palGo(+el.dataset.i); break;
       case "close": modal.close(); break;
-      case "cgn": st.cgN = val === "all" ? "all" : +val; renderView(); break;  // a different list starts at its top
+      case "cgn": setCoverageLimit(val === "all" ? val : +val); renderView(); break;
       case "cgfolder": st.cgFolder = val; renderView(); break;
+      case "cgsources": pickCoverageSources(el.dataset.f); break;
+      case "cgsourceall": case "cgsourcenone":
+        modal.querySelectorAll('[name="coverage-source"]').forEach(i => { i.checked = act === "cgsourceall"; });
+        $("#cg-source-note").textContent = "";
+        break;
+      case "cgsourcesave":
+        if (saveCoverageSources(el.dataset.f)) redrawCoverage('[data-act="cgsources"]');
+        break;
       case "cgpick": { const id = el.dataset.id, shut = st.cgSel === id && !$(".cv-side")?.offsetParent;  // narrow: a second tap closes it
         const other = $(".cv-list li.on .cv-story")?.dataset.id !== id;
         st.cgSel = shut ? null : id; renderView(true); if (other && $(".cv-side")) $(".cv-side").scrollTop = 0; const b = $(`.cv-story[data-id="${CSS.escape(id)}"]`); b?.scrollIntoView({ block: "nearest" }); b?.focus({ preventScroll: true }); break; }
@@ -311,6 +327,12 @@ export function bindActions() {
   document.addEventListener("change", e => {
     const el = e.target;
     if (el.matches?.("[data-scope-select]")) setScope(el.value);
+    else if (el.dataset?.coverage) {
+      const key = el.dataset.coverage;
+      S[key] = key === "coverageMinSources" ? +el.value : el.value;
+      save(); redrawCoverage(`[data-coverage="${key}"]`);
+    }
+    else if (el.name === "coverage-source") $("#cg-source-note").textContent = "";
     else if (el.dataset?.fname) renameFolder(el);
     else if (el.dataset?.srcpick) { el.checked ? st.srcPick.add(el.dataset.srcpick) : st.srcPick.delete(el.dataset.srcpick); paintPick(); }
     else if (el.id === "srcAll") { document.querySelectorAll("[data-srcpick]").forEach(i => { i.checked = el.checked; el.checked ? st.srcPick.add(i.dataset.srcpick) : st.srcPick.delete(i.dataset.srcpick); }); paintPick(); }

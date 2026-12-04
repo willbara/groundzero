@@ -19,6 +19,7 @@ DEFAULTS: dict[str, Any] = {
     "ovTop": 10,  # stories Overview lists in each category
     "ovRank": "trending",  # how Overview orders them (web/js/render/overview.js, OV_RANKS)
     "digestSort": "outlets",  # how the Daily digest orders each folder's stories (web/js/render/digest.js, SORTS)
+    "coverageSort": "outlets", "coverageMinSources": 0, "coverageSources": {},
     "developerTools": False,
     "cutoff": 5, "cap": 10, "v": 2, "gate": "normalized", "showDropped": True,
     "summaryStyle": "written",  # how the Summary card reads: the model's checked sentences, or the lines they shorten
@@ -56,6 +57,8 @@ CHOICES = {
     "ovTop": {5, 10, 15, 20},
     "ovRank": {"trending", "covered", "rising", "newest"},
     "digestSort": {"outlets", "fewest", "newest", "oldest", "updated"},
+    "coverageSort": {"outlets", "newest", "gaps"},
+    "coverageMinSources": {0, *range(2, 11)},  # 0 follows the app's minimum
     "deleteAfter": {0, 14, 30, 90},  # days, for articles and run history; 0 keeps everything
     "furnitureDays": {7, 14, 30, 90},  # how far back the check for page furniture saved as article text compares
     "fetchTimeout": {0, 10, 20, 30, 60},  # seconds
@@ -111,6 +114,11 @@ def _typed(k: str, v: Any) -> Any:
     if isinstance(d, dict):
         if not isinstance(v, dict):
             raise SettingsError(f"{k}: expected an object")
+        if k == "coverageSources":
+            if any(not isinstance(folder, str) or not isinstance(feeds, list) or
+                   any(not isinstance(feed, str) or not feed for feed in feeds) for folder, feeds in v.items()):
+                raise SettingsError(f"{k}: expected feed IDs by folder")
+            return {folder: list(dict.fromkeys(feeds)) for folder, feeds in v.items() if feeds}
         return v
     raise SettingsError(k)
 

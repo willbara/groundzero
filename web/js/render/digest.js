@@ -1,6 +1,7 @@
 // Digest: story list, wire and reader. Split from demo/app.js in phase 3.
 import { alertOf } from "../alerts.js";
 import { extract } from "../extract.js";
+import { coverageEligible } from "./coverage.js";
 import { articleText, artTip, bmBtn, changeOf, countPill, fav, ftag, kpi, names, noData, outLink, qBadge, sThumb, secHead, seg, short, squares, srcLine, thumb, wordDiff } from "./common.js";
 import { D, FD, FM, S, SM, STOP, copyOf, cutoffOf, editsOf, factStats, feedsOf, folderNames, inScope, indep, isStory, isoMin, live, llmOn, loadText, mutedBy, nowMin, orderedFeedsOf, rankCmp, rankOf, scopeFolders, scopeOf, secPerArticle, showFacts, st, stories, toneOf, typesOf, words, muteHides, showMuted } from "../state.js";
 import { tip } from "../ui.js";
@@ -344,7 +345,7 @@ export function coveragePanel(s) {
       <div class="legend"><span><i></i>covered</span><span><i class="off"></i>not covered</span><span><i class="nd"></i>no data</span></div>`;
   }
   return `<section class="panel t-teal r-sec"><header><h3>${I("grid")}Coverage</h3><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-act="covtab" data-val="${k}" aria-selected="${st.covTab === k}">${l}</button>`).join("")}</div></header>${body}
-    ${isStory(s) ? `<button class="btn sm ghost show-more" data-act="gocoverage" data-id="${s.id}">Show on the Coverage page ${I("chevR")}</button>` : ""}</section>`;
+    ${coverageEligible(s) ? `<button class="btn sm ghost show-more" data-act="gocoverage" data-id="${s.id}">Show on the Coverage page ${I("chevR")}</button>` : ""}</section>`;
 }
 export function timeline(s) {
   const W = 760, L = 108, R = 16, laneH = 24, top = 12, types = typesOf(s);

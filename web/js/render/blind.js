@@ -2,6 +2,7 @@
 // compared, and how many of the listed stories each source ran. All of it counts which sources are in which
 // story; nothing here uses a model.
 import { fav, noData, outLink, sThumb, seg, short } from "./common.js";
+import { coverageEligible } from "./coverage.js";
 import { mutedRow } from "./digest.js";
 import { FD, FM, S, articles, feedsIn, indep, live, multi, mutedBy, scopeFolders, scopeOf, st, toneOf, showMuted } from "../state.js";
 import { I, esc, fmt, pct, plural, span } from "../util.js";
@@ -74,7 +75,7 @@ function storyRow(s, { from, near, nearLabel = "Closest headline", extra = "" } 
       ${extra}
       ${from === false ? "" : `<div class="bs-from"><span class="tag">Read it from</span>${readFrom(s, from)}</div>`}
     </div>
-    <div class="bs-acts">${near?.length ? `<button class="btn sm" data-act="blclose" data-id="${s.id}" data-feeds="${near.join(",")}" aria-expanded="${open}">${I(open ? "chevD" : "chevR")}${nearLabel}</button>` : ""}<button class="btn sm ghost" data-act="gocoverage" data-id="${s.id}">${I("grid")}Who covered it</button></div>
+    <div class="bs-acts">${near?.length ? `<button class="btn sm" data-act="blclose" data-id="${s.id}" data-feeds="${near.join(",")}" aria-expanded="${open}">${I(open ? "chevD" : "chevR")}${nearLabel}</button>` : ""}${coverageEligible(s) ? `<button class="btn sm ghost" data-act="gocoverage" data-id="${s.id}">${I("grid")}Who covered it</button>` : ""}</div>
     ${near ? closestBox(s, near) : ""}
   </article>`;
 }

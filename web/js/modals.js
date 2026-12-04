@@ -5,6 +5,7 @@ import { refresh, reloadHere } from "./live.js";
 import { blindFolder, mySourcesIn, sidesOf } from "./render/blind.js";
 import { renderAll, renderView, setView } from "./render/chrome.js";
 import { articleText, fav, outLink, qBadge, qLabel, seg, short, thumb } from "./render/common.js";
+import { comparedSources } from "./render/coverage.js";
 import { markText } from "./render/headlines.js";
 import { field, select } from "./render/settings.js";
 import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SM, STATE_URL, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, hasSide, isStory, isoMin, loadText, multi, patchFeed, paywalled, save, savedShown, setSides, st, stories, toneOf, typesIn, words } from "./state.js";
@@ -140,6 +141,32 @@ export function savePick() {
     st.blBucket = null;
   }
   modal.close(); renderView(true);
+}
+
+export function pickCoverageSources(folder) {
+  const all = feedsIn(folder);
+  if (!all.length) return;
+  const chosen = new Set(comparedSources(folder).map(f => f.id));
+  const boxes = [...all].sort((a, b) => short(a.name).localeCompare(short(b.name))).map(f =>
+    `<label><input type="checkbox" name="coverage-source" value="${esc(f.id)}"${chosen.has(f.id) ? " checked" : ""}>${fav(f.id, "sm")}<span>${esc(short(f.name))}</span></label>`).join("");
+  openModal(`<div class="m-head"><h3>Compare sources · ${esc(FM[folder].name)}</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+    <div class="m-body pick"><div class="pick-tools"><button type="button" class="btn sm" data-act="cgsourceall">Select all</button><button type="button" class="btn sm" data-act="cgsourcenone">Clear</button></div>
+    <div class="pick-grid">${boxes}</div><p class="note" id="cg-source-note" role="status"></p></div>
+    <div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn primary" data-act="cgsourcesave" data-f="${esc(folder)}">${I("check")}Save</button></div>`, "wide");
+}
+
+export function saveCoverageSources(folder) {
+  const checked = new Set([...modal.querySelectorAll('[name="coverage-source"]:checked')].map(i => i.value));
+  const all = feedsIn(folder), ids = all.filter(f => checked.has(f.id)).map(f => f.id);
+  if (!ids.length) {
+    $("#cg-source-note").textContent = "Select at least one source.";
+    return false;
+  }
+  if (ids.length === all.length) delete S.coverageSources[folder];
+  else S.coverageSources[folder] = ids;
+  save();
+  modal.close();
+  return true;
 }
 
 /* ── compare two outlets: sentences aligned by word overlap (no LLM) ── */

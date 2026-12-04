@@ -554,6 +554,25 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .cv-story .mine.yes { color: var(--tone-ink); }
 .cv-side { position: sticky; top: 0; max-height: calc(var(--ui-vh) - 150px); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 .cv-inline { display: none; }
+.toolbar.cv-toolbar { align-items: flex-end; row-gap: 8px; }
+.cv-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; min-width: 0; max-width: 100%; }
+.cv-option { display: flex; flex-direction: column; gap: 5px; min-width: 0; max-width: 100%; }
+.cv-label { padding-inline: 2px; font: 600 10px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.cv-select { position: relative; }
+.cv-control {
+  height: 36px; max-width: 100%; border: 1px solid var(--line-2); border-radius: 10px;
+  background-color: var(--surface); color: var(--text); font-size: 12px; font-weight: 500;
+  cursor: pointer; transition: background-color .15s, border-color .15s;
+}
+.cv-control:hover { background-color: var(--surface-hi); border-color: var(--tone-line); }
+.cv-control:focus-visible { outline-color: var(--tone); }
+.cv-select select { width: 100%; padding-inline-start: 33px; background-image: none; }
+.cv-select option { background: var(--solid); }
+.cv-select > .i { position: absolute; top: 50%; left: 11px; transform: translateY(-50%); pointer-events: none; font-size: 14px; color: var(--tone-ink); }
+.cv-select > .cv-chevron { left: auto; right: 11px; color: var(--muted); }
+.cv-compare { display: inline-flex; align-items: center; gap: 8px; padding-inline: 11px; white-space: nowrap; }
+.cv-compare > .i { font-size: 15px; color: var(--tone-ink); }
+.cv-source-count { padding: 2px 6px; border-radius: 5px; background: var(--tone-soft); color: var(--tone-ink); font: 600 10px/1.3 var(--mono); }
 .cv-title { display: flex; align-items: flex-start; gap: 10px; text-align: left; font: 600 20px/24px var(--serif); color: var(--text-strong); }  /* one line is as tall as a panel heading */
 .cv-title .i { flex: none; margin-top: 5px; font-size: 15px; color: var(--faint); }
 .cv-title:hover, .cv-title:hover .i { color: var(--tone-ink); }

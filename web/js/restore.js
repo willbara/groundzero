@@ -21,11 +21,13 @@ const NAMES = {
   sat: "Brand accent strength", grain: "Film grain", glow: "Glow", readFont: "Reading font", readLeading: "Line spacing", paraGap: "Paragraph spacing",
   uiScale: "Interface scale", readWidth: "Reader width", listDensity: "List density", readerSize: "Text size", summaryStyle: "Summary style",
   clock: "Time format", sideCollapsed: "Feeds sidebar", keepSaved: "Keep saved articles", deleteAfter: "Delete old articles",
-  developerTools: "Developer tools",
+  developerTools: "Developer tools", coverageSort: "Coverage sort", coverageMinSources: "Coverage minimum sources", coverageSources: "Coverage source selections",
 };
 const WORDS = {
   provider: { local: "Local", off: "Off" }, fulltext: { own: "Own extractor", feed: "Feed only", reader: "Own extractor" },
   ovRank: { trending: "Trending", covered: "Most covered", rising: "Rising", newest: "Newest" },
+  coverageSort: { outlets: "Most independent sources", newest: "Newest coverage", gaps: "Most coverage gaps" },
+  coverageMinSources: { 0: "App default" },
   readFont: { sans: "Sans", serif: "Serif", mono: "Mono" },
   readLeading: { tight: "Tight", standard: "Standard", airy: "Airy" },
   readWidth: { narrow: "Narrow", standard: "Standard", wide: "Wide" },

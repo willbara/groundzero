@@ -70,7 +70,8 @@ def test_every_list_of_stories_follows_it(cfg, seeded_db):
             for tab in page.locator('[data-act="cgfolder"]').all():
                 tab.click()
                 shown |= ids(".cv-story")
-            assert shown == five and "All 5+" in page.inner_text("#view")
+            assert shown == five
+            assert page.locator('[data-coverage="coverageMinSources"] option:checked').inner_text() == "App default (5)"
 
             # search lists only those as stories; a smaller group's headlines are still found, and open
             page.keyboard.press("Control+k")
