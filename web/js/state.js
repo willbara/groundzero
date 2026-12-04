@@ -7,7 +7,7 @@ import { $, CLOCK, span } from "./util.js";
 export let D;
 export const STATE_URL = "/api/state?defer_previews=true";
 
-/* ── settings: stored on the server (GET/PUT /api/settings). Only the theme is cached locally, for no-flash paint. ── */
+/* ── settings: SQLite is the source of truth. The tab holds changes until the server acknowledges them. ── */
 export const DEFAULTS = {
   theme: "dark", clock: "24h", hue: 32, sat: 92, grain: 0.08, glow: 1,
   readerSize: "standard", uiScale: 100, readFont: "serif", readLeading: "standard",
@@ -28,13 +28,69 @@ export const DEFAULTS = {
   sideCollapsed: false, syncRead: true, syncStars: true,
 };
 export const S = structuredClone(DEFAULTS);
-let saveT = 0, saving = null;
-const settingsBody = () => Object.fromEntries(Object.keys(DEFAULTS).map(k => [k, S[k]]));
-export const flushSettings = () => { clearTimeout(saveT); saving = api.put("/api/settings", settingsBody()).catch(e => console.warn(e)); return saving; };
-export const save = () => {
+const SETTINGS_URL = "/api/settings", PENDING_KEY = "gz-pending-settings";
+const settingKeys = Object.keys(DEFAULTS);
+const settingsSnapshot = () => Object.fromEntries(settingKeys.map(key => [key, JSON.stringify(S[key])]));
+const pendingSettings = {};
+let lastSettings = settingsSnapshot(), saveT = 0, saving = null;
+
+function cacheTheme() {
   try { localStorage.setItem("gz-theme", S.theme); } catch { /* private mode */ }
-  clearTimeout(saveT); saveT = setTimeout(flushSettings, 300);
-};
+}
+function cachePendingSettings() {
+  try {
+    if (Object.keys(pendingSettings).length) sessionStorage.setItem(PENDING_KEY, JSON.stringify(pendingSettings));
+    else sessionStorage.removeItem(PENDING_KEY);
+  } catch { /* storage unavailable */ }
+}
+export function save({ reset = false } = {}) {
+  const current = settingsSnapshot();
+  // Send only local edits, since another tab may have saved different settings.
+  for (const key of settingKeys) {
+    if (reset || current[key] !== lastSettings[key]) pendingSettings[key] = structuredClone(S[key]);
+  }
+  lastSettings = current;
+  cacheTheme();
+  cachePendingSettings();
+  clearTimeout(saveT);
+  saveT = setTimeout(flushSettings, 300);
+}
+export function flushSettings({ keepalive = false } = {}) {
+  clearTimeout(saveT);
+  if (saving) return saving;
+  if (!Object.keys(pendingSettings).length) return Promise.resolve(true);
+  saving = (async () => {
+    try {
+      while (Object.keys(pendingSettings).length) {
+        const patch = { ...pendingSettings };
+        await api.put(SETTINGS_URL, patch, { keepalive });
+        // A control may have changed again while the write was in flight.
+        for (const key of Object.keys(patch)) {
+          if (Object.is(pendingSettings[key], patch[key])) delete pendingSettings[key];
+        }
+        cachePendingSettings();
+      }
+      return true;
+    } catch (e) {
+      toast("rose", "alert", `Could not save settings. ${e.message}`);
+      return false;
+    } finally { saving = null; }
+  })();
+  return saving;
+}
+export async function recoverSettings() {
+  try {
+    const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY)) ?? {};
+    for (const key of settingKeys) {
+      if (Object.hasOwn(pending, key)) pendingSettings[key] = pending[key];
+    }
+  } catch { /* storage unavailable */ }
+  await flushSettings();
+  document.addEventListener("visibilitychange", () => {
+    flushSettings({ keepalive: document.hidden });
+  });
+  window.addEventListener("online", () => flushSettings());
+}
 
 export let T0, NOW0;
 // Server time (D.nowIso) plus time elapsed in this page. A fixture DB has a frozen clock.
@@ -128,8 +184,9 @@ export function applyDerived(d) {
 }
 // Re-read derived values as of the (demo) clock, e.g. after new articles or a settings change.
 export async function syncDerived() {
-  if (saving || saveT) await flushSettings();
+  if (!await flushSettings()) return false;
   applyDerived(await api.get("/api/derived?asof=" + encodeURIComponent(minIso(nowMin()))));
+  return true;
 }
 export const secPerArticle = () => {
   if (D.timing?.n) return D.timing.avg_ms / 1000;
@@ -296,11 +353,13 @@ export const showMuted = () => st.showMuted && !muteHides();
 /* ── boot: the code the demo ran at load, in the same order ── */
 export function init(data) {
   D = data;
-  Object.assign(S, D.settings || {});
+  Object.assign(S, D.settings, structuredClone(pendingSettings));
   ["folderTones", "folderRules"].forEach(k => { if (!S[k] || typeof S[k] !== "object" || Array.isArray(S[k])) S[k] = {}; });
   ["mute", "muteStories", "alerts", "follow"].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });
   if (!Array.isArray(S.folderOrder)) S.folderOrder = [];
   if (!Array.isArray(S.mySources)) S.mySources = [];
+  lastSettings = settingsSnapshot();
+  cacheTheme();
   (D.paywallHint || []).forEach(f => PAYWALL_HINT.add(f));
   T0 = performance.now(); NOW0 = isoMin(D.nowIso);
   Object.assign(CLOCK, { origin: Date.parse(D.day0), tz: D.tzName, now: nowMin, h12: () => S.clock === "12h" });

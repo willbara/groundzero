@@ -276,7 +276,11 @@ export function bindActions() {
       case "hfget": download(el.dataset.n); break;
       case "dlcancel": cancelDownload(el.dataset.n); break;
       case "testconn": st.conn = "…"; renderView(true); refreshLLM().then(l => { const c = l.chat || {}, e = l.embed || {}; st.conn = c.ok ? `OK · ${c.model || "model"} loaded · n_ctx ${c.n_ctx ?? "?"} · ${Math.round(c.latency_ms ?? 0)} ms${e.ok ? ` · embed ${e.model || "ok"}` : ` · embed server ${e.state || "down"}`}` : `Chat server ${c.state || "down"}${c.error ? ` · ${c.error}` : ""}`; st.connOk = !!c.ok; if (st.view === "settings") renderView(true); }); break;
-      case "reset": Object.keys(S).forEach(k => delete S[k]); Object.assign(S, structuredClone(DEFAULTS)); save(); applySettings(); syncDerived().then(() => renderAll(true)); renderAll(true); toast("slate", "refresh", "Settings reset"); break;
+      case "reset": {
+        Object.assign(S, structuredClone(DEFAULTS)); save({ reset: true }); applySettings(); renderAll(true);
+        syncDerived().then(saved => { if (saved) { renderAll(true); toast("slate", "refresh", "Settings reset"); } });
+        break;
+      }
     }
   });
   document.addEventListener("keydown", e => {

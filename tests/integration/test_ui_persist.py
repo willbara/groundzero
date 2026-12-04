@@ -1,13 +1,84 @@
-"""Phase 3 acceptance in a real browser: bookmarks live in the DB,
-and non-http(s) links are never rendered as anchors."""
+"""Persistence and link safety in a real browser."""
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import pytest
+from conftest import offline_resolver, serve_app
 from feedfix import feed_ids
 
+from gz.server import create_app
+
 pytest.importorskip("playwright")
-from playwright.sync_api import sync_playwright  # noqa: E402
+from playwright.sync_api import expect, sync_playwright  # noqa: E402
 from shots import new_page  # noqa: E402
+
+
+@pytest.mark.ui
+def test_settings_survive_immediate_reload_and_server_restart(cfg):
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        with contextmanager(serve_app)(create_app(cfg, resolver=offline_resolver)) as base:
+            ctx, page = new_page(browser, (base,))
+            page.goto(base + "#settings/appearance")
+            page.click('[data-k="theme"][data-val="light"]')
+            page.reload()  # the debounce timer has yet to run
+            expect(page.locator('[data-k="theme"][data-val="light"]')).to_have_attribute("aria-pressed", "true")
+            expect(page.locator("html")).to_have_attribute("data-theme", "light")
+            assert page.request.get(base + "api/settings").json()["theme"] == "light"
+            ctx.close()
+
+        with contextmanager(serve_app)(create_app(cfg, resolver=offline_resolver)) as base:
+            ctx, page = new_page(browser, (base,))
+            page.goto(base + "#settings/appearance")
+            expect(page.locator('[data-k="theme"][data-val="light"]')).to_have_attribute("aria-pressed", "true")
+            ctx.close()
+        browser.close()
+
+
+@pytest.mark.ui
+def test_stale_tab_saves_only_its_own_changes(any_server):
+    url = any_server + "api/settings"
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        ctx_old, old = new_page(browser, (any_server,))
+        ctx_new, new = new_page(browser, (any_server,))
+        old.goto(any_server + "#settings/fetcher")
+        new.goto(any_server + "#settings/appearance")
+        old.wait_for_selector('[data-set="fetchTimeout"]')
+        with new.expect_response(lambda r: r.url == url and r.request.method == "PUT"):
+            new.click('[data-k="theme"][data-val="light"]')
+            new.clock.run_for(500)
+        with old.expect_response(lambda r: r.url == url and r.request.method == "PUT"):
+            old.select_option('[data-set="fetchTimeout"]', "60")
+            old.clock.run_for(500)
+        saved = old.request.get(url).json()
+        assert (saved["theme"], saved["fetchTimeout"]) == ("light", 60)
+        ctx_old.close()
+        ctx_new.close()
+        browser.close()
+
+
+@pytest.mark.ui
+def test_settings_retry_after_a_failed_save(any_server):
+    url = any_server + "api/settings"
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        ctx, page = new_page(browser, (any_server,))
+        page.route(url, lambda route: route.fulfill(status=503, json={"detail": "Temporarily unavailable"}))
+        page.goto(any_server + "#settings/appearance")
+        light = page.locator('[data-k="theme"][data-val="light"]')
+        light.click()
+        page.clock.run_for(500)
+        expect(page.locator("#toast")).to_contain_text("Could not save settings")
+        assert page.request.get(url).json()["theme"] == "dark"
+
+        page.unroute(url)
+        page.reload()
+        expect(light).to_have_attribute("aria-pressed", "true")
+        assert page.request.get(url).json()["theme"] == "light"
+        ctx.close()
+        browser.close()
 
 
 @pytest.mark.ui

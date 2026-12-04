@@ -5,7 +5,7 @@
 import { api } from "../api.js";
 import { renderStrip, renderTop } from "./chrome.js";
 import { modelName, fav } from "./common.js";
-import { D, FD, S, articles, factStats, indep, isoMin, live, llmOn, multi, showFacts, st, totals } from "../state.js";
+import { D, FD, S, articles, factStats, flushSettings, indep, isoMin, live, llmOn, multi, showFacts, st, totals } from "../state.js";
 import { toast } from "../ui.js";
 import { $, I, durStr, esc, fmt, plural } from "../util.js";
 
@@ -198,6 +198,7 @@ export async function refreshLLM() {
 // "Run now": the server runs the real pipeline; progress arrives over SSE (live.js).
 export async function startRun() {
   if (st.run.active && st.run.trigger !== "fetch") return;
+  if (!await flushSettings()) return;
   try {
     const r = await api.post("/api/runs", {});
     if (r.queued) { toast("sky", "clock", "The run starts when the fetch in progress ends"); return; }

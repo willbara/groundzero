@@ -8,7 +8,7 @@ import { articleText, fav, outLink, qBadge, qLabel, seg, short, thumb } from "./
 import { comparedSources } from "./render/coverage.js";
 import { markText } from "./render/headlines.js";
 import { field, select } from "./render/settings.js";
-import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SM, STATE_URL, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, hasSide, isStory, isoMin, loadText, multi, patchFeed, paywalled, save, savedShown, setSides, st, stories, toneOf, typesIn, words } from "./state.js";
+import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SM, STATE_URL, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, flushSettings, hasSide, isStory, isoMin, loadText, multi, patchFeed, paywalled, save, savedShown, setSides, st, stories, toneOf, typesIn, words } from "./state.js";
 import { tip, toast } from "./ui.js";
 import { $, I, esc, fmt, plural, safeHref, span } from "./util.js";
 
@@ -208,9 +208,13 @@ function download(href, said) {
   a.href = href; a.download = ""; document.body.appendChild(a); a.click(); a.remove();
   toast("indigo", "download", said);
 }
-export const exportConfig = () => download("/api/export", "Exporting settings and sources");
+export async function exportConfig() {
+  if (await flushSettings()) download("/api/export", "Exporting settings and sources");
+}
 export const exportOPML = () => download("/api/export/opml", "Exporting sources as OPML");
-export const copyDatabase = () => download("/api/backup", "Preparing a copy of the database…");
+export async function copyDatabase() {
+  if (await flushSettings()) download("/api/backup", "Preparing a copy of the database…");
+}
 
 export function addFeedModal(folder) {
   openModal(`<div class="m-head"><h3>Add a feed</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>

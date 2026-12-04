@@ -98,7 +98,7 @@ export function paintRestore() {
 export async function applyRestore(button) {
   const replace = !!$("#rsSettings")?.checked;
   button.disabled = true;
-  await flushSettings();  // a save still on its way must not land on top of the restored settings
+  if (!await flushSettings()) { button.disabled = false; return; }
   try {
     const r = await send(picked.text, `?apply=true&settings=${replace}`);
     modal.close();

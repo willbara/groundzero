@@ -6,8 +6,10 @@ Two layers, highest precedence first:
    A `.env` file in the repo root is read too (gitignored).
 2. **`config/gz.toml`** (app) and **`config/models.toml`** (model servers). No secrets in either.
 
-User-facing settings (cutoff, cap, window, mute words, theme, …) are not config: they live in the
-database (`settings` table) and are edited in the UI (`GET/PUT /api/settings`, validated).
+Groundzero saves interface settings such as theme, mute words and extraction limits as JSON values in the
+configured SQLite database's `settings` table. They survive server restarts and load when any browser opens
+the app. If you move to a different database, use **Settings → Data → Export JSON**
+and restore with settings selected, or move the database using the backup instructions in the README.
 
 Settings → Fetcher can stand in for these `[ingest]` limits: `timeout_s`, `total_concurrency`,
 `per_host_concurrency`, `fulltext_rate_per_host_s`, `fulltext_max_per_run` and `images_max_per_run`. While a setting
