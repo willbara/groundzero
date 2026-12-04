@@ -156,13 +156,13 @@ export function renderStrip() {
   const model = details ? modelName() : S.provider === "off" ? "Off" : st.llm?.chat?.ok === false ? "Unavailable" : "On";
   const running = r.trigger === "fetch" ? "Fetching feeds" : details ? `Running #${r.id ?? st.lastRun.n + 1}` : "Updating the digest";
   const bump = lastArtCount !== null && t.arts !== lastArtCount; lastArtCount = t.arts;
-  $("#strip").innerHTML = `
+  $("#strip").innerHTML = `<div class="stats">
     <span>Articles<b class="${bump ? "bump" : ""}">${t.arts}</b></span>
     <span>Stories<b>${t.stories}</b></span>
     <span>Feeds ok<b>${t.healthy}/${FEEDS.length}</b></span>
     <span class="opt">${details ? "Quotes verified" : "Source lines checked"}<b>${t.ok}</b></span>
     <span class="opt">Model<b>${esc(model)}</b></span>
-    ${details ? '<span class="opt">Fetcher<b>Built-in</b></span>' : ""}
+    ${details ? '<span class="opt">Fetcher<b>Built-in</b></span>' : ""}</div>
     ${r.active ? `<span class="state run"><span class="dot run"></span>${running}${details ? ` · ${STAGES[r.stage]?.name || ""}` : ""}</span>` : st.offline ? `<span class="state"><span class="dot err"></span>Live updates offline</span>` : st.lastRun.n ? `<span class="state"><span class="dot ${st.lastRun.stats?.error ? "err" : "ok"}"></span>Digest ready · ${fmt(st.lastRun.at)}</span>` : `<span class="state"><span class="dot off"></span>No runs yet</span>`}`;
   if (bump) setTimeout(() => $("#strip b.bump")?.classList.remove("bump"), 1200);
 }

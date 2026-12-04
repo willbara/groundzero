@@ -537,3 +537,22 @@ def test_blindspots_lines_all_start_the_same_distance_in(live_server, width):
         assert {".bs-head h2", ".bs-head .chips .chip", ".bs > .bs-count", ".bs-side h3", ".bs-table > .note"} <= seen, seen
         assert not errors, errors
         browser.close()
+
+
+@pytest.mark.ui
+def test_the_top_panel_stays_on_one_line_at_any_desktop_width(live_server):
+    """A long state dropped to a second line of its own, leaving the panel tall and disjointed."""
+    panel = """() => { const s = document.querySelector('#strip'), mid = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; },
+        state = s.querySelector('.state'), first = s.querySelector('.stats > span'), box = s.getBoundingClientRect();
+        return { oneLine: box.height < 45 && Math.abs(mid(state) - mid(first)) < 4,
+                 inside: state.getBoundingClientRect().right <= box.right }; }"""
+    with sync_api.sync_playwright() as p:
+        browser = p.chromium.launch()
+        ctx, page = new_page(browser, (live_server,))
+        page.goto(live_server)
+        page.wait_for_selector("#strip .stats")
+        for width in (1920, 1300, 1100, 950):
+            page.set_viewport_size({"width": width, "height": 800})
+            page.evaluate("document.querySelector('#strip .state').lastChild.textContent = 'Updating the digest · extracting facts'")
+            assert page.evaluate(panel) == {"oneLine": True, "inside": True}, width
+        browser.close()
