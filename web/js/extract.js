@@ -4,7 +4,7 @@ import { api } from "./api.js";
 import { modal, openModal } from "./modals.js";
 import { renderStrip } from "./render/chrome.js";
 import { drawList } from "./render/digest.js";
-import { S, SM, applyDerived, factStats, minIso, nowMin, st } from "./state.js";
+import { S, SM, applyDerived, factStats, llmOn, minIso, nowMin, st } from "./state.js";
 import { toast } from "./ui.js";
 import { $, I, esc, plural } from "./util.js";
 
@@ -82,6 +82,7 @@ export async function refreshStory(id, asof = minIso(nowMin()), pages = null) {
   if (r.changed) bits.push(`${plural(r.changed, "article")} changed`);
   const failed = r.failed ? ` · ${plural(r.failed, "page")} didn't load` : "";
   if (r.read) toast("green", "refresh", `Story updated · ${bits.join(", ") || "articles re-read"} · facts and summary read again${r.moved ? " from its newest development" : ""}${failed}`);
-  else if (bits.length) toast("amber", "refresh", `${bits.join(", ")} · the model is off, so the facts weren't read again${failed}`);
+  else if (bits.length && !llmOn()) toast("amber", "refresh", `${bits.join(", ")} · the model is off, so the facts weren't read again${failed}`);
+  else if (bits.length) toast("slate", "check", `${bits.join(", ")} · facts unchanged: the articles they come from are the same${failed}`);
   else toast("slate", "check", `No changes · ${plural(r.tried || 0, "article")} downloaded again${failed}`);
 }
