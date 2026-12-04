@@ -609,7 +609,7 @@ button.cv-src:hover { border-color: var(--tone-line); background: var(--tone-sof
   /* the scrollbar sits in the panel's padding, so the counts still line up with the heading */
   .view.coverage .cv-list ol { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: none; margin-right: -18px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
   .view.coverage .cv-list .cv-story { padding-right: 8px; }
-  .view.coverage .cv-side { position: static; max-height: none; overscroll-behavior: none; }
+  .view.coverage .cv-side { position: relative; max-height: none; overscroll-behavior: none; }
 }
 @media (max-width: 1060px) {
   .cv { grid-template-columns: minmax(0, 1fr); }

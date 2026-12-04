@@ -48,6 +48,7 @@ def test_coverage_preferences_sort_filter_and_survive_reload(cfg, empty_db):
         ids = lambda: order.evaluate_all("rows => rows.map(r => r.dataset.id)")  # noqa: E731
         sync_api.expect(order).to_have_count(1)
         assert ids() == ["s1"]
+        assert page.locator(".cv-side").evaluate("panel => getComputedStyle(panel).position") == "relative"
         minimum.select_option("2")
         assert ids() == ["s1", "s2", "s3"]
         sort.select_option("newest")
