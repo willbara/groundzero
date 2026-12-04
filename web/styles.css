@@ -1245,13 +1245,12 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .ntf-list h3 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 10px 10px 6px; font: 600 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
   background: linear-gradient(var(--surface-hi), var(--surface-hi)) var(--bg); }
 .ntf-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-/* a note: its kind's icon in its tone, what happened, the story it's about, and when; an unread one is tinted and dotted */
+/* Each notification shows an icon, what happened, and when. A tint marks unread rows. */
 .ntf-item { position: relative; width: 100%; display: flex; align-items: flex-start; gap: 11px; padding: 10px; border-radius: 11px; text-align: left; color: var(--text); }
 button.ntf-item { cursor: pointer; transition: background .12s; }
 button.ntf-item:hover { background: var(--hover); }
 button.ntf-item:hover b { text-decoration: underline; text-decoration-color: var(--tone-line); text-underline-offset: 3px; }
 .ntf-item.unread { background: color-mix(in oklab, var(--tone) 5%, transparent); }
-.ntf-item.unread::before { content: ""; position: absolute; left: 4px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--tone); }
 .ntf-ico { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--tone-soft); border: 1px solid var(--tone-line); color: var(--tone); }
 .ntf-ico .i { font-size: 15px; }
 .ntf-txt { flex: 1; min-width: 0; align-self: center; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 10px; }
