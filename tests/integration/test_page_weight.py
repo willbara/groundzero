@@ -143,7 +143,13 @@ def test_the_page_reads_whole_articles_where_they_are_read(pipeline_server, pipe
     from shots import new_page
 
     (single, aid), (multi, pair) = single_and_shared(pipeline_db)
-    tails = lengthen(pipeline_db, [aid, *pair])
+    with pipeline_db.tx() as c:
+        source = repo.get_article(c, pair[1])
+        sibling = repo.insert_article(c, Article(id=0, feed=source.feed, title="Another report from this outlet",
+                                                 text="Earlier context from the same outlet.", quality="F",
+                                                 at=source.at - timedelta(minutes=1), url="https://example.test/sibling"))
+        repo.add_to_story(c, multi, sibling, source.at)
+    tails = lengthen(pipeline_db, [aid, *pair, sibling])
     with sync_api.sync_playwright() as p:
         browser = p.chromium.launch()
         ctx, page = new_page(browser, (pipeline_server,))
@@ -167,9 +173,23 @@ def test_the_page_reads_whole_articles_where_they_are_read(pipeline_server, pipe
         page.reload()  # nothing fetched yet: "Show in article" must fetch for itself
         page.wait_for_selector("#top h1")  # the address bar brings back the view it was on
         feed = pipeline_db.conn.execute("SELECT feed_id FROM articles WHERE id=?", (pair[1],)).fetchone()[0]
-        page.evaluate("""([s, f]) => { const b = document.createElement('button'); Object.assign(b.dataset, { act: 'article', s, o: f });
-                         document.body.append(b); b.click(); b.remove(); }""", [multi, feed])
+        page.evaluate("""async ([s, o, a, t]) => {
+            const { lineDetail } = await import('/js/render/digest.js');
+            const { SM } = await import('/js/state.js');
+            SM[s].facts = {
+                ...(SM[s].facts ?? { shared: [], unique: [], claims: [] }),
+                dropped: [{ o, t: 'A lighthouse painter was interviewed.', q: { o, t: 'lighthouse painter' }, closest: 'lighthouse keeper' }],
+            };
+            const holder = document.createElement('div');
+            holder.innerHTML = lineDetail(SM[s], { o, a, t, f: 'text' });
+            document.body.append(holder);
+            holder.querySelector('.quote-open').click();
+            holder.remove();
+        }""", [multi, feed, pair[1], tails[pair[1]]])
         shows("#modal", tails[pair[1]])
+        assert page.locator("#modal .article-title").count() == 1
+        assert page.locator("#modal mark.near").first.inner_text() == "lighthouse keeper"
+        assert "lighthouse painter" in page.locator("#modal .warnbox").inner_text()
         page.click('#modal .m-foot [data-act="close"]')
         page.reload()  # nothing fetched yet: comparing must fetch both sides itself
         page.wait_for_selector("#top h1")  # the address bar brings back the view it was on

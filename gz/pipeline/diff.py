@@ -32,6 +32,8 @@ def verify_rows(rows: list[dict], arts: Sequence[Art]) -> list[dict]:
     """Attach the gate's verdict to every row: status verified | moved | dropped, plus details."""
     arts = placement_order(arts)
     for r in rows:
+        if r.get("article") is not None:
+            r["q"] = {**r["q"], "a": r["article"]}
         verdict, info = check_row(r, _KIND[r["kind"]], arts)
         r["status"] = {"ok": "verified", "moved": "moved", "dropped": "dropped"}[verdict]
         r["info"] = info

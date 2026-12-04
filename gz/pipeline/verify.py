@@ -147,16 +147,26 @@ def _fold_uncached(s: str) -> tuple[str, array]:
     return "".join(out), array("I", idx)
 
 
-def stored_text(arts: Sequence[Art], feed: str) -> str:
-    """All of one outlet's text in a story, as the model saw it: headline, blank line, body."""
-    return "\n\n".join(f"{a.title}\n\n{a.text}" for a in arts if a.feed == feed)
+def stored_text(arts: Sequence[Art], feed: str, article: int | None = None) -> str:
+    """An outlet's headlines and bodies, optionally scoped to the article the model read."""
+    return "\n\n".join(f"{a.title}\n\n{a.text}" for a in arts if a.feed == feed and (article is None or a.id == article))
+
+
+def _quote_texts(arts: Sequence[Art], q: dict) -> tuple[str, ...]:
+    if (article := q.get("a")) is None:
+        return (stored_text(arts, q["o"]),)
+    for a in arts:
+        if a.id == article and a.feed == q["o"]:
+            return a.title or "", a.text or ""
+    return ()
 
 
 def verify_quote(arts: Sequence[Art], q: dict, gate: str = "normalized") -> bool:
-    t = stored_text(arts, q["o"])
+    texts = _quote_texts(arts, q)
     if gate == "strict":
-        return bool(t) and q["t"] in t
-    return bool(t) and _locate(norm(t, gate), norm(q["t"], gate)) is not None
+        return any(t and q["t"] in t for t in texts)
+    quote = norm(q["t"], gate)
+    return any(t and _locate(norm(t, gate), quote) is not None for t in texts)
 
 
 NUMW = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
@@ -410,15 +420,15 @@ def _whole_quotation(T: str, a: int, b: int) -> tuple[int, int]:
 
 def around(arts: Sequence[Art], q: dict) -> dict | None:
     """The sentence containing the quote and a window around it, or None if the quote isn't there."""
-    T = stored_text(arts, q["o"])
-    Tf, idx = _fold(T)
-    span = _locate(Tf, _fold(q["t"])[0])
-    if span is None:
-        return None
-    i = idx[span[0]]
-    j = idx[span[1] - 1] + 1
-    a, b = _sentence_span(T, i, j)
-    return {"sentence": js_trim(T[a:b]), "near": T[max(a, i - 60):min(b, j + 40)]}
+    quote = _fold(q["t"])[0]
+    for T in _quote_texts(arts, q):
+        Tf, idx = _fold(T)
+        if (span := _locate(Tf, quote)) is not None:
+            i = idx[span[0]]
+            j = idx[span[1] - 1] + 1
+            a, b = _sentence_span(T, i, j)
+            return {"sentence": js_trim(T[a:b]), "near": T[max(a, i - 60):min(b, j + 40)]}
+    return None
 
 
 def source_line(arts: Sequence[Art], q: dict) -> dict | None:
@@ -427,7 +437,7 @@ def source_line(arts: Sequence[Art], q: dict) -> dict | None:
     when no single headline or body holds the quote: the display never joins two pieces of text."""
     qf = _fold(q["t"])[0]
     for art in placement_order(arts):
-        if art.feed != q["o"]:
+        if art.feed != q["o"] or (q.get("a") is not None and art.id != q["a"]):
             continue
         for part in ("title", "text"):
             T = getattr(art, part) or ""
@@ -527,24 +537,45 @@ def check_lines(f: dict, arts: Sequence[Art], *, require_check: bool = False, ve
     as their source sentences: a row goes if it has none or the sentence only introduces a list, and rows on one
     sentence become one. A claim's speaker is named only if its sentence shows them speaking and nobody else beside them; where the model
     gave no such name, one the sentence names outright is used. Sentences already
-    shown are marked. Mutates and returns `f`."""
+    shown are marked. A legacy line pointing to the wrong article is recovered from the article the model read.
+    If that changes its sentence, it stays matched only where the group check has approved the new one.
+    Mutates and returns `f`."""
     f["sourced"] = True
     voices: list[dict] = []
+    relocated: dict[tuple, dict] = {}
     for d in f.get("dropped", []):  # saved before 2026-12-02: say which word a "joined" quote left out
         if d.get("joined") and "left_out" not in d and d.get("q"):
             gaps = quote_gaps(placement_order(arts), d["q"])
             if gaps is not None and (skipped := left_out(gaps)) is not None:
                 d["left_out"] = skipped
 
+    def citation(x: dict) -> tuple:
+        return x["o"], x["a"], x["f"], x["t"]
+
     def good(row: dict) -> list[dict]:
-        return [x for x in row.get("lines", []) if line_ok(arts, x) and not _link_headline(x["t"])]
+        kept = []
+        for x in row.get("lines", []):
+            read = x.pop("_read_article", x["a"])
+            old_citation = citation(x) if read != x["a"] else None
+            old_text = x["t"]
+            if old_citation is not None:
+                exact = source_line(arts, {"o": x["o"], "a": read, "t": x["q"]})
+                if exact is None:
+                    continue
+                x.update(exact)
+            if not line_ok(arts, x) or _link_headline(x["t"]):
+                continue
+            if old_citation is not None and x["t"] == old_text:
+                relocated[old_citation] = x
+            kept.append(x)
+        return kept
 
     def voice(row: dict) -> None:
         if check_row(row, "unique", placement_order(arts))[0] == "ok":
             voices.append(row)
 
     def alone(x: dict) -> dict:
-        return {"t": x["said"], "o": [x["o"]], "q": {"o": x["o"], "t": x["q"]}, "lines": [x]}
+        return {"t": x["said"], "o": [x["o"]], "q": {"o": x["o"], "t": x["q"], "a": x["a"]}, "lines": [x]}
 
     for key in ("unique", "claims"):
         for row in f.get(key, []):
@@ -588,6 +619,10 @@ def check_lines(f: dict, arts: Sequence[Art], *, require_check: bool = False, ve
             voice(alone(x))
     f["unique"] = _one_per_sentence(list(filter(_has_content, [*f.get("unique", []), *voices])))
     _mark_repeats({"matched": f["shared"], "voices": f["unique"], "claims": f["claims"]})
+    if relocated:
+        for x in (f.get("summary") or {}).get("lines", []):
+            if exact := relocated.get(citation(x)):
+                x.update({k: exact[k] for k in ("a", "f", "s", "e")})
     if verify_rows:
         for row in f["unique"]:
             row["ok"] = verify_quote(arts, row["q"])
@@ -630,7 +665,7 @@ def split_quote(arts: Sequence[Art], q: dict) -> tuple[str, str] | None:
     qf = _fold(q["t"])[0]
     if "..." in qf:  # a marked gap is judged by `_locate`'s own limits
         return None
-    T = stored_text(arts, q["o"])
+    T = stored_text(arts, q["o"], q.get("a"))
     for m in _BREAK.finditer(T):
         who = _speaker_words(m["narr"])
         if who is None or bool(m["c1"]) == bool(m["c2"]):
@@ -675,7 +710,7 @@ def quote_gaps(arts: Sequence[Art], q: dict) -> list[str] | None:
     """If a quote that failed is made only of words copied from the outlet's article, in order, in a few separate
     parts: what the article has between those parts, as written there. Else None. Used to word the reason it was
     dropped; it changes no verdict."""
-    T = stored_text(arts, q["o"])
+    T = stored_text(arts, q["o"], q.get("a"))
     Tf, idx = _fold(T)
     words = _fold(q["t"])[0].replace("...", " ").split()
     pos = parts = i = 0
@@ -918,7 +953,7 @@ def check_row(r: dict, kind: str, arts: Sequence[Art]) -> tuple[str, dict]:
         r["q"] = {**r["q"], "t": split[0]}  # the evidence is the source's own sentence, speaker words and all
         ctx = {"sentence": split[0], "near": split[0]}
     have = nums_in(r["q"]["t"], kind == "fig")
-    names = name_numbers(text, stored_text(arts, r["q"]["o"]))
+    names = name_numbers(text, stored_text(arts, r["q"]["o"], r["q"].get("a")))
     miss = [n for n in _lacking(text, r["q"]["t"], kind == "fig") if n not in names]
     if miss and len(ctx["sentence"]) <= _SENT_MAX:
         # The quote is verbatim but stops short of the number (models cut a clause where it feels complete).

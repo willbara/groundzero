@@ -186,7 +186,7 @@ export function bindActions() {
       case "editmore": { const id = Number(el.dataset.a); st.openEdits.delete(id) || st.openEdits.add(id); rerenderReader(); break; }
       case "extract": extract(el.dataset.id); break;
       case "refresh": refreshStory(el.dataset.id); break;
-      case "article": openArticle(el.dataset.s, el.dataset.o); break;
+      case "article": openArticle(el.dataset.s, el.dataset.o, el.dataset.a); break;
       case "unread": st.read.delete(el.dataset.id); markRead(el.dataset.id, false); renderRail(); drawList(); toast("slate", "eye", "Marked unread"); break;
       case "run": startRun(); break;
       case "theme": S.theme = document.documentElement.dataset.theme === "light" ? "dark" : "light"; commitAppearance("theme"); break;

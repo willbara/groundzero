@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 import numpy as np
 
-from gz.pipeline import diff
+from gz import repo
+from gz.models import Article, Feed, Folder
+from gz.pipeline import diff, facts_job, groupcheck, summary, verify
+from gz.time import utc_now
 
 
 @dataclass
@@ -100,6 +104,121 @@ def test_a_pair_always_shows_its_first_sentence():
     """Two vectors are equally close to their midpoint; float noise used to pick which sentence was shown."""
     v = np.stack([angle(3), angle(0)])
     assert diff._rep([0, 1], v) == 0 and diff._rep([0, 1], v[::-1]) == 0
+
+
+def test_the_quote_and_its_context_come_from_the_article_read_by_the_model():
+    arts = [A(1, "a", "Earlier report", "The dam was inspected on Monday. The gates opened after the inspection."),
+            A(2, "a", "Later report", "The dam was inspected on Tuesday.")]
+    supported = row("unique", "The dam was inspected on Tuesday.", "a", "The dam was inspected", article=2)
+    borrowed = row("unique", "The gates opened after the inspection.", "a", "The gates opened", article=2)
+    missing = row("unique", "The dam was inspected.", "a", "The dam was inspected", article=3)
+    crossing = row("unique", "The dam was inspected.", "a", "Later report The dam was inspected", article=2)
+    rows = diff.verify_rows([supported, borrowed, missing, crossing], arts)
+    assert [x["status"] for x in rows] == ["verified", "dropped", "dropped", "dropped"]
+    (voice,) = diff.build(rows, None, None, arts, ["a"])["unique"]
+    assert voice["lines"][0]["a"] == 2
+    assert voice["lines"][0]["t"] == "The dam was inspected on Tuesday."
+
+
+FIRST_TEXT = "The council approved the plan at a public hearing. The vote was 6–1."
+READ_TEXT = "After a delay, the council approved the plan."
+
+
+def legacy_saved(db):
+    """A result saved before quotes carried an article id. Outlet a's lines cite its earlier article, though the
+    model read its later one, and the group check approved the match as it was then."""
+    sid, now = "s1", utc_now()
+    quote = "the council approved the plan"
+    with db.tx() as c:
+        repo.upsert_folder(c, Folder(id="news", name="News"))
+        for outlet in "ab":
+            repo.upsert_feed(c, Feed(id=outlet, folder="news", name=outlet))
+        repo.create_story(c, sid, "news", now)
+
+        def article(outlet, title, text):
+            aid = repo.insert_article(c, Article(id=0, feed=outlet, title=title, text=text, at=now,
+                                                 url=f"https://{outlet}.test/{title}"))
+            repo.add_to_story(c, sid, aid, now)
+            return repo.get_article(c, aid)
+
+        first = article("a", "Earlier", FIRST_TEXT)
+        read = article("a", "Read", READ_TEXT)
+        second = article("b", "Other", FIRST_TEXT)
+        facts = [row("unique", "Council approved the plan", "a", quote, article=read.id),
+                 row("unique", "Council approved the plan", "b", quote, article=second.id),
+                 row("figure", "6–1", "a", "The vote was 6–1", article=read.id, label="approval vote")]
+        repo.save_pipeline_rows(c, sid, facts, None)
+
+        def line(a, q, said):
+            return {**verify.source_line([a], q), "o": q["o"], "q": q["t"], "said": said}
+
+        pair = [line(first, facts[0]["q"], facts[0]["t"]), line(second, facts[1]["q"], facts[1]["t"])]
+        shared = {"t": facts[0]["t"], "o": ["a", "b"], "q": facts[0]["q"], "lines": pair}
+        figure = {"t": "approval vote: 6–1", "o": ["a"], "q": facts[2]["q"],
+                  "lines": [line(first, facts[2]["q"], "approval vote: 6–1")]}
+        saved = {"checked": True, "shared": [shared], "unique": [figure], "claims": [], "dropped": [],
+                 "group_check": {"v": groupcheck.VERSION, "groups": {groupcheck.key(pair): groupcheck.record(pair, pair)}}}
+        repo.save_story_facts(c, sid, saved, None, "chat", "v14", None)
+    return sid, [first, read, second], saved
+
+
+def page(db, arts):
+    with db.tx(write=False) as c:
+        f = repo.list_stories(c)[0].checked
+    shown = verify.check_lines(f, arts, require_check=True)
+    summary.recheck(shown)
+    return shown
+
+
+def test_legacy_quotes_are_rebound_on_read_without_borrowing_a_sentence(empty_db):
+    sid, arts, saved = legacy_saved(empty_db)
+    _, read, second = arts
+    with empty_db.tx(write=False) as c:
+        f = repo.list_stories(c)[0].checked
+        assert f["shared"][0]["q"]["a"] == read.id
+        assert f["unique"][0]["q"]["a"] == read.id
+        assert repo.story_facts_raw(c, [sid])[sid][0] == saved
+    shown = page(empty_db, arts)
+    assert shown["shared"] == []  # the approval was of another sentence
+    assert {(r["lines"][0]["a"], r["lines"][0]["t"]) for r in shown["unique"]} == {
+        (read.id, READ_TEXT), (second.id, FIRST_TEXT.split(".")[0] + "."),
+    }
+
+
+class Reader:
+    """A stand-in chat model: states every line it is asked about, and summarizes the first two unchanged."""
+
+    def __init__(self):
+        self.asked: list[str] = []
+
+    async def status(self):
+        return SimpleNamespace(ok=True, slots=1, model="chat", n_ctx=4096)
+
+    async def chat(self, messages, **kw):
+        text = messages[1]["content"]
+        self.asked.append(text)
+        if "summary" in kw["schema"]["properties"]:
+            lines = [x.split(" — ", 1)[1] for x in text.splitlines() if " — " in x]
+            return SimpleNamespace(data={"summary": [{"from": n, "text": t} for n, t in enumerate(lines[:2], 1)]})
+        return SimpleNamespace(data={"fact": "Approved.", "state_it": [1, 2]})
+
+
+async def test_the_model_is_asked_about_the_lines_a_repaired_result_shows(empty_db, cfg):
+    sid, arts, saved = legacy_saved(empty_db)
+    _, read, _ = arts
+    llm = SimpleNamespace(chat=Reader(), embedder=None)
+    story = SimpleNamespace(id=sid, arts=arts, title="Council vote")
+
+    assert await facts_job.remake_summary(empty_db, llm, cfg, {}, story, [])
+    assert READ_TEXT in llm.chat.asked[-1] and "6–1" not in llm.chat.asked[-1]
+    assert [x["t"] for x in page(empty_db, arts)["summary"]["lines"]][0] == READ_TEXT
+
+    assert await facts_job.check_saved(empty_db, llm, {sid: arts}, lambda *a: None) == {sid}
+    (match,) = page(empty_db, arts)["shared"]  # the changed sentence is matched again once approved
+    assert (read.id, READ_TEXT) in {(x["a"], x["t"]) for x in match["lines"]}
+
+    stored = repo.story_facts_raw(empty_db.conn, [sid])[sid][0]
+    assert stored["shared"] == saved["shared"] and stored["unique"] == saved["unique"]  # the repair is never written
 
 
 def test_a_dropped_number_says_what_it_counts():

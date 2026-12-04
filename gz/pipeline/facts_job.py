@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import sqlite3
 import time
@@ -208,12 +209,20 @@ def _log_check(log: Log, verdicts: list[dict], seconds: float, what: str) -> Non
         "warn" if n["errors"] else "info")
 
 
+def _as_read(c: sqlite3.Connection, saved: dict[str, tuple[dict, str]]) -> dict[str, dict]:
+    """Copies of saved results with their quotes bound to the articles read, as the page loads them. The model is
+    asked about these; what it answers is written onto the result as stored."""
+    return repo.bind_saved_quotes(c, {sid: copy.deepcopy(f) for sid, (f, _) in saved.items()})
+
+
 async def check_saved(db: Database, llm: LLM, arts_of: dict[str, list], log: Log) -> set[str]:
     """Check saved results whose page would show a match the group check has no verdict on: saved before the
     check existed, its call failed, or the page now shows a match it wasn't asked about. `arts_of` gives each
     story's articles as the page has them. Returns the stories whose result was updated."""
-    todo = {sid: v for sid, v in repo.story_facts_raw(db.conn, list(arts_of)).items()
-            if groupcheck.needs(v[0], groupcheck.asked_about(v[0], arts_of[sid]))}
+    saved = repo.story_facts_raw(db.conn, list(arts_of))
+    read = _as_read(db.conn, saved)
+    todo = {sid: v for sid, v in saved.items()
+            if groupcheck.needs(read[sid], groupcheck.asked_about(read[sid], arts_of[sid]))}
     if not todo:
         return set()
     try:
@@ -228,11 +237,12 @@ async def check_saved(db: Database, llm: LLM, arts_of: dict[str, list], log: Log
         return set()
     sem, verdicts, done, t0 = asyncio.Semaphore(max(1, st.slots or 1)), [], set(), time.perf_counter()
     for sid, (f, made) in todo.items():
-        await check_groups(llm, f, arts_of[sid], sem)
+        await check_groups(llm, read[sid], arts_of[sid], sem)
+        verdict = read[sid]["group_check"]
         with db.tx() as c:
-            if repo.update_story_facts(c, sid, f, made):
+            if repo.update_story_facts(c, sid, {**f, "group_check": verdict}, made):
                 done.add(sid)
-        verdicts.append(f["group_check"])
+        verdicts.append(verdict)
     _log_check(log, verdicts, time.perf_counter() - t0, " on saved results")
     return done
 
@@ -252,7 +262,8 @@ async def remake_summary(db: Database, llm: LLM, cfg: Config, settings: dict, d:
     except LLMError:
         return False
     names = {x.id: x.name for x in feeds}
-    new, out = await summary.make(llm.chat, {k: v for k, v in f.items() if k != "summary"}, d.arts, d.title, names,
+    read = _as_read(db.conn, {d.id: got})[d.id]
+    new, out = await summary.make(llm.chat, {k: v for k, v in read.items() if k != "summary"}, d.arts, d.title, names,
                                   await _slots(llm), opt.model, saved=lambda key: repo.model_output(db.conn, key),
                                   embedder=llm.embedder)
     if new.get("error") or new == f.get("summary"):

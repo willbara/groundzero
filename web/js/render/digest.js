@@ -261,13 +261,13 @@ export function factsPanel(s) {
   const movedList = f.claims.filter(c => c.moved), droppedList = S.showDropped ? f.dropped : [];
   const part = (label, body) => `<div class="sc-label">${label}</div>${body}`;
   const checked = (o, tag, body) => `<div class="sc-item"><div class="sc-top"><span class="f-by">${fav(o, "sm")}<b>${esc(FD[o].name)}</b></span>${tag}</div>${body}</div>`;
-  const opens = (o, text) => `<div class="quote">${text}</div><div class="sc-action">${articleButton(s, o)}</div>`;
+  const opens = (q, text) => `<div class="quote">${text}</div><div class="sc-action">${articleButton(s, q.o, q.a)}</div>`;
   const movedItem = c => checked(c.q.o, `<span class="f-who">${c.who ? esc(c.who) : "Attributed"}<span class="k">was in ${c.moved === "shared" ? "Matched across outlets" : "Individual voices"}</span></span>`,
-    part("Article says", opens(c.q.o, esc(c.sentence))) +
+    part("Article says", opens(c.q, esc(c.sentence))) +
     (src ? `<details class="sc-more"><summary>Model's wording</summary><div class="sc-plain">${esc(c.t)}</div></details>` : ""));
   // "Quote it gave", not "Article says": a dropped row's quote may not be in the article at all
   const droppedItem = d => checked(d.o, `<span class="sc-why">${why(d)}</span>`,
-    part("Model wrote", `<div class="sc-plain sc-wrote">${esc(d.t)}</div>`) + part("Quote it gave", opens(d.o, `“${esc(d.q.t)}”`)) +
+    part("Model wrote", `<div class="sc-plain sc-wrote">${esc(d.t)}</div>`) + part("Quote it gave", opens(d.q, `“${esc(d.q.t)}”`)) +
     (d.closest ? part("Closest in the article", `<div class="sc-plain">${esc(d.closest)}</div>`) : ""));
   const checkGroups = [
     { k: "moved", tone: "sky", icon: "msg", title: "Re-attributed", list: movedList, item: movedItem },
@@ -296,7 +296,7 @@ export function factsPanel(s) {
 }
 const tabBar = (s, act, groups, cur) => `<div class="seg fact-tabs" role="group">${groups.map(g => `<button type="button" class="t-${g.tone}" data-act="${act}" data-id="${s.id}" data-val="${g.k}" aria-pressed="${g === cur}">${I(g.icon)}${g.title}<span class="n">${g.list.length}</span></button>`).join("")}</div>`;
 const lineBy = l => `<span class="f-by">${fav(l.o, "sm")}<b>${esc(FD[l.o].name)}</b>${l.f === "title" ? `<span class="tag">headline</span>` : ""}</span>`;
-const articleButton = (s, outlet) => `<button type="button" class="btn sm quote-open" data-act="article" data-s="${s.id}" data-o="${outlet}">Show in article ${I("chevR")}</button>`;
+const articleButton = (s, outlet, article) => `<button type="button" class="btn sm quote-open" data-act="article" data-s="${s.id}" data-o="${outlet}"${article == null ? "" : ` data-a="${article}"`}>Show in article ${I("chevR")}</button>`;
 /* the paragraph around a source line, with the lead-in or list it belongs to, so a cut-out sentence can be read in place */
 function context(a, l) {
   const text = l.f === "title" ? a.h : a.text ?? "", at = text.indexOf(l.t);
@@ -314,15 +314,15 @@ export function lineDetail(s, l) {
   const a = s.arts.find(x => x.id === l.a), near = a ? context(a, l) : "";
   return `<div class="f-detail"><div class="para">${near || `<mark>${esc(l.t)}</mark>`}</div>
     <div class="q-meta"><span class="src">${fav(l.o, "sm")}${esc(FD[l.o].name)}</span><span class="ok">${I("check")}found verbatim</span>
-      <span class="q-actions">${articleButton(s, l.o)}${a ? outLink(a, `Original ${I("ext")}`, "btn sm ghost") : ""}</span></div></div>`;
+      <span class="q-actions">${articleButton(s, l.o, l.a)}${a ? outLink(a, `Original ${I("ext")}`, "btn sm ghost") : ""}</span></div></div>`;
 }
 export function factDetail(s, r) {
   if (r.lines?.length === 1) return lineDetail(s, r.lines[0]);
-  const q = r.q, ok = !!r.ok, others = r.o.filter(o => o !== q.o), a = s.arts.find(x => x.f === q.o);
+  const q = r.q, ok = !!r.ok, others = r.o.filter(o => o !== q.o), a = s.arts.find(x => x.f === q.o && (q.a == null || x.id === q.a));
   return `<div class="f-detail"><blockquote class="quote">“${esc(q.t)}”</blockquote>
     <div class="q-meta"><span class="src">${fav(q.o, "sm")}${esc(FD[q.o].name)}</span>
       <span class="${ok ? "ok" : "bad"}">${I(ok ? "check" : "x")}${ok ? "found verbatim" : "not found"}</span>
-      <span class="q-actions">${articleButton(s, q.o)}${a ? outLink(a, `Original ${I("ext")}`, "btn sm ghost") : ""}</span></div>
+      <span class="q-actions">${articleButton(s, q.o, q.a)}${a ? outLink(a, `Original ${I("ext")}`, "btn sm ghost") : ""}</span></div>
     ${others.length ? `<div class="q-also">Also reported by ${esc(names(others))}</div>` : ""}</div>`;
 }
 

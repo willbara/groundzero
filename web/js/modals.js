@@ -14,12 +14,16 @@ import { $, I, esc, fmt, plural, safeHref, span } from "./util.js";
 /* ── modals ── */
 export const modal = $("#modal");
 export function openModal(html, cls = "") { modal.className = "modal open " + cls; modal.innerHTML = html; if (!modal.open) modal.showModal(); }
-export function openArticle(sid, fid) {
-  const s = SM[sid], f = FD[fid], arts = s.arts.filter(a => a.f === fid);
-  if (arts.some(a => a.cut)) { loadText(arts).then(ok => ok && openArticle(sid, fid)); return; }
+export function openArticle(sid, fid, aid) {
+  const s = SM[sid], f = FD[fid], article = aid ? Number(aid) : null;
+  const arts = s?.arts.filter(a => a.f === fid && (article === null || a.id === article));
+  if (!arts?.length || !f) return;
+  if (arts.some(a => a.cut)) { loadText(arts).then(ok => ok && openArticle(sid, fid, aid)); return; }
   // a pipeline row's source lines, or (demo data) the quote itself
-  const quotes = s.facts ? factRows(s).flatMap(r => r.lines?.length ? r.lines.filter(l => l.o === fid).map(l => l.t) : r.q.o === fid && r.ok ? [r.q.t] : []) : [];
-  const drops = s.facts ? s.facts.dropped.filter(d => d.o === fid) : [];
+  const quotes = s.facts ? factRows(s).flatMap(r => r.lines?.length
+    ? r.lines.filter(l => l.o === fid && (article === null || l.a === article)).map(l => l.t)
+    : r.q.o === fid && r.ok && (article === null || r.q.a === article) ? [r.q.t] : []) : [];
+  const drops = s.facts ? s.facts.dropped.filter(d => d.o === fid && (article === null || d.q.a == null || d.q.a === article)) : [];
   const markUp = txt => {
     const ranges = [], lo = txt.toLowerCase();
     const add = (q, cls) => { const i = lo.indexOf(q.toLowerCase()); if (i >= 0) ranges.push([i, i + q.length, cls]); };

@@ -650,9 +650,61 @@ def save_story_facts(c: sqlite3.Connection, story_id: str, facts: dict, run_id: 
 
 
 def load_story_facts_all(c: sqlite3.Connection, ids: Collection[str] | None = None) -> dict[str, dict]:
-    return {r["story_id"]: {**json.loads(r["facts"]), "model": r["model"], "prompt": r["prompt_version"]}
-            for r in (c.execute("SELECT * FROM story_facts") if ids is None else
-                      c.execute(f"SELECT * FROM story_facts WHERE story_id IN {_THESE}", (J(list(ids)),)))}
+    rows = c.execute("SELECT * FROM story_facts") if ids is None else c.execute(
+        f"SELECT * FROM story_facts WHERE story_id IN {_THESE}", (J(list(ids)),))
+    return bind_saved_quotes(c, {r["story_id"]: {**json.loads(r["facts"]), "model": r["model"],
+                                                 "prompt": r["prompt_version"]} for r in rows})
+
+
+def bind_saved_quotes(c: sqlite3.Connection, saved: dict[str, dict]) -> dict[str, dict]:
+    """Give each quote saved without an article id the article its extraction read, from that extraction's proposals.
+    A line that points elsewhere is marked for `verify.check_lines` to repair. Ambiguous evidence stays unbound.
+    Mutates and returns `saved` ({story: result}): pass copies of results that will be written back."""
+    legacy = {sid: rows for sid, facts in saved.items() if (rows := [
+        row for key in ("shared", "unique", "claims", "dropped") for row in facts.get(key, [])
+        if row.get("q") and row["q"].get("a") is None
+    ])}
+    if not legacy:
+        return saved
+    proposals: dict[str, dict[tuple[str, str], dict[str, set[int]]]] = {}
+    for r in c.execute(
+        "SELECT p.story_id, p.feed_id, p.article_id, p.text, p.label, p.quote, p.kind, p.status FROM facts p "
+        "JOIN story_facts s ON s.story_id=p.story_id AND s.run_id IS p.run_id "
+        f"WHERE p.story_id IN {_THESE} AND p.article_id IS NOT NULL", (J(list(legacy)),)
+    ):
+        words = r["text"]
+        if r["kind"] == "figure" and r["label"] and r["status"] != "dropped":
+            words = f"{r['label']}: {words}"
+        by_words = proposals.setdefault(r["story_id"], {}).setdefault((r["feed_id"], words), {})
+        by_words.setdefault(r["quote"], set()).add(r["article_id"])
+        if r["kind"] == "figure" and r["label"] and r["status"] == "dropped":
+            by_words = proposals[r["story_id"]].setdefault((r["feed_id"], f"{r['label']}: {words}"), {})
+            by_words.setdefault(r["quote"], set()).add(r["article_id"])
+
+    for sid, rows in legacy.items():
+        index = proposals.get(sid, {})
+        for row in rows:
+            q = row["q"]
+            evidence: set[int] = set()
+            for line in row.get("lines", []):
+                article = _proposal_article(index.get((line["o"], line["said"]), {}), line["q"])
+                if article is None:
+                    continue
+                if line["a"] != article:
+                    line["_read_article"] = article
+                if line["o"] == q["o"] and line["q"] == q["t"]:
+                    evidence.add(article)
+            article = next(iter(evidence)) if len(evidence) == 1 else _proposal_article(
+                index.get((q["o"], row["t"]), {}), q["t"])
+            if article is not None:
+                q["a"] = article
+    return saved
+
+
+def _proposal_article(quotes: dict[str, set[int]], quote: str) -> int | None:
+    # A figure's displayed quote can be wider than the proposal's quote. In that case the wording must be unique.
+    articles = quotes[quote] if quote in quotes else set().union(*quotes.values())
+    return next(iter(articles)) if len(articles) == 1 else None
 
 
 def story_facts_raw(c: sqlite3.Connection, ids: Collection[str]) -> dict[str, tuple[dict, str]]:
