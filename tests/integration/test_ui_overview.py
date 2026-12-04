@@ -146,7 +146,7 @@ def test_a_title_opens_the_digest_and_the_right_side_lists_the_sources(live_serv
         lead_id = page.locator(".ov-lead").first.get_attribute("data-id")
 
         # the top story's source icons and "Who's reporting" are one button, on one line inside the card, at any width
-        for width in ([390, 320] if size else [1440, 1100, 760]):
+        for width in ([390, 320] if size else [1600, 1451, 1440, 1300, 1100, 760]):
             page.set_viewport_size({"width": width, "height": 800})
             fits = page.locator(".ov-lead .who").first.evaluate("""b => {
                 b.querySelector('.favstack .more').textContent = '+99';  // a big story's count is the widest

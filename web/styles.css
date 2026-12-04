@@ -1406,10 +1406,13 @@ button.ntf-item:hover b { text-decoration: underline; text-decoration-color: var
 .ev .h { grid-column: 3; font: 13.5px/1.35 var(--serif); color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ev:hover .h { color: var(--tone-ink); }
 .ev.fresh { animation: wireIn .6s var(--ease); background: linear-gradient(90deg, var(--tone-soft), transparent 70%); border-radius: 8px; }
-@media (max-width: 1280px) {
+/* beside the stories, the live log needs a wide window: otherwise it goes below them */
+@media (max-width: 1450px) {
   .ov { grid-template-columns: minmax(0, 1fr); }
   .ov-side { position: static; }
   .ov-log { max-height: 480px; }
+}
+@media (max-width: 1280px) {
   .ov-lead { grid-template-columns: 220px minmax(0, 1fr); }
 }
 @media (max-width: 700px) {
