@@ -1629,11 +1629,6 @@ label.btn { cursor: pointer; }
 .bs-warn, .bs-count { padding-inline: calc(var(--in) + 1px); }
 .bs-alone { padding-inline: calc(var(--in) - 11px); }  /* its buttons show no box, and pad their text 12 px */
 .bs > .toolbar .seg button { padding-inline: calc(var(--in) - 3px); }  /* the tabs' own box and padding are the rest */
-.bs-what { margin: 0 0 18px; padding: 14px 18px; border-radius: 14px; border: 1px solid var(--accent-line); background: var(--accent-soft); }
-.bs-what p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text); }
-.bs-what b { color: var(--text-strong); }
-.bs-what .sub { margin-top: 4px; font-size: 12px; color: var(--muted); }
-.bs-what-btn { display: none; }
 .bs-warn { display: flex; gap: 8px; align-items: baseline; margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
 .bs-warn .i { color: var(--warn); align-self: center; }
 .bs-list { padding-top: 4px; padding-bottom: 4px; }
@@ -1700,13 +1695,7 @@ a.h:hover { color: var(--tone-ink); }
   .bs-sides, .bs-pair { grid-template-columns: minmax(0, 1fr); }
   .bs-row { grid-template-columns: 52px minmax(0, 1fr); gap: 8px 10px; }
   .bs-acts { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; }
-  /* the explanation waits behind its question */
   .bs { --in: 14px; }
-  .bs-what { margin-bottom: 12px; padding: 0; border: 0; background: none; }
-  .bs-what-btn { display: flex; align-items: center; gap: 7px; min-height: 28px; font-size: 12.5px; color: var(--muted); }
-  .bs-what-btn, .bs-what p { padding-inline: calc(var(--in) + 1px); }
-  .bs-what p { display: none; }
-  .bs-what.open p { display: block; margin-top: 6px; font-size: 13px; }
   /* sources as their icons; the names stay for screen readers */
   .bs .chip .cn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .bs .chip:has(.cn) { position: relative; justify-content: center; gap: 0; min-width: 32px; height: 32px; padding: 0 5px; }

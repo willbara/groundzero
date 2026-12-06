@@ -156,8 +156,6 @@ export function viewBlind() {
   const tabs = [["compare", "Compare"], ["table", "Coverage table"]];
   const folderSeg = folders.length > 1 ? seg("blfolder", fo.id, folders.map(f => [f.id, esc(FM[f.id].name)]), "cg-folders") : "";
   return `<div class="bs">
-    <div class="bs-what${st.blWhat ? " open" : ""}"><button class="bs-what-btn" data-act="blwhat" aria-expanded="${st.blWhat}">${I("info")}What counts as a blindspot?${I(st.blWhat ? "chevD" : "chevR")}</button><p><b>A blindspot</b> is a story that at least ${S.minSources} independent sources reported, but the source you're looking at didn't.</p>
-      <p class="sub">Covers the last ${S.window} hours. “Not found” means none of that source's articles joined the story; it may still have covered it.</p></div>
     <div class="toolbar">${seg("bltab", st.blTab, tabs, "round")}${folderSeg}</div>
     ${st.blTab === "table" ? viewTable(fo) : viewCompare(fo)}</div>`;
 }

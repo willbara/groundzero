@@ -88,13 +88,17 @@ def test_the_page_counts_what_a_source_missed_and_compares_two_sides(live_server
         missed = {s for s, w in stories.items() if mine not in w}
 
         page.click('[data-act="view"][data-v="blind"]')
-        assert f"at least {need} independent sources" in page.inner_text(".bs-what")
         page.click(f'[data-act="blfolder"][data-val="{folder}"]')
-        assert page.locator(".bs-row").count() == 0  # nothing is claimed until you say what you read
 
-        page.click('[data-act="blpick"][data-for="mine"]')
-        page.check(f'.pick input[value="{mine}"]')
+        # an outlet in the sidebar becomes Side A, and the sidebar shows it as chosen
+        mine_row = f'#side [data-act="scope"][data-scope="feed:{mine}"]'
+        page.click(mine_row)
+        assert "active" in page.get_attribute(mine_row, "class")
+        # Side B is everyone else: the stories Side A's outlet missed are the ones in the Only-B group
+        page.click('[data-act="blpick"][data-for="b"]')
+        page.click('[data-act="pickset"][data-type=":rest"]')
         page.click('[data-act="picksave"]')
+        page.click('[data-act="blbucket"][data-val="b"]')
         rows = lambda: set(page.eval_on_selector_all(".bs-row", "r => r.map(e => e.dataset.sid)"))  # noqa: E731
         assert rows() == missed
         if missed:
@@ -106,25 +110,10 @@ def test_the_page_counts_what_a_source_missed_and_compares_two_sides(live_server
             assert rows() == missed
             first.locator('[data-act="blclose"]').click()
             assert page.locator(".bs-near").count() == 0
-        page.wait_for_timeout(0)
-        page.clock.run_for(1000)
         page.reload()  # the address bar brings Blindspots back
         page.wait_for_selector('[data-act="view"][data-v="blind"][aria-current="page"]')
-        assert page.request.get(base + "/api/settings").json()["mySources"] == [mine]
-
-        # clearing empties the folder on show, stays on it, and leaves other folders' picks alone
-        elsewhere = next(f for f, x in feeds.items() if x["folder"] != folder)
-        assert page.request.put(base + "/api/settings", data={"mySources": [mine, elsewhere]}).ok
-        page.reload()  # the address bar brings Blindspots back
-        page.wait_for_selector('[data-act="view"][data-v="blind"][aria-current="page"]')
-        page.click('[data-act="view"][data-v="blind"]')
-        page.click(f'[data-act="blfolder"][data-val="{folder}"]')
-        page.click('[data-act="blclear"]')
-        assert page.get_attribute(f'[data-act="blfolder"][data-val="{folder}"]', "aria-pressed") == "true"
-        assert page.locator(".bs-row").count() == 0 and page.locator('[data-act="blclear"]').count() == 0
-        page.clock.run_for(1000)
-        page.wait_for_timeout(500)
-        assert page.request.get(base + "/api/settings").json()["mySources"] == [elsewhere]
+        page.click(f'[data-act="blfolder"][data-val="{folder}"]')  # a reload shows the first folder again
+        assert "active" in page.get_attribute(mine_row, "class")  # Side A is kept across a reload
 
         # compare: the four groups are the stories, each once
         page.click('[data-act="view"][data-v="blind"]')
@@ -170,7 +159,7 @@ def test_the_page_counts_what_a_source_missed_and_compares_two_sides(live_server
 
         page.set_viewport_size({"width": 390, "height": 844})
         page.locator('[data-act="view"][data-v="blind"]').first.click()
-        for tab in ("mine", "compare", "table"):
+        for tab in ("compare", "table"):
             page.click(f'[data-act="bltab"][data-val="{tab}"]')
             assert page.evaluate("document.documentElement.scrollWidth") <= 390, tab
         assert not errors, errors

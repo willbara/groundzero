@@ -510,8 +510,8 @@ def test_blindspots_lines_all_start_the_same_distance_in(live_server, width):
     starts = """() => {
         const edge = document.querySelector('.bs').getBoundingClientRect().left;
         const text = e => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()].find(q => q.width); };
-        const lines = { '.bs-what p': text, '.bs-what-btn': text, '.bs > .toolbar .seg button': text, '.bs-head h2': text,
-            '.bs-head .chips .chip': 0, '.bs > .bs-count': text, '.bs-side .tag': text, '.bs-side h3': text,
+        const lines = { '.bs > .toolbar .seg button': text,
+            '.bs-side .chips .chip': 0, '.bs > .bs-count': text, '.bs-side .tag': text, '.bs-side h3': text,
             '.bs-buckets .kpi span': text, '.bs-row .thumb': 0, '.bs-table h3': text, '.bs-table > .note': text,
             '.bs-th span': text, '.bs-tr .fav': 0 };
         return Object.entries(lines).flatMap(([sel, how]) => {
@@ -524,17 +524,13 @@ def test_blindspots_lines_all_start_the_same_distance_in(live_server, width):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, live_server, {"width": width, "height": 844})
         page.locator('[data-act="view"][data-v="blind"]').locator("visible=true").first.click()
-        for tab in ("mine", "compare", "table"):
+        for tab in ("compare", "table"):
             page.click(f'[data-act="bltab"][data-val="{tab}"]')
-            if tab == "mine" and page.locator('.bs-head .chips .chip').count() == 0:
-                page.click('[data-act="blpick"]')
-                page.locator(".pick-grid input").first.check()
-                page.click('[data-act="picksave"]')
             found = page.evaluate(starts)
             seen.update(sel for sel, _ in found)
             assert [(s, x) for s, x in found if abs(x - want) > 1] == [], (tab, found)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        assert {".bs-head h2", ".bs-head .chips .chip", ".bs > .bs-count", ".bs-side h3", ".bs-table > .note"} <= seen, seen
+        assert {".bs-side .chips .chip", ".bs > .bs-count", ".bs-side h3", ".bs-table > .note"} <= seen, seen
         assert not errors, errors
         browser.close()
 
