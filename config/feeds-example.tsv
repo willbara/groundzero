@@ -1,7 +1,7 @@
-# Feeds added after the first 25 (which come from the demo fixture). Add to a running app with
-#   uv run python scripts/add_feeds.py
-# Each gave full article text when checked on 2026-11-25. One feed per publisher:
-# every feed counts as an independent outlet.
+# Example feed list: news, tech and media publishers with full article text already set up, one feed per publisher.
+# Every feed counts as an independent outlet. Load it into a running Groundzero with:
+#   uv run python scripts/add_feeds.py --file config/feeds-example.tsv
+# Each feed was checked for full article text on 2026-11-25.
 # paywall: auto = the app decides from the pages. no = for the five Future sites: their pages carry an unused
 # "Subscribe to continue" template that would otherwise mark the whole feed paywalled. Their feed text is not used:
 # it opens with the author's biography.

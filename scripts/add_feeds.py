@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Add the feeds listed in config/feeds-extra.tsv to a running Groundzero, through its API. Feeds already there
+"""Add the feeds listed in config/feeds-example.tsv to a running Groundzero, through its API. Feeds already there
 (same URL) are left alone, so it is safe to run again. A missing folder is created (OPML import does that).
 
-  uv run python scripts/add_feeds.py [--base http://127.0.0.1:8000] [--file config/feeds-extra.tsv]
+  uv run python scripts/add_feeds.py [--base http://127.0.0.1:8000] [--file config/feeds-example.tsv]
 """
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def opml(rows: list[dict]) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--base", default="http://127.0.0.1:8000")
-    ap.add_argument("--file", type=Path, default=ROOT / "config" / "feeds-extra.tsv")
+    ap.add_argument("--file", type=Path, default=ROOT / "config" / "feeds-example.tsv")
     args = ap.parse_args()
     rows = {r["url"]: r for r in read(args.file)}
     with httpx.Client(base_url=args.base, timeout=60) as http:
