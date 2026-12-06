@@ -154,5 +154,5 @@ export function viewOverview() {
   const sNew = all.filter(s => firstSeen(s) > st.seenAt).length, sGrew = all.filter(s => firstSeen(s) <= st.seenAt && sinceN(s)).length;
   const sEd = articles.filter(a => a.edits && inScope(SM[a.story])).reduce((n, a) => n + a.edits.filter(e => e.at > st.seenAt).length, 0);
   const since = !(sNew || sGrew || sEd) ? "" : `<div class="since-bar">${I("eye")}<span>${byUpdate ? `Last update, since <b>${fmt(st.seenAt)}</b>` : `Since <b>${fmt(st.seenAt)}</b>`}: <b>${sNew}</b> new · <b>${sGrew}</b> grew · <b>${sEd}</b> ${sEd === 1 ? "edit" : "edits"}</span><button class="btn sm ghost" data-act="markseen">Mark all seen</button></div>`;
-  return `${since}<div class="ov"><div class="ov-main">${main}</div><aside class="ov-side">${secHead("slate", "radio", "Live log", st.run.active ? "live" : "")}<div class="panel t-slate ov-log"><div class="events">${evs}</div></div></aside></div>`;
+  return `${since}<div class="ov"><div class="ov-main">${main}</div><aside class="ov-side">${secHead("slate", "radio", "Live feed",st.run.active ? "live" : "")}<div class="panel t-slate ov-log"><div class="events">${evs}</div></div></aside></div>`;
 }
