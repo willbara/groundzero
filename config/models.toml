@@ -28,7 +28,7 @@ speed_pct = 100
 
 [chat]
 url = "http://127.0.0.1:8081"
-model = "models/chat.gguf"            # symlink to the chosen candidate
+model = "models/chat.gguf"            # symlink to the chosen candidate (default: Unsloth Nemotron 3.5 Bolt E4B UD-Q3_K_XL)
 name = ""                             # display name if /props reports none (normally left empty)
 prompt = "v14"                        # extraction prompt version, a module in gz/llm/prompts/ (docs/EXTRACTION.md)
 ctx = 4096                            # -c total, split across -np slots
@@ -61,8 +61,9 @@ ngl = 99
 chat_ctx = 8192
 chat_parallel = 2
 
-# Benchmark candidates (phase 6). bench.py iterates these; each `path` must exist locally.
+# Benchmark candidates. bench.py iterates these; each `path` must exist locally (missing files are skipped).
 # no_think: send enable_thinking=false (hybrid-reasoning models); harmless for others.
+# Re-run 2026-12-04: the five newest models added; entries whose files were deleted removed.
 [[candidates]]
 name = "qwen3.5-4b-q4_k_m"
 path = "models/Qwen3.5-4B-Q4_K_M.gguf"
@@ -84,23 +85,8 @@ path = "models/Unsloth-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf"
 no_think = true
 
 [[candidates]]
-name = "unsloth-nemotron-3.5-bolt-e4b-ud-q4_k_xl"
-path = "models/NVIDIA-Nemotron-3.5-Bolt-E4B-UD-Q4_K_XL.gguf"
-no_think = true
-
-[[candidates]]
 name = "unsloth-qwen3.5-9b-ud-q4_k_xl"
 path = "models/Unsloth-Qwen3.5-9B-UD-Q4_K_XL.gguf"
-no_think = true
-
-[[candidates]]
-name = "lfm2.5-2.6b-q8_0"
-path = "models/LFM2.5-2.6B-Q8_0.gguf"
-no_think = true
-
-[[candidates]]
-name = "lfm3-1.7b-f16"
-path = "models/LFM3-1.7B-F16.gguf"
 no_think = true
 
 [[candidates]]
@@ -108,20 +94,38 @@ name = "granite-4.2-3b-q8_0"
 path = "models/granite-4.2-3b-Q8_0.gguf"
 no_think = true
 
-# The two LFMs with thinking on, 1,024 thinking tokens (2026-11-27 benchmark only). Run with
-# GZ_CHAT_EXTRA_ARGS="--reasoning-budget 1024" and --max-tokens 2048, as the Qwen think1k runs.
 [[candidates]]
-name = "lfm2.5-2.6b-q8_0-think1k"
-path = "models/LFM2.5-2.6B-Q8_0.gguf"
-no_think = false
+name = "qwen3.5-2b-ud-q8_k_xl"
+path = "models/Qwen3.5-2B-UD-Q8_K_XL.gguf"
+no_think = true
 
 [[candidates]]
-name = "lfm3-1.7b-f16-think1k"
-path = "models/LFM3-1.7B-F16.gguf"
-no_think = false
+name = "llama-3.2-3b-instruct-ud-q8_k_xl"
+path = "models/Llama-3.2-3B-Instruct-UD-Q8_K_XL.gguf"
+no_think = true
+
+[[candidates]]
+name = "ministral-3-3b-instruct-2512-ud-q8_k_xl"
+path = "models/Ministral-3-3B-Instruct-2512-UD-Q8_K_XL.gguf"
+no_think = true
+
+[[candidates]]
+name = "phi-4-mini-instruct-q8_0"
+path = "models/Phi-4-mini-instruct.Q8_0.gguf"
+no_think = true
+
+[[candidates]]
+name = "qwen2.5-coder-3b-instruct-q8_0"
+path = "models/Qwen2.5-Coder-3B-Instruct-Q8_0.gguf"
+no_think = true
 
 # The 4B with thinking on (2026-11-27 benchmark only; the app runs with thinking off). The thinking budget is a
 # server flag: run these (think512, think1k, think4k) with GZ_CHAT_EXTRA_ARGS="--reasoning-budget N" and room for it in --max-tokens.
+[[candidates]]
+name = "qwen3.5-4b-q4_k_m-think512"
+path = "models/Qwen3.5-4B-Q4_K_M.gguf"
+no_think = false
+
 [[candidates]]
 name = "qwen3.5-4b-q4_k_m-think1k"
 path = "models/Qwen3.5-4B-Q4_K_M.gguf"
@@ -129,10 +133,5 @@ no_think = false
 
 [[candidates]]
 name = "qwen3.5-4b-q4_k_m-think4k"
-path = "models/Qwen3.5-4B-Q4_K_M.gguf"
-no_think = false
-
-[[candidates]]
-name = "qwen3.5-4b-q4_k_m-think512"
 path = "models/Qwen3.5-4B-Q4_K_M.gguf"
 no_think = false

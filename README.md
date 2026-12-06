@@ -41,7 +41,7 @@ Add feeds in **Sources** (or import OPML), then press **Run now**. For backgroun
 
 Models run under llama.cpp, pinned to commit `12d47ba`. Everything lives in the repo under `.local/` and `models/`, both gitignored.
 
-The chat model is Qwen3.5-4B (Q4_K_M). The embed model is multilingual-e5-small, which you build yourself from the official weights because the prebuilt conversions are unusable. Start both with `scripts/llama.sh start` (also `status`, `stop` and `flags`).
+The chat model is Unsloth Nemotron 3.5 Bolt E4B (UD-Q3_K_XL), linked as `models/chat.gguf`. The embed model is multilingual-e5-small, which you build yourself from the official weights because the prebuilt conversions are unusable. Start both with `scripts/llama.sh start` (also `status`, `stop` and `flags`).
 
 Ingest, coverage and headlines work without the servers. Clustering needs embed, and extraction needs chat.
 
