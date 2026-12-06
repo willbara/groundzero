@@ -1632,7 +1632,7 @@ label.btn { cursor: pointer; }
 /* every line of text starts the same distance in, whether or not a box is drawn around it */
 .bs { --in: 18px; }  /* a box's side padding; its border makes 1 px more */
 .bs .panel, .bs .callout, .bs .bs-side, .bs-buckets .kpi { padding-inline: var(--in); }
-.bs-head, .bs-warn, .bs-count { padding-inline: calc(var(--in) + 1px); }
+.bs-warn, .bs-count { padding-inline: calc(var(--in) + 1px); }
 .bs-alone { padding-inline: calc(var(--in) - 11px); }  /* its buttons show no box, and pad their text 12 px */
 .bs > .toolbar .seg button { padding-inline: calc(var(--in) - 3px); }  /* the tabs' own box and padding are the rest */
 .bs-what { margin: 0 0 18px; padding: 14px 18px; border-radius: 14px; border: 1px solid var(--accent-line); background: var(--accent-soft); }
@@ -1640,10 +1640,6 @@ label.btn { cursor: pointer; }
 .bs-what b { color: var(--text-strong); }
 .bs-what .sub { margin-top: 4px; font-size: 12px; color: var(--muted); }
 .bs-what-btn { display: none; }
-.bs-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
-.bs-head h2 { margin: 0; font: 600 22px/1.3 var(--serif); color: var(--text-strong); }
-.bs-head h2 b { color: var(--tone-ink); }
-.bs-head .chips { margin-top: 8px; }
 .bs-warn { display: flex; gap: 8px; align-items: baseline; margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
 .bs-warn .i { color: var(--warn); align-self: center; }
 .bs-list { padding-top: 4px; padding-bottom: 4px; }
@@ -1658,8 +1654,6 @@ label.btn { cursor: pointer; }
 .bs-from { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .bs-from .tag { margin-right: 2px; }
 .bs-acts { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.bs-head-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
-.empty .bs-head-acts { justify-content: center; margin-top: 14px; }
 .bs-near { grid-column: 2 / -1; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--line-2); background: var(--hover); }
 .bs-near .note { margin: 0; }
 .bs-near-head { margin-bottom: 4px; font: 500 9.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--warn); }
@@ -1723,10 +1717,6 @@ a.h:hover { color: var(--tone-ink); }
   .bs .chip .cn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .bs .chip:has(.cn) { position: relative; justify-content: center; gap: 0; min-width: 32px; height: 32px; padding: 0 5px; }
   .bs-from .tag { flex-basis: 100%; }
-  .bs-head h2 { font-size: 18px; }
-  .bs-head-acts { margin-left: 0; width: 100%; justify-content: space-between; }
-  .bs-head-acts .btn { padding-inline: 9px; }  /* both fit on one line at 390 px */
-  .bs-head-acts [data-act="blpick"] { order: -1; }  /* first, so it stays at the left if they don't fit */
   .bs-row > .thumb { width: 52px; height: 52px; }
   .bs-near-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   .bs-near-row .h { grid-column: 1 / -1; grid-row: 2; }

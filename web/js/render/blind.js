@@ -1,10 +1,9 @@
-// Blindspots: widely reported stories a source didn't have. Three views: what your sources missed, two sides
-// compared, and how many of the listed stories each source ran. All of it counts which sources are in which
-// story; nothing here uses a model.
+// Blindspots: widely reported stories a source didn't have. Two views: two sides compared, and how many of the
+// listed stories each source ran. All of it counts which sources are in which story; nothing here uses a model.
 import { fav, noData, outLink, sThumb, seg, short } from "./common.js";
 import { coverageEligible } from "./coverage.js";
 import { mutedRow } from "./digest.js";
-import { FD, FM, S, articles, feedsIn, indep, live, multi, mutedBy, scopeFolders, scopeOf, st, toneOf, showMuted } from "../state.js";
+import { FD, FM, S, articles, feedsIn, indep, live, multi, mutedBy, scopeFolders, setSides, st, toneOf, showMuted } from "../state.js";
 import { I, esc, fmt, pct, plural, span } from "../util.js";
 
 /* a source can be said to have missed a story only while the app is hearing from it */
@@ -16,9 +15,6 @@ const ranBy = (s, ids) => ids.filter(id => s.feeds.has(id));
 // a story only counts against a set of sources if one of them ran it, or at least one is being heard from
 const sideHas = (s, ids) => ranBy(s, ids).length ? true : ids.some(hasData) ? false : null;
 
-export function missedBy(folder, ids) {
-  return ids.some(hasData) ? multi(folder).filter(s => !ranBy(s, ids).length) : [];
-}
 /* two sides of one folder into four groups; `unknown`: a side that didn't run it has no data */
 export function compareSides(folder, a, b) {
   const out = { a: [], both: [], b: [], none: [], unknown: [] };
@@ -89,23 +85,6 @@ const noDataNote = ids => {
 };
 const chips = ids => ids.slice(0, 8).map(id => `<span class="chip" title="${esc(nm(id))}">${fav(id, "sm")}<span class="cn">${esc(nm(id))}</span></span>`).join("") + (ids.length > 8 ? `<span class="chip plain">+${ids.length - 8}</span>` : "");
 
-/* ── what your sources missed ── */
-function viewMine(fo, feed) {
-  const tone = toneOf(fo.id), ids = feed ? [feed] : mySourcesIn(fo.id), total = multi(fo.id).length;
-  const pick = `<button class="btn${ids.length ? "" : " primary"}" data-act="blpick" data-for="mine">${I("check")}Choose my sources</button>`;
-  const elsewhere = S.mySources.some(id => FD[id] && FD[id].folder !== fo.id);
-  const clear = `<button class="btn ghost" data-act="blclear" data-f="${fo.id}">${I("x")}Clear ${elsewhere ? `${esc(fo.name)} sources` : "my sources"}</button>`;
-  if (!ids.length) return `<div class="callout t-${tone}">${I("user")}<div><h4>Which ${esc(fo.name)} sources do you read?</h4><p>Pick them to see the widely reported stories none of them had.</p></div><span class="act">${pick}</span></div>`;
-  if (!ids.some(hasData)) return `${noDataNote(ids)}<div class="empty">No data from ${feed ? esc(nm(feed)) : `your ${esc(fo.name)} sources`} right now, so nothing can be called missing.${feed ? "" : `<div class="bs-head-acts">${clear}${pick}</div>`}</div>`;
-  const list = missedBy(fo.id, ids), n = list.length;
-  const headline = !total ? `No ${esc(fo.name)} story has ${S.minSources} or more sources yet.`
-    : feed ? `${esc(nm(feed))}: <b>${n}</b> of ${plural(total, `${esc(fo.name)} story`, `${esc(fo.name)} stories`)} not found`
-    : `You'd have missed <b>${n}</b> of ${plural(total, `${esc(fo.name)} story`, `${esc(fo.name)} stories`)}`;
-  return `<div class="bs-head t-${tone}"><div><h2>${headline}</h2>${feed ? "" : `<div class="chips">${chips(ids)}</div>`}</div>${feed ? "" : `<div class="bs-head-acts">${clear}${pick}</div>`}</div>
-    ${noDataNote(ids)}
-    ${total ? storyList(tone, list, { near: ids.filter(hasData) }, `Nothing missed: ${feed ? esc(nm(feed)) : "your sources"} had every one.`) : ""}`;
-}
-
 /* ── two sides compared ── */
 const titleEdited = a => !!a?.edits?.some(e => e.field === "title");
 function bothExtra(s, sd, names) {
@@ -163,15 +142,12 @@ export function blindFolder() {
 export function viewBlind() {
   const fo = blindFolder();
   if (!fo) return `<div class="empty">No sources yet.</div>`;
-  const { k, id } = scopeOf(), feed = k === "feed" ? id : null, folders = scopeFolders();
-  const tabs = [["mine", feed ? `${esc(nm(feed))} blindspots` : "My blindspots"], ["compare", "Compare"], ["table", "Coverage table"]];
-  const folderSeg = folders.length > 1 ? seg("blfolder", fo.id, folders.map(f => {
-    const mine = mySourcesIn(f.id);
-    return [f.id, `${esc(FM[f.id].name)}${st.blTab === "mine" && mine.some(hasData) ? ` <small>${missedBy(f.id, mine).length} missed</small>` : ""}`];
-  }), "cg-folders") : "";
+  const folders = scopeFolders();
+  const tabs = [["compare", "Compare"], ["table", "Coverage table"]];
+  const folderSeg = folders.length > 1 ? seg("blfolder", fo.id, folders.map(f => [f.id, esc(FM[f.id].name)]), "cg-folders") : "";
   return `<div class="bs">
     <div class="bs-what${st.blWhat ? " open" : ""}"><button class="bs-what-btn" data-act="blwhat" aria-expanded="${st.blWhat}">${I("info")}What counts as a blindspot?${I(st.blWhat ? "chevD" : "chevR")}</button><p><b>A blindspot</b> is a story that at least ${S.minSources} independent sources reported, but the source you're looking at didn't.</p>
       <p class="sub">Covers the last ${S.window} hours. “Not found” means none of that source's articles joined the story; it may still have covered it.</p></div>
     <div class="toolbar">${seg("bltab", st.blTab, tabs, "round")}${folderSeg}</div>
-    ${st.blTab === "compare" ? viewCompare(fo) : st.blTab === "table" ? viewTable(fo) : viewMine(fo, feed)}</div>`;
+    ${st.blTab === "table" ? viewTable(fo) : viewCompare(fo)}</div>`;
 }

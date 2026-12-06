@@ -16,7 +16,7 @@ import { cancelDownload, deleteFile, download, listRepo, useForChat } from "./re
 import { loadServers, serverAction, serverProfile, setTrial, startNewOnly, toggleLog } from "./render/servers.js";
 import { SHOW, applySettings, estimate, fromZoneInput, range, rangeFill, revertAppearance, select, toggle, updateAppearance, updateSample } from "./render/settings.js";
 import { applyRestore, paintRestore, previewRestore } from "./restore.js";
-import { D, DEFAULTS, FD, FM, FOLDERS, S, SM, cfgOf, hasSide, inScope, isStory, markRead, minIso, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, setSourcesShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
+import { D, DEFAULTS, FD, FM, FOLDERS, S, SM, cfgOf, hasSide, inScope, isStory, markRead, minIso, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, setSides, setSourcesShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
 import { $ } from "./util.js";
 
@@ -140,7 +140,11 @@ export function bindActions() {
       case "blfolder": st.blFolder = val; st.blBucket = null; renderView(true); break;
       case "blbucket": st.blBucket = val; renderView(true); break;
       case "blclose": toggleClosest(el.dataset.id, el.dataset.feeds.split(",")); break;
-      case "blsource": st.blTab = "mine"; st.blFolder = FD[el.dataset.f].folder; setScope("feed:" + el.dataset.f); break;
+      case "blsource": {  // a source's misses: Compare, that source against every other one, showing the stories only the others ran
+        const fo = FD[el.dataset.f].folder;
+        st.blTab = "compare"; st.blFolder = fo; st.blBucket = "b";
+        setSides(fo, { a: [el.dataset.f], b: "rest" }); renderView(true); break;
+      }
       case "blwhat": st.blWhat = !st.blWhat; renderView(true); $(".bs-what-btn")?.focus({ preventScroll: true }); break;
       case "blpick": pickSources(el.dataset.for); break;
       case "blclear": st.blFolder = el.dataset.f; S.mySources = S.mySources.filter(id => FD[id] && FD[id].folder !== el.dataset.f); save(); renderView(true); toast("slate", "x", `Cleared your ${FM[el.dataset.f].name} sources`); break;
