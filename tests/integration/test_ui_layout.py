@@ -275,7 +275,7 @@ def test_appearance_settings_can_be_reverted_individually(pipeline_server):
         assert scale.evaluate("el => document.activeElement === el")
         assert page.locator('html').evaluate("el => getComputedStyle(el).zoom") == "1"
         revert("Brand accent")
-        assert page.locator('[data-ap-value="accent"]').inner_text() == "Amber"
+        assert page.get_by_role("button", name="Amber", exact=True).get_attribute("aria-pressed") == "true"
         revert("Reading font")
         assert page.locator('html').get_attribute('data-read-font') == "serif"
         assert page.locator('html').get_attribute('data-read-leading') == "airy"

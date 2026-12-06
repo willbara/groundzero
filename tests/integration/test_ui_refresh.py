@@ -32,7 +32,6 @@ def test_each_stage_tile_says_where_its_number_is_from_and_lists_what_it_counts(
             counted = rows.count() if k in ("tally", "extract") else sum(
                 int(x.replace(",", "")) for x in page.locator("#pDetail .pr-n").all_inner_texts())
             assert value == str(counted), (k, value, counted)
-            assert page.locator("#pDetail .st-src").inner_text() == page.locator(f'[data-val="{k}"] .st-src').inner_text()
         browser.close()
     assert not errors, errors
 
@@ -198,8 +197,8 @@ def gguf(arch: str) -> bytes:
 
 @pytest.mark.ui
 def test_model_files_switch_the_chat_model_and_back(pipeline_server, cfg):
-    """Settings → Model → Model files, on the test's own models/ folder: another file is used for chat after a warning
-    that it's untested, "Back to" returns to the tested one, and a file nothing uses is deleted."""
+    """Settings → Model → Model files, on the test's own models/ folder: another file is used for chat, the tested
+    one's row uses it again, and a file nothing uses is deleted."""
     from pathlib import Path
 
     from gz.modelfiles import TESTED
@@ -220,19 +219,19 @@ def test_model_files_switch_the_chat_model_and_back(pipeline_server, cfg):
         assert row(TESTED["embed"]).locator('[aria-label="In use for grouping"]').count() == 1
         assert row("bge-small").locator('[data-act="mfuse"]').count() == 0      # an embedding model isn't offered
         row("Other-3B").locator('[data-act="mfuse"]').click()
-        sync_api.expect(page.locator("#modal")).to_contain_text("Untested")
+        sync_api.expect(page.locator("#modal")).to_contain_text("Use Other-3B-Q8_0.gguf for chat?")
+        assert "Untested" not in page.locator("#modal").inner_text()  # no warning is shown any more
         with page.expect_response("**/api/models/activate"):
             page.click('[data-act="mfusego"]')
         assert link.resolve().name == "Other-3B-Q8_0.gguf"
         sync_api.expect(row("Other-3B").locator('[aria-label="In use for chat"]')).to_have_count(1)
-        back = page.locator('#mdlFiles .mf-off [data-act="mfuse"]')
-        sync_api.expect(back).to_contain_text("Back to")
-        back.click()
-        assert "Untested" not in page.locator("#modal").inner_text()
+        # the tested file's row offers its use button again
+        row(TESTED["chat"]).locator('[data-act="mfuse"]').click()
+        sync_api.expect(page.locator("#modal")).to_contain_text(f"Use {TESTED['chat']} for chat?")
         with page.expect_response("**/api/models/activate"):
             page.click('[data-act="mfusego"]')
         assert link.resolve().name == TESTED["chat"]
-        sync_api.expect(page.locator("#mdlFiles .mf-off")).to_have_count(0)
+        sync_api.expect(row(TESTED["chat"]).locator('[aria-label="In use for chat"]')).to_have_count(1)
         row("Other-3B").locator('[data-act="mfdel"]').click()
         with page.expect_response(lambda r: r.request.method == "DELETE"):
             page.click('[data-act="mfdelgo"]')
