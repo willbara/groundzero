@@ -109,4 +109,50 @@ def test_the_keeper_starts_the_chat_server_before_a_run_and_stops_it_after(clien
     with app.state.db.tx() as c:
         user_settings.save(c, {**user_settings.load(c), "chatServer": "always"})
     sch.extract_at = utc_now()
-    assert asyncio.run(keeper.tick()) is None and state["active"] == "inactive"   # off: left as it is
+    assert asyncio.run(keeper.tick()) is None and state["active"] == "inactive"   # on, "always": nothing to do while stopped
+    # "Always on" and the model turned off: a server that is running is stopped, even with nothing due
+    state["active"] = "active"
+    with app.state.db.tx() as c:
+        user_settings.save(c, {**user_settings.load(c), "provider": "off"})
+    assert asyncio.run(keeper.tick()) == "stop" and state["active"] == "inactive"
+    assert asyncio.run(keeper.tick()) is None                      # stays stopped while off
+    # turned back on: "Always on" starts the server again
+    with app.state.db.tx() as c:
+        user_settings.save(c, {**user_settings.load(c), "provider": "local"})
+    assert asyncio.run(keeper.tick()) == "start" and state["active"] == "active"
+
+
+def test_turning_the_model_off_stops_a_running_server_during_a_run_only_after_the_run(client):
+    """A run in progress refuses the stop; the keeper keeps trying and stops it when the run ends."""
+    import asyncio
+    import subprocess
+
+    from gz import keeper as k
+    from gz import settings as user_settings
+    from gz.servers import Servers
+
+    app = client.app
+    state = {"active": "active"}
+
+    def run(cmd):
+        if cmd[2] == "show":
+            return subprocess.CompletedProcess(cmd, 0, f"LoadState=loaded\nActiveState={state['active']}\n", "")
+        act = next((w for w in cmd if w in ("start", "stop")), None)
+        state["active"] = {"start": "active", "stop": "inactive"}.get(act, state["active"])
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    app.state.cfg.server.units = {"app": "gz-app", "chat": "gz-chat", "embed": "gz-embed"}
+    srv = Servers(app.state.cfg, run)
+    srv.managed = True
+    app.state.servers = srv
+    with app.state.db.tx() as c:
+        user_settings.save(c, {**user_settings.load(c), "chatServer": "always", "provider": "off"})
+    keeper = k.ChatKeeper(app)
+    app.state.runner.active = 1  # a run in progress
+    try:
+        assert asyncio.run(keeper.tick()) is None and state["active"] == "active"   # refused: left running for now
+        app.state.runner.active = None
+        assert asyncio.run(keeper.tick()) == "stop" and state["active"] == "inactive"
+    finally:
+        app.state.runner.active = None
+        with app.state.db.tx() as c:
+            user_settings.save(c, {**user_settings.load(c), "provider": "local", "chatServer": "always"})

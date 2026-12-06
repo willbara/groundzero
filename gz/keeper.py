@@ -4,7 +4,8 @@ minutes before each run that extracts, so its memory is free the rest of the tim
 Every 20 s it compares what is wanted with what systemd says. Wanted: the model is On and a run is going (a manual
 run may reach extraction), or the next whole run is due within LEAD. A server it just started is left running for at
 least HOLD, so a run that starts late doesn't find it gone. Nothing happens unless the servers are run by systemd
-(gz/servers.py) and the setting is on; with it off, the server is left as it is.
+(gz/servers.py) and the setting is on. With the model turned off, the server is stopped as soon as no run is using it
+(it is not stopped mid-run), and "Always on" starts it again when the model is turned back on.
 """
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ class ChatKeeper:
     def __init__(self, app):
         self.app = app
         self.started_at = None
+        self.off_stopped = False  # the keeper stopped the server because the model was turned off
         self.task: asyncio.Task | None = None
 
     def wanted(self, settings: dict, now) -> bool:
@@ -42,19 +44,39 @@ class ChatKeeper:
     async def tick(self) -> str | None:
         settings = user_settings.load(self.app.state.db.conn)
         srv = self.app.state.servers
-        if settings.get("chatServer") != "runs" or not srv.managed or not srv.unit_name("chat"):
+        if not srv.managed or not srv.unit_name("chat"):
+            return None
+        off = settings.get("provider") == "off"
+        runs_only = settings.get("chatServer") == "runs"
+        # "Always on" with the model on is left as it is; the keeper acts when the model is off, or to start it again
+        if not (runs_only or off or self.off_stopped):
             return None
         now, run_active = utc_now(), self.app.state.runner.active is not None
         u = await asyncio.to_thread(srv.unit, "chat")
         up = bool(u and u.loaded and u.active in ("active", "activating", "reloading"))
-        want = self.wanted(settings, now)
         try:
+            if off:
+                # stopped as soon as it is safe: a run in progress refuses, and the next tick tries again
+                if up:
+                    await srv.control("chat", "stop", run_active)
+                    self.off_stopped, self.started_at = True, None
+                    log.info("chat server stopped: the model is off")
+                    return "stop"
+                return None
+            if self.off_stopped:  # the model is back on: "always on" starts the server again; "only for runs" waits for a run
+                if not runs_only:
+                    await srv.control("chat", "start", run_active)
+                    log.info("chat server started: the model is on")
+                    self.off_stopped = False
+                    return "start"
+                self.off_stopped = False
+            want = self.wanted(settings, now)
             if want and not up:
                 await srv.control("chat", "start", run_active)
                 self.started_at = now
                 log.info("chat server started for a run")
                 return "start"
-            if not want and up and not run_active and (self.started_at is None or now - self.started_at >= HOLD):
+            if runs_only and not want and up and not run_active and (self.started_at is None or now - self.started_at >= HOLD):
                 await srv.control("chat", "stop", run_active)
                 self.started_at = None
                 log.info("chat server stopped between runs")
