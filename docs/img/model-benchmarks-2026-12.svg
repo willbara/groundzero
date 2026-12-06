@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" width="900" height="640" role="img" aria-labelledby="t d">
+<title id="t">Verified facts against CPU time, 11 chat models</title>
+<desc id="d">Dots are mean verified facts over GPU seeds, whiskers the range, against CPU seconds per article. The default, Unsloth Nemotron 3.5 Bolt E4B, is highlighted; Qwen3.5-4B, the previous default, is labelled.</desc>
+<rect width="900" height="640" fill="#ffffff"/>
+<text x="84.0" y="36.0" font-family="system-ui, sans-serif" font-size="20" font-weight="600" text-anchor="start" fill="#1f2328">Verified facts against CPU time, 11 chat models</text>
+<text x="84.0" y="58.0" font-family="system-ui, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#5b6168">Top-left is best: more facts kept, faster on CPU.</text>
+<text x="84.0" y="76.0" font-family="system-ui, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#5b6168">Dot = mean of GPU seeds; whiskers = min to max. Nemotron and Qwen3.5-4B: 5 seeds; the rest: 3.</text>
+<line x1="84" y1="544.0" x2="870" y2="544.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="74.0" y="548.0" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="end" fill="#5b6168">55%</text>
+<line x1="84" y1="487.5" x2="870" y2="487.5" stroke="#e4e7eb" stroke-width="1"/>
+<text x="74.0" y="491.5" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="end" fill="#5b6168">60%</text>
+<line x1="84" y1="431.0" x2="870" y2="431.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="74.0" y="435.0" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="end" fill="#5b6168">65%</text>
+<line x1="84" y1="374.5" x2="870" y2="374.5" stroke="#e4e7eb" stroke-width="1"/>
+<text x="74.0" y="378.5" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="end" fill="#5b6168">70%</text>
+<line x1="84" y1="318.0" x2="870" y2="318.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="74.0" y="322.0" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="end" fill="#5b6168">75%</text>
+<line x1="84" y1="261.5" x2="870" y2="261.5" stroke="#e4e7eb" stroke-width="1"/>
+<text x="74.0" y="265.5" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="end" fill="#5b6168">80%</text>
+<line x1="84" y1="205.0" x2="870" y2="205.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="74.0" y="209.0" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="end" fill="#5b6168">85%</text>
+<line x1="84" y1="148.5" x2="870" y2="148.5" stroke="#e4e7eb" stroke-width="1"/>
+<text x="74.0" y="152.5" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="end" fill="#5b6168">90%</text>
+<line x1="84" y1="92.0" x2="870" y2="92.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="74.0" y="96.0" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="end" fill="#5b6168">95%</text>
+<text x="18.0" y="318.0" font-family="system-ui, sans-serif" font-size="13" transform="rotate(-90 18 318.0)" font-weight="600" text-anchor="start" fill="#1f2328">Verified facts (%)</text>
+<line x1="84.0" y1="544" x2="84.0" y2="549" stroke="#9aa0a6"/>
+<text x="84.0" y="564.0" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#5b6168">0</text>
+<line x1="182.2" y1="544" x2="182.2" y2="549" stroke="#9aa0a6"/>
+<text x="182.2" y="564.0" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#5b6168">10</text>
+<line x1="280.5" y1="544" x2="280.5" y2="549" stroke="#9aa0a6"/>
+<text x="280.5" y="564.0" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#5b6168">20</text>
+<line x1="378.8" y1="544" x2="378.8" y2="549" stroke="#9aa0a6"/>
+<text x="378.8" y="564.0" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#5b6168">30</text>
+<line x1="477.0" y1="544" x2="477.0" y2="549" stroke="#9aa0a6"/>
+<text x="477.0" y="564.0" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#5b6168">40</text>
+<line x1="575.2" y1="544" x2="575.2" y2="549" stroke="#9aa0a6"/>
+<text x="575.2" y="564.0" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#5b6168">50</text>
+<line x1="673.5" y1="544" x2="673.5" y2="549" stroke="#9aa0a6"/>
+<text x="673.5" y="564.0" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#5b6168">60</text>
+<line x1="771.8" y1="544" x2="771.8" y2="549" stroke="#9aa0a6"/>
+<text x="771.8" y="564.0" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#5b6168">70</text>
+<line x1="870.0" y1="544" x2="870.0" y2="549" stroke="#9aa0a6"/>
+<text x="870.0" y="564.0" font-family="system-ui, sans-serif" font-size="12" font-weight="400" text-anchor="middle" fill="#5b6168">80</text>
+<line x1="84" y1="544" x2="870" y2="544" stroke="#9aa0a6"/>
+<text x="477.0" y="586.0" font-family="system-ui, sans-serif" font-size="13" font-weight="600" text-anchor="middle" fill="#1f2328">CPU seconds per article (one solo run)</text>
+<line x1="784.5" y1="130.4" x2="784.5" y2="147.4" stroke="#8a8f96" stroke-width="2"/>
+<line x1="780.5" y1="147.4" x2="788.5" y2="147.4" stroke="#8a8f96" stroke-width="2"/>
+<line x1="780.5" y1="130.4" x2="788.5" y2="130.4" stroke="#8a8f96" stroke-width="2"/>
+<circle cx="784.5" cy="136.1" r="5.5" fill="#8a8f96" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="407.2" y1="142.9" x2="407.2" y2="162.1" stroke="#1f2328" stroke-width="2"/>
+<line x1="403.2" y1="162.1" x2="411.2" y2="162.1" stroke="#1f2328" stroke-width="2"/>
+<line x1="403.2" y1="142.9" x2="411.2" y2="142.9" stroke="#1f2328" stroke-width="2"/>
+<circle cx="407.2" cy="154.1" r="5.5" fill="#1f2328" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="496.7" y1="177.9" x2="496.7" y2="181.3" stroke="#8a8f96" stroke-width="2"/>
+<line x1="492.7" y1="181.3" x2="500.7" y2="181.3" stroke="#8a8f96" stroke-width="2"/>
+<line x1="492.7" y1="177.9" x2="500.7" y2="177.9" stroke="#8a8f96" stroke-width="2"/>
+<circle cx="496.7" cy="180.1" r="5.5" fill="#8a8f96" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="333.6" y1="175.6" x2="333.6" y2="190.3" stroke="#8a8f96" stroke-width="2"/>
+<line x1="329.6" y1="190.3" x2="337.6" y2="190.3" stroke="#8a8f96" stroke-width="2"/>
+<line x1="329.6" y1="175.6" x2="337.6" y2="175.6" stroke="#8a8f96" stroke-width="2"/>
+<circle cx="333.6" cy="181.3" r="5.5" fill="#8a8f96" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="416.1" y1="221.9" x2="416.1" y2="250.2" stroke="#8a8f96" stroke-width="2"/>
+<line x1="412.1" y1="250.2" x2="420.1" y2="250.2" stroke="#8a8f96" stroke-width="2"/>
+<line x1="412.1" y1="221.9" x2="420.1" y2="221.9" stroke="#8a8f96" stroke-width="2"/>
+<circle cx="416.1" cy="237.8" r="5.5" fill="#8a8f96" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="511.4" y1="284.1" x2="511.4" y2="303.3" stroke="#8a8f96" stroke-width="2"/>
+<line x1="507.4" y1="303.3" x2="515.4" y2="303.3" stroke="#8a8f96" stroke-width="2"/>
+<line x1="507.4" y1="284.1" x2="515.4" y2="284.1" stroke="#8a8f96" stroke-width="2"/>
+<circle cx="511.4" cy="294.3" r="5.5" fill="#8a8f96" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="427.9" y1="266.0" x2="427.9" y2="314.6" stroke="#8a8f96" stroke-width="2"/>
+<line x1="423.9" y1="314.6" x2="431.9" y2="314.6" stroke="#8a8f96" stroke-width="2"/>
+<line x1="423.9" y1="266.0" x2="431.9" y2="266.0" stroke="#8a8f96" stroke-width="2"/>
+<circle cx="427.9" cy="295.4" r="5.5" fill="#8a8f96" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="626.3" y1="330.4" x2="626.3" y2="373.4" stroke="#8a8f96" stroke-width="2"/>
+<line x1="622.3" y1="373.4" x2="630.3" y2="373.4" stroke="#8a8f96" stroke-width="2"/>
+<line x1="622.3" y1="330.4" x2="630.3" y2="330.4" stroke="#8a8f96" stroke-width="2"/>
+<circle cx="626.3" cy="349.6" r="5.5" fill="#8a8f96" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="436.7" y1="493.1" x2="436.7" y2="528.2" stroke="#8a8f96" stroke-width="2"/>
+<line x1="432.7" y1="528.2" x2="440.7" y2="528.2" stroke="#8a8f96" stroke-width="2"/>
+<line x1="432.7" y1="493.1" x2="440.7" y2="493.1" stroke="#8a8f96" stroke-width="2"/>
+<circle cx="436.7" cy="510.1" r="5.5" fill="#8a8f96" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="532.0" y1="516.9" x2="532.0" y2="535.0" stroke="#8a8f96" stroke-width="2"/>
+<line x1="528.0" y1="535.0" x2="536.0" y2="535.0" stroke="#8a8f96" stroke-width="2"/>
+<line x1="528.0" y1="516.9" x2="536.0" y2="516.9" stroke="#8a8f96" stroke-width="2"/>
+<circle cx="532.0" cy="522.5" r="5.5" fill="#8a8f96" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="418.1" y1="150.8" x2="418.1" y2="164.3" stroke="#0b6e8a" stroke-width="2"/>
+<line x1="414.1" y1="164.3" x2="422.1" y2="164.3" stroke="#0b6e8a" stroke-width="2"/>
+<line x1="414.1" y1="150.8" x2="422.1" y2="150.8" stroke="#0b6e8a" stroke-width="2"/>
+<circle cx="418.1" cy="157.5" r="7" fill="#0b6e8a" stroke="#ffffff" stroke-width="1.5"/>
+<text x="432.1" y="162.5" font-family="system-ui, sans-serif" font-size="13" font-weight="600" text-anchor="start" fill="#0b6e8a">Nemotron 3.5 Bolt E4B (new default)</text>
+<text x="395.2" y="142.1" font-family="system-ui, sans-serif" font-size="13" font-weight="600" text-anchor="end" fill="#1f2328">Qwen3.5-4B (previous)</text>
+<text x="772.5" y="141.1" font-family="system-ui, sans-serif" font-size="13" font-weight="400" text-anchor="end" fill="#5b6168">Qwen3.5-9B</text>
+<text x="323.6" y="186.3" font-family="system-ui, sans-serif" font-size="13" font-weight="400" text-anchor="end" fill="#5b6168">LFM3-1.7B (fastest)</text>
+<circle cx="84" cy="612" r="6" fill="#0b6e8a"/>
+<text x="98.0" y="617.0" font-family="system-ui, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#1f2328">Default</text>
+<circle cx="174" cy="612" r="5.5" fill="#1f2328"/>
+<text x="188.0" y="617.0" font-family="system-ui, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#1f2328">Previous default</text>
+<circle cx="314" cy="612" r="5.5" fill="#8a8f96"/>
+<text x="328.0" y="617.0" font-family="system-ui, sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#1f2328">Other chat models</text>
+</svg>
