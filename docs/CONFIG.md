@@ -25,7 +25,7 @@ least 1 s per site. The user agent and `allow_private_cidrs` can only be set her
 | `server.db_path` | `data/gz.db` | SQLite file (WAL). Relative paths are from the repo root. |
 | `server.web_dir` | `web` | Frontend served at `/`. |
 | `server.auth_token` | unset | Shared token. Browsers: open `/?token=…` once (sets an HttpOnly cookie). Scripts: `Authorization: Bearer …`. Set it via env, not in the file. |
-| `server.scheduler` | `true` | Periodic runs. Always off for a fixture DB (frozen demo clock). |
+| `server.scheduler` | `true` | Periodic runs. Always off for a fixture DB (frozen clock). |
 | `server.log_level` | `info` | |
 | `server.log_json` | `true` | JSON lines to `data/logs/gz.log` (5 × 5 MB rotation) when started with `python -m gz`. |
 | `time.display_tz` | `America/Chicago` | Display only; everything is stored in UTC. |

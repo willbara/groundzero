@@ -10,7 +10,6 @@ Paths are kept where they are: scripts write their sheets to these paths, and co
 | File | What it is | Read by |
 |---|---|---|
 | `cluster_baseline.json` | Grouping scores the tests must keep | `scripts/eval_cluster.py`, `tests/integration/test_cluster_eval.py` |
-| `demo_all.json`, `demo_1715.json` | Demo page data (all, and the 17:15 fixture) | `scripts/golden_dump.py`, `tests/unit/test_golden_parity.py`, `tests/integration/test_api_state.py` |
 | `embed_reference.json` | Token ids and vectors from the official e5 model, for checking the converted embed file (`scripts/convert_embed.py --reference`) | `scripts/convert_embed.py`, `tests/integration/test_llm_live.py` |
 | `screens_live/*.png` | Reference screenshots of the current UI (9 screens) | `tests/integration/test_ui_screens.py` |
 
@@ -54,4 +53,3 @@ Written by scripts or by hand, for a person to read. The `*-REVIEW.md` sheets ar
 
 ## Removed
 
-- `screens/`: the phase-0 screenshots of the demo. Nothing compared against them after `screens_live/` replaced them. `scripts/golden_dump.py` regenerates them if you need them again.

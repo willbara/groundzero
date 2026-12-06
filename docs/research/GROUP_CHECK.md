@@ -110,8 +110,7 @@ Requiring both 4B and 9B to approve removes most wrong groups but on the CPU mis
 
 **Tried and not built:** showing only matches of 3+ outlets (0 wrong of 78 on practice, but it keeps only 16–24% of
 right groups); a second "shared fact" pass on hidden groups (met the target on practice by about one group, not tested
-on new stories); triage variants (nothing reached +5 points right shown at 5% wrong). Their scripts are archived at
-`archive/data-2026-12-06/` on the Seagate drive.
+on new stories); triage variants (nothing reached +5 points right shown at 5% wrong). Their scripts are not kept in the repo.
 
 ## Open
 

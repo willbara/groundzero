@@ -106,8 +106,7 @@ benchmark-only; they break the no-reasoning rule.
 
 ## Data
 
-- Raw outputs from these runs (per-fact outputs, bench JSON, embed-run logs) are in the Seagate archive at
-  `archive/data-2026-12-06/` with a SHA-256 manifest. They were pruned from the repo on 2026-12-06.
+- Raw outputs from these runs (per-fact outputs, bench JSON, embed-run logs) were pruned from the repo on 2026-12-06.
 - Kept in the repo: the quality and CPU result files in `tests/golden/bench/`, and the diff rows the diff test reads:
   `tests/golden/diff/rows-9b-v15-s42.json`, `rows-9b-v15-s1.json`, `rows-9b-v15-s2.json`.
 - Candidates are in `[[candidates]]` in [config/models.toml](../../config/models.toml). Model files live in `models/`

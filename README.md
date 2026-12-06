@@ -32,10 +32,9 @@ It runs light on modest hardware and makes use of stronger machines. The accurac
 ```sh
 uv sync
 scripts/dev.sh                   # http://127.0.0.1:8000
-scripts/dev.sh --fixture         # the demo's 23 Nov fixture (needs demo/)
 ```
 
-Add feeds in **Sources** (or import OPML), then press **Run now**. For background collection with the chat model off, use `scripts/inbox.sh start`. For a production-style run, use `uv run python -m gz`.
+Add feeds in **Sources** (or import OPML), or load the example list with `uv run python scripts/add_feeds.py`, then press **Run now**. For background collection with the chat model off, use `scripts/inbox.sh start`. For a production-style run, use `uv run python -m gz`.
 
 ## Model servers
 
@@ -113,7 +112,6 @@ uv run pytest -m llm             # needs running model servers
 uv run pytest -m live            # three real feeds
 ```
 
-Without `demo/`, tests run on made-up articles and skip the screen comparisons. `uv run pytest -rs` lists the skips.
 
 ## Documentation
 

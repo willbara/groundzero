@@ -51,7 +51,7 @@ frozen test does not cover the shipped code exactly. Any new claim needs a new t
   measures what a sentence is about, not what it says, so no bar separates one point worded two ways from two points.
 - **`sum3` (3 December):** one call that selects distinct points and cites full sentences. It failed its screen:
   11 of 14 repeats still repeated, and one card read a speaker wrongly. Its scripts and tests were offline only and are
-  archived on the Seagate drive (`archive/2026-12-06-sum3-uncommitted`), not in the repo.
+  not in the repo.
 
 Options left for later, none approved: a model check after the draft (one more call, about +11.8% time by estimate),
 a picked-only display (0% written cards, fails the 60% mark), or removing the card.

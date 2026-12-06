@@ -48,6 +48,5 @@ Nothing from these attempts is in the code. The one-feed margin rule was built, 
 
 ## Data
 
-The replay outputs, review sheets and experiment databases were pruned from the repo on 2026-12-06. They are in the
-Seagate archive at `archive/data-2026-12-06/`, with the manifest. The gold files the tests use are still in
+The replay outputs, review sheets and experiment databases were pruned from the repo on 2026-12-06. The gold files the tests use are still in
 `tests/golden/cluster/`.
