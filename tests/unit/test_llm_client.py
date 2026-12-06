@@ -49,6 +49,12 @@ async def test_chat_schema_params_and_think_strip(fake, client):
     assert r.timings.prompt_tokens == 2 and r.timings.gen_ms == 40.0
 
 
+async def test_chat_strips_nemotron_channel_block(fake, client):
+    fake.chat_replies = ['<|channel>thought\nlist the facts first\n<channel|>{"facts": [{"t": "x"}]}']
+    r = await client.chat([{"role": "user", "content": "hi there"}], schema={"type": "object"})
+    assert r.data == {"facts": [{"t": "x"}]} and "<|channel>" not in r.content
+
+
 async def test_chat_retries_once_then_fails(fake, client):
     fake.chat_replies = [{"status": 500}, '{"facts": []}']
     assert (await client.chat([{"role": "user", "content": "x"}], schema={})).data == {"facts": []}

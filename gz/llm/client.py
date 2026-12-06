@@ -23,6 +23,8 @@ from typing import Any
 import httpx
 
 THINK_RE = re.compile(r"<think>.*?</think>\s*", re.S)
+# Nemotron 3.5 (Gemma-4 style template) writes its reasoning as a channel block even with thinking off; the JSON follows
+CHANNEL_RE = re.compile(r"<\|channel>.*?<channel\|>\s*", re.S)
 
 
 def salvage_json(content: str) -> Any | None:
@@ -189,7 +191,7 @@ class LlamaClient:
         wall = (time.perf_counter() - t0) * 1000
         choice = (data.get("choices") or [{}])[0]
         content = (choice.get("message") or {}).get("content") or ""
-        content = THINK_RE.sub("", content).strip()
+        content = CHANNEL_RE.sub("", THINK_RE.sub("", content)).strip()
         parsed, salvaged = None, False
         finish = choice.get("finish_reason", "")
         if schema is not None:
