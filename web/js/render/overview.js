@@ -26,6 +26,9 @@ export const overviewTools = () => `<details class="ov-cfg"><summary class="icon
 // S.storyStaleAfter hours, then the score halves every day. The other choices (S.ovRank) order the same stories
 // differently; where two tie, Most covered puts the one updated later first and Rising the one trending higher.
 const SURGE_MIN = 120, SURGE_WEIGHT = 2, NEW_MIN = 120, NEW_OUTLETS = 2, HALF_LIFE_MIN = 24 * 60;
+// Trending's own weights: heat counts for more, and a recency term (up to RECENCY points, gone after RECENCY_MIN quiet
+// minutes) moves stories on every fetch without fading any of them.
+const HEAT_WEIGHT = 3, RECENCY = 2, RECENCY_MIN = 6 * 60;
 // What a story looks like at time t: its independent outlets, how many joined in the last SURGE_MIN minutes, and the
 // usual number for that long. `seen` limits it to the articles the app had by then, so a past ranking isn't changed by
 // what was fetched later. Null when no outlet counts.
@@ -49,7 +52,7 @@ export function hotAt(s, t, seen = Infinity) {
   if (S.ovRank === "rising") return m.outlets - m.before + trend / (1 + trend);
   const quiet = t - m.last, stale = S.storyStaleAfter * 60;
   const fade = quiet <= stale ? 1 : Math.pow(0.5, (quiet - stale) / HALF_LIFE_MIN);
-  return (m.outlets + SURGE_WEIGHT * m.surge) * fade;
+  return (m.outlets + HEAT_WEIGHT * m.surge) * fade + RECENCY * Math.max(0, 1 - quiet / RECENCY_MIN);
 }
 const rankedRuns = new Map();
 let rankInputs;

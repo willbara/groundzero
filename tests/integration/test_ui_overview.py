@@ -45,7 +45,7 @@ def test_surging_stories_rank_higher(pipeline_server):
     assert score["revived"] > score["even"], score     # as does one that comes back
     assert score["chatty"] == pytest.approx(score["steady"]), score
     assert score["later"] < score["surging"] / 2, score  # and it loses its heat once it goes quiet
-    assert score["stale"] == pytest.approx(score["steady"] / 2, rel=0.05), score  # quiet past the stale limit, it halves in a day
+    assert score["stale"] == pytest.approx(10, rel=0.02), score  # 20 outlets, quiet past the stale limit: halves in a day
     assert score["copied"] is None, score              # copies don't make a story
 
 
@@ -77,8 +77,8 @@ def test_each_ranking_choice_orders_stories_its_own_way(pipeline_server):
         page.wait_for_selector(".ov-sec")
         got = page.evaluate(ORDER)
         assert got["first"] == "trending"
-        # a young two-outlet burst lists under Trending, but a settled nine-outlet story still ranks above it
-        assert got["order"] == {"trending": ["fast", "big", "fresh"], "covered": ["big", "fast", "fresh"],
+        # a young two-outlet burst lists under Trending and, with heat weighted 3, passes a settled nine-outlet story
+        assert got["order"] == {"trending": ["fast", "fresh", "big"], "covered": ["big", "fast", "fresh"],
                                 "rising": ["fast", "fresh", "big"], "newest": ["fresh", "fast", "big"]}, got
         # choosing one redraws Overview, is saved, and shows in Settings
         page.click(".ov-cfg summary")
