@@ -924,9 +924,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .srv-sum.ok { color: var(--ok); } .srv-sum.warn { color: var(--warn); }
 .srv-meta { font: 10.5px var(--mono); color: var(--faint); }
 .srv-top .btn { margin-left: auto; }
-/* the app on the left, centred on the two model servers it calls; equal rows, so the stub from the app's middle
-   meets the two lines exactly between them */
-.srv-board { --rg: 12px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(48px, calc(var(--ui-vw) * .06), 88px) minmax(0, 1fr); grid-template-rows: 1fr 1fr; row-gap: var(--rg); padding-bottom: 14px; }
+/* the app on the left, centred on the two model servers it calls; each row is as tall as its card, so the stub
+   from the app's middle meets the two lines between the rows (the app's centre sits near that gap) */
+.srv-board { --rg: 12px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(48px, calc(var(--ui-vw) * .06), 88px) minmax(0, 1fr); grid-template-rows: auto auto; row-gap: var(--rg); padding-bottom: 14px; }
 .srv-app { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
 .link-chat { grid-column: 2; grid-row: 1; } .link-embed { grid-column: 2; grid-row: 2; }
 .srv-chat { grid-column: 3; grid-row: 1; } .srv-embed { grid-column: 3; grid-row: 2; }
@@ -956,7 +956,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .srv-sched dd { margin: 1px 0 0; font: 12px var(--mono); color: var(--text); }
 .srv-sched .ok { color: var(--ok); } .srv-sched .warn { color: var(--warn); } .srv-sched .err { color: var(--err); }
 .srv > footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-top: auto; }
-.srv-why { flex: 1 1 200px; margin: 0; font-size: 12px; color: var(--muted); }
+.srv-why { flex: none; margin: 0; font-size: 12px; color: var(--muted); }
 .srv-why .err { font: 10.5px var(--mono); color: var(--err); }
 .srv-acts { display: flex; gap: 4px; margin-left: auto; }
 
