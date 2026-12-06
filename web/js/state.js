@@ -1,4 +1,4 @@
-// Client state. Split from demo/app.js in phase 3; derived values, runs and settings now come from the server.
+// Client state. Derived values, runs and settings now come from the server.
 import { api } from "./api.js";
 import { modelName } from "./render/common.js";
 import { toast } from "./ui.js";
@@ -95,7 +95,7 @@ export async function recoverSettings() {
 export let T0, NOW0;
 // Server time (D.nowIso) plus time elapsed in this page. A fixture DB has a frozen clock.
 export const nowMin = () => NOW0 + (performance.now() - T0) / 60000;
-// The client keeps the demo's minute scale: minutes since local midnight of the digest day (D.day0, UTC).
+// The client keeps a minute scale: minutes since local midnight of the digest day (D.day0, UTC).
 export const isoMin = iso => (Date.parse(iso) - Date.parse(D.day0)) / 60000;
 export const minIso = m => new Date(Date.parse(D.day0) + m * 60000).toISOString();
 
@@ -182,7 +182,7 @@ export function applyDerived(d) {
   D.totals = d.totals;
   storyDataVersion++;
 }
-// Re-read derived values as of the (demo) clock, e.g. after new articles or a settings change.
+// Re-read derived values as of the clock, e.g. after new articles or a settings change.
 export async function syncDerived() {
   if (!await flushSettings()) return false;
   applyDerived(await api.get("/api/derived?asof=" + encodeURIComponent(minIso(nowMin()))));
@@ -208,7 +208,7 @@ export const totals = () => ({ ...D.totals });
 /* ── run history, last run, workers, benchmark: all from the server (setOps) ── */
 export function setOps(N) {
   Object.assign(D, { runs: N.runs || [], lastRun: N.lastRun || null, llm: N.llm || {}, bench: N.bench || { rows: [] },
-    timing: N.timing || { n: 0 }, nextRun: N.nextRun || null, nextExtract: N.nextExtract || null, activeRun: N.activeRun ?? null, activeTrigger: N.activeTrigger ?? null, nowIso: N.nowIso, demoClock: N.demoClock });
+    timing: N.timing || { n: 0 }, nextRun: N.nextRun || null, nextExtract: N.nextExtract || null, activeRun: N.activeRun ?? null, activeTrigger: N.activeTrigger ?? null, nowIso: N.nowIso, frozenClock: N.frozenClock });
   st.rankAt = (N.rankRuns || []).map(isoMin);
   // Overview's "Since" bar: what the latest fetch or run brought (changes since the one before it ended), moving on
   // with each; "Mark all seen" holds it at that moment until the next update passes it
@@ -350,7 +350,7 @@ export const mutedBy = s => S.muteStories.includes(s.id) ? "stories you muted" :
 export const muteHides = () => S.muteMode === "hide";
 export const showMuted = () => st.showMuted && !muteHides();
 
-/* ── boot: the code the demo ran at load, in the same order ── */
+/* ── boot: load order ── */
 export function init(data) {
   D = data;
   Object.assign(S, D.settings, structuredClone(pendingSettings));

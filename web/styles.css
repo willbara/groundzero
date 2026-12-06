@@ -200,7 +200,6 @@ button.pill:hover { color: var(--text); border-color: var(--line-2); background:
 .pill kbd { font: 500 10px var(--mono); padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line-2); color: var(--faint); }
 .pill .lbl { font: 10.5px var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--faint); }
 .pill .val { font: 500 13px var(--mono); color: var(--text); }
-.demo-chip { font: 600 9.5px var(--mono); letter-spacing: .14em; color: var(--accent); padding: 4px 8px; border-radius: 6px; border: 1px dashed var(--accent-line); }
 .btn { height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--hover); display: inline-flex; align-items: center; gap: 7px; font-size: 13px; white-space: nowrap; transition: background .15s, filter .15s, border-color .15s, color .15s; }
 .btn:hover { background: rgba(127, 127, 127, .14); border-color: color-mix(in oklab, var(--text) 30%, transparent); }
 .btn:active:not(:disabled), .icon-btn:active, .seg button:active, .swatches button:active { transform: translateY(1px); }
@@ -1287,7 +1286,7 @@ button.ntf-item:hover b { text-decoration: underline; text-decoration-color: var
   .strip .opt { display: none; }
   .view { padding: 18px 16px 40px; }
   .sf-head { top: -18px; }
-  .top-right .demo-chip, .top-right .clock-pill, .top-right .search-pill .t, .top-right .search-pill kbd { display: none; }
+  .top-right .clock-pill, .top-right .search-pill .t, .top-right .search-pill kbd { display: none; }
   .run-btn .t { display: none; }
   .view.digest { grid-template-columns: minmax(0, 1fr); }
   .view.digest .d-read { display: none; }

@@ -1,5 +1,5 @@
 """Edits: when a re-fetch shows a known URL with a changed headline or summary, record a revision.
-This replaces the demo's pre-recorded `edits`; the UI's word diff renders old vs new."""
+This replaces the pre-recorded `edits` in the fixture; the UI's word diff renders old vs new."""
 from __future__ import annotations
 
 import re

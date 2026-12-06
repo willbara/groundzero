@@ -1,4 +1,4 @@
-// Sources view. Split from demo/app.js in phase 3.
+// Sources view.
 import { fav, kpi } from "./common.js";
 import { FEEDS, FOLDERS, articles, cfgOf, feedsIn, isStory, live, paywalled, st, toneOf } from "../state.js";
 import { tip } from "../ui.js";

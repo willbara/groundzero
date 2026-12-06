@@ -527,8 +527,8 @@ class Runner:
             raise Busy("a manual run is queued")
         await self._lock.acquire()
         try:
-            demo = repo.clock(self.db.conn)[1]
-            if demo and stages is None:
+            frozen = repo.clock(self.db.conn)[1]
+            if frozen and stages is None:
                 stages = [s for s in STAGES if s not in ("ingest", "quality")]
             wanted = [s for s in STAGES if s in (stages or STAGES)]
             run_id = self._create(trigger, wanted, resume_id, from_queue)
@@ -601,13 +601,13 @@ class Runner:
         ctx = None
         try:
             c = self.db.conn
-            now, demo = repo.clock(c)
+            now, frozen = repo.clock(c)
             ctx = RunContext(run_id=run_id, db=self.db, cfg=self.cfg, settings=user_settings.load(c), guard=self.guard(), now=now,
                              force=force, emit=self.emit, services=dict(self.services), trigger=trigger, wanted=wanted,
                              stats=repo.run_progress(c, run_id))
             ctx.stage = wanted[0] if wanted else "ingest"
             ctx.log(f'<span class="k">run #{run_id}</span> started · stages {", ".join(wanted)}'
-                    + (" · fixture data: feeds are not fetched" if demo else ""))
+                    + (" · frozen clock: feeds are not fetched" if frozen else ""))
             for name in wanted:
                 ctx.stage = name
                 ctx.progress(0)

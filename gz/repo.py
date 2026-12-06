@@ -40,9 +40,9 @@ def meta_set(c: sqlite3.Connection, key: str, value: str | None) -> None:
 
 
 def clock(c: sqlite3.Connection) -> tuple[datetime, bool]:
-    """(now, is_demo_clock). A fixture DB carries a frozen demo clock; a live one uses real time."""
-    demo = meta_get(c, "demo_now")
-    return (parse_iso(demo), True) if demo else (utc_now(), False)
+    """(now, frozen). A test database can carry a frozen clock (meta "frozen_now"); a live one uses real time."""
+    frozen = meta_get(c, "frozen_now")
+    return (parse_iso(frozen), True) if frozen else (utc_now(), False)
 
 
 def settings_get(c: sqlite3.Connection) -> dict[str, Any]:
@@ -149,7 +149,6 @@ def delete_feed(c: sqlite3.Connection, feed_id: str) -> int:
         if not left:
             c.execute("DELETE FROM stories WHERE id=?", (sid,))
             c.execute("DELETE FROM read_state WHERE story_id=?", (sid,))
-            meta_set(c, f"facts_flags:{sid}", None)
             continue
         c.execute("UPDATE stories SET last_at=? WHERE id=?", (left[-1]["published_at"], sid))
         refile_story(c, sid)
@@ -170,7 +169,6 @@ def drop_story_facts(c: sqlite3.Connection, story_id: str) -> None:
     c.execute("DELETE FROM story_facts WHERE story_id=?", (story_id,))
     c.execute("DELETE FROM fact_groups WHERE story_id=?", (story_id,))
     c.execute("UPDATE stories SET extracted=0, extract_sig=NULL WHERE id=?", (story_id,))
-    meta_set(c, f"facts_flags:{story_id}", None)
 
 
 def refile_story(c: sqlite3.Connection, story_id: str) -> list[str]:
@@ -302,7 +300,6 @@ def delete_old(c: sqlite3.Connection, cutoff: datetime) -> list[int]:
     c.execute(f"DELETE FROM stories WHERE id IN {_THESE}", (stories,))
     c.execute(f"DELETE FROM read_state WHERE story_id IN {_THESE}", (stories,))
     c.execute(f"DELETE FROM story_events WHERE story_id IN {_THESE}", (stories,))
-    c.execute("DELETE FROM meta WHERE key IN (SELECT 'facts_flags:' || value FROM json_each(?))", (stories,))
     ids = [r["id"] for r in rows]
     c.execute(f"DELETE FROM articles WHERE id IN {_THESE}", (J(ids),))
     return ids
@@ -537,7 +534,7 @@ def _article_for(c: sqlite3.Connection, story_id: str, feed_id: str) -> int | No
 
 
 def save_proposals(c: sqlite3.Connection, story_id: str, facts: dict, run_id: int | None = None) -> None:
-    """Replace a story's proposed facts with a demo-shaped dict (pre-gate)."""
+    """Replace a story's proposed facts, a dict of lines (pre-gate)."""
     c.execute("DELETE FROM facts WHERE story_id=?", (story_id,))
     ord_ = 0
     rows = []
@@ -562,11 +559,9 @@ def save_proposals(c: sqlite3.Connection, story_id: str, facts: dict, run_id: in
         add("shared", d["t"], d["q"], d["o"], pre=1, detail=detail)
     c.executemany("INSERT INTO facts(story_id,article_id,feed_id,kind,text,quote,who,claim_kind,label,outlets,ord,"
                   "pre_dropped,drop_detail,run_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
-    flags = {k: facts[k] for k in ("demo",) if facts.get(k)}
-    meta_set(c, f"facts_flags:{story_id}", J(flags) if flags else None)
 
 
-def _rows_to_facts(rows: Sequence[sqlite3.Row], flags: dict | None) -> dict:
+def _rows_to_facts(rows: Sequence[sqlite3.Row]) -> dict:
     f: dict[str, Any] = {"shared": [], "numbers": [], "unique": [], "claims": [], "dropped": []}
     groups: dict[str, dict] = {}
     for r in rows:
@@ -584,23 +579,19 @@ def _rows_to_facts(rows: Sequence[sqlite3.Row], flags: dict | None) -> dict:
                 g = groups[r["label"]] = {"label": r["label"], "vals": []}
                 f["numbers"].append(g)
             g["vals"].append({"v": r["text"], "o": outlets, "q": q})
-    if flags:
-        f.update(flags)
     return f
 
 
 def load_proposals_all(c: sqlite3.Connection, ids: Collection[str] | None = None) -> dict[str, dict]:
     """The saved model rows by story: every story, or those in `ids`."""
-    where, flagged, args = "", "key LIKE 'facts_flags:%'", ()
+    where, args = "", ()
     if ids is not None:
         args = (J(list(ids)),)
         where = f" WHERE story_id IN {_THESE}"
-        flagged = "key IN (SELECT 'facts_flags:' || value FROM json_each(?))"
     by: dict[str, list] = {}
     for r in c.execute(f"SELECT * FROM facts{where} ORDER BY story_id, ord, id", args):
         by.setdefault(r["story_id"], []).append(r)
-    flags = {r["key"][12:]: _j(r["value"]) for r in c.execute(f"SELECT * FROM meta WHERE {flagged}", args)}
-    return {sid: _rows_to_facts(rows, flags.get(sid)) for sid, rows in by.items()}
+    return {sid: _rows_to_facts(rows) for sid, rows in by.items()}
 
 
 def save_gate_status(c: sqlite3.Connection, story_id: str, checked: dict, run_id: int | None = None) -> dict[str, int]:
@@ -636,7 +627,6 @@ def save_pipeline_rows(c: sqlite3.Connection, story_id: str, rows: list[dict], r
         [(story_id, r.get("article"), r["q"]["o"], r["kind"], r["t"], r["q"]["t"], r.get("who"), r.get("claim_kind"),
           r.get("label"), J(r["o"]), i, r.get("status"), (r.get("info") or {}).get("why"), J(r.get("info") or {}), run_id)
          for i, r in enumerate(rows)])
-    meta_set(c, f"facts_flags:{story_id}", None)
 
 
 def save_story_facts(c: sqlite3.Connection, story_id: str, facts: dict, run_id: int | None, model: str | None,

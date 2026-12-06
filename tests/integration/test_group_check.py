@@ -29,7 +29,6 @@ def test_a_match_is_shown_only_once_the_group_check_approves_it(cfg, pipeline_db
     db = pipeline_db
     with db.tx() as c:
         c.execute("DELETE FROM facts")
-        c.execute("DELETE FROM meta WHERE key LIKE 'facts_flags:%'")
     chat, emb = FakeLlama(model="qwen-test-1.7b.gguf"), FakeLlama(model="e5.gguf")
     base = router()
     chat.chat_router = base

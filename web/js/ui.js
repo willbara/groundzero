@@ -1,4 +1,3 @@
-// Split mechanically from demo/app.js. Behaviour unchanged.
 import { $, I, cssZoom, esc, span } from "./util.js";
 
 /* ── tooltip and toast ── */

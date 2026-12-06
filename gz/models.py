@@ -1,7 +1,4 @@
 """Domain models: the contract between storage, pipeline, API and the UI.
-
-Shapes follow demo/data.js so the frontend can render them unchanged; field names are spelled out
-where the demo used one-letter keys (the API layer maps them back to the demo shape).
 """
 from __future__ import annotations
 
@@ -25,7 +22,7 @@ class Folder(BaseModel):
 
 
 class FeedCfg(BaseModel):
-    """Per-feed fetch profile (demo cfgOf)."""
+    """Per-feed fetch profile."""
     model_config = ConfigDict(extra="allow")
     ua: Literal["default", "reader", "browser"] = "default"
     cond: bool = True
@@ -119,7 +116,6 @@ class StoryFacts(BaseModel):
     dropped: list[Dropped] = Field(default_factory=list)
     checked: bool = False
     moved: int = 0
-    demo: bool = False
 
 
 class Story(BaseModel):

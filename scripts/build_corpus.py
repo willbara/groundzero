@@ -1,8 +1,8 @@
 """Build a frozen test corpus from live feeds, for benchmarking models on realistic input.
 
-The demo fixture is too small and too thin to compare extraction models: 28 articles sit in stories where
-extraction would run, and the median article text is 142 characters. This seeds the fixture's 25 feeds into
-a fresh database, runs the service's own ingest -> quality (full text) -> embed -> cluster -> tally stages,
+A small sample is too thin to compare extraction models: few of its articles sit in stories where extraction
+would run, and its article texts are short. This seeds the example feed list (config/feeds-example.tsv) into a
+fresh database, runs the service's own ingest -> quality (full text) -> embed -> cluster -> tally stages,
 and stops. The result is a snapshot: `scripts/bench.py --corpus data/corpus.db` then gives every model the
 same articles. Needs the embed server (`scripts/llama.sh start embed`) and network access.
 
@@ -52,6 +52,23 @@ def summarize(db: Database) -> dict:
     }
 
 
+EXAMPLE = ROOT / "config" / "feeds-example.tsv"
+
+
+def seed_example_feeds(c) -> None:
+    """The example feed list, with each feed's own full-text settings (the same rows scripts/add_feeds.py loads)."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import add_feeds
+
+    from gz.ingest import opml
+    from gz.models import Feed, FeedCfg
+    for r in add_feeds.read(EXAMPLE):
+        folder = next((f for f in repo.list_folders(c) if f.name == r["folder"]), None) or opml.new_folder(c, r["folder"])
+        repo.upsert_feed(c, Feed(id=opml.new_feed_id(c, r["url"]), folder=folder.id, name=r["name"],
+                                 domain=opml.domain_of(r["url"]), url=r["url"], type=r["type"], country=r["country"],
+                                 cfg=FeedCfg(ft=r["ft"], sel=r["sel"], paywall=r["paywall"])))
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="data/corpus.db")
@@ -72,12 +89,8 @@ async def main() -> None:
         raise SystemExit(f"embed server {llm.embed_client.base} is {st.state}: scripts/llama.sh start embed")
 
     db = Database(out)
-    fx = fixture.load()
     with db.tx() as c:
-        for f in fx.folders:
-            repo.upsert_folder(c, f)
-        for f in fx.feeds:
-            repo.upsert_feed(c, f)
+        seed_example_feeds(c)
         repo.meta_set(c, "paywall_hint", json.dumps(sorted(fixture.PAYWALL_HINT)))
         repo.meta_set(c, "source", "corpus")
     runner = Runner(db, cfg, services={"llm": llm})

@@ -42,7 +42,7 @@ class SourceRemoved(RuntimeError):
 
 
 def cluster_label(sid: str) -> str:
-    """The UI's short cluster id (demo clusterId: 'c-' + first 4 hex of FNV-1a)."""
+    """The UI's short cluster id (cluster id: 'c-' + first 4 hex of FNV-1a)."""
     h = 2166136261
     for ch in sid:
         h = ((h ^ ord(ch)) * 16777619) & 0xFFFFFFFF

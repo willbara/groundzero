@@ -18,7 +18,6 @@ from gz import db as gzdb
 from gz.server import create_app
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-import backup_db  # noqa: E402
 
 
 def test_migrations_apply_in_order_once(tmp_path):
@@ -35,14 +34,6 @@ def test_migrations_apply_in_order_once(tmp_path):
         gzdb.migrate(c, mig)
     assert c.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()[0] == "3"
     assert not c.execute("SELECT 1 FROM sqlite_master WHERE name='ok_one'").fetchone(), "a failed migration rolls back whole"
-
-
-def test_backup_is_consistent_and_rotates(seeded_db, tmp_path):
-    dest = tmp_path / "b"
-    outs = [backup_db.backup(seeded_db.path, dest, keep=2) for _ in range(3)]
-    assert len(list(dest.glob("gz-*.db"))) <= 2
-    n = sqlite3.connect(outs[-1]).execute("SELECT COUNT(*) FROM articles").fetchone()[0]
-    assert n == 174
 
 
 def test_bind_refused_without_token():
@@ -126,13 +117,6 @@ def test_with_a_token_any_name_works(cfg, any_db):
     with TestClient(create_app(cfg, any_db, resolver=offline_resolver)) as c:
         h = {"Host": "news.home.example", "Authorization": "Bearer s3cret-token"}
         assert c.get("/api/state", headers=h).status_code == 200
-
-
-def test_static_digest(client):
-    h = client.get("/api/digest.html")
-    assert h.status_code == 200 and "<script" not in h.text.lower()
-    assert "Mara Quint returns as Orvane CEO" in h.text and "Figures differ" not in h.text
-    assert "default-src 'none'" in h.headers["content-security-policy"]
 
 
 def test_json_logs(tmp_path):

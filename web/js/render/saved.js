@@ -1,4 +1,3 @@
-// Split mechanically from demo/app.js. Behaviour unchanged.
 import { ftag, linkClose, linkOpen, short, thumb } from "./common.js";
 import { previewHTML } from "../previews.js";
 import { FD, savedInScope, savedShown, toneOf } from "../state.js";

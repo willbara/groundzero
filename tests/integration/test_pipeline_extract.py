@@ -21,7 +21,6 @@ def ex(cfg, pipeline_db):
     # the pipeline must produce the facts itself: drop the fixture's prepared proposals
     with pipeline_db.tx() as c:
         c.execute("DELETE FROM facts")
-        c.execute("DELETE FROM meta WHERE key LIKE 'facts_flags:%'")
     chat, emb = FakeLlama(model="qwen-test-1.7b.gguf"), FakeLlama(model="e5.gguf")
     chat.chat_router = router()
     app = create_app(cfg, pipeline_db, llm=build(cfg, chat_transport=chat.transport(), embed_transport=emb.transport()))

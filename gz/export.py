@@ -71,14 +71,13 @@ def digest_html(c: sqlite3.Connection, cfg: Config, limit: int = 30) -> str:
         parts.append(f"<h2>{_a(d.lead.url, esc(d.title))}</h2><p class='m'>{esc(folders.get(d.folder, d.folder))} · "
                      f"{d.indep} independent of {len(d.feeds)} sources · first {clock(d.first)} by {name(d.arts[0].feed)}</p>")
         if f:
-            sourced = bool(f.get("sourced"))  # a pipeline result; the demo fixture has no per-outlet quotes
-            tag = "" if sourced else " · demo data"
+            sourced = bool(f.get("sourced"))  # a pipeline result: its lines are the outlets' own words
             for key, title, note in (("shared", "Matched across outlets", MATCH_NOTE),
                                      ("unique", "Individual voices", VOICE_NOTE), ("claims", "Attributed claims", "")):
                 rows = [r for r in f.get(key, []) if sourced or r.get("ok", True)]
                 if not rows:
                     continue
-                parts.append(f"<div class='k'>{title}{tag}</div>" + (f"<p class='m'>{note}</p>" if note else ""))
+                parts.append(f"<div class='k'>{title}</div>" + (f"<p class='m'>{note}</p>" if note else ""))
                 if sourced:  # source words only, never a model sentence
                     if key == "shared":
                         parts.extend(_source_lines(r["lines"], name) for r in rows)

@@ -93,7 +93,7 @@ def _click_through(page):
         page.fill("#palIn", FX.articles[0].title)
         page.keyboard.press("ArrowDown")
         page.keyboard.press("Enter")
-        # pipeline: run now, let the demo-speed run finish
+        # pipeline: run now, let the fast run finish
         page.click('[data-act="view"][data-v="pipeline"]')
         page.click('[data-act="run"]')
         page.clock.run_for(15000)

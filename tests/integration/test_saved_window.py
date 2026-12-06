@@ -16,10 +16,10 @@ OLD, RECENT = 1, 2
 def go_live(db) -> None:
     """Turn the fixture into a live database (real clock, rolling window), save two articles, age one past it."""
     with db.tx() as c:
-        shift = utc_now() - parse_iso(repo.meta_get(c, "demo_now"))
+        shift = utc_now() - parse_iso(repo.meta_get(c, "frozen_now"))
         for aid, at in c.execute("SELECT id, published_at FROM articles").fetchall():
             c.execute("UPDATE articles SET published_at=? WHERE id=?", (to_iso(parse_iso(at) + shift), aid))
-        repo.meta_set(c, "demo_now", None)
+        repo.meta_set(c, "frozen_now", None)
         c.execute("UPDATE articles SET published_at=? WHERE id=?", (to_iso(utc_now() - timedelta(days=10)), OLD))
         c.execute("UPDATE articles SET published_at=? WHERE id=?", (to_iso(utc_now() - timedelta(hours=1)), RECENT))
         for aid in (OLD, RECENT):

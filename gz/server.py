@@ -53,9 +53,9 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
                                         lambda settings, now: next_fetch_at(app.state.db.conn, settings, now),
                                         last_run=lambda: repo.last_run_started(app.state.db.conn),
                                         resume=app.state.runner.resume_pending)
-        demo = repo.clock(app.state.db.conn)[1]
+        frozen = repo.clock(app.state.db.conn)[1]
         app.state.keeper = ChatKeeper(app)
-        if cfg.server.scheduler and not demo:
+        if cfg.server.scheduler and not frozen:
             app.state.scheduler.start()
             app.state.keeper.start()
         yield

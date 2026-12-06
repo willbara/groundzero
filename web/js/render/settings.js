@@ -1,4 +1,4 @@
-// Settings view. Split from demo/app.js in phase 3; model fields reflect the llama.cpp servers.
+// Settings view. Model fields reflect the llama.cpp servers.
 import { api } from "../api.js";
 import { grain } from "../grain.js";
 import { refresh } from "../live.js";

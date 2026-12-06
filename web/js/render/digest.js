@@ -1,4 +1,4 @@
-// Digest: story list, wire and reader. Split from demo/app.js in phase 3.
+// Digest: story list, wire and reader.
 import { alertOf } from "../alerts.js";
 import { extract } from "../extract.js";
 import { coverageEligible } from "./coverage.js";
@@ -235,9 +235,8 @@ export function factsPanel(s) {
   const anim = () => rev ? ` style="animation-delay:${(i++) * 60}ms"` : "";
   const open = k => st.open.has(k);
   const row = (k, r, inner) => `<div class="fact${open(k) ? " open" : ""}${rev ? " reveal" : ""}"${anim()}><button class="f-row" data-act="fact" data-k="${k}" aria-expanded="${open(k)}">${inner}</button>${open(k) ? factDetail(s, r) : ""}</div>`;
-  // A pipeline result shows each outlet's own source text. The demo fixture has no per-outlet quotes, so it
-  // keeps one sentence per row and says that it is demo data.
-  const src = !!f.sourced, demoTag = src ? "" : "demo data";
+  // A pipeline result shows each outlet's own source text.
+  const src = !!f.sourced;
   // a sentence shown above is folded to one line, and shown in full once opened
   const lineText = (k, l, where) => l.again && !open(k) ? `<span class="f-again">${I("chevR")}${where}</span>` : `<span class="quote f-src">${esc(l.t)}</span>`;
   const lineRow = (k, l, { head = "", cls = "", attrs = "", where = "same sentence as above" } = {}) => `<div class="fact${open(k) ? " open" : ""}${cls}"${attrs}><button class="f-row f-line" data-act="fact" data-k="${k}" aria-expanded="${open(k)}"><span class="f-side">${lineBy(l)}${head}</span>${lineText(k, l, where)}</button>${open(k) ? lineDetail(s, l) : ""}</div>`;
@@ -292,7 +291,7 @@ export function factsPanel(s) {
   ].filter(g => g.list.length || (!empty && g.k === "shared"));
   const cur = groups.find(g => g.k === st.factTab[s.id]) || groups.find(g => g.list.length);
   const body = cur && !cur.list.length ? `<p class="why">No matching lines found in this story.</p>`
-    : cur && `${cur.note || demoTag ? `<p class="why">${cur.note}${demoTag ? `<span class="tag">${demoTag}</span>` : ""}</p>` : ""}${cur.html}`;
+    : cur && `${cur.note ? `<p class="why">${cur.note}</p>` : ""}${cur.html}`;
   const tabs = cur ? tabBar(s, "facttab", groups, cur) : "";
   const shown = cur ? `<div class="fact-list t-${cur.tone}" data-group="${cur.k}">${body}</div>` : "";
   return `<section class="panel t-green r-sec"><header><h3>${I("shield")}Facts</h3>${gate}</header>

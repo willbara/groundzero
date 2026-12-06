@@ -1,4 +1,3 @@
-// Split mechanically from demo/app.js. Behaviour unchanged.
 import { $ } from "./util.js";
 
 /* ── film grain ── */

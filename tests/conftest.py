@@ -16,28 +16,9 @@ ROOT = Path(__file__).resolve().parent.parent
 os.environ["GZ_BENCH_FILE"] = str(ROOT / "tests" / "golden" / "bench" / "none.json")  # never exists: no bench data in tests
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from gz import fixture  # noqa: E402
 from gz.config import Config  # noqa: E402
 from gz.db import Database  # noqa: E402
 from gz.seed import seed_fixture  # noqa: E402
-
-if os.environ.get("GZ_NO_DEMO"):  # run as a copy of the code without demo/ would, to check what such a copy runs
-    fixture.DEMO_DATA = ROOT / "demo" / "absent"
-# demo/ stays on this computer (gitignored), so another copy of the code lacks it. Whatever reads it is then
-# skipped, saying so, instead of failing; everything else runs. The fetch and pipeline tests don't skip: they use the
-# made-up data in standin.py.
-NO_DEMO = "needs demo/data.js, which this copy of the code doesn't have"
-if not fixture.DEMO_DATA.is_file():
-    def _no_demo(*args, **kwargs):
-        pytest.skip(NO_DEMO, allow_module_level=True)
-
-    fixture.read_demo_json = _no_demo  # every read goes through this, and before any test module imports it
-
-
-def pytest_terminal_summary(terminalreporter):
-    if not fixture.DEMO_DATA.is_file():
-        terminalreporter.write_line("demo/data.js is not here, so the tests that read it were skipped (pytest -rs lists them).")
-
 
 # The test client calls the app "testserver", which an app without a token refuses; to the app it is on this machine.
 TestClient.__init__ = partialmethod(TestClient.__init__, base_url="http://localhost")
@@ -71,21 +52,15 @@ def no_real_model_servers(request, monkeypatch):
 
 
 @pytest.fixture
-def needs_demo():
-    """For a test that reads demo/ in another process, where the skip above would only look like a crash."""
-    if not fixture.DEMO_DATA.is_file():
-        pytest.skip(NO_DEMO)
-
-
-@pytest.fixture
 def cfg(tmp_path):
     return make_cfg(tmp_path)
 
 
 @pytest.fixture
 def seeded_db(cfg):
+    from feedfix import FX
     db = Database(cfg.db_path)
-    seed_fixture(db)
+    seed_fixture(db, fx=FX.loaded)
     yield db
     db.close()
 
@@ -99,7 +74,7 @@ def empty_db(cfg):
 
 @pytest.fixture
 def pipeline_db(cfg):
-    """The demo's articles where this copy has them, else the made-up stand-in: for tests that run on either."""
+    """The made-up stand-in: for tests that run on it."""
     from feedfix import FX
     db = Database(cfg.db_path)
     seed_fixture(db, fx=FX.loaded)
@@ -109,11 +84,10 @@ def pipeline_db(cfg):
 
 @pytest.fixture
 def any_db(cfg):
-    """For a test of the app itself, which relies on no particular article: it gets the demo's where this copy
-    has them, and an empty database where it doesn't."""
+    """For a test of the app itself, which relies on no particular article: it gets the made-up stand-in."""
+    from feedfix import FX
     db = Database(cfg.db_path)
-    if fixture.DEMO_DATA.is_file():
-        seed_fixture(db)
+    seed_fixture(db, fx=FX.loaded)
     yield db
     db.close()
 
@@ -141,7 +115,7 @@ def client(cfg, seeded_db):
 
 @pytest.fixture
 def pipeline_client(cfg, pipeline_db):
-    """A test client over `pipeline_db`: the demo's articles where this copy has them, else the stand-in."""
+    """A test client over `pipeline_db` (the made-up stand-in)."""
     from gz.server import create_app
     with TestClient(create_app(cfg, pipeline_db, resolver=offline_resolver)) as c:
         yield c
@@ -178,6 +152,6 @@ def live_server(cfg, seeded_db):
 
 @pytest.fixture
 def pipeline_server(cfg, pipeline_db):
-    """`live_server` over `pipeline_db`: the demo's articles where this copy has them, else the stand-in."""
+    """`live_server` over `pipeline_db` (the made-up stand-in)."""
     from gz.server import create_app
     yield from serve_app(create_app(cfg, pipeline_db, resolver=offline_resolver))

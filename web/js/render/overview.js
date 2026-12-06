@@ -1,4 +1,3 @@
-// Split mechanically from demo/app.js. Behaviour unchanged.
 import { bmBtn, fav, linkClose, linkOpen, names, qBadge, sThumb, secHead, seg, short, srcLine } from "./common.js";
 import { range } from "./settings.js";
 import { FD, S, SM, articles, copyOf, editsOf, feedsOf, inScope, indep, isStory, live, mutedBy, nowMin, scopeFolders, scopeOf, st, stories, storyDataVersion, toneOf, muteHides, showMuted } from "../state.js";

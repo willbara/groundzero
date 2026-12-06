@@ -237,7 +237,7 @@ def test_word_diff():
 def test_muted_by():
     assert text.muted_by(["GTA", "crypto"], ["GTA 6 delayed again"]) == "GTA"
     assert text.muted_by(["GTA"], ["Vegtables"]) is None
-    # Escaped, so it must not raise. Like the demo's \b...\b, a word ending in a symbol never matches.
+    # Escaped, so it must not raise. Like \b...\b, a word ending in a symbol never matches.
     assert text.muted_by(["c++"], ["Why C++ matters"]) is None
 
 

@@ -33,24 +33,10 @@ sys.exit(0 if c.execute("select 1 from meta where key='extract_since' and value 
 PY
 }
 
-# A new database: the demo's 25 feeds.
+# A new database starts empty. Once the app is up, `start` loads the example feeds (config/feeds-example.tsv).
 init_db() {
   [[ -f "$DB" ]] && return 0
-  [[ -f demo/data.js ]] || { echo "demo/data.js is needed for the feed list"; exit 1; }
-  .venv/bin/python - "$DB" <<'PY'
-import sys
-sys.path.insert(0, ".")
-from gz import fixture, repo
-from gz.db import Database
-db, fx = Database(sys.argv[1]), fixture.load()
-with db.tx() as c:
-    for f in fx.folders:
-        repo.upsert_folder(c, f)
-    for f in fx.feeds:
-        repo.upsert_feed(c, f)
-    repo.settings_put(c, {"provider": "off", "schedule": "Hourly"})
-print(f"created {sys.argv[1]} with {len(fx.feeds)} feeds")
-PY
+  NEW_DB=1
 }
 
 case "${1:-status}" in
@@ -76,6 +62,11 @@ case "${1:-status}" in
       -E GZ_INGEST__USER_AGENT="Groundzero/0.1 (+personal news digest)" \
       "$ROOT/.venv/bin/python" -m gz --host 127.0.0.1 --port "$PORT"
     wait_for "http://127.0.0.1:$PORT/api/healthz"
+    if [[ "${NEW_DB:-}" == 1 ]]; then   # the first start of a new inbox: its feeds, and the model off until a trial
+      .venv/bin/python scripts/add_feeds.py --base "http://127.0.0.1:$PORT"
+      curl -s -o /dev/null -X PUT -H 'Content-Type: application/json' -d '{"provider":"off","schedule":"Hourly"}' \
+        "http://127.0.0.1:$PORT/api/settings"
+    fi
     echo "live: http://127.0.0.1:$PORT" ;;
   serve)
     # Started from the page (gz/servers.py), which passes the address the app reads it at; the chat server is

@@ -1,4 +1,3 @@
-// Split mechanically from demo/app.js. Behaviour unchanged.
 import { selectStory } from "./actions.js";
 import { api } from "./api.js";
 import { refresh, reloadHere } from "./live.js";
@@ -20,7 +19,7 @@ export function openArticle(sid, fid, aid) {
   const arts = s?.arts.filter(a => a.f === fid && (article === null || a.id === article));
   if (!arts?.length || !f) return;
   if (arts.some(a => a.cut)) { loadText(arts).then(ok => ok && openArticle(sid, fid, aid)); return; }
-  // a pipeline row's source lines, or (demo data) the quote itself
+  // a pipeline row's source lines, or the quote itself
   const quotes = s.facts ? factRows(s).flatMap(r => r.lines?.length
     ? r.lines.filter(l => l.o === fid && (article === null || l.a === article)).map(l => l.t)
     : r.q.o === fid && r.ok && (article === null || r.q.a === article) ? [r.q.t] : []) : [];

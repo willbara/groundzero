@@ -1,4 +1,3 @@
-// Split mechanically from demo/app.js. Behaviour unchanged.
 import { api } from "../api.js";
 import { D, FD, FEEDS, FM, S, copyOf, indep, isSaved, live, orderedFeedsOf, paywalled, st, toneOf, words } from "../state.js";
 import { tip } from "../ui.js";

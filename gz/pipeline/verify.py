@@ -1,6 +1,6 @@
 """The support check (verification gate). Rules only, no model.
 
-Ported from demo/app.js (`norm`, `storedText`, `verify`, `numsIn`, `around`, `speaker`, `supportCheck`).
+Ported from the page's JavaScript (`norm`, `storedText`, `verify`, `numsIn`, `around`, `speaker`, `supportCheck`).
 Every fact the model proposes must:
   1. quote text that exists in the stored article text   → else dropped, why="missing"
      (one exception: a split quotation `“A,” X said, “b` copied as one → kept, attributed, shown whole)
@@ -8,7 +8,7 @@ Every fact the model proposes must:
   3. keep attribution: a fact stated flatly whose quote sits next to "said"/"according to"
      is moved to attributed claims with the speaker found by a regex → moved
 
-Facts are demo-shaped dicts (see gz/models.py `StoryFacts`): rows {t, o, q:{o,t}, who?, kind?}, figure
+Facts are dicts in the fixture shape (see gz/models.py `StoryFacts`): rows {t, o, q:{o,t}, who?, kind?}, figure
 groups {label, vals:[{v, o, q}]}, dropped rows {t, o, q, why, ...}. The check mutates and returns them.
 """
 from __future__ import annotations
@@ -30,8 +30,8 @@ GATE_MODES = ("normalized", "strict")
 
 # Typography only: the same words, spelled with different punctuation. Models write a straight ' for a
 # source's ’ and ... for …, almost every time, so a gate that ignores this punishes the model for nothing.
-# (The demo's displayed check folded curly quotes but its drop decision, `around`, did not; its
-# hand-written fixture never showed the difference, real model output does.)
+# (The displayed check folded curly quotes but its drop decision, `around`, did not; hand-written
+# fixture text never showed the difference, real model output does.)
 _FOLD = {"…": "...", "–": "-", "—": "-"}
 # Quote marks of every shape. Models also swap a source's inner “double” quotes for 'single' ones (or drop them),
 # so a quote mark that is not an apostrophe inside a word is ignored; the words are what the gate compares.
@@ -1011,7 +1011,7 @@ def support_check(facts: dict[str, Any], arts: Sequence[Art]) -> dict[str, Any]:
     f["shared"] = [r for r in f.get("shared", []) if keep(r, "shared")]
     f["unique"] = [r for r in f.get("unique", []) if keep(r, "unique")]
     f["claims"] = [r for r in f["claims"] if r.get("moved") or keep(r, "claim")]
-    if "numbers" in f:  # the demo data's figure groups: checked like the rest
+    if "numbers" in f:  # figure groups: checked like the rest
         for n in f["numbers"]:
             n["vals"] = [v for v in n["vals"] if keep(v, "fig")]
         f["numbers"] = [n for n in f["numbers"] if len(n["vals"]) >= 2]
@@ -1024,7 +1024,7 @@ def fact_rows(f: dict) -> list[dict]:
 
 def fact_stats(f: dict | None, arts: Sequence[Art], shown: bool, gate: str = "normalized",
                *, prechecked: bool = False) -> dict:
-    """demo factStats: quote-source pairs verified, dropped and moved for a story whose facts are shown.
+    """factStats: quote-source pairs verified, dropped and moved for a story whose facts are shown.
 
     `prechecked` says `annotate_ok` has just marked every row, so its verdict is reused instead of checking
     the same quotes a second time."""

@@ -1,7 +1,6 @@
 """Phase 3: server-owned derived values, user state through the API, the API key never leaves the server."""
 from __future__ import annotations
 
-import json
 import subprocess
 from contextlib import closing
 from datetime import timedelta
@@ -20,31 +19,6 @@ def test_no_client_copy_of_server_logic():
     assert r.stdout == "", r.stdout
 
 
-def counts(totals):
-    """The totals both have. The demo counted "figures differ" cards (since removed); the app counts matched rows."""
-    return {k: v for k, v in totals.items() if k not in ("differ", "matched")}
-
-
-def test_state_derived_matches_golden_at_boot(client):
-    s = client.get("/api/state").json()
-    g = json.loads((GOLDEN / "demo_1715.json").read_text())
-    assert counts(s["derived"]["totals"]) == counts(g["totals"])
-    for gs in g["stories"]:
-        d = s["derived"]["stories"][gs["id"]]
-        assert (d["indep"], d["copyOf"], d["tier"], d["lead"]) == (gs["indep"], gs["copyOf"], gs["tier"], gs["lead"])
-
-
-def test_derived_asof_all_articles(client):
-    g = json.loads((GOLDEN / "demo_all.json").read_text())
-    d = client.get("/api/derived", params={"asof": "2026-11-24T05:59:00Z"}).json()
-    assert set(d["stories"]) == {s["id"] for s in g["stories"]}
-    # Intended difference from the demo: by 23:59 every edit is applied (the demo never applies them at boot),
-    # and the gate re-checks against current text. NPR's 19:19 edit rewrote "Jensen's return" as "Quint's
-    # return", so that verbatim quote no longer exists and its claim is dropped: one fewer verified, one more dropped.
-    assert counts(d["totals"]) == {**counts(g["totals"]), "edits": 5, "ok": g["totals"]["ok"] - 1,
-                                   "bad": g["totals"]["bad"] + 1}
-    new_drop = [x for x in d["stories"]["n-quint"]["facts"]["dropped"] if x["o"] == "npr"]
-    assert new_drop and new_drop[0]["q"]["t"].startswith("the government does not see Jensen's return")
 
 
 def test_asof_unapplies_later_revisions(pipeline_client):

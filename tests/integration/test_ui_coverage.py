@@ -19,18 +19,18 @@ def test_coverage_preferences_sort_filter_and_survive_reload(cfg, empty_db):
     now = utc_now()
     source_ids = "abcdept"
     with empty_db.tx() as c:
-        repo.upsert_folder(c, Folder(id="test", name="Demo News"))
-        repo.upsert_folder(c, Folder(id="other", name="Demo Other"))
+        repo.upsert_folder(c, Folder(id="test", name="Test News"))
+        repo.upsert_folder(c, Folder(id="other", name="Test Other"))
         for fid in source_ids:
-            repo.upsert_feed(c, Feed(id=fid, folder="test", name=f"Demo {fid.upper()}", paused=fid == "p",
+            repo.upsert_feed(c, Feed(id=fid, folder="test", name=f"Test {fid.upper()}", paused=fid == "p",
                                      health="warn" if fid == "t" else "ok"))
-        repo.upsert_feed(c, Feed(id="z", folder="other", name="Demo Z"))
+        repo.upsert_feed(c, Feed(id="z", folder="other", name="Test Z"))
         for i, fids in enumerate(("acdep", "bdet", "abc"), start=1):
             sid = f"s{i}"
             at = now - timedelta(hours=4 - i)
             repo.create_story(c, sid, "test", at)
             for fid in fids:
-                a = Article(id=0, feed=fid, title=f"Demo story {i}", url=f"https://{fid}.test/{i}",
+                a = Article(id=0, feed=fid, title=f"Test story {i}", url=f"https://{fid}.test/{i}",
                             at=at, text=f"{fid} {i}")
                 repo.add_to_story(c, sid, repo.insert_article(c, a), at)
         settings.save(c, {"provider": "off"})

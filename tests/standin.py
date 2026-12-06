@@ -1,7 +1,7 @@
-"""Made-up data for the fetch and pipeline tests where demo/ isn't present (it stays on one computer).
+"""Made-up data for the fetch and pipeline tests.
 
-Every outlet, place, person and event here is invented. The shape is demo/data.js's, so the same loader reads it.
-`CASE` names what those tests point at, once for the demo and once for this, so both run the same assertions.
+Every outlet, place, person and event here is invented. It has the fixture shape, so the same loader reads it.
+`CASE` names what those tests point at.
 """
 from __future__ import annotations
 
@@ -181,13 +181,6 @@ DATA = {
 }
 
 
-def _demo_corrupt(art) -> list[dict]:
-    start = art.text.index("Ukraine’s security service, the SBU")
-    return _wrong_outputs(
-        missing=("Ukraine used submarines.", "Ukraine deployed submarines off Libya"),
-        number=("Ukraine launched 9 drones.", art.text[start:][:95]),
-        unattributed=("The drones were launched from a mothership.",
-                      "the SBU, said seven domestically made naval drones were launched from a mothership"))
 
 
 def _own_corrupt(art) -> list[dict]:
@@ -207,13 +200,6 @@ def _wrong_outputs(missing, number, unattributed) -> list[dict]:
 # What the tests point at. `feeds` are the three the fetch tests use: two news (the second stands in for a paywalled
 # page) and one tech.
 CASE = {
-    "demo": {
-        "feeds": ("npr", "pbs", "ars"), "tier_b": 10, "extracted_min": 8, "verified_over": 30,
-        "never_sent": {"nyt", "wsj", "wapo", "atlantic", "ap", "reuters"},
-        "dropped": ("n-iowa", "rescheduled"), "figures_story": "n-libya",
-        "gate_article": 27, "corrupt": _demo_corrupt, "gate_texts": (
-            "Ukraine used submarines.", "Ukraine launched 9 drones.", "The drones were launched from a mothership."),
-    },
     "standin": {
         "feeds": ("harbor", "valley", "circuit"), "tier_b": 3, "extracted_min": 3, "verified_over": 12,
         "never_sent": {"ledger", "meridian"},

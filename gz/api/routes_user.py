@@ -1,4 +1,4 @@
-"""Per-user state that the demo kept in localStorage: settings, bookmarks, read state."""
+"""Per-user state kept on the server: settings, bookmarks, read state."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Body, Depends, HTTPException

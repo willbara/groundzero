@@ -17,7 +17,7 @@ from gz.server import create_app
 from gz.time import utc_now
 
 FEED_IDS = feed_ids()
-NEWS, WALLED, TECH = FEED_IDS  # the demo's feeds or the stand-in's; WALLED's article pages stop at a paywall
+NEWS, WALLED, TECH = FEED_IDS  # the stand-in's feeds; WALLED's article pages stop at a paywall
 
 
 class FeedServer:

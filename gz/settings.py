@@ -1,4 +1,4 @@
-"""User-editable, non-secret settings (the demo's `S`). Stored as JSON in the `settings` table."""
+"""User-editable, non-secret settings. Stored as JSON in the `settings` table."""
 from __future__ import annotations
 
 import sqlite3
@@ -8,7 +8,7 @@ from typing import Any
 from . import repo
 from .config import IngestCfg
 
-# The demo's DEFAULTS (minus its API-key option, which isn't built) unless a real service needs otherwise. web/js/state.js holds the same list,
+# The defaults (minus an API-key option, which isn't built) unless a real service needs otherwise. web/js/state.js holds the same list,
 # which "Reset settings" saves; a test keeps the two equal.
 DEFAULTS: dict[str, Any] = {
     "theme": "dark", "clock": "24h", "hue": 32, "sat": 92, "grain": 0.08, "glow": 1,

@@ -1,4 +1,3 @@
-// Split mechanically from demo/app.js. Behaviour unchanged.
 import { bmBtn, fav, ftag, linkClose, linkOpen, qBadge, seg, thumb } from "./common.js";
 import { observePreviews, previewHTML } from "../previews.js";
 import { FD, FOLDERS, SM, articles, indep, mutedBy, rankCmp, scopeOf, st, storyDataVersion, toneOf } from "../state.js";

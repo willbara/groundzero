@@ -1,4 +1,4 @@
-// Rail, sidebar, header and status strip. Split from demo/app.js in phase 3.
+// Rail, sidebar, header and status strip.
 import { refresh } from "../live.js";
 import { syncAddress } from "../nav.js";
 import { palette } from "../modals.js";
@@ -149,10 +149,9 @@ export function renderTop() {
     <div class="title-block t-${side ? sc.tone : "accent"}"><div class="eyebrow">${side ? esc(sc.name) : "Groundzero"}</div><div class="title-row"><h1>${title}</h1>${tools ? `<div class="page-tools">${tools}</div>` : ""}</div>${sub ? `<p>${esc(sub)}</p>` : ""}</div>
     <div class="top-right">
       ${scopeSel}
-      ${D.demoClock ? `<span class="demo-chip" data-tip="${esc("<b>Demo data</b><span class='m'>Archived feed items with the clock set to 5:15 PM Central on Nov 23.</span>")}">DEMO</span>` : ""}
       ${bellHTML()}
       <button class="pill search-pill" data-act="palette" aria-label="Search">${I("search")}<span class="t">Search</span><kbd>Ctrl K</kbd></button>
-      <div class="pill clock-pill" data-tip="${esc(`<b>${D.demoClock ? "Demo clock" : "Server clock"} · ${esc(D.tz)}</b><span class='m'>${D.nextRun ? `Feeds fetched ${esc(S.schedule.toLowerCase())}. ${S.provider === "off" ? "The model is off." : D.nextExtract ? `Facts extracted ${esc(S.extractEvery.toLowerCase())}, next ${fmt(isoMin(D.nextExtract))}.` : "Facts extracted with every fetch."}` : D.demoClock ? "Demo runs are manual" : "Scheduler off"}</span>`)}"><span class="val">${fmt(now)}</span><span class="lbl">${D.nextRun ? `next fetch ${fmt(isoMin(D.nextRun))}` : "manual runs"}</span></div>
+      <div class="pill clock-pill" data-tip="${esc(`<b>${D.frozenClock ? "Fixed clock" : "Server clock"} · ${esc(D.tz)}</b><span class='m'>${D.nextRun ? `Feeds fetched ${esc(S.schedule.toLowerCase())}. ${S.provider === "off" ? "The model is off." : D.nextExtract ? `Facts extracted ${esc(S.extractEvery.toLowerCase())}, next ${fmt(isoMin(D.nextExtract))}.` : "Facts extracted with every fetch."}` : D.frozenClock ? "Runs are manual" : "Scheduler off"}</span>`)}"><span class="val">${fmt(now)}</span><span class="lbl">${D.nextRun ? `next fetch ${fmt(isoMin(D.nextRun))}` : "manual runs"}</span></div>
       ${(() => { const run = st.run.active && st.run.trigger !== "fetch"; // a scheduled fetch leaves Run now free: it queues
         return `<button class="btn primary lg run-btn ${run ? "running" : ""}" data-act="run" ${run ? "disabled" : ""}>${run ? runRing() : ""}${I(run ? "refresh" : "play")}<span class="t">${run ? "Running" : "Run now"}</span></button>`; })()}
     </div>`;

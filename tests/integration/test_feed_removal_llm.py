@@ -29,7 +29,6 @@ def real(cfg, seeded_db):
             pytest.fail(f"no {what} server at {url}: start it with scripts/llama.sh start {what}")
     with seeded_db.tx() as c:  # the pipeline must produce the facts itself
         c.execute("DELETE FROM facts")
-        c.execute("DELETE FROM meta WHERE key LIKE 'facts_flags:%'")
     with TestClient(create_app(cfg, seeded_db)) as client:
         yield client, seeded_db
 

@@ -4,7 +4,7 @@
   P  partial     no full text, but a feed summary of at least PART_MIN characters (a summary paragraph)
   T  teaser      a headline plus a line or two
 
-PART_MIN was chosen on the demo fixture: summaries labelled teaser are at most 159 characters, partial
+PART_MIN was chosen on the fixture: summaries labelled teaser are at most 159 characters, partial
 ones have a median of 198; 160 agrees with 133 of the 152 P/T labels. F cannot be judged from a
 summary at all (the fixture's F items store short summaries), so it requires extracted full text.
 """

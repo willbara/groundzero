@@ -1,33 +1,23 @@
-"""Load demo/data.js (the test fixture) into domain models.
+"""Parse article data in the fixture format into domain models.
 
-The demo stores times as bare "HH:MM" on Monday 23 November 2026 in CST; they are converted to UTC.
-Articles with no story (`s: null`) become single-article stories "x<id>", as the demo does.
+The fixture format stores times as bare "HH:MM" on Monday 23 November 2026 in CST; they are converted to UTC.
+Articles with no story (`s: null`) become single-article stories "x<id>", .
 """
 from __future__ import annotations
 
 import copy
-import json
 from dataclasses import dataclass
 from datetime import date, datetime
-from pathlib import Path
 
 from .models import Article, Edit, Feed, FeedCfg, Folder, Story
 from .time import local_hhmm_to_utc
 
-ROOT = Path(__file__).resolve().parent.parent
-DEMO_DATA = ROOT / "demo" / "data.js"
 FIXTURE_DAY = date(2026, 11, 23)
 FIXTURE_TZ = "America/Chicago"
-# demo FEED_DEFAULTS
+# FEED_DEFAULTS
 FEED_DEFAULTS = {"guardianworld": {"ua": "reader"}, "guardianprivacy": {"ua": "reader"}}
-# demo PAYWALL_HINT: outlets the demo shows as paywalled. Only the fixture gets this list; real databases work it out.
+# PAYWALL_HINT: outlets the fixture shows as paywalled. Only the fixture gets this list; real databases work it out.
 PAYWALL_HINT = {"nyt", "wsj", "wapo", "atlantic"}
-
-
-def read_demo_json(path: Path = DEMO_DATA) -> dict:
-    s = path.read_text(encoding="utf-8")
-    i = s.index("window.GZ_DATA =") + len("window.GZ_DATA =")
-    return json.loads(s[i:].rstrip().rstrip(";"))
 
 
 @dataclass
@@ -36,7 +26,7 @@ class Fixture:
     folders: list[Folder]
     feeds: list[Feed]
     articles: list[Article]
-    stories: list[Story]  # demo order: named stories, then singletons in placement order
+    stories: list[Story]  # order: named stories, then singletons in placement order
     edits: list[Edit]
     now: datetime
     paywall_hint: set[str]
@@ -45,12 +35,8 @@ class Fixture:
         return local_hhmm_to_utc(hhmm, FIXTURE_DAY, FIXTURE_TZ)
 
 
-def load(path: Path = DEMO_DATA) -> Fixture:
-    return parse(read_demo_json(path))
-
-
 def parse(d: dict) -> Fixture:
-    """Demo-shaped data. `paywallHint` is optional; the demo's own list is used without it."""
+    """Fixture-format data. `paywallHint` is optional; the fixture's own list is used without it."""
     to_utc = lambda t: local_hhmm_to_utc(t, FIXTURE_DAY, FIXTURE_TZ)  # noqa: E731
     folders = [Folder(id=f["id"], name=f["name"], tone=f["tone"], sort=i) for i, f in enumerate(d["folders"])]
     feeds = []

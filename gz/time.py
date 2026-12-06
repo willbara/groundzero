@@ -1,6 +1,6 @@
 """Time: UTC everywhere in storage and logic; a display time zone only at the edges.
 
-The demo used bare "HH:MM" strings, which breaks a 48–72 h window and anything crossing midnight.
+Bare "HH:MM" strings break a 48–72 h window and anything crossing midnight.
 Here every timestamp is an aware UTC datetime, stored as ISO-8601 text ("2026-11-23T23:15:00Z").
 """
 from __future__ import annotations
@@ -33,7 +33,7 @@ def parse_iso(s: str | None) -> datetime | None:
 
 
 def local_hhmm_to_utc(hhmm: str, day: date, tz: str = DEFAULT_TZ) -> datetime:
-    """'17:15' on a local calendar day → aware UTC datetime (used to import the demo fixture)."""
+    """'17:15' on a local calendar day → aware UTC datetime (used to import the fixture)."""
     h, m = (int(x) for x in hhmm.split(":"))
     return datetime(day.year, day.month, day.day, h, m, tzinfo=ZoneInfo(tz)).astimezone(UTC)
 

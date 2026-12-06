@@ -1,4 +1,3 @@
-// Split mechanically from demo/app.js. Behaviour unchanged.
 import { api } from "./api.js";
 import { confirmRefreshAll, extract, refreshStory } from "./extract.js";
 import { checkAlerts, setDesktop, toggleFollow, toggleMuteStory } from "./alerts.js";
@@ -39,7 +38,7 @@ async function toggleClosest(sid, feeds) {
   const key = closestKey(sid, feeds), again = () => { if (st.view === "blind") { renderView(true); $(`[data-act="blclose"][data-id="${CSS.escape(sid)}"]`)?.focus({ preventScroll: true }); } };
   if (st.closest.has(key)) { st.closest.delete(key); again(); return; }
   st.closest.set(key, "loading"); again();
-  const asof = D.demoClock ? `&asof=${encodeURIComponent(minIso(nowMin()))}` : "";
+  const asof = D.frozenClock ? `&asof=${encodeURIComponent(minIso(nowMin()))}` : "";
   let got;
   try { got = await api.get(`/api/stories/${encodeURIComponent(sid)}/closest?feeds=${encodeURIComponent(feeds.slice(0, 200).join(","))}${asof}`); }
   catch (e) { got = { error: e.message }; }

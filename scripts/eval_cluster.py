@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from gz import fixture, repo  # noqa: E402
+from gz import fixture  # noqa: E402
 from gz.config import get_config  # noqa: E402
 from gz.db import Database  # noqa: E402
 from gz.llm import embed  # noqa: E402
@@ -38,17 +38,7 @@ BASELINE = ROOT / "tests" / "golden" / "cluster_baseline.json"
 
 
 def fresh_db(path: Path) -> tuple[Database, fixture.Fixture]:
-    fx = fixture.load()
-    db = Database(path)
-    with db.tx() as c:
-        for f in fx.folders:
-            repo.upsert_folder(c, f)
-        for f in fx.feeds:
-            repo.upsert_feed(c, f)
-        for a in fx.articles:
-            repo.insert_article(c, a, explicit_id=True)
-    return db, fx
-
+    raise SystemExit("no labelled set to evaluate yet: this script needs one before it can run")
 
 def gold_labels(fx: fixture.Fixture) -> dict[int, str | None]:
     return {a.id: (None if a.story.startswith("x") else a.story) for a in fx.articles}

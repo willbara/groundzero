@@ -53,7 +53,7 @@ def test_a_source_is_marked_only_when_walls_outnumber_full_pages(cfg, empty_db):
         pages(c, "never-tried", [])
         pages(c, "told-yes", [WALL] * 3, paywall="yes")
         pages(c, "told-no", [WALL] * 3, paywall="no")
-        # whatever an earlier version or a demo list left behind is not evidence
+        # whatever an earlier version or a list left behind is not evidence
         repo.meta_set(c, "paywall_hint", json.dumps(["never-tried", "one-wall", "says-nothing"]))
     assert marked(cfg, empty_db) == ["mostly-walled", "refuses", "walls-among-silence"]
 

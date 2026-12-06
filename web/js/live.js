@@ -1,5 +1,5 @@
 // Live updates: server-sent events from /api/events, and merging a fresh /api/state into the page.
-// Replaces the demo's simulated wire, held queue and client-side run.
+// Replaces the simulated wire, held queue and client-side run.
 import { api } from "./api.js";
 import { extractProgress } from "./extract.js";
 import { forgetPreviews } from "./previews.js";

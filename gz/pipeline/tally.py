@@ -1,6 +1,6 @@
 """Independent-source counting, ranking and tiering. No LLM.
 
-Ported from demo/app.js (`tri`, `overlap`, `isCopy`, `sourcesOf`, `rankCmp`, `assignTiers`).
+Ported from the page's JavaScript (`tri`, `overlap`, `isCopy`, `sourcesOf`, `rankCmp`, `assignTiers`).
 A syndicated copy counts once: a feed whose every article in the story is a near-verbatim copy of an
 earlier article from another feed is recorded in `copy_of`. Wire services are the origin for any
 feed that only ran wire copy, even if the wire's item arrived later.
@@ -37,7 +37,7 @@ def is_copy(a: Art, b: Art, of: Callable[[Art], Grams] = grams) -> bool:
 
 
 def placement_order(arts: Iterable[Art]) -> list[Art]:
-    """Order articles are placed into a story: by time, then id (the demo's stable sort over id order)."""
+    """Order articles are placed into a story: by time, then id (a stable sort over id order)."""
     return sorted(arts, key=lambda a: (a.at, a.id))
 
 
@@ -122,12 +122,12 @@ class Ranked:
 
 
 def rank_key(s: Ranked):
-    """demo rankCmp: more independent sources, then more feeds, then earlier first article."""
+    """rankCmp: more independent sources, then more feeds, then earlier first article."""
     return (-s.indep, -s.n_feeds, s.first)
 
 
 def ranked(stories: Iterable[Ranked], folder: str | None = None) -> list[Ranked]:
-    """demo multi(): stories with 2+ independent sources, best first."""
+    """multi(): stories with 2+ independent sources, best first."""
     return sorted((s for s in stories if s.indep >= 2 and (folder is None or s.folder == folder)), key=rank_key)
 
 

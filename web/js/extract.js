@@ -1,4 +1,3 @@
-// Split mechanically from demo/app.js. Behaviour unchanged.
 import { rerenderReader } from "./actions.js";
 import { api } from "./api.js";
 import { modal, openModal } from "./modals.js";

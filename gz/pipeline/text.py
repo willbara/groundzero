@@ -1,8 +1,8 @@
-"""Small text helpers ported from demo/app.js, with JavaScript regex semantics.
+"""Small text helpers ported from the page's JavaScript, with JavaScript regex semantics.
 
 JS regexes without the `u` flag treat \\w, \\d and \\b as ASCII, but \\s as Unicode whitespace.
 Python's `re` is Unicode-aware by default, so patterns here use re.ASCII and spell out JS's
-\\s class explicitly (JS_S) so behaviour matches the demo byte for byte.
+\\s class explicitly (JS_S) so behaviour matches the browser byte for byte.
 
 Known, accepted difference: JS indexes strings in UTF-16 code units and Python in code points.
 Offsets only differ around astral characters (emoji); the fixture has one such article and no
@@ -39,12 +39,12 @@ def js_trim(s: str) -> str:
 
 
 def esc(s: object) -> str:
-    """The demo's esc(): & < > " ' as entities."""
+    """esc(): & < > " ' as entities."""
     return html.escape("" if s is None else str(s), quote=True).replace("&#x27;", "&#39;")
 
 
 def words(h: str) -> set[str]:
-    """Headline content words (demo `words`)."""
+    """Headline content words ."""
     out: set[str] = set()
     for w in _WORD.findall(js_lower(h)):
         w = _POSS.sub("", w)
@@ -54,7 +54,7 @@ def words(h: str) -> set[str]:
 
 
 def tri(t: str | None) -> set[str]:
-    """Word trigrams (demo `tri`)."""
+    """Word trigrams ."""
     w = _ALNUM.findall(js_lower(str(t or "")))
     triples = zip(w, islice(w, 1, None), islice(w, 2, None), strict=False)
     return set(map(" ".join, triples))
@@ -71,7 +71,7 @@ class HasHeadline(Protocol):
 
 
 def lead_order(heads: Sequence[str]) -> list[int]:
-    """Indexes of the headlines, nearest the cluster centroid first, approximated by word overlap (demo `setTitle`).
+    """Indexes of the headlines, nearest the cluster centroid first, approximated by word overlap.
     The first one titles the story. Ties keep the order given."""
     if len(heads) < 2:
         return list(range(len(heads)))
@@ -90,7 +90,7 @@ def _esc_re(w: str) -> str:
 
 
 def muted_by(mute: Iterable[str], headlines: Sequence[str]) -> str | None:
-    """First mute word found as a whole word in any headline, case-insensitive (demo `mutedBy`)."""
+    """First mute word found as a whole word in any headline, case-insensitive."""
     for w in mute:
         rx = re.compile(rf"\b{_esc_re(w)}\b", re.I | re.ASCII)
         if any(rx.search(h) for h in headlines):
@@ -99,7 +99,7 @@ def muted_by(mute: Iterable[str], headlines: Sequence[str]) -> str | None:
 
 
 def word_diff_ops(a: str, b: str, compact: bool = False) -> list[tuple[str, list[str]]]:
-    """LCS word diff (demo `wordDiff`), as [(op, words)] with op in '=', '-', '+'."""
+    """LCS word diff, as [(op, words)] with op in '=', '-', '+'."""
     A, B = re.split(f"{JS_S}+", str(a)), re.split(f"{JS_S}+", str(b))
     n, m = len(A), len(B)
     L = [[0] * (m + 1) for _ in range(n + 1)]

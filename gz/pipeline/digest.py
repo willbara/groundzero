@@ -1,6 +1,6 @@
 """Derive everything the UI shows about stories from stored articles and facts.
 
-This is the server's single implementation of what the demo computed in the browser:
+This is the server's single implementation of the digest rules:
 lead headline, independent sources (copy detection), tiers, the support check and totals.
 """
 from __future__ import annotations
@@ -22,12 +22,12 @@ from .verify import annotate_ok, check_lines, fact_stats, support_check
 
 @dataclass
 class Settings:
-    cutoff: int = 3  # the demo's rule; the app passes the user's setting (default 5)
+    cutoff: int = 3  # a rule; the app passes the user's setting (default 5)
     cap: int = 10
     provider: str = "local"  # local | off
     gate: str = "normalized"
     folder_rules: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
-    min_sources: int = 2  # the demo's rule; the app passes the user's setting (default 5)
+    min_sources: int = 2  # a rule; the app passes the user's setting (default 5)
 
     @property
     def llm_on(self) -> bool:

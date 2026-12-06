@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS feeds (
   country       TEXT NOT NULL DEFAULT '—',
   video         INTEGER NOT NULL DEFAULT 0,
   paused        INTEGER NOT NULL DEFAULT 0,
-  cfg           TEXT NOT NULL DEFAULT '{}',      -- JSON: per-feed fetch profile (demo cfgOf)
+  cfg           TEXT NOT NULL DEFAULT '{}',      -- JSON: per-feed fetch profile
   etag          TEXT,
   last_modified TEXT,
   last_ok_at    TEXT,

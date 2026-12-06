@@ -54,7 +54,6 @@ def aged(empty_db):
             c.execute("INSERT INTO story_facts(story_id, facts, created_at) VALUES(?, '{}', ?)", (sid, to_iso(utc_now())))
             repo.read_set(c, sid, True)
             repo.log_story_event(c, sid, "refused_join", {})
-            repo.meta_set(c, f"facts_flags:{sid}", "{}")
     return empty_db
 
 
@@ -68,7 +67,6 @@ def test_only_what_is_wholly_old_goes(aged):
     assert {r[0] for r in c.execute("SELECT id FROM stories")} == {"s-live", "s-saved", "s-new", "s-edge", "s-quiet-2"}
     for table in ("facts", "story_facts", "read_state", "story_events"):
         assert {r[0] for r in c.execute(f"SELECT story_id FROM {table}")} == {"s-live"}, table
-    assert repo.meta_get(c, "facts_flags:s-old") is None and repo.meta_get(c, "facts_flags:s-live") == "{}"
     assert c.execute("SELECT COUNT(*) FROM bookmarks").fetchone()[0] == 1
     assert c.execute("PRAGMA foreign_key_check").fetchall() == []
     with aged.tx() as t:

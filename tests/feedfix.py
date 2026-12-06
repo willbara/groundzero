@@ -1,5 +1,4 @@
-"""Recorded feed responses for ingest tests, built from the fixture's RSS items: the demo's real ones (demo/data.js),
-or the made-up ones in standin.py where this copy has no demo/."""
+"""Recorded feed responses for ingest tests, built from the made-up items in standin.py."""
 from __future__ import annotations
 
 import functools
@@ -14,16 +13,16 @@ from gz.models import Feed, FeedCfg, Folder
 
 
 class _OnFirstUse:
-    """The fixture, read when a test first asks for something in it: importing this module reads nothing."""
+    """The stand-in fixture, parsed when a test first asks for something in it: importing this module reads nothing."""
 
     @functools.cached_property
     def loaded(self) -> fixture.Fixture:
-        return fixture.load() if fixture.DEMO_DATA.is_file() else fixture.parse(DATA)
+        return fixture.parse(DATA)
 
     @property
     def case(self) -> dict:
-        """What the tests point at in whichever data this is (standin.CASE)."""
-        return CASE["demo" if fixture.DEMO_DATA.is_file() else "standin"]
+        """What the tests point at in this data (standin.CASE)."""
+        return CASE["standin"]
 
     def __getattr__(self, name: str):
         if name.startswith("_") or name == "loaded":  # pytest looks over every object in a test module: no reading

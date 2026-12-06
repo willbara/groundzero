@@ -59,7 +59,6 @@ def test_snapshot_sends_previews_and_the_rest_on_request(pipeline_client, pipeli
     assert previews == {str(aid): sent[aid]["text"], str(short["id"]): short["text"]}
     assert client.get("/api/articles/text?ids=x").status_code == 422
     assert client.get("/api/articles/text?ids=" + ",".join(map(str, range(501)))).status_code == 422
-    assert tail in client.get("/api/state?shape=demo").text  # the full export keeps everything
 
 
 def test_answers_are_compressed_but_the_live_stream_is_not(any_server):

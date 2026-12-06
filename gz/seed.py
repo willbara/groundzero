@@ -1,5 +1,5 @@
-"""Seed a database from the demo fixture (demo/data.js): 25 feeds, 2 folders, 174 articles, 20 stories,
-their proposed facts and 5 edits. Used by scripts/seed_fixture.py and the tests."""
+"""Seed a database from fixture-shaped data: folders, feeds, articles, stories with their proposed facts, and edits.
+Used by the tests."""
 from __future__ import annotations
 
 import json
@@ -9,9 +9,8 @@ from .db import Database
 from .time import to_iso
 
 
-def seed_fixture(db: Database, demo_clock: bool = True, fx: fixture.Fixture | None = None) -> fixture.Fixture:
-    """`fx`: other demo-shaped data to load instead (the tests' made-up stand-in)."""
-    fx = fx or fixture.load()
+def seed_fixture(db: Database, fx: fixture.Fixture, frozen_clock: bool = True) -> fixture.Fixture:
+    """Seed from fixture-shaped data (see gz/fixture.py)."""
     with db.tx() as c:
         for f in fx.folders:
             repo.upsert_folder(c, f)
@@ -35,12 +34,12 @@ def seed_fixture(db: Database, demo_clock: bool = True, fx: fixture.Fixture | No
                 repo.add_to_story(c, s.id, a.id, a.at)
             if s.facts:
                 repo.save_proposals(c, s.id, s.facts)
-        # Demo stand-in for "a test fetch hit a subscribe wall" on these feeds (paywall = auto).
+        # Stand-in for "a test fetch hit a subscribe wall" on these feeds (paywall = auto).
         repo.meta_set(c, "paywall_hint", json.dumps(sorted(fx.paywall_hint)))
-        if demo_clock:
-            repo.meta_set(c, "demo_now", to_iso(fx.now))
+        if frozen_clock:
+            repo.meta_set(c, "frozen_now", to_iso(fx.now))
         repo.meta_set(c, "source", "fixture")
-        # the demo's rules: a story from 2 sources, facts from 3 (at the app's defaults of 5 it has only 3 stories)
+        # seeding rules: a story from 2 sources, facts from 3 (at the app's defaults of 5 it has only 3 stories)
         repo.settings_put(c, {"minSources": 2, "cutoff": 3})
         repo.upsert_worker(c, "homelab-cpu", "homelab-cpu", "http://127.0.0.1:8081", "cpu",
                            info={"desc": "i5-8500T · 32 GB DDR4 · CPU only"})

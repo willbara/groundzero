@@ -120,37 +120,6 @@ def test_stale_running_row_closed_on_startup(cfg, any_db):
 
 
 @pytest.mark.ui
-def test_run_now_in_browser_two_clients(fake_server):
-    from playwright.sync_api import sync_playwright
-    from shots import new_page
-    base, _ = fake_server
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
-        ctx1, p1 = new_page(browser, (base,))
-        ctx2, p2 = new_page(browser, (base,))
-        errors = []
-        for pg in (p1, p2):
-            pg.on("pageerror", lambda e: errors.append(str(e)))
-            pg.goto(base)
-            pg.wait_for_selector(".ov-sec")
-            pg.click('[data-act="view"][data-v="pipeline"]')
-        p1.click('[data-act="run"]')
-        for pg in (p1, p2):   # both see the log stream and the finished run
-            pg.wait_for_function("document.querySelector('#log')?.innerText.includes('run #1 finished')", timeout=20000)
-            pg.wait_for_function("document.querySelector('.tbl tbody')?.innerText.includes('#1')", timeout=20000)
-        log2 = p2.inner_text("#log")
-        hist = p2.inner_text(".tbl tbody")
-        strip = p2.inner_text("#strip")
-        for x in (ctx1, ctx2, browser):
-            x.close()
-    assert not errors, errors
-    assert "fixture data: feeds are not fetched" in log2 and "support check" in log2 and "quotes verified" in log2
-    from gz.llm import prompts
-    assert prompts.active().VERSION in hist and "digest ready" in strip.lower()  # the run history names the prompt used
-    assert "\t97\t" in hist, "stories as of the run clock (the fixture's later items are not published yet)"
-
-
-@pytest.mark.ui
 def test_run_events_share_one_browser_paint(live_server):
     from playwright.sync_api import sync_playwright
     from shots import new_page

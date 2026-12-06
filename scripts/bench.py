@@ -11,11 +11,11 @@ the support check over the 10 fixture stories that have facts, and reports:
   daily cost    cap × articles per story × s/art, against the schedule
 
 Writes tests/golden/bench/latest.json (+ a dated copy) and prints a table. The Pipeline view reads
-latest.json; these numbers replace the demo's invented BENCH list.
+latest.json.
 
-    uv run python scripts/bench.py                    # all candidates, CPU profile
-    uv run python scripts/bench.py --only qwen3-1.7b-q4_k_m
-    uv run python scripts/bench.py --gpu              # optional extra GPU columns (needs the GPU build)
+    uv run python scripts/bench.py --corpus data/corpus.db   # all candidates, CPU profile
+    uv run python scripts/bench.py --corpus data/corpus.db --only qwen3-1.7b-q4_k_m
+    uv run python scripts/bench.py --corpus data/corpus.db --gpu   # optional extra GPU columns (needs the GPU build)
 
     uv run python scripts/build_corpus.py             # once: snapshot of live feeds -> data/corpus.db
     uv run python scripts/bench.py --corpus data/corpus.db --per-feed 3
@@ -149,9 +149,10 @@ def dump_facts(c, name: str, profile: str = "cpu") -> None:
 
 
 async def measure(chat: LlamaClient, name: str, file: str, no_think: bool, profile: str, cap: int,
-                  pid: int | None = None, corpus: Path | None = None, per_feed: int = 3) -> dict:
-    """Extraction + support check on a ready chat server: over the fixture stories that have facts, or, with
-    `corpus`, over real full-text articles sampled from a database built by scripts/build_corpus.py."""
+                  pid: int | None = None, corpus: Path | None = None, per_feed: int = 3,
+                  seed_fx=None) -> dict:
+    """Extraction + support check on a ready chat server: over real full-text articles sampled from a database built
+    by scripts/build_corpus.py (`corpus`), or over the stories in `seed_fx` (fixture-shaped data, for tests)."""
     cfg = get_config()
     st = await chat.status()
     with tempfile.TemporaryDirectory() as d:
@@ -164,8 +165,10 @@ async def measure(chat: LlamaClient, name: str, file: str, no_think: bool, profi
                 c.execute("DELETE FROM facts")
             fact_ids = None
         else:
+            if seed_fx is None:
+                raise SystemExit("bench needs --corpus: build one with scripts/build_corpus.py")
             db = Database(Path(d) / "bench.db")
-            seed_fixture(db)
+            seed_fixture(db, fx=seed_fx)
             with db.tx() as c:
                 fact_ids = [r[0] for r in c.execute("SELECT DISTINCT story_id FROM facts")]
                 c.execute("DELETE FROM facts")
@@ -272,6 +275,8 @@ def main():
         cfg.emulate.memory_max_gb = args.mem_gb
     pver = prompts.active().VERSION
     corpus = (ROOT / args.corpus) if args.corpus else None
+    if corpus is None:
+        raise SystemExit("bench needs --corpus: build one with scripts/build_corpus.py")
     if corpus and not corpus.exists():
         raise SystemExit(f"{args.corpus} not found: run scripts/build_corpus.py first")
     cands = [c for c in cfg.candidates if not args.only or c.name in args.only]

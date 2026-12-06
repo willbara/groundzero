@@ -1,7 +1,7 @@
 """Recorded model outputs for extraction tests, built from the fixture's prepared facts.
 
 For each fixture story with facts, every fact becomes what the model "said" about the article its quote
-comes from, including the deliberately wrong outputs the demo shows as dropped. A FakeLlama router
+comes from, including the deliberately wrong outputs that show as dropped. A FakeLlama router
 answers each chat call by looking up the article from the prompt's headline.
 """
 from __future__ import annotations
@@ -72,7 +72,7 @@ def article_of(body: dict):
 def router(overrides: dict[int, list[dict]] | None = None):
     """Chat reply for a request: the recorded facts for the outlet whose article is in the prompt."""
     over = overrides or {}
-    by_outlet = _recorded()[2]  # read now, so a copy without demo/ skips here, not inside a fake server
+    by_outlet = _recorded()[2]
 
     def reply(body: dict) -> str:
         if body["messages"][0]["content"] == groupcheck.PROMPT:  # the group check: every line states the fact

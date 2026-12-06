@@ -17,7 +17,6 @@ from . import deps
 from .state import (
     PREVIEW_CHARS,
     closest_articles,
-    demo_shape,
     derived_payload,
     full_state,
     full_texts,
@@ -59,11 +58,9 @@ def storage_use(db: Database = Depends(deps.db)):
 
 
 @router.get("/state")
-def state(request: Request, asof: str | None = None, shape: str | None = None,
+def state(request: Request, asof: str | None = None,
           db: Database = Depends(deps.db), cfg: Config = Depends(deps.cfg), defer_previews: bool = False):
     with db.tx(write=False) as c:
-        if shape == "demo":
-            return demo_shape(c, cfg)
         out = full_state(c, cfg, deps.parse_asof(asof), defer_previews=defer_previews)
     sch = getattr(request.app.state, "scheduler", None)
     runner = getattr(request.app.state, "runner", None)

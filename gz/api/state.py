@@ -1,12 +1,12 @@
 """Build the whole-UI snapshot from the database.
 
-`full_state` is what the frontend boots from: the demo's `window.GZ_DATA` shape plus everything the
-server now owns (indep, copyOf, tier, lead headline, post-gate facts, totals), user state (settings,
-bookmarks, read) and clock info. `demo_shape` is the exact GZ_DATA round-trip of phase 2.
+`full_state` is what the frontend boots from: the page's article, feed and story data plus everything the
+server owns (indep, copyOf, tier, lead headline, post-gate facts, totals), user state (settings,
+bookmarks, read) and clock info.
 
 Everything can be computed "as of" an instant: articles published later are left out of the derived
-values, and title/summary revisions seen later are un-applied. The demo clock replays the fixture
-this way; with the real clock `asof` is simply now.
+values, and title/summary revisions seen later are un-applied. A frozen clock (test databases) replays
+the data this way; with the real clock `asof` is simply now.
 """
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def as_of(articles: list[Article], revs: list[Edit], asof: datetime) -> tuple[li
 @dataclass
 class Snapshot:
     now: datetime
-    demo: bool
+    frozen: bool
     asof: datetime
     articles: list[Article]          # every article, values as of `asof`
     applied: list[Edit]
@@ -59,10 +59,10 @@ class Snapshot:
 
 
 def snapshot(c: sqlite3.Connection, asof: datetime | None = None) -> Snapshot:
-    now, demo = clock(c)
+    now, frozen = clock(c)
     asof = asof or now
     s = user_settings.load(c)
-    since = None if demo else asof - timedelta(hours=float(s.get("window", 72)))
+    since = None if frozen else asof - timedelta(hours=float(s.get("window", 72)))
     # Only what the window shows is read, however much is stored: its articles, their stories and their edits
     # (and the edits of saved articles, which the page also gets when they are older).
     arts = repo.list_articles(c, since=since)
@@ -76,7 +76,7 @@ def snapshot(c: sqlite3.Connection, asof: datetime | None = None) -> Snapshot:
     result = derive(stories, visible, repo.list_feeds(c), Settings.from_dict(s),
                     extracted={sid for sid, r in flags.items() if r["extracted"]},
                     edits_count=sum(1 for e in applied if e.article_id in vis_ids))
-    return Snapshot(now=now, demo=demo, asof=asof, articles=arts, applied=applied, pending=pending, result=result,
+    return Snapshot(now=now, frozen=frozen, asof=asof, articles=arts, applied=applied, pending=pending, result=result,
                     stories=stories, settings=s, checked=repo.story_checked(c, listed))
 
 
@@ -152,7 +152,7 @@ def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None,
         "day0": to_iso(local_day_start(now, tz)),
         "tzName": tz,
         "tz": tz_abbrev(now, tz),
-        "demoClock": snap.demo,
+        "frozenClock": snap.frozen,
         "folders": [{"id": f.id, "name": f.name, "tone": f.tone} for f in repo.list_folders(c)],
         "feeds": [feed_out(c, f, cfg) for f in repo.list_feeds(c)],
         "stories": [{"id": s.id, "folder": s.folder, "topic": s.topic} for s in snap.stories],
@@ -176,9 +176,9 @@ def closest_articles(c: sqlite3.Connection, model: str, story_id: str, feeds: li
     this only on request, says it may be unrelated, and counts nothing from it. A feed with nothing to compare
     (or no stored vectors) is left out.
     """
-    now, demo = clock(c)
+    now, frozen = clock(c)
     asof = asof or now
-    since = "" if demo else to_iso(asof - timedelta(hours=float(user_settings.load(c).get("window", 72))))
+    since = "" if frozen else to_iso(asof - timedelta(hours=float(user_settings.load(c).get("window", 72))))
     own = [from_blob(r["vec"]) for r in c.execute(
         "SELECT e.vec FROM story_articles s JOIN articles a ON a.id=s.article_id "
         "JOIN embeddings e ON e.article_id=a.id AND e.model=? WHERE s.story_id=? AND a.published_at<=?",
@@ -271,44 +271,3 @@ def feed_out(c: sqlite3.Connection, f: Feed, cfg: Config) -> dict:
     if f.video:
         d["video"] = True
     return d
-
-
-def is_listed_story(story_id: str, topic: str | None, facts: dict | None, n_arts: int) -> bool:
-    """The demo lists only real clusters in `stories`; a lone article without topic or facts has `s: null`."""
-    return n_arts > 1 or bool(topic) or bool(facts)
-
-
-def demo_shape(c: sqlite3.Connection, cfg: Config) -> dict:
-    """Exactly the demo's window.GZ_DATA (phase 2 round-trip; also a handy export)."""
-    tz = cfg.time.display_tz
-    now, _ = clock(c)
-    articles, _, pending = as_of(sorted(repo.list_articles(c), key=lambda a: a.id), repo.list_revisions(c), now)
-    stories = repo.list_stories(c)
-    n_arts: dict[str, int] = {}
-    for a in articles:
-        n_arts[a.story] = n_arts.get(a.story, 0) + 1
-    listed = {s.id for s in stories if is_listed_story(s.id, s.topic, s.facts, n_arts.get(s.id, 0))}
-
-    def feed(f):
-        d = {"id": f.id, "name": f.name, "domain": f.domain, "url": f.url, "folder": f.folder, "type": f.type,
-             "country": f.country, "health": f.health, "note": f.note}
-        if f.video:
-            d["video"] = True
-        return d
-
-    def story(s):
-        d = {"id": s.id, "folder": s.folder, "topic": s.topic}
-        if s.facts:
-            d["facts"] = s.facts
-        return d
-
-    return {
-        "date": long_date(now, tz), "now": fmt_hhmm(now, tz), "tz": tz_abbrev(now, tz),
-        "folders": [{"id": f.id, "name": f.name, "tone": f.tone} for f in repo.list_folders(c)],
-        "feeds": [feed(f) for f in repo.list_feeds(c)],
-        "stories": [story(s) for s in stories if s.id in listed],
-        "articles": [{"id": a.id, "f": a.feed, "t": fmt_hhmm(a.at, tz), "h": a.title, "link": a.url, "img": a.img,
-                      "q": a.quality, "text": a.text, "s": a.story if a.story in listed else None} for a in articles],
-        "edits": [{"id": e.article_id, "field": e.field, "now": e.new, "seen": fmt_hhmm(e.seen_at, tz)}
-                  for e in pending],
-    }

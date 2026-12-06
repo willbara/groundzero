@@ -1,5 +1,4 @@
-"""OPML import and export, server-side. Folders come from outline nesting; feeds dedupe by URL (and by domain+name,
-as the demo did). Python's expat refuses external entities and caps entity expansion."""
+"""OPML import and export, server-side. Folders come from outline nesting; feeds dedupe by URL (and by domain+name). Python's expat refuses external entities and caps entity expansion."""
 from __future__ import annotations
 
 import hashlib
