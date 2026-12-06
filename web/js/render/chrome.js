@@ -173,7 +173,7 @@ export function renderStrip() {
     <span class="opt">${details ? "Quotes verified" : "Source lines checked"}<b>${t.ok}</b></span>
     <span class="opt">Model<b>${esc(model)}</b></span>
     ${details ? '<span class="opt">Fetcher<b>Built-in</b></span>' : ""}</div>
-    ${r.active ? `<span class="state run"><span class="dot run"></span>${running}${details ? ` · ${STAGES[r.stage]?.name || ""}` : ""}</span>` : st.offline ? `<span class="state"><span class="dot err"></span>Live updates offline</span>` : st.lastRun.n ? `<span class="state"><span class="dot ${st.lastRun.stats?.error ? "err" : "ok"}"></span>Digest ready · ${fmt(st.lastRun.at)}</span>` : `<span class="state"><span class="dot off"></span>No runs yet</span>`}`;
+    ${r.active ? `<span class="state run"><span class="dot run"></span>${running}${details ? ` · ${STAGES[r.stage]?.now || STAGES[r.stage]?.name || ""}` : ""}</span>` : st.offline ? `<span class="state"><span class="dot err"></span>Live updates offline</span>` : st.lastRun.n ? `<span class="state"><span class="dot ${st.lastRun.stats?.error ? "err" : "ok"}"></span>Digest ready · ${fmt(st.lastRun.at)}</span>` : `<span class="state"><span class="dot off"></span>No runs yet</span>`}`;
   if (bump) setTimeout(() => $("#strip b.bump")?.classList.remove("bump"), 1200);
 }
 

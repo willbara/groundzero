@@ -10,7 +10,7 @@ import { toast } from "../ui.js";
 import { $, I, durStr, esc, fmt, plural } from "../util.js";
 
 export const STAGES = [
-  { k: "ingest", name: "Last ingest", icon: "rss", tone: "sky" }, { k: "quality", name: "Text quality", icon: "layers", tone: "amber" },
+  { k: "ingest", name: "Last ingest", now: "Ingest", icon: "rss", tone: "sky" },{ k: "quality", name: "Text quality", icon: "layers", tone: "amber" },
   { k: "embed", name: "Embed", icon: "cpu", tone: "indigo" }, { k: "cluster", name: "Cluster", icon: "grid", tone: "violet" },
   { k: "tally", name: "Tally", icon: "hash", tone: "teal" }, { k: "extract", name: "Extract", icon: "zap", tone: "orange", llm: true },
   { k: "verify", name: "Verify", icon: "shield", tone: "green" }, { k: "diff", name: "Diff", icon: "neq", tone: "pink" },
