@@ -154,15 +154,6 @@ const AP_OPTIONS = {
   clock: [["24h", "24-hour"], ["12h", "12-hour"]],
   sideCollapsed: [[false, "Shown"], [true, "Hidden"]],
 };
-const AP_QUICK = [
-  ["theme", "Theme", "Theme"], ["accent", "Accent", "Brand accent"], ["readFont", "Font", "Reading font"],
-  ["readerSize", "Text size", "Text size"], ["uiScale", "Scale", "Interface scale"],
-  ["clock", "Time", "Time format"], ["sideCollapsed", "Sidebar", "Feeds sidebar"],
-];
-const apValue = k => k === "accent" ? ACCENTS.find(([, h, s]) => S.hue === h && S.sat === s)?.[0] || "Custom"
-  : k === "uiScale" ? SHOW.uiScale(S.uiScale) : AP_OPTIONS[k].find(([v]) => v === S[k])?.[1];
-const apSetup = () => `<section class="panel ap-setup"><header><h3>Current setup</h3></header><div class="ap-chips">${AP_QUICK.map(([k, label, target]) =>
-  `<button type="button" data-act="apjump" data-val="${fieldId(target)}"><span>${label}</span>${k === "accent" ? '<i aria-hidden="true"></i>' : ""}<b data-ap-value="${k}">${apValue(k)}</b></button>`).join("")}</div></section>`;
 const apTabs = [["article", "Article"], ["summary", "Summary"], ["digest", "Digest"]];
 const apTab = () => st.apTab || "article";
 const sampleLabel = s => s ? "Sample: random story from your feed" : "Sample text, no stories loaded yet";
@@ -228,8 +219,6 @@ export function updateAppearance(k) {
   const revert = $(`.ap-revert[data-k="${CSS.escape(k)}"]`);
   if (!revert) return;
   revert.hidden = !apChanged(k);
-  const chip = $(`[data-ap-value="${k}"]`);
-  if (chip) chip.textContent = apValue(k);
   const ctl = revert.closest(".field").querySelector(".ctl");
   const slider = ctl.querySelector('input[type="range"]');
   if (slider) {
@@ -246,7 +235,7 @@ const apField = (label, k, ctl, hint) => field(label, ctl, hint,
   `<button type="button" class="ap-revert" data-act="aprevert" data-k="${k}" title="Revert to default" aria-label="Revert ${label} to default"${apChanged(k) ? "" : " hidden"}>${I("refresh")}Revert</button>`);
 const apRange = (label, k, min, max, step, hint) => apField(label, k, range(k, min, max, step, label), hint);
 const apChoice = (label, k, hint, opts = AP_OPTIONS[k]) => apField(label, k, segSet(k, opts), hint);
-const appearanceTab = () => `${apSetup()}<div class="ap-layout">${previewPanel()}<div class="set-col ap-controls">
+const appearanceTab = () => `<div class="ap-layout">${previewPanel()}<div class="set-col ap-controls">
   ${card("Colour and effects",
     apChoice("Theme", "theme", "Use a dark or light background, or follow your system setting.")
     + apField("Brand accent", "accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button type="button" data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`, "Changes the colour of active controls, focus rings and highlights.")

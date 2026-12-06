@@ -102,12 +102,6 @@ export function bindActions() {
       case "settab": st.setTab = val; if (val === "data") st.storage = null; hideTip(); renderView(true); $(`#settab-${val}`).focus({ preventScroll: true }); break;  // redrawing dropped it
       case "aptab": updateSample(val); break;
       case "apshuffle": updateSample("shuffle"); break;
-      case "apjump": {
-        const field = document.getElementById(val)?.closest(".field");
-        field?.scrollIntoView({ block: "center", inline: "nearest" });
-        focusSetting(field);
-        break;
-      }
       case "aprevert": {
         const k = el.dataset.k;
         revertAppearance(k);
