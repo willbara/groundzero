@@ -90,6 +90,7 @@ const clusteringTab = () => cards(
     field("Minimum sources", range("minSources", 2, 10, 1), "Outlets needed to list a story. Copies count once.")
     + field("Rolling window", segSet("window", [[48, "48 h"], [72, "72 h"]]), "How far back articles are shown and grouped.")
     + field("Overview ranking", segSet("ovRank", OV_RANKS.map(r => [r[0], r[1]])), "How Overview orders stories in each category.")
+    + field("Story stale after", segSet("storyStaleAfter", [[24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]]), "Trending keeps a story at full size until it has had no new outlet for this long, then fades it.")
     + field("Stories per category", segSet("ovTop", [5, 10, 15, 20].map(n => [n, n])), "How many stories Overview shows in each category.")
     + field("Digest sort", `<select data-set="digestSort" aria-label="Digest sort">${SORTS.map(([id, label]) => `<option value="${id}"${S.digestSort === id ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`, "How the Daily digest orders stories in each folder.")),
   S.developerTools ? card("Matching",

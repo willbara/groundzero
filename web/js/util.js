@@ -14,6 +14,7 @@ export const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 /* ── icons ── */
 export const ICONS = {
   logo: '<path d="M5.5 2.5h9l4 4v15h-13z"/><path d="M14.5 2.5v4h4"/><ellipse cx="12" cy="13.6" rx="3.1" ry="4.4"/><path d="M13.3 11.2 10.7 16"/>',
+  flame: '<path d="M12 3s4.5 4.2 4.5 9.2a4.5 4.5 0 0 1-9 0c0-2.2 1.2-3.6 2.4-4.7.1 1.6.8 2.7 1.9 3.1C11 8.4 11.4 5.6 12 3z"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>',
   terminal: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="m7 9.5 3 2.5-3 2.5"/><path d="M12.5 15h4.5"/>',
   bookmark: '<path d="M7 3.5h10a1 1 0 0 1 1 1V21l-6-4-6 4V4.5a1 1 0 0 1 1-1z"/>',

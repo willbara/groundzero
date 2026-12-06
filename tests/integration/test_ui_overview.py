@@ -31,6 +31,7 @@ def test_surging_stories_rank_higher(pipeline_server):
         # outlets already on the story posting again is not a surge
         "chatty": {"joins": steady, "followups": [[i, 10] for i in range(2, 14)]},
         "later": {"joins": surging, "later": 360},
+        "stale": {"joins": steady, "later": 5750},  # a day past the 72-hour stale limit, nothing new since
         "copied": {"joins": [300, 20, 10], "copies": {"o1": "o0", "o2": "o0"}},
     }
     with sync_api.sync_playwright() as p:
@@ -43,7 +44,8 @@ def test_surging_stories_rank_higher(pipeline_server):
     assert score["surging"] > score["steady"], score   # a smaller story breaking fast passes a bigger, steady one
     assert score["revived"] > score["even"], score     # as does one that comes back
     assert score["chatty"] == pytest.approx(score["steady"]), score
-    assert score["later"] < score["surging"] / 2, score  # and it fades once it goes quiet
+    assert score["later"] < score["surging"] / 2, score  # and it loses its heat once it goes quiet
+    assert score["stale"] == pytest.approx(score["steady"] / 2, rel=0.05), score  # quiet past the stale limit, it halves in a day
     assert score["copied"] is None, score              # copies don't make a story
 
 
@@ -75,7 +77,8 @@ def test_each_ranking_choice_orders_stories_its_own_way(pipeline_server):
         page.wait_for_selector(".ov-sec")
         got = page.evaluate(ORDER)
         assert got["first"] == "trending"
-        assert got["order"] == {"trending": ["fast", "fresh", "big"], "covered": ["big", "fast", "fresh"],
+        # a young two-outlet burst lists under Trending, but a settled nine-outlet story still ranks above it
+        assert got["order"] == {"trending": ["fast", "big", "fresh"], "covered": ["big", "fast", "fresh"],
                                 "rising": ["fast", "fresh", "big"], "newest": ["fresh", "fast", "big"]}, got
         # choosing one redraws Overview, is saved, and shows in Settings
         page.click(".ov-cfg summary")

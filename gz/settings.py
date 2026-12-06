@@ -18,6 +18,7 @@ DEFAULTS: dict[str, Any] = {
     "minSources": 5,  # independent outlets before a group of articles is listed as a story
     "ovTop": 10,  # stories Overview lists in each category
     "ovRank": "trending",  # how Overview orders them (web/js/render/overview.js, OV_RANKS)
+    "storyStaleAfter": 72,  # hours since a story's last article before Trending starts to fade it (overview.js)
     "digestSort": "outlets",  # how the Daily digest orders each folder's stories (web/js/render/digest.js, SORTS)
     "coverageSort": "outlets", "coverageMinSources": 0, "coverageSources": {},
     "developerTools": False,
@@ -56,6 +57,7 @@ CHOICES = {
     "window": {48, 72},
     "ovTop": {5, 10, 15, 20},
     "ovRank": {"trending", "covered", "rising", "newest"},
+    "storyStaleAfter": {24, 48, 72, 168},  # hours
     "digestSort": {"outlets", "fewest", "newest", "oldest", "updated"},
     "coverageSort": {"outlets", "newest", "gaps"},
     "coverageMinSources": {0, *range(2, 11)},  # 0 follows the app's minimum

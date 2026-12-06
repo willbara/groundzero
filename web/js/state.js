@@ -13,7 +13,7 @@ export const DEFAULTS = {
   readerSize: "standard", uiScale: 100, readFont: "serif", readLeading: "standard",
   readWidth: "standard", paraGap: "standard", listDensity: "comfortable",
   provider: "local", ollamaUrl: "http://example.lan:11434", model: "qwen3:4b", numCtx: 2048, trunc: 1500,
-  minSources: 5, ovTop: 10, ovRank: "trending", digestSort: "outlets", cutoff: 5, cap: 10, v: 2, gate: "normalized", showDropped: true,
+  minSources: 5, ovTop: 10, ovRank: "trending", storyStaleAfter: 72, digestSort: "outlets", cutoff: 5, cap: 10, v: 2, gate: "normalized", showDropped: true,
   coverageSort: "outlets", coverageMinSources: 0, coverageSources: {},
   developerTools: false,
   summaryStyle: "written",

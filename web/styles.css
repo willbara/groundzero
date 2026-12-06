@@ -1356,6 +1356,9 @@ button.ntf-item:hover b { text-decoration: underline; text-decoration-color: var
 .ov-top .rk { color: var(--tone-ink); font-weight: 600; }
 .mv { font: 600 10px var(--mono); letter-spacing: .02em; white-space: nowrap; }
 .mv.up { color: var(--c-green); } .mv.down { color: var(--c-rose); } .mv.same { color: var(--faint); } .mv.new { color: var(--accent); }
+.heat { display: inline-flex; align-items: center; gap: 3px; color: var(--c-amber, #e0a030); }
+.heat svg { width: 13px; height: 13px; }
+.heat.hot { color: var(--c-rose); }
 .ov-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font: 11px var(--mono); color: var(--faint); margin-top: auto; }
 .ov-meta b { color: var(--text); font-weight: 500; }
 .favstack { display: flex; align-items: center; }

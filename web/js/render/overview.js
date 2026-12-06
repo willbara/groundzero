@@ -7,7 +7,7 @@ import { I, esc, fmt, pad2, plural, span } from "../util.js";
 
 // The ways Overview can order a category: [setting value, name, what it does, icon]. The first is the default.
 export const OV_RANKS = [
-  ["trending", "Trending", "Big or surging. Fades when quiet.", "zap"],
+  ["trending", "Trending", "Big or surging, with heat. Fades after the stale limit.", "zap"],
   ["covered", "Most covered", "Most independent outlets, any age.", "users"],
   ["rising", "Rising", "Most outlets gained in 2 hours.", "trend"],
   ["newest", "Newest", "Most recently started stories first.", "clock"],
@@ -19,26 +19,37 @@ export const overviewTools = () => `<details class="ov-cfg"><summary class="icon
   <section><h4>Stories per category</h4>${seg("ovtop", S.ovTop, [5, 10, 15, 20].map(n => [n, n]), "ov-count")}</section></div></details>`;
 
 /* ── overview: the landing page. Every story, ranked by a live importance score ── */
-// Trending, the default: the score rises with sources, and more when a story is picking up outlets faster than it did before: those that joined
-// in the last SURGE_MIN minutes beyond its usual number for that long. So a story breaking or coming back can pass a
-// bigger, steady one. An outlet counts when it first joins, so follow-ups add nothing. It decays as a story goes quiet.
-// The other choices (S.ovRank) order the same stories differently; where two tie, Most covered puts the one updated
-// later first and Rising the one trending higher.
-const SURGE_MIN = 120, SURGE_WEIGHT = 2;
-// `seen` limits it to the articles the app had by then, so a past ranking isn't changed by what was fetched later.
-export function hotAt(s, t, seen = Infinity) {
+// Trending, the default: independent outlets plus heat. Heat counts the outlets that joined in the last SURGE_MIN minutes
+// beyond the usual pace for that long, so a story breaking or coming back can pass a bigger, steady one. An outlet
+// counts when it first joins, so follow-ups add nothing. A young story (first article under NEW_MIN minutes old) may
+// list at NEW_OUTLETS outlets; past that it needs S.minSources. Nothing fades until the story has been quiet for
+// S.storyStaleAfter hours, then the score halves every day. The other choices (S.ovRank) order the same stories
+// differently; where two tie, Most covered puts the one updated later first and Rising the one trending higher.
+const SURGE_MIN = 120, SURGE_WEIGHT = 2, NEW_MIN = 120, NEW_OUTLETS = 2, HALF_LIFE_MIN = 24 * 60;
+// What a story looks like at time t: its independent outlets, how many joined in the last SURGE_MIN minutes, and the
+// usual number for that long. `seen` limits it to the articles the app had by then, so a past ranking isn't changed by
+// what was fetched later. Null when no outlet counts.
+export function measureAt(s, t, seen = Infinity) {
   const arts = s.arts.filter(a => a.time <= t && !(a.seenMin > seen)), cp = copyOf(s), joined = new Map();
   arts.forEach(a => { if (!cp[a.f]) joined.set(a.f, Math.min(a.time, joined.get(a.f) ?? Infinity)); });
-  if (joined.size < S.minSources) return null;
+  if (!joined.size) return null;
   const first = Math.min(...arts.map(a => a.time)), last = Math.max(...arts.map(a => a.time)), from = t - SURGE_MIN;
   const before = [...joined.values()].filter(at => at <= from).length;
   const usual = before / Math.max(1, (from - first) / SURGE_MIN);
-  const surge = Math.max(0, joined.size - before - usual);
-  const trend = (joined.size + SURGE_WEIGHT * surge) / Math.pow(1 + (t - last) / 240, 1.3);
-  if (S.ovRank === "covered") return joined.size + last / 1e7;  // minutes / 1e7 stays well under one outlet
-  if (S.ovRank === "rising") return joined.size - before + trend / (1 + trend);
-  if (S.ovRank === "newest") return first;
-  return trend;
+  return { outlets: joined.size, first, last, before, usual, recent: joined.size - before, surge: Math.max(0, joined.size - before - usual) };
+}
+// The outlets a story needs to be listed under the current choice
+const listedAt = (m, t) => S.ovRank === "trending" && t - m.first < NEW_MIN ? Math.min(NEW_OUTLETS, S.minSources) : S.minSources;
+export function hotAt(s, t, seen = Infinity) {
+  const m = measureAt(s, t, seen);
+  if (!m || m.outlets < listedAt(m, t)) return null;
+  if (S.ovRank === "covered") return m.outlets + m.last / 1e7;  // minutes / 1e7 stays well under one outlet
+  if (S.ovRank === "newest") return m.first;
+  const trend = (m.outlets + SURGE_WEIGHT * m.surge) / Math.pow(1 + (t - m.last) / 240, 1.3);
+  if (S.ovRank === "rising") return m.outlets - m.before + trend / (1 + trend);
+  const quiet = t - m.last, stale = S.storyStaleAfter * 60;
+  const fade = quiet <= stale ? 1 : Math.pow(0.5, (quiet - stale) / HALF_LIFE_MIN);
+  return (m.outlets + SURGE_WEIGHT * m.surge) * fade;
 }
 const rankedRuns = new Map();
 let rankInputs;
@@ -46,7 +57,7 @@ function hotRanks(t, seen) {
   if (seen !== undefined && rankedRuns.has(t)) return rankedRuns.get(t);
   const folders = new Map();
   for (const s of stories) {
-    if (!s.arts.length || s.feeds.size < S.minSources) continue;
+    if (!s.arts.length || s.feeds.size < (S.ovRank === "trending" ? Math.min(NEW_OUTLETS, S.minSources) : S.minSources)) continue;
     const h = hotAt(s, t, seen);
     if (h == null) continue;
     if (!folders.has(s.folder)) folders.set(s.folder, []);
@@ -95,6 +106,13 @@ export function viewOverview() {
   const sinceTag = s => { const n = sinceN(s), ed = editsOf(s).filter(x => x.e.at > st.seenAt).length; return (firstSeen(s) > st.seenAt ? `<span class="since">new ${sinceWord}</span>` : n ? `<span class="since">+${n} ${sinceWord}</span>` : "") + (ed ? `<span class="edtag">${I("edit")}edited</span>` : ""); };
   const entries = s => `<div class="ov-exp">${[...s.arts].sort((a, b) => a.time - b.time).map(a => `<div class="ov-entry"><span class="t">${fmt(a.time)}</span>${fav(a.f, "sm")}${linkOpen(a.link, "h")}${esc(a.h)}<small><span class="at">${fmt(a.time)} · </span>${esc(FD[a.f].name)}</small>${linkClose(a.link)}${qBadge(a.q, a.f)}${bmBtn(a)}</div>`).join("")}
   </div>`;
+  // Heat, Trending only: outlets joining faster than usual right now. Warm from one above usual, hot from two.
+  const heat = s => {
+    const m = S.ovRank === "trending" && measureAt(s, at ?? now, at);
+    if (!m || m.surge < 1) return "";
+    const lvl = m.surge >= 2 ? "hot" : "warm", word = m.recent === 1 ? "outlet" : "outlets";
+    return `<span class="heat ${lvl}" data-tip="${esc(`<b>${lvl === "hot" ? "Hot" : "Warm"}: ${m.recent} ${word} in the last 2 h</b><span class='m'>usually about ${Math.round(m.usual)} in that time</span>`)}">${I("flame")}</span>`;
+  };
   const chev = s => I("chevD", "chev" + (st.ovOpen.has(s.id) ? " open" : ""));
   // A story's title side opens it in the digest; its other side lists who is reporting, in place.
   const who = s => `data-act="ovexp" data-id="${s.id}" aria-expanded="${st.ovOpen.has(s.id)}"`;
@@ -112,12 +130,12 @@ export function viewOverview() {
     const [lead, ...rest] = list, ln = recentN(lead);
     return `<section class="ov-sec t-${tone}">${head}
       <div class="ov-leadwrap${st.ovOpen.has(lead.id) ? " open" : ""}"><div class="ov-lead t-${tone}" data-act="story" data-id="${lead.id}">${sThumb(lead)}
-        <div class="body"><span class="ov-top"><span class="rk">#1</span>${move(lead)}<span>${esc(lead.topic || fo.name)}</span></span>
+        <div class="body"><span class="ov-top"><span class="rk">#1</span>${move(lead)}${heat(lead)}<span>${esc(lead.topic || fo.name)}</span></span>
           <button type="button" class="h">${esc(lead.title)}</button>
           <button type="button" class="btn sm who" ${who(lead)}>${favStack(lead, 6)}<span class="lbl">Who's reporting</span>${chev(lead)}</button>
           <span class="ov-meta"><span>${srcLine(lead, feedsOf(lead).length)}</span>${sinceTag(lead)}${ln ? `<span><b>+${ln}</b> this hour</span>` : ""}<span>updated ${span(now - lead.last)} ago</span></span>${growth(lead, 200, 34)}</div></div>
         ${st.ovOpen.has(lead.id) ? entries(lead) : ""}</div>
-      ${rest.length ? `<div class="ov-list">${rest.map((s, i) => `<div class="ov-item${st.ovOpen.has(s.id) ? " open" : ""}"><div class="ov-row t-${tone}"><button type="button" class="ov-open" data-act="story" data-id="${s.id}"><span class="rkcol"><span class="rk">${pad2(i + 2)}</span>${move(s)}</span><span class="h">${esc(s.title)}<small>${s.topic ? `${esc(s.topic)} · ` : ""}updated ${span(now - s.last)} ago ${sinceTag(s)}</small></span></button><button type="button" class="ov-more" ${who(s)} aria-label="Who's reporting: ${esc(s.title)}">${favStack(s, 5)}<span class="count" data-tip="${esc(`<b>${indep(s)} independent of ${s.feeds.size} outlets</b>`)}">${I("users")}${indep(s)}</span>${growth(s)}${chev(s)}</button></div>${st.ovOpen.has(s.id) ? entries(s) : ""}</div>`).join("")}</div>` : ""}
+      ${rest.length ? `<div class="ov-list">${rest.map((s, i) => `<div class="ov-item${st.ovOpen.has(s.id) ? " open" : ""}"><div class="ov-row t-${tone}"><button type="button" class="ov-open" data-act="story" data-id="${s.id}"><span class="rkcol"><span class="rk">${pad2(i + 2)}</span>${move(s)}${heat(s)}</span><span class="h">${esc(s.title)}<small>${s.topic ? `${esc(s.topic)} · ` : ""}updated ${span(now - s.last)} ago ${sinceTag(s)}</small></span></button><button type="button" class="ov-more" ${who(s)} aria-label="Who's reporting: ${esc(s.title)}">${favStack(s, 5)}<span class="count" data-tip="${esc(`<b>${indep(s)} independent of ${s.feeds.size} outlets</b>`)}">${I("users")}${indep(s)}</span>${growth(s)}${chev(s)}</button></div>${st.ovOpen.has(s.id) ? entries(s) : ""}</div>`).join("")}</div>` : ""}
       ${muted.length && !muteHides() ? `<button class="muted-row" data-act="showmuted">${I("mute")}<span>${plural(muted.length, "muted story", "muted stories")}</span><span class="tag">${st.showMuted ? "hide" : "show"}</span></button>` : ""}
     </section>`;
   }).join("");
