@@ -28,7 +28,7 @@ LIMITS = {"folders": 500, "feeds": 5000, "bookmarks": 20000}
 _ID = re.compile(r"[A-Za-z0-9_-]{1,40}")  # the page puts ids into its markup
 _DOMAIN = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)*", re.I)  # and the app looks for an icon file named after it
 # kept in the settings, but nothing reads them
-UNUSED = {"ollamaUrl", "model", "numCtx", "embedder", "reader", "readerUrl", "v", "syncRead", "syncStars"}
+UNUSED = {"embedder", "reader", "readerUrl", "v", "syncRead", "syncStars"}
 
 
 class RestoreError(ValueError):

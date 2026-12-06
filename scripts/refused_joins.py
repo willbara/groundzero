@@ -19,7 +19,7 @@ import sqlite3
 import sys
 from collections import Counter
 
-CUTOFF = "2026-12-02T06:00:00Z"  # : never read articles first seen at or after this before the final test
+CUTOFF = "2026-12-02T06:00:00Z"  # Never read articles first seen at or after this before the final test
 BANDS = [(36, 48), (48, 60), (60, 72)]
 
 

@@ -1,4 +1,4 @@
-"""Time a day of the live extraction trial's model work on a chat server ( T: "time a full day's articles").
+"""Time a day of the live extraction trial's model work on a chat server.
 
     scripts/llama.sh start chat                      # CPU profile: the i5-8500T emulation (pinned cores, RAM cap)
     uv run python scripts/replay_day.py --start 2026-11-26T19:22:34Z --hours 24 [--out times.json]

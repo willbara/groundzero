@@ -160,14 +160,14 @@ def test_an_older_export_still_restores(full, other):
     data["bookmarks"] = [{"link": "https://beta.test/1", "h": "Kept story", "f": derived, "at": to_iso(utc_now()),
                           "savedAt": to_iso(utc_now())},
                          {"link": "https://beta.test/2", "h": "Source unknown", "f": "bbc", "at": to_iso(utc_now())}]
-    data["settings"] |= {"ntfy": "gz", "perFolder": True, "ollamaUrl": "http://elsewhere"}
+    data["settings"] |= {"ntfy": "gz", "perFolder": True}
     data["version"] = 2
     report = run(other, data, apply=True, replace_settings=True)
     assert len(report["feeds"]["add"]) == 3 and report["saved"] == {"add": 1, "have": 0, "invalid": 1}
     art = other.conn.execute("SELECT * FROM articles").fetchone()
     assert art["feed_id"] == derived and art["text_quality"] == "T" and not art["fulltext_at"]
     changed = {x["key"] for x in report["settings"]["changes"]}
-    assert not changed & {"ntfy", "perFolder", "ollamaUrl"} and not report["settings"]["ignored"]
+    assert not changed & {"ntfy", "perFolder"} and not report["settings"]["ignored"]
 
 
 HOSTILE_ID = '"><img src=x onerror=alert(1)>'

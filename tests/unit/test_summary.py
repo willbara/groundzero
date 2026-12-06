@@ -401,7 +401,7 @@ def test_an_old_or_missing_summary_shows_nothing():
 
 
 def test_the_prompt_is_the_one_frozen_for_the_test():
-    # change it only with a new test on new stories (docs/SUMMARY.md)
+    # change it only with a new test on new stories (docs/research/SUMMARY.md)
     import hashlib
     assert hashlib.sha256(summary.PROMPT.encode()).hexdigest() == \
         "302eff4667b09f7093e8dd6d749aa25a6b1bdb4f3691602270ee3049a3afb737"

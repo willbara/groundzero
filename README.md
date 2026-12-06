@@ -119,20 +119,19 @@ Without `demo/`, tests run on made-up articles and skip the screen comparisons. 
 
 | File | Covers |
 |---|---|
-| [notes.md] | Plan, rules, decisions, todo list |
 | [docs/CONFIG.md](docs/CONFIG.md) | Configuration keys |
 | [docs/EXTRACTION.md](docs/EXTRACTION.md) | What the model extracts and how it is scored |
-| [docs/GROUP_CHECK.md](docs/GROUP_CHECK.md) | The group check and how it was tested |
-| [docs/TRIAL.md](docs/TRIAL.md) | The live extraction trial |
-| [docs/SUMMARY.md](docs/SUMMARY.md) | The story summary: shipped, frozen test failed, parked |
-| [docs/GROUPING.md](docs/GROUPING.md) | Story-grouping research: parked |
-| [docs/MODEL_BENCHMARKS.md](docs/MODEL_BENCHMARKS.md) | Model measurements |
+| [docs/research/GROUP_CHECK.md](docs/research/GROUP_CHECK.md) | The group check and how it was tested |
+| [docs/research/TRIAL.md](docs/research/TRIAL.md) | The live extraction trial |
+| [docs/research/SUMMARY.md](docs/research/SUMMARY.md) | The story summary: shipped, frozen test failed, parked |
+| [docs/research/GROUPING.md](docs/research/GROUPING.md) | Story-grouping research: parked |
+| [docs/research/MODEL_BENCHMARKS.md](docs/research/MODEL_BENCHMARKS.md) | Model measurements |
 | [tests/golden/README.md](tests/golden/README.md) | Golden test data and review sheets |
 
 ## Status
 
-The service is built: phases 0 to 8b of the original plan are done. Full state is in [notes.md] §1 and §5.
+The service is built: the planned phases 0 to 8b are done.
 
-> **Not yet reliable:** matching facts across outlets. A group can still join lines that don't make the same point. The [group check](docs/GROUP_CHECK.md), live since 2026-11-27, removes most such groups on the test set. It now runs on Nemotron, and that model has only a diagnostic result so far, not a clean test on new stories.
+> **Not yet reliable:** matching facts across outlets. A group can still join lines that don't make the same point. The [group check](docs/research/GROUP_CHECK.md), live since 2026-11-27, removes most such groups on the test set. It now runs on Nemotron, and that model has only a diagnostic result so far, not a clean test on new stories.
 
 Still open: validation on the CPU-only target, a profile for stronger machines, and Miniflux and FreshRSS sync.

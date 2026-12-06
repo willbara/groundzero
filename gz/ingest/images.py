@@ -2,7 +2,7 @@
 reading never shows the publisher anything: pictures are fetched during runs, not when a page asks.
 
 Only the picture the feed gives for the article. Article pages are not searched for one (their pictures missed the
-bar set for that; ), so an article without a usable one shows a placeholder.
+bar set for that), so an article without a usable one shows a placeholder.
 
 Every request goes through the network guard. What comes back is decoded by Pillow (listed formats only), shrunk
 and saved again as a new JPEG, so nothing a publisher sent is ever served as it came.

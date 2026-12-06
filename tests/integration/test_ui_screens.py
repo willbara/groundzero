@@ -1,6 +1,5 @@
 """UI regression: screenshots of every view of the served app (fixture DB, frozen clock).
 
-tests/golden/screens/       historical demo references, except for the refreshed Appearance screenshot.
 tests/golden/screens_live/  the server-driven UI since phase 7, where simulated values (runs, clock,
                             benchmark, workers, model settings) were replaced by real ones. This test
                             compares against it. After an intended visual change, re-baseline with

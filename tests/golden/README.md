@@ -26,35 +26,32 @@ Paths are kept where they are: scripts write their sheets to these paths, and co
 | `diff/rows-v4-s*.json` | Saved link rows per seed, for `scripts/diff_probe.py --rows` | `scripts/diff_probe.py` |
 | `status/labels.json` | Labels for task 4 (v10 status and actor fields; failed, not adopted) | Not read by any script now; kept as the record |
 
-## Generated review sheets (`*-REVIEW.md`)
+## Review sheets (`reviews/`)
 
-These are written by scripts for a person to read. Regenerate, don't edit.
+Written by scripts or by hand, for a person to read. The `*-REVIEW.md` sheets are generated: regenerate, don't edit. The `*-METHOD.md` and `*-CHECK.md` files are written by hand.
 
 | Sheet | Written by | Shows |
 |---|---|---|
-| `cluster/gold-{orig-revised,corpus,added,fresh,test}-REVIEW.md` | `scripts/cluster_gold.py` | Each labelled story with its headline, for checking by eye |
-| `diff/REVIEW.md` | `scripts/diff_eval.py --review` | Link review of the saved results |
-| `diff/FRESH-REVIEW.md` | the fresh-article test (`FRESH-METHOD.md`) | 61 stories, 693 links judged blind. Cited by `gz/pipeline/related.py` |
-| `diff/HOLDOUT-REVIEW.md` | the holdout test (`HOLDOUT-METHOD.md`) | 78 unseen stories |
-| `diff/ONE-OUTLET-REVIEW.md`, `diff/LINKS-REVIEW.md` | No script names them now; written by an earlier run | One-outlet rows; link rows. Kept as the record |
-| `coverage/REVIEW.md` | `scripts/coverage.py --review` | Labelled set with how often runs covered each item. Gitignored |
+| `reviews/cluster-gold-{orig-revised,corpus,added,fresh,test}-REVIEW.md` | `scripts/cluster_gold.py` | Each labelled story with its headline, for checking by eye |
+| `reviews/cluster-refused-joins-REVIEW.md` | earlier run of the refused-joins sample | Blind sample of joins the grouping refused, with the pass mark |
+| `reviews/diff-REVIEW.md` | `scripts/diff_eval.py --review` | Link review of the saved results |
+| `reviews/diff-FRESH-REVIEW.md` | the fresh-article test (`diff-FRESH-METHOD.md`) | 61 stories, 693 links judged blind. Cited by `gz/pipeline/related.py` |
+| `reviews/diff-HOLDOUT-REVIEW.md` | the holdout test (`diff-HOLDOUT-METHOD.md`) | 78 unseen stories |
+| `reviews/diff-ONE-OUTLET-REVIEW.md`, `reviews/diff-LINKS-REVIEW.md` | No script names them now; written by an earlier run | One-outlet rows; link rows. Kept as the record |
+| `reviews/coverage-REVIEW.md` | `scripts/coverage.py --review` | Labelled set with how often runs covered each item. Gitignored (depends on local runs) |
 
-## Method and hand checks (written by hand)
-
-| File | What it is |
+| Method and hand check | What it is |
 |---|---|
-| `diff/FRESH-METHOD.md` | How the fresh-article link test was run and judged |
-| `diff/HOLDOUT-METHOD.md` | How the holdout test was run and judged (the three removal rules) |
-| `diff/CLAIMS-CHECK.md` | Hand check of "Attributed" rows with no obvious attribution (53 of 154 claims) |
+| `reviews/diff-FRESH-METHOD.md` | How the fresh-article link test was run and judged |
+| `reviews/diff-HOLDOUT-METHOD.md` | How the holdout test was run and judged (the three removal rules) |
+| `reviews/diff-CLAIMS-CHECK.md` | Hand check of "Attributed" rows with no obvious attribution (53 of 154 claims) |
 
 ## Local only (gitignored, not in git)
 
 - `bench/`: benchmark run summaries. Regenerate with `scripts/bench.py`.
 - `screens_current/`: screenshots from the latest test run, for inspection.
-- `coverage/REVIEW.md`: see above.
+- `reviews/coverage-REVIEW.md`: see above.
 
-## Possibly unused
+## Removed
 
-- `screens/`: the phase-0 screenshots of the demo, written by `scripts/golden_dump.py`, except for `settings.png`, which shows the current Appearance tab. No test compares against them now
-  (`tests/integration/test_ui_screens.py` uses `screens_live/`). Keep as the record, or remove after checking.
-- `status/labels.json`: see above.
+- `screens/`: the phase-0 screenshots of the demo. Nothing compared against them after `screens_live/` replaced them. `scripts/golden_dump.py` regenerates them if you need them again.

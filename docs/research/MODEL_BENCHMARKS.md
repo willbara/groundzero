@@ -6,7 +6,7 @@ article. Embedding models are compared on story grouping and on the cross-outlet
 
 **Current result (2026-12):** Unsloth Nemotron 3.5 Bolt E4B (UD-Q3_K_XL) is the default chat model. Qwen3.5-4B is the
 previous default and stays the faster of the two. e5 stays the embedding default. Earlier runs and the prompt sweep are
-in git history (`git show 91fa4aa:docs/MODEL_BENCHMARKS.md`).
+in git history (see the git history of this file).
 
 ## Setup
 
@@ -18,7 +18,7 @@ in git history (`git show 91fa4aa:docs/MODEL_BENCHMARKS.md`).
   earlier 6-core pin are not comparable.
 - **Coverage:** share of the 32-article draft label set's must-haves (117 items) found in the kept facts, by keyword
   check. It shows the key elements are present, not that each fact is right.
-- **Shape rule** (from [EXTRACTION.md](EXTRACTION.md)): at most 1 pronoun-led fact, 2 dates used as figures, 3 claims
+- **Shape rule** (from [EXTRACTION.md](../EXTRACTION.md)): at most 1 pronoun-led fact, 2 dates used as figures, 3 claims
   with no named speaker, per run. "3 of 3" means every seed met it.
 - **Verified:** share of proposed facts that pass the quote gate. **Dropped:** share the gate rejected.
 
@@ -110,7 +110,7 @@ benchmark-only; they break the no-reasoning rule.
   `archive/data-2026-12-06/` with a SHA-256 manifest. They were pruned from the repo on 2026-12-06.
 - Kept in the repo: the quality and CPU result files in `tests/golden/bench/`, and the diff rows the diff test reads:
   `tests/golden/diff/rows-9b-v15-s42.json`, `rows-9b-v15-s1.json`, `rows-9b-v15-s2.json`.
-- Candidates are in `[[candidates]]` in [config/models.toml](../config/models.toml). Model files live in `models/`
+- Candidates are in `[[candidates]]` in [config/models.toml](../../config/models.toml). Model files live in `models/`
   (gitignored).
 
 ## Reproduce

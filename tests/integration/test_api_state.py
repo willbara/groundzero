@@ -91,7 +91,7 @@ def test_settings_roundtrip_and_validation(any_client):
     assert client.put("/api/settings", json={"cutoff": "x"}).status_code == 422
     assert client.put("/api/settings", json={"cutoff": 99}).status_code == 422
     assert client.put("/api/settings", json={"evil": 1}).status_code == 422
-    assert client.put("/api/settings", json={"provider": "ollama"}).status_code == 422
+    assert client.put("/api/settings", json={"provider": "nope"}).status_code == 422
 
 
 def test_what_is_left_of_the_removed_api_option(any_client, any_db):

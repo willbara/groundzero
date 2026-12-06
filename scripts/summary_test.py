@@ -1,4 +1,4 @@
-"""The story summary's test on new stories: today's extraction, support check, group
+"""The story summary's test on new stories (docs/research/SUMMARY.md): today's extraction, support check, group
 check and summary, run on a copy of a database, for stories no earlier step used; then what is needed to judge it.
 
     uv run python scripts/summary_test.py data/inbox.db --inventory [--window HOURS]

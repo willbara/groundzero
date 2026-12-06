@@ -2,7 +2,7 @@
 
 **Stopped 2026-11-27, 8:51 PM CST.** The model is off and the inbox keeps collecting. The trial ran from 2026-11-26
 (fourth start) reading new articles only. The chat model ran on the **dev machine's GPU**, so its speed and memory say
-nothing about the i5-8500T. Full question-by-question record: `git show 91fa4aa:docs/TRIAL.md`.
+nothing about the i5-8500T. Full question-by-question record: the earlier versions of this file in git history.
 
 Raw records are local in `data/inbox-trial/` (gitignored: article text). `extractions.jsonl` holds every saved result
 with the text sent and the output; `samples.jsonl` holds memory and GPU use each minute; `events.jsonl` holds start and
@@ -13,7 +13,7 @@ chosen differently; don't pool them.
 
 - Runs sent the model only articles first seen after the trial started. A story qualified once its new articles alone
   came from 5 independent sources; at most 6 articles per story.
-- Automatic reading ignored articles first seen from midnight CST on 1 Dec (kept for the final test, ).
+- Automatic reading ignored articles first seen from midnight CST on 1 Dec (kept for the final test).
   **Extract facts** on a story reads all of it, including old articles.
 - Pass marks for the routine: no call on an article outside the window; no run ends in error; at most 1% of model
   calls fail. These say nothing about whether facts or matches are right.
@@ -31,7 +31,7 @@ chosen differently; don't pool them.
 | 7 | The chat model does the matching | Failed both forms. Not built. |
 | 8 | Readable, accurate lines (speaker names, whole quotes, credit cuts) | Built. Unmatched quotation marks 27 → 3. "Attributed" on plain statements left as is. |
 | 9 | Which articles are read: roundups skipped; closest-first choice | Built. Core share of picks 57.8% → 70.6%. Articles cut at 1,000 tokens (23 of 125 partly read). |
-| 10 | Item limit 8 instead of 5 | Adopted as prompt `v4l8` on 2026-12-01. Later superseded by v14 (see [EXTRACTION.md](EXTRACTION.md)). |
+| 10 | Item limit 8 instead of 5 | Adopted as prompt `v4l8` on 2026-12-01. Later superseded by v14 (see [EXTRACTION.md](../EXTRACTION.md)). |
 | 11 | Second look at each matched pair (model answers yes/no) | Failed on fresh stories: wrong 31.4% → 10.9%, against the 5% mark. Not built. |
 | 12 | Whole-group check, asked twice | Passed on 179 never-judged groups; built and live from 2:55 AM 27 Nov. See [GROUP_CHECK.md](GROUP_CHECK.md). |
 | 13 | A second checker model; a "3+ outlets only" rule | Neither built. See [GROUP_CHECK.md](GROUP_CHECK.md). |

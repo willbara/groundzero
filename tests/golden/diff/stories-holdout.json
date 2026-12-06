@@ -1,5 +1,5 @@
 {
- "about": "Holdout for the removal rules (HOLDOUT-METHOD.md). Article ids belong to data/cmp-fresh.db.",
+ "about": "Holdout for the removal rules (tests/golden/reviews/diff-HOLDOUT-METHOD.md). Article ids belong to data/cmp-fresh.db.",
  "stories": [
   {
    "id": "s1482",

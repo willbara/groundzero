@@ -11,7 +11,7 @@ proposed by the same code on the current data; each merge is one transaction, lo
 holds all an undo needs. `undo` puts one merged story back. Stop the inbox, or apply between runs: a run in progress
 also writes stories. Back the database up first (`scripts/backup_db.py`).
 
-Settings and their measurements: gz/pipeline/cluster.py (MERGE_SIM, MERGE_HORIZON_H, MERGE_RARE) and  N.
+Settings and their measurements: gz/pipeline/cluster.py (MERGE_SIM, MERGE_HORIZON_H, MERGE_RARE).
 """
 from __future__ import annotations
 

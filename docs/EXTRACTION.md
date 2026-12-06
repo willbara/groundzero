@@ -102,4 +102,4 @@ The held-out set takes the stories with the most outlets first, so it may not ca
 nominally about twice v4l8's on this test.
 
 Older prompts (v1, v4, v6, v8, v9 at limit 5) and the 2026-11-24 choice of v4 are in git history
-(`git show 91fa4aa:docs/EXTRACTION.md`).
+(see the git history of this file).

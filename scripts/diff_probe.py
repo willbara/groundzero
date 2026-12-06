@@ -1,6 +1,6 @@
 """Run the real extract -> verify -> diff stages on hand-picked correct same-event stories and print the result.
 
-Why: on the real corpus the clustering makes mega-stories (see notes.md), so the diff stage can't be judged
+Why: on the real corpus the clustering makes mega-stories, so the diff stage can't be judged
 there. tests/golden/diff/stories.json lists correct 2-4 outlet stories. This copies the frozen corpus,
 rebuilds those as the only stories, relaxes the cutoff and window (the product extracts a story only when
 `cutoff` independent outlets cover it, within `window` hours), and runs the pipeline with the configured prompt.

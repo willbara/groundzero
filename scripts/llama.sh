@@ -82,7 +82,7 @@ wrap() {  # target emulation: pinned cores + shared RAM cap, and a CPU quota whe
 start_one() {
   local which="$1" pidf="$RUN/$1$TAG.pid"
   if [[ -f "$pidf" ]] && kill -0 "$(cat "$pidf")" 2>/dev/null; then echo "$which already running (pid $(cat "$pidf"))"; return; fi
-  [[ -x "$BIN" ]] || { echo "llama-server not found at $BIN (see  install)"; exit 1; }
+  [[ -x "$BIN" ]] || { echo "llama-server not found at $BIN"; exit 1; }
   local model; [[ "$which" == chat ]] && model="$chat_model" || model="$embed_model"
   [[ -f "$model" ]] || { echo "model file missing: $model"; exit 1; }
   # shellcheck disable=SC2046

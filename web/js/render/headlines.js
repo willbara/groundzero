@@ -7,7 +7,7 @@ import { $, I, esc, fmt, fmtTime, plural, span } from "../util.js";
 /* ── headlines ── */
 // The list is drawn this many articles at a time; moreHeadlines() adds the next lot near the bottom. Search and
 // filters always cover every article.
-// shortcut: the page still downloads every article in the window. Fetching them in pieces is in notes.md's backlog.
+// shortcut: the page still downloads every article in the window. Fetching them in pieces is not built yet.
 const PAGE = 100;
 export function viewHeadlines() {
   const { k } = scopeOf();

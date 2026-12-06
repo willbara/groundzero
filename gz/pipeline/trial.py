@@ -1,4 +1,4 @@
-"""A live trial of extraction (docs/TRIAL.md): which articles runs may send to the model, and a record of
+"""A live trial of extraction (docs/research/TRIAL.md): which articles runs may send to the model, and a record of
 every result.
 
 On while the database has `extract_since` in `meta` (scripts/trial.py sets it). Runs then send the model only

@@ -1,6 +1,6 @@
 """Item limit 5 vs 8, scored on what the page shows: today's extraction, support check, diff and
 group check, on copies of a database, for stories no earlier step used. Only the limit and the output cap differ
-(640 vs 1024 tokens, as the first test, docs/TRIAL.md item 10).
+(640 vs 1024 tokens, as the first test, docs/research/TRIAL.md item 10).
 
     scripts/llama.sh start chat     # GZ_PROFILE=gpu
     uv run python scripts/limit_test.py data/inbox.db OUT_DIR [--n 40] [--seeds 42 43 44] [--skip-dir DIR ...]

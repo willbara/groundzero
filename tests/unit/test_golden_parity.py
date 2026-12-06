@@ -78,7 +78,7 @@ def test_totals(case):
 
 
 def test_fixture_has_each_gate_case():
-    """The deliberate cases named in  are really exercised."""
+    """The deliberate cases are really exercised."""
     g = json.loads((GOLDEN / "demo_1715.json").read_text())
     facts = {s["id"]: s["facts"] for s in g["stories"] if s["facts"]}
     iowa = [d for d in facts["n-iowa"]["dropped"] if "Friday" in d["t"]]

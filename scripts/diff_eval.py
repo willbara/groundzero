@@ -10,7 +10,7 @@ It replays saved model rows through today's support check and diff (embed server
     uv run python scripts/diff_eval.py PATH...              # named rows files
     uv run python scripts/diff_eval.py --detail PATH        # list the wrong rows, hidden facts and missed facts
     uv run python scripts/diff_eval.py --audit              # every distinct sentence and the facts it matched
-    uv run python scripts/diff_eval.py --review             # writes tests/golden/diff/REVIEW.md
+    uv run python scripts/diff_eval.py --review             # writes tests/golden/reviews/diff-REVIEW.md
 
 What is counted, per run (one run = one rows file = all 10 stories):
   rows true      "shared" rows where every outlet credited really states what the sentence says (by the labels)
@@ -44,6 +44,7 @@ from gz.llm import services  # noqa: E402
 from gz.pipeline import figures  # noqa: E402
 
 DIFF = ROOT / "tests" / "golden" / "diff"
+REVIEWS = ROOT / "tests" / "golden" / "reviews"
 
 
 def states(fact: dict, text: str) -> bool:
@@ -272,7 +273,7 @@ def write_review(gold: dict, runs: dict[str, dict]) -> None:
         out += ["", f"<details><summary>Unlabelled sentences ({len(rest)})</summary>", ""]
         out += [f"- {o} ({'fact' if k == 'unique' else k}): {t}" for o, k, t in rest]
         out += ["", "</details>"]
-    path = DIFF / "REVIEW.md"
+    path = REVIEWS / "diff-REVIEW.md"
     path.write_text("\n".join(out) + "\n")
     print(f"wrote {path.relative_to(ROOT)} ({len(out)} lines)")
 
@@ -300,7 +301,7 @@ def main() -> None:
     ap.add_argument("--corpus", default=str(ROOT / "data" / "corpus.db"))
     ap.add_argument("--detail", action="store_true", help="list wrong rows, hidden facts, false cards and missed facts")
     ap.add_argument("--audit", action="store_true", help="print every distinct sentence with the labels it matched")
-    ap.add_argument("--review", action="store_true", help="write tests/golden/diff/REVIEW.md")
+    ap.add_argument("--review", action="store_true", help="write tests/golden/reviews/diff-REVIEW.md")
     args = ap.parse_args()
     gold = json.loads((DIFF / "gold.json").read_text())
     runs = load_rows([Path(p) for p in args.rows] or sorted(DIFF.glob("rows-*.json")))

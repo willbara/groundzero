@@ -1,7 +1,7 @@
 # The story summary
 
 Status: **shipped as `sum1`; the frozen test failed three marks.** Parked for now. Code: `gz/pipeline/summary.py`.
-Plan and marks: [notes.md](../notes.md) §5 S. The full earlier write-up is in git history at `91fa4aa` (`docs/SUMMARY.md`).
+The full earlier write-up is in the git history of this file.
 
 ## What it does
 

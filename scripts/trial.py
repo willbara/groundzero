@@ -1,4 +1,4 @@
-"""Run and measure a live extraction trial on the inbox (docs/TRIAL.md).
+"""Run and measure a live extraction trial on the inbox (docs/research/TRIAL.md).
 
     scripts/inbox.sh stop
     uv run python scripts/trial.py start     # new articles only from now; model set to Local
@@ -34,7 +34,7 @@ from gz.pipeline import trial  # noqa: E402
 from gz.time import parse_iso, to_iso, utc_now  # noqa: E402
 
 DB = ROOT / "data" / "inbox.db"
-FINAL_TEST_CUTOFF = "2026-12-02T06:00:00Z"  # : articles from here on are for the final test
+FINAL_TEST_CUTOFF = "2026-12-02T06:00:00Z"  # Articles from here on are for the final test
 UNITS = ["gz-inbox", "gz-inbox-embed", "gz-inbox-chat"]
 CPU_SEC_PER_ARTICLE = 26.8  # measured on the emulated CPU target
 EVERY_S = 60

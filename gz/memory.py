@@ -1,4 +1,4 @@
-"""Keep the app's memory from growing with its threads ( T, "app memory climbs").
+"""Keep the app's memory from growing with its threads.
 
 glibc gives each thread that allocates its own memory pool ("arena") and keeps memory freed there for reuse. The app
 answers requests on a pool of up to 40 threads and runs pipeline steps on more, so every thread that once built the

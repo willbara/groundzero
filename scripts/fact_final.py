@@ -57,7 +57,7 @@ def connect(db: Path) -> sqlite3.Connection:
     return c
 
 
-DEV_FILES = ("data", "tests/golden", "docs")  # plus notes.md: any story id named there was looked at
+DEV_FILES = ("data", "tests/golden", "docs")
 DEV_SUFFIXES = {".json", ".jsonl", ".md", ".txt", ".py", ".csv"}
 
 
@@ -66,7 +66,7 @@ def used_in_development() -> tuple[set[str], set[str]]:
     databases share the s<number> form, so some unused stories are left out too."""
     ids, urls = set(), set()
     files = [p for root in DEV_FILES for p in (ROOT / root).rglob("*") if p.is_file() and p.suffix in DEV_SUFFIXES]
-    for path in (*files, ROOT / "notes.md"):
+    for path in files:
         ids |= set(re.findall(r"\bs\d{1,6}\b", path.read_text(errors="ignore")))
     for path in (ROOT / "data").rglob("*.db"):
         if path.name.startswith("inbox") or "backups" in path.parts:

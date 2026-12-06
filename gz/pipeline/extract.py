@@ -40,7 +40,7 @@ SPAN = timedelta(hours=24)  # how far apart the articles read for one story may 
 QUALITY_RANK = {"F": 0, "P": 1, "T": 2}
 # Briefings that run through several stories but that the grouping rule lets in. Not read: their items would show
 # other stories' news as facts about this one. Live pages ("as it happened") are not matched by wording: 3 of 13
-# checked covered one story only (docs/TRIAL.md).
+# checked covered one story only (docs/research/TRIAL.md).
 _BRIEFING = re.compile(r"\|\s*first thing\s*$|^daily on [a-z]+:", re.I)
 _NO_AMOUNT = re.compile(r"(?:0|zero|no|none)(?: [a-z]+)?", re.I)
 _SAYS_NONE = re.compile(r"\b(?:no|none|zero|nobody)\b", re.I)
@@ -202,7 +202,7 @@ class StoryResult:
 @dataclass
 class ExtractOptions:
     model: str
-    trunc: int = 1500  # tokens of each article read
+    trunc: int = 1500  # tokens of each article read (1000 before 2026-12-02)
     max_tokens: int = 640
     temperature: float = 0.1
     seed: int = 42

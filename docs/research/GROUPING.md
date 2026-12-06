@@ -1,7 +1,7 @@
 # Grouping research
 
-Status: **parked** (2026-12-03). Code: `gz/pipeline/cluster.py`. Open items: [notes.md](../notes.md) §5 B and N.
-Earlier runs and full tables are in git history (`git log -- docs/GROUPING.md`).
+Status: **parked** (2026-12-03). Code: `gz/pipeline/cluster.py`. Open items are listed at the end of the status notes.
+Earlier runs and full tables are in git history (`git log -- docs/research/GROUPING.md`).
 
 ## Where it stands
 
@@ -28,7 +28,7 @@ Nothing from these attempts is in the code. The one-feed margin rule was built, 
 
 1. **Decide first** whether the 0.95 mark covers every story or only those with two or more outlets.
 2. **Use new articles.** The labelled sets have been looked at repeatedly; any new attempt needs articles no earlier
-   test used. Keep the inbox collecting, and respect the first-seen lock in [notes.md](../notes.md) §3.
+   test used. Keep the inbox collecting, and respect the first-seen lock.
 3. **Freeze the marks before measuring.** The 2026-12-03 marks were: precision ≥ 0.950 on added-apart, no more than
    3 grab-bags; precision at least the replayed control and recall loss ≤ 0.020 on corpus and orig-revised; zero
    cross-folder stories; at most 10% higher median time per article.

@@ -33,6 +33,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+REVIEWS = ROOT / "tests" / "golden" / "reviews"
 OLD_SIM = 0.88
 sys.path.insert(0, str(ROOT))
 
@@ -210,7 +211,7 @@ def detail(gold: Gold, s: dict, db: Database) -> None:
 
 
 def write_review(labels: dict, path: Path) -> None:
-    """The labels with their headlines, to check by eye: LABELS-REVIEW.md beside the labels."""
+    """The labels with their headlines, to check by eye: cluster-<labels>-REVIEW.md in tests/golden/reviews/."""
     t = {int(i): v for i, v in labels["titles"].items()}
     under = {k: u for u, ks in labels["umbrellas"].items() for k in ks}
     out = [f"# Grouping labels: {path.stem}", "", labels["about"], "",
@@ -224,7 +225,7 @@ def write_review(labels: dict, path: Path) -> None:
         out += ["", f"## {key}: {len(ids)} articles{tag}", ""] + [f"- [ ] {i}: {t[i]}" for i in ids]
     for name, key in (("Roundups (belong to no story)", "roundups"), ("Arguable, left out of scoring", "unsure")):
         out += ["", f"## {name}", ""] + [f"- [ ] {i}: {t[i]}" for i in labels[key]]
-    target = path.with_name(path.stem + "-REVIEW.md")
+    target = REVIEWS / f"cluster-{path.stem}-REVIEW.md"
     target.write_text("\n".join(out) + "\n")
     print(f"wrote {target}")
 

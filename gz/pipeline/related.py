@@ -4,7 +4,7 @@ Words that run all through a story ("Nvidia", "Huang") say nothing about whether
 point; words that few of its sentences use ("pardon", "refresh") do. The score is the cosine of the two sentences'
 words, each weighted by how rare it is among all the sentences of the story's articles.
 
-Chosen on 61 stories judged by hand (tests/golden/diff/FRESH-REVIEW.md); it can only remove links.
+Chosen on 61 stories judged by hand (tests/golden/reviews/diff-FRESH-REVIEW.md); it can only remove links.
 """
 from __future__ import annotations
 

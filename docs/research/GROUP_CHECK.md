@@ -33,7 +33,7 @@ Cost (Qwen 4B, emulated i5-8500T): +21.0% time per story, about 6 s per group.
 
 ## The standard it is judged by
 
-Rule 11 in [notes.md](../notes.md): a shown group must make one point, and no group may mix different stories.
+Rule 11: a shown group must make one point, and no group may mix different stories.
 Verdicts are per whole group, with a reason:
 
 - **Right:** one specific fact, action or statement is told by every line. Different wording, extra detail, extra

@@ -23,6 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GOLD = ROOT / "tests" / "golden" / "coverage" / "gold.json"
+REVIEWS = ROOT / "tests" / "golden" / "reviews"
 DUMPS = ROOT / "data" / "bench"
 KEPT = ("verified", "moved")
 
@@ -181,7 +182,7 @@ def write_review(gold: dict) -> None:
             out.append(f"- [ ] {tag}: {m['says']}  \n  `covered {c_all}/{len(runs)} · v4 {c_v4}/{len(v4_runs)}` · needs: "
                        + " + ".join(f"`{n}`" for n in m["needs"]))
         out += ["", "Missing from this article? ", ""]
-    path = GOLD.with_name("REVIEW.md")
+    path = REVIEWS / "coverage-REVIEW.md"
     path.write_text("\n".join(out) + "\n")
     print(f"wrote {path.relative_to(ROOT)} ({len(out)} lines)")
 
@@ -193,7 +194,7 @@ def main() -> None:
     ap.add_argument("--recorded", action="store_true",
                     help="use the verdicts recorded when the run was made (default: re-run today's gate on the saved facts)")
     ap.add_argument("--review", action="store_true",
-                    help="write tests/golden/coverage/REVIEW.md: the labelled set as a readable sheet, with how often runs covered each item")
+                    help="write tests/golden/reviews/coverage-REVIEW.md: the labelled set as a readable sheet, with how often runs covered each item")
     ap.add_argument("--no-groups", action="store_true", help="skip the per-prompt summary over seeds")
     args = ap.parse_args()
     gold = json.loads(GOLD.read_text())

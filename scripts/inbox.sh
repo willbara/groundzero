@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The live inbox: the app and the embed server as systemd --user transient units, collecting the feeds into
-# data/inbox.db. Open http://127.0.0.1:8000. The chat model is off, except during a trial (docs/TRIAL.md):
+# data/inbox.db. Open http://127.0.0.1:8000. The chat model is off, except during a trial (docs/research/TRIAL.md):
 # then `start` also runs a chat server on :8084 (GPU build; GZ_INBOX_CHAT=cpu for the CPU one, not pinned to cores) and a sampler.
 #
 #   scripts/inbox.sh start | stop | status | logs

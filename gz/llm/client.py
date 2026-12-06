@@ -100,7 +100,7 @@ class LlamaClient:
         self.timeout = timeout_s
         self.http = httpx.AsyncClient(base_url=self.base, timeout=timeout_s, transport=transport)
         # Benchmark-only switch (scripts/bench.py --no-reasoning-format). With it off, schema calls omit
-        # reasoning_format; LFM2.5 fails its grammar sampler when the field is sent (see docs/MODEL_BENCHMARKS.md).
+        # reasoning_format; LFM2.5 fails its grammar sampler when the field is sent (see docs/research/MODEL_BENCHMARKS.md).
         self.reasoning_format_none = True
 
     async def aclose(self) -> None:

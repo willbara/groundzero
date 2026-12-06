@@ -14,7 +14,7 @@ DEFAULTS: dict[str, Any] = {
     "theme": "dark", "clock": "24h", "hue": 32, "sat": 92, "grain": 0.08, "glow": 1,
     "readerSize": "standard", "uiScale": 100, "readFont": "serif", "readLeading": "standard",
     "readWidth": "standard", "paraGap": "standard", "listDensity": "comfortable",
-    "provider": "local", "ollamaUrl": "http://example.lan:11434", "model": "qwen3:4b", "numCtx": 2048, "trunc": 1500,
+    "provider": "local", "trunc": 1500,
     "minSources": 5,  # independent outlets before a group of articles is listed as a story
     "ovTop": 10,  # stories Overview lists in each category
     "ovRank": "trending",  # how Overview orders them (web/js/render/overview.js, OV_RANKS)

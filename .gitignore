@@ -24,6 +24,6 @@ models/
 # local benchmark output: run results and per-run fact dumps (regenerate with scripts/bench.py)
 tests/golden/bench/
 # generated sheet for reviewing the labelled set (scripts/coverage.py --review); coverage counts come from local runs
-tests/golden/coverage/REVIEW.md
-# personal todo list with local directory links: never commit
-notes.md
+tests/golden/reviews/coverage-REVIEW.md
+# local archive: frozen data and run outputs (kept on the Seagate drive, not in the repo)
+archive/

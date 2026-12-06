@@ -1,5 +1,5 @@
 {
- "about": "Fresh-article test of the link rules (FRESH-METHOD.md). Article ids belong to data/cmp-fresh.db.",
+ "about": "Fresh-article test of the link rules (tests/golden/reviews/diff-FRESH-METHOD.md). Article ids belong to data/cmp-fresh.db.",
  "stories": [
   {
    "id": "s162",

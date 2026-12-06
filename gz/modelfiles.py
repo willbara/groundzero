@@ -27,7 +27,7 @@ import httpx
 from .config import ROOT, Config, bench_file
 
 ROLES = ("chat", "embed")
-# what the final test and the clustering thresholds were measured with
+# what the final test and the clustering thresholds were measured with (docs/research/GROUP_CHECK.md)
 TESTED = {"chat": "Qwen3.5-4B-Q4_K_M.gguf", "embed": "multilingual-e5-small-spm-Q8_0.gguf"}
 HF = "https://huggingface.co"
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.gguf$")
