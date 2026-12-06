@@ -135,3 +135,7 @@ The service is built: the planned phases 0 to 8b are done.
 > **Not yet reliable:** matching facts across outlets. A group can still join lines that don't make the same point. The [group check](docs/research/GROUP_CHECK.md), live since 2026-11-27, removes most such groups on the test set. It now runs on Nemotron, and that model has only a diagnostic result so far, not a clean test on new stories.
 
 Still open: validation on the CPU-only target, a profile for stronger machines, and Miniflux and FreshRSS sync.
+
+## Licence
+
+Groundzero is licensed under the GNU Affero General Public License v3.0 (see [LICENSE](LICENSE)). If you run a modified copy as a network service, you must offer its source to its users.
