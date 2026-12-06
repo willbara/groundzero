@@ -43,6 +43,11 @@ timeout_s = 180
 # own cache still reuses the system prompt, so prompt speed is unchanged. 0 disables it.
 cache_ram_mb = 256
 
+# Extra llama-server flags for one chat model, keyed by its file name (models/chat.gguf links to one of these).
+# Nemotron 3.5 writes its reasoning into the reply unless its reasoning budget is 0; the JSON then never arrives.
+[chat_server_args]
+"Unsloth-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf" = "--reasoning-budget 0"
+
 [embed]
 url = "http://127.0.0.1:8082"
 model = "models/embed.gguf"

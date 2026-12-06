@@ -28,6 +28,9 @@ def out(k, v):
 for sec in ("runtime", "budget", "emulate", "chat", "embed", "gpu"):
     for k, v in c.get(sec, {}).items():
         out(f"{sec}_{k}", v)
+# Per-model server flags for the chat model: the file it resolves to (GZ_CHAT_MODEL overrides, as for bench runs).
+chat_file = os.path.realpath(os.path.join(os.environ["ROOT"], os.path.expanduser(os.environ.get("GZ_CHAT_MODEL") or c["chat"]["model"])))
+out("chat_server_args", c.get("chat_server_args", {}).get(os.path.basename(chat_file), ""))
 PY
 )"
 
@@ -51,7 +54,7 @@ build_cmd() {  # $1 = chat|embed  -> prints the llama-server argv
     [[ "$PROFILE" == gpu ]] && { ctx="$gpu_chat_ctx"; np="$gpu_chat_parallel"; }
     echo "$BIN" -m "$chat_model" --host 127.0.0.1 --port "$(port_of "$chat_url")" \
       -c "$ctx" -np "$np" -ngl "$ngl" -t "$chat_threads" --jinja \
-      ${chat_cache_ram_mb:+--cache-ram "$chat_cache_ram_mb"} ${GZ_CHAT_EXTRA_ARGS:-}
+      ${chat_cache_ram_mb:+--cache-ram "$chat_cache_ram_mb"} ${chat_server_args:-} ${GZ_CHAT_EXTRA_ARGS:-}
   else
     echo "$BIN" -m "$embed_model" --host 127.0.0.1 --port "$(port_of "$embed_url")" \
       --embeddings --pooling "$embed_pooling" -c "$embed_ctx" -ngl "$ngl" -t "$embed_threads"
