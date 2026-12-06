@@ -1,6 +1,44 @@
-# Groundzero
+<div align="center">
 
-A self-hosted news reader that groups coverage into stories and shows how many **independent** outlets covered each one. Syndicated copies count once.
+<h1>
+  <img src="web/icon.svg" alt="" width="128" height="128"><br>
+  Groundzero
+</h1>
+
+<img src="docs/img/overview.png" alt="Groundzero Overview showing top stories ranked by independent coverage" width="100%">
+
+**An RSS reader that helps you read the whole story.**
+
+Groundzero is a self-hosted RSS reader that groups coverage across outlets, counts independent reporting, and shows you what your feeds missed — all on your own machine.
+
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)](LICENSE)
+![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)
+![Self-hosted](https://img.shields.io/badge/self--hosted-yes-2ea44f?style=flat-square)
+![CPU only](https://img.shields.io/badge/CPU--only-yes-6e7681?style=flat-square)
+![Data stays local](https://img.shields.io/badge/data-stays%20local-8957e5?style=flat-square)
+![Status: beta](https://img.shields.io/badge/status-beta-orange?style=flat-square)
+
+<p align="center">
+  <a href="#what-is-groundzero">Overview</a> &bull;
+  <a href="#features">Features</a> &bull;
+  <a href="#screenshots">Screenshots</a> &bull;
+  <a href="#quick-start">Quick Start</a> &bull;
+  <a href="#how-a-run-works">How It Works</a> &bull;
+  <a href="#model-servers">Models</a> &bull;
+  <a href="#documentation">Docs</a>
+</p>
+
+</div>
+
+---
+
+<a id="what-is-groundzero"></a>
+
+## 📰 What is Groundzero?
+
+Groundzero is an RSS reader for people who want to understand the news, not just scroll it. It collects your feeds, groups articles that cover the same story, counts how many **independent** outlets reported it, and shows you the stories your sources missed. Syndicated copies count once.
+
+The point is not more headlines. It is a clearer view of what is actually happening, with the receipts kept close: facts must quote their article word for word, and every outlet is counted once.
 
 It runs light on modest hardware and makes use of stronger machines. The accuracy bar is the same on both: a weaker machine may show fewer groups, never wrong ones.
 
@@ -11,57 +49,74 @@ It runs light on modest hardware and makes use of stronger machines. The accurac
 | **Data** | Stays on your machine. The page loads nothing from other hosts |
 | **Stack** | Python 3.12, SQLite, llama.cpp for the local models |
 
-## Features
+<a id="features"></a>
 
-**Feeds.** Add sources by URL or import OPML. Organize them into folders, and the app tracks each feed's health, backs off on errors, and fetches only what changed. Sites behind a paywall can be marked as such.
+## ✨ Features
 
-**Stories.** Articles are grouped into stories inside each folder, so a roundup or a shopping post never joins a news story. The Overview shows the top stories per category, and the Daily digest lists the day's biggest stories with folders that collapse. Search and All headlines cover everything, and the Coverage page shows who covered a story and who didn't.
+### Feeds and reading
 
-**Blindspots.** Shows stories that other outlets covered and your sources missed, with a coverage table.
+- **Add sources your way.** Add feeds by URL or import OPML. Organize them into folders, mark sites behind a paywall, and keep everything in one place.
+- **Feeds that look after themselves.** Groundzero tracks each feed's health, backs off on errors, fetches only what changed, and records edits as revisions.
+- **Read the way you want.** Search, All headlines, saved articles, mute words, themes and a 12-hour clock. Browsers receive live progress during a run.
 
-**Facts.** For the most-covered stories, a local model pulls out facts. Each fact must quote its article word for word, keep its numbers and keep its attribution, and code checks all of that. Facts from different outlets appear side by side with each outlet's own sentence. The app never says whether outlets agree.
+### Stories and coverage
 
-**Reading.** Save articles, mute words, pick a theme, and choose a 12-hour clock. Browsers receive live progress during a run.
+- **One story, not a pile of links.** Articles are grouped into stories inside each folder, so a roundup or a shopping post never joins a news story.
+- **Overview and Daily digest.** The Overview shows top stories per category; the Daily digest lists the day's biggest stories with folders that collapse.
+- **Coverage and Blindspots.** See who covered a story, who didn't, and which stories other outlets covered while your sources missed them.
+- **Independent counts.** A story's rank is driven by the number of independent outlets reporting it. Syndicated copies count once.
 
-**Your data.** Export and restore settings and saved articles as JSON, download a checked copy of the whole database, or import and export OPML. Scheduled backups are built in.
+### Facts with receipts
 
-**Images and icons.** Article images and source icons are fetched and served by the app, so the page never contacts a publisher.
+- **Local extraction.** For the most-covered stories, a local model pulls out facts from one article per outlet.
+- **Checked by code.** Each fact must quote its article word for word, keep its numbers and keep its attribution. Code verifies all of that before anything is shown.
+- **Side by side, never a verdict.** Facts from different outlets appear with each outlet's own sentence. The app never says whether outlets agree.
 
-## Quick start
+### Private by default
+
+- **Nothing leaves the page.** Article images and source icons are fetched and served by the app, so the page never contacts a publisher.
+- **Your data stays yours.** Export and restore settings and saved articles as JSON, download a checked copy of the whole database, or import and export OPML. Scheduled backups are built in.
+- **No cloud required.** The app runs on CPU, with no GPU and no third-party API keys. Model servers are optional; ingest, coverage and headlines work without them.
+
+
+<p align="center">
+  <img src="docs/img/digest.png" alt="Daily digest" width="49%">
+  <img src="docs/img/coverage.png" alt="Coverage view" width="49%">
+</p>
+
+<details>
+<summary><strong>More screens</strong></summary>
+
+![Headlines, grouped by story](docs/img/headlines.png)
+
+![Sources, with feed health and full-text coverage](docs/img/sources.png)
+
+![Settings, with theme, reading font and live preview](docs/img/settings.png)
+
+</details>
+
+<a id="quick-start"></a>
+
+## ⚡ Quick start
+
+You need Python 3.12 and [uv](https://docs.astral.sh/uv/). An optimal full stack wants about 8–10 GB of RAM; no GPU is required.
 
 ```sh
 uv sync
 scripts/dev.sh                   # http://127.0.0.1:8000
 ```
 
-Add feeds in **Sources** (or import OPML), or load the example list with `uv run python scripts/add_feeds.py`, then press **Run now**. For background collection with the chat model off, use `scripts/inbox.sh start`. For a production-style run, use `uv run python -m gz`.
-
-## Model servers
-
-Models run under llama.cpp, pinned to commit `12d47ba`. Everything lives in the repo under `.local/` and `models/`, both gitignored.
-
-The chat model is Unsloth Nemotron 3.5 Bolt E4B (UD-Q3_K_XL), linked as `models/chat.gguf`. The embed model is multilingual-e5-small, which you build yourself from the official weights because the prebuilt conversions are unusable. Start both with `scripts/llama.sh start` (also `status`, `stop` and `flags`).
-
-Ingest, coverage and headlines work without the servers. Clustering needs embed, and extraction needs chat.
-
-<details>
-<summary>Build llama.cpp and the embed model</summary>
+Add feeds in **Sources** (or import OPML), or load the example list:
 
 ```sh
-uv venv .local/tools && uv pip install --python .local/tools/bin/python cmake
-git clone --depth 1 https://github.com/ggml-org/llama.cpp .local/llama.cpp
-git -C .local/llama.cpp checkout 12d47ba
-PATH=$PWD/.local/tools/bin:$PATH cmake -S .local/llama.cpp -B .local/llama.cpp/build-cpu -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON \
-  -DGGML_BMI2=ON -DGGML_AVX512=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
-PATH=$PWD/.local/tools/bin:$PATH cmake --build .local/llama.cpp/build-cpu -j --target llama-server llama-bench
+uv run python scripts/add_feeds.py
 ```
 
-Build the embed file with `scripts/convert_embed.py` (the commands are at the top of that script). A wrong tokenizer still loads, but makes every text look alike.
+Then press **Run now**. To start the chat and embed servers too, use `scripts/dev.sh --with-llm`. For background collection with the chat model off, use `scripts/inbox.sh start`. For a production-style run, use `uv run python -m gz`.
 
-</details>
+<a id="how-a-run-works"></a>
 
-## How a run works
+## 🔁 How a run works
 
 ```
 ingest → quality → embed → cluster → tally → extract → verify → diff
@@ -80,7 +135,36 @@ Runs happen hourly or on **Run now**, one at a time.
 | verify | Keep only facts whose quote, numbers and attribution check out | |
 | diff | Match facts across outlets, then drop lines that don't share the fact | embed, chat |
 
-## Backups
+<a id="model-servers"></a>
+
+## 🧠 Model servers
+
+Models run under llama.cpp, pinned to commit `12d47ba`. Everything lives in the repo under `.local/` and `models/`, both gitignored.
+
+The chat model is Unsloth Nemotron 3.5 Bolt E4B (UD-Q3_K_XL), linked as `models/chat.gguf`. The embed model is multilingual-e5-small, which you build yourself from the official weights because the prebuilt conversions are unusable. Start both with `scripts/llama.sh start` (also `status`, `stop` and `flags`).
+
+Without the model servers, a run still ingests and tallies coverage; it skips clustering and extraction.
+
+<details>
+<summary><strong>Build llama.cpp and the embed model</strong></summary>
+
+```sh
+uv venv .local/tools && uv pip install --python .local/tools/bin/python cmake
+git clone --depth 1 https://github.com/ggml-org/llama.cpp .local/llama.cpp
+git -C .local/llama.cpp checkout 12d47ba
+PATH=$PWD/.local/tools/bin:$PATH cmake -S .local/llama.cpp -B .local/llama.cpp/build-cpu -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON \
+  -DGGML_BMI2=ON -DGGML_AVX512=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
+PATH=$PWD/.local/tools/bin:$PATH cmake --build .local/llama.cpp/build-cpu -j --target llama-server llama-bench
+```
+
+Build the embed file with `scripts/convert_embed.py` (the commands are at the top of that script). A wrong tokenizer still loads, but makes every text look alike.
+
+</details>
+
+<a id="backups"></a>
+
+## 💾 Backups
 
 Export and restore are under **Settings → Data**. Restore shows what it would change before it does anything.
 
@@ -89,7 +173,7 @@ Scheduled backups: `uv run python scripts/backup_db.py`.
 To put a downloaded database in place, stop the app, move the old database and its `-wal` and `-shm` files aside together, copy the download to `data/inbox.db`, and start again.
 
 <details>
-<summary>Commands</summary>
+<summary><strong>Commands</strong></summary>
 
 ```sh
 scripts/inbox.sh stop
@@ -100,20 +184,28 @@ scripts/inbox.sh start
 
 </details>
 
-## Deploy
+<a id="deploy"></a>
+
+## 🚀 Deploy
 
 Use `scripts/install_units.sh` for systemd. For a container, `deploy/Containerfile` runs the app only; model servers stay on the host. Binding beyond localhost requires `GZ_SERVER__AUTH_TOKEN`. Settings are in [docs/CONFIG.md](docs/CONFIG.md).
 
-## Tests
+<a id="tests"></a>
+
+## 🧪 Tests
 
 ```sh
-uv run pytest                    # no network, no model
+uv run pytest tests/unit -q      # fast: no network, model or browser
+uv run pytest                    # full suite, no network or model
 uv run pytest -m llm             # needs running model servers
 uv run pytest -m live            # three real feeds
 ```
 
+CI runs `ruff` and the unit tests on every push and pull request.
 
-## Documentation
+<a id="documentation"></a>
+
+## 📚 Documentation
 
 | File | Covers |
 |---|---|
@@ -126,14 +218,41 @@ uv run pytest -m live            # three real feeds
 | [docs/research/MODEL_BENCHMARKS.md](docs/research/MODEL_BENCHMARKS.md) | Model measurements |
 | [tests/golden/README.md](tests/golden/README.md) | Golden test data and review sheets |
 
-## Status
+<a id="status"></a>
 
-The service is built: the planned phases 0 to 8b are done.
+## 📌 Status
+
+The core service is built and usable.
 
 > **Not yet reliable:** matching facts across outlets. A group can still join lines that don't make the same point. The [group check](docs/research/GROUP_CHECK.md), live since 2026-11-27, removes most such groups on the test set. It now runs on Nemotron, and that model has only a diagnostic result so far, not a clean test on new stories.
 
 Still open: validation on the CPU-only target, a profile for stronger machines, and Miniflux and FreshRSS sync.
 
-## Licence
+<a id="contributing"></a>
+
+## Contributing
+
+Bug reports and pull requests are welcome. Before sending a change, run:
+
+```sh
+uv run ruff check .
+uv run pytest tests/unit -q
+```
+
+<a id="security"></a>
+
+## Security
+
+Groundzero binds to `127.0.0.1` by default and refuses requests addressed to other host names unless `server.auth_token` is set. See [SECURITY.md](SECURITY.md) for how to report a vulnerability privately.
+
+<a id="credits"></a>
+
+## Credits
+
+Built on [llama.cpp](https://github.com/ggml-org/llama.cpp). The interface uses Inter, JetBrains Mono and Source Serif 4, all under the SIL Open Font License (see `web/fonts/`).
+
+<a id="licence"></a>
+
+## ⚖️ Licence
 
 Groundzero is licensed under the GNU Affero General Public License v3.0 (see [LICENSE](LICENSE)). If you run a modified copy as a network service, you must offer its source to its users.

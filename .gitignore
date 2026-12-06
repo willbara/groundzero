@@ -7,6 +7,8 @@ data/
 # models & secrets
 *.gguf
 .env
+.env.*
+!.env.example
 config/secrets.toml
 # python
 .venv/
@@ -14,13 +16,31 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
-# test artifacts
-tests/golden/screens_current/
-test-results/
-models/
+.mypy_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
 # repo-local toolchain: cmake venv, llama.cpp source + builds
 .local/
+# model files
+models/
+# local planning notes
+/PLAN.md
+# test artifacts
+tests/golden/screens_current/
 # local benchmark output: run results and per-run fact dumps (regenerate with scripts/bench.py)
 tests/golden/bench/
 # generated sheet for reviewing the labelled set (scripts/coverage.py --review); coverage counts come from local runs
 tests/golden/reviews/coverage-REVIEW.md
+test-results/
+playwright-report/
+# editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+# Claude Code local settings
+.claude/settings.local.json
+.claude/*.lock
