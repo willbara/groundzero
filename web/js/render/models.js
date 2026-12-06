@@ -101,14 +101,9 @@ function table(d, runActive) {
 export function filesHTML() {
   const d = st.models;
   if (!d) return `<div id="mdlFiles"><p class="note" style="margin:0 0 12px">${st.modelsErr ? `Couldn't read model files${S.developerTools ? ` · ${esc(st.modelsErr)}` : ""}` : "Reading model files…"}</p></div>`;
-  const runActive = !!st.servers?.runActive, have = new Set(d.files.map(f => f.name));
-  const off = d.active.chat && d.active.chat !== d.tested.chat;
-  const back = off && have.has(d.tested.chat)
-    ? `<div class="callout t-amber mf-off">${I("alert")}<div><p>The chat model <b>${esc(d.active.chat)}</b> is untested with Groundzero. Its facts may be less accurate.</p></div>
-       <button type="button" class="btn sm tone t-amber act" data-act="mfuse" data-n="${esc(d.tested.chat)}">Back to ${esc(d.tested.chat.replace(/\.gguf$/, ""))}</button></div>` : "";
+  const runActive = !!st.servers?.runActive;
   const used = d.disk.total - d.disk.free, pct = Math.round(used / d.disk.total * 100);
   return `<div id="mdlFiles">
-    ${back}
     <div class="mf-disk"><span>${I("stack")}<b>${size(d.used)}</b> in ${d.files.length} file${d.files.length === 1 ? "" : "s"}</span><span class="mf-disk-free">${size(d.disk.free)} free of ${size(d.disk.total)}</span>
       <div class="meter t-${pct > 90 ? "rose" : pct > 75 ? "amber" : "slate"}" role="img" aria-label="Disk ${pct}% used"><i style="width:${pct}%"></i></div></div>
     ${d.files.length ? table(d, runActive) : `<p class="note" style="margin:0 0 12px">No model files yet. Download one below.</p>`}
@@ -178,7 +173,6 @@ export function useForChat(name, sure = false) {
     const tested = f.tested.includes("chat");
     openModal(`<div class="m-head"><h3>Use ${esc(name)} for chat?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
       <div class="m-body">
-        ${tested ? "" : `<div class="callout t-amber" style="margin-bottom:12px">${I("alert")}<div><p><b>Untested.</b> Groundzero's prompt was tested with ${esc(d.tested.chat)}. Facts from this model haven't been checked and may be less accurate.</p></div></div>`}
         <p style="margin:0">${running ? "The chat server starts again on it: runs skip fact extraction for the minute it takes to load." : "The chat server loads it the next time it starts."} ${esc(d.active.chat || "The current file")} stays in models/, so switching back is one click.</p></div>
       <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-${tested ? "orange" : "amber"}" data-act="mfusego" data-n="${esc(name)}">Use for chat</button></div>`);
     return;

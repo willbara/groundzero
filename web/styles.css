@@ -1059,7 +1059,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .mf-inuse { font: 600 10.5px var(--mono); letter-spacing: .04em; color: var(--muted); }
 .mf-lock { display: flex; align-items: flex-start; gap: 7px; margin: 0 0 14px; }
 .mf-lock .i { flex: none; margin-top: 2px; }
-.set-card > div > .callout.mf-off { margin: 0 0 12px; padding: 10px 14px; }
 /* Hugging Face: a repo to list, its files, and downloads with their progress */
 .mf-hf { padding-top: 12px; border-top: 1px solid var(--line); }
 .mf-hf label { display: block; margin-bottom: 6px; font-size: 15px; color: var(--text-strong); }
