@@ -5,7 +5,7 @@ import { checkAlerts, setDesktop, toggleFollow, toggleMuteStory } from "./alerts
 import { refresh } from "./live.js";
 import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickCoverageSources, pickSet, pickSources, removeFeed, removeFolder, renameFolder, saveCoverageSources, saveFeed, saveFeedURL, saveFolder, savePick, testFeed } from "./modals.js";
 import { observePreviews } from "./previews.js";
-import { closestKey } from "./render/blind.js";
+import { closestKey, pickSideA } from "./render/blind.js";
 import { closeNotes, notesAction, renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView, toggleNotes } from "./render/chrome.js";
 import { coverageEligible, revealCoverageStory, setCoverageLimit } from "./render/coverage.js";
 import { drawList, readerHTML, shownStories } from "./render/digest.js";
@@ -117,7 +117,12 @@ export function bindActions() {
       }
       case "fsel": st.folderSel = el.dataset.f; st.srcPick.clear(); renderView(true); $(`[data-act="fsel"][data-f="${st.folderSel}"]`).focus({ preventScroll: true }); break;
       case "srcmove": movePicked(el); break;
-      case "scope": setScope(el.dataset.scope); break;
+      case "scope": {
+        // on Blindspots an outlet picks Side A instead of filtering the page
+        const feed = el.dataset.scope.startsWith("feed:") ? el.dataset.scope.slice(5) : null;
+        if (feed && st.view === "blind" && FD[feed]) { pickSideA(feed); renderView(true); break; }
+        setScope(el.dataset.scope); break;
+      }
       case "fold": { e.stopPropagation(); const fo = FM[el.dataset.f]; fo.open = !fo.open; renderSide(); break; }
       case "dfold": {
         const f = el.dataset.f;

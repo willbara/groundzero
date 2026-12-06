@@ -3,7 +3,7 @@ import { refresh } from "../live.js";
 import { syncAddress } from "../nav.js";
 import { palette } from "../modals.js";
 import { observePreviews } from "../previews.js";
-import { viewBlind } from "./blind.js";
+import { blindSideA, viewBlind } from "./blind.js";
 import { fav, modelName, sThumb } from "./common.js";
 import { viewCoverage } from "./coverage.js";
 import { shownStories, viewDigest, visibleStories } from "./digest.js";
@@ -29,18 +29,28 @@ export function renderRail() {
     <button class="rail-btn desk-only" data-act="theme" aria-label="Toggle theme" data-tip="${esc("<b>Toggle theme</b>")}">${I(document.documentElement.dataset.theme === "light" ? "moon" : "sun")}</button>
     <button class="rail-btn" data-act="view" data-v="settings" aria-label="Settings" ${st.view === "settings" ? 'aria-current="page"' : ""} data-tip="${esc("<b>Settings</b>")}">${I("settings")}</button>`;
 }
+// the sidebar row that shows as chosen: on Blindspots, the outlets on Side A; elsewhere, the page's scope
+const chosenFn = () => {
+  const a = st.view === "blind" ? blindSideA() : null;
+  return sc => a ? sc.startsWith("feed:") && a.includes(sc.slice(5)) : sc === st.scope;
+};
+// repaints only the highlight, so the sidebar keeps its scroll position
+export function paintSideActive() {
+  const chosen = chosenFn();
+  document.querySelectorAll("#side .tree [data-act='scope']").forEach(el => el.classList.toggle("active", chosen(el.dataset.scope)));
+}
 export function renderSide() {
   $(".app").classList.toggle("no-side", !hasSide() || S.sideCollapsed);
-  const { count: cnt, folders } = sideTree();
+  const { count: cnt, folders } = sideTree(), chosen = chosenFn();
   $("#side").innerHTML = `
     <div class="side-head"><h2>Feeds</h2><button class="icon-btn" data-act="sidetoggle" aria-label="Hide feeds" data-tip="${esc("<b>Hide feeds</b><span class='m'>[</span>")}">${I("sidebar")}</button><button class="icon-btn" data-act="addfeed" aria-label="Add feed" data-tip="${esc("<b>Add feed</b>")}">${I("plus")}</button></div>
     <div class="tree">
-      <button class="row all${st.scope === "all" ? " active" : ""}" data-act="scope" data-scope="all">${I("stack", "fold")}<span class="nm">All feeds</span><span class="ct">${articles.length}</span></button>
+      <button class="row all${chosen("all") ? " active" : ""}" data-act="scope" data-scope="all">${I("stack", "fold")}<span class="nm">All feeds</span><span class="ct">${articles.length}</span></button>
       ${folders.map(({ fo, feeds: list }) => {
         return `<div class="t-${toneOf(fo.id)}">
-          <div class="row folder${st.scope === "folder:" + fo.id ? " active" : ""}" data-act="scope" data-scope="folder:${fo.id}" role="button" tabindex="0" aria-expanded="${fo.open}">
+          <div class="row folder${chosen("folder:" + fo.id) ? " active" : ""}" data-act="scope" data-scope="folder:${fo.id}" role="button" tabindex="0" aria-expanded="${fo.open}">
             <button data-act="fold" data-f="${fo.id}" aria-label="${fo.open ? "Collapse" : "Expand"} ${esc(fo.name)}">${I("chevD", "chev" + (fo.open ? "" : " shut"))}</button>${I("folder", "fold")}<span class="nm">${esc(fo.name)}</span><span class="ct">${list.reduce((n, f) => n + cnt(f.id), 0)}</span></div>
-          ${fo.open ? list.map(f => `<button class="row${st.scope === "feed:" + f.id ? " active" : ""}" style="--d:1${f.paused ? ";opacity:.5" : ""}" data-act="scope" data-scope="feed:${f.id}" data-tip="${esc(`<b>${esc(f.name)}</b><span class='m'>${esc(f.domain)} · ${esc(f.type)}${f.note ? " · " + esc(f.note) : ""}</span>`)}">${fav(f.id, "sm")}<span class="nm">${esc(f.name)}</span>${f.health !== "ok" ? `<span class="sdot ${f.health}"></span>` : `<span class="ct">${cnt(f.id)}</span>`}</button>`).join("") : ""}
+          ${fo.open ? list.map(f => `<button class="row${chosen("feed:" + f.id) ? " active" : ""}" style="--d:1${f.paused ? ";opacity:.5" : ""}" data-act="scope" data-scope="feed:${f.id}" data-tip="${esc(`<b>${esc(f.name)}</b><span class='m'>${esc(f.domain)} · ${esc(f.type)}${f.note ? " · " + esc(f.note) : ""}</span>`)}">${fav(f.id, "sm")}<span class="nm">${esc(f.name)}</span>${f.health !== "ok" ? `<span class="sdot ${f.health}"></span>` : `<span class="ct">${cnt(f.id)}</span>`}</button>`).join("") : ""}
         </div>`;
       }).join("")}
     </div>`;
@@ -197,6 +207,7 @@ export function renderView(keep = false) {
   if (st.view === "coverage") panes.forEach((q, i) => { const el = $(q); if (el) el.scrollTop = at[i]; });
   if (st.view === "pipeline") { const l = $("#log"); if (l) l.scrollTop = l.scrollHeight; }
   if (st.view === "settings") paintPick();
+  paintSideActive();
   syncAddress();
 }
 export function renderAll(keep = false) { renderRail(); renderSide(); renderTop(); renderStrip(); renderView(keep); }

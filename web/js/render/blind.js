@@ -134,6 +134,16 @@ function viewTable(fo) {
     ${group("No data", "Paused, failing or stale.", rows.filter(r => !hasData(r.f.id)))}`;
 }
 
+/* the outlets on Side A of the folder on show: the ones the sidebar marks while Blindspots is open */
+export const blindSideA = () => { const fo = blindFolder(); return fo ? sidesOf(fo.id).a : []; };
+/* a source clicked in the sidebar becomes Side A of its folder's comparison; Side B keeps what it was, minus that source */
+export function pickSideA(feed) {
+  const folder = FD[feed].folder, cur = sidesOf(folder);
+  const b = cur.rest ? [] : cur.b.filter(id => id !== feed);
+  st.blFolder = folder;
+  setSides(folder, { a: [feed], b: cur.rest || !b.length ? "rest" : b });
+}
+
 /* the folder on show: the one picked, else the first with something to say */
 export function blindFolder() {
   const folders = scopeFolders();
