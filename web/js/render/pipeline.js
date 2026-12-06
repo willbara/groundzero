@@ -10,7 +10,7 @@ import { toast } from "../ui.js";
 import { $, I, durStr, esc, fmt, plural } from "../util.js";
 
 export const STAGES = [
-  { k: "ingest", name: "Ingest", icon: "rss", tone: "sky" }, { k: "quality", name: "Text quality", icon: "layers", tone: "amber" },
+  { k: "ingest", name: "Last ingest", icon: "rss", tone: "sky" }, { k: "quality", name: "Text quality", icon: "layers", tone: "amber" },
   { k: "embed", name: "Embed", icon: "cpu", tone: "indigo" }, { k: "cluster", name: "Cluster", icon: "grid", tone: "violet" },
   { k: "tally", name: "Tally", icon: "hash", tone: "teal" }, { k: "extract", name: "Extract", icon: "zap", tone: "orange", llm: true },
   { k: "verify", name: "Verify", icon: "shield", tone: "green" }, { k: "diff", name: "Diff", icon: "neq", tone: "pink" },
@@ -104,7 +104,7 @@ function detailHTML() {
   };
   const rows = c.rows.slice(0, LIMIT);
   return `<section class="panel t-${s.tone} s7 p-detail" id="pDetail" aria-live="polite">
-    <header><h3>${I(s.icon)}${s.name}</h3><span class="st-src ${c.src}">${srcTag(c.src)}</span><span class="pmeta">${c.rows.length ? plural(c.rows.length, "row") : ""}</span></header>
+    <header><h3>${I(s.icon)}${s.name}</h3><span class="pmeta">${c.rows.length ? plural(c.rows.length, "row") : ""}</span></header>
     <p class="p-what"><b class="p-v">${c.v}</b> ${esc(c.what)}</p>
     ${c.note ? `<p class="note p-note">${esc(c.note)}</p>` : ""}
     ${c.stats ? `<dl class="p-stats">${c.stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
@@ -117,18 +117,6 @@ export function paintDetail() { const el = $("#pDetail"); if (el) el.outerHTML =
 export const logHTML = () => st.log.length ? st.log.map(l => `<div><span class="ts">${fmt(l.at)}</span>${l.html}</div>`).join("")
   : `<div><span class="ts">${fmt(st.lastRun.at ?? 0)}</span>${st.lastRun.n ? `Run #${st.lastRun.n} finished.` : "No runs yet."} Press <span class="k">Run now</span> to start one.</div>`;
 
-// the bar above the tiles: the run going on, or the last one, and what comes next
-function runBar() {
-  const r = st.run, last = D.lastRun, rs = last?.stats || {};
-  const state = r.active ? ["run", r.trigger === "fetch" ? "Fetching feeds" : `Run #${r.id} running`, `${STAGES[r.stage]?.name || ""} · ${Math.round((r.prog || 0) * 100)}%`]
-    : last ? [last.status === "ok" ? "ok" : last.status === "warn" ? "warn" : "err", `Run #${last.id} ${last.status === "ok" ? "finished" : `finished · ${last.status}`}`, `${fmt(isoMin(last.finished_at || last.started_at))}${rs.took_s != null ? ` · took ${durStr(rs.took_s)}` : ""}${rs.error ? ` · ${esc(rs.error)}` : ""}`]
-    : ["off", "No runs yet", ""];
-  const nextX = S.provider === "off" ? "model off" : D.nextExtract ? fmt(isoMin(D.nextExtract)) : D.nextRun ? "with the next fetch" : "manual";
-  return `<div class="p-run panel t-accent">
-    <span class="dot ${state[0]}"></span><div class="pr-main"><b>${state[1]}</b><small>${state[2]}</small></div>
-    <div class="pr-next"><span>Next fetch <b>${D.nextRun ? fmt(isoMin(D.nextRun)) : "manual"}</b></span><span>Next extraction <b>${nextX}</b></span></div>
-  </div>`;
-}
 
 // Run history rows from GET /api/runs (stats are written by the runner).
 export const historyRows = () => (D.runs || []).map(r => {
@@ -168,8 +156,7 @@ function modelsPanel() {
 }
 export function viewPipeline() {
   if (!st.llmChecked) { st.llmChecked = true; refreshLLM(); }
-  return `${runBar()}
-    <div class="stages" id="stages" role="group" aria-label="Stages: choose one to see what it counts">${stagesHTML()}</div>
+  return `<div class="stages" id="stages" role="group" aria-label="Stages: choose one to see what it counts">${stagesHTML()}</div>
     <div class="p-grid">
       ${detailHTML()}
       <section class="panel t-sky s5 p-log"><header><h3>${I("pipeline")}Run log</h3><span class="pmeta">${st.run.active ? "live" : st.lastRun.n ? `run #${st.lastRun.n}` : "no runs yet"}</span></header><div class="log" id="log">${logHTML()}</div></section>
