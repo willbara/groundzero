@@ -229,7 +229,7 @@ async def bench_one(cand, profile: str, cap: int, corpus: Path | None = None, pe
     tag = "-bench" if port == BENCH_PORT else f"-bench{port}"  # own pid and log files per parallel run
     env = {**os.environ, "GZ_CHAT_MODEL": str(model_path(cand.path)), "GZ_CHAT_URL": f"http://127.0.0.1:{port}",
            "GZ_RUN_TAG": tag, "GZ_PROFILE": profile,
-           "GZ_EMULATE_CPUS": cfg.emulate.cpus, "GZ_EMULATE_MEMORY_MAX_GB": str(cfg.emulate.memory_max_gb),
+           "GZ_EMULATE": "1", "GZ_EMULATE_CPUS": cfg.emulate.cpus, "GZ_EMULATE_MEMORY_MAX_GB": str(cfg.emulate.memory_max_gb),
            "GZ_EMULATE_SPEED_PCT": os.environ.get("GZ_EMULATE_SPEED_PCT", str(cfg.emulate.speed_pct))}
     subprocess.run([str(ROOT / "scripts" / "llama.sh"), "start", "chat"], env=env, check=True)
     chat = LlamaClient(f"http://127.0.0.1:{port}", cfg.chat.timeout_s)

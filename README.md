@@ -5,7 +5,7 @@
   Groundzero
 </h1>
 
-<img src="docs/img/overview.png" alt="Groundzero Overview showing top stories ranked by independent coverage" width="100%">
+<img src="tests/golden/screens_live/overview.png" alt="Groundzero Overview showing top stories ranked by independent coverage" width="100%">
 
 **An RSS reader that helps you read the whole story.**
 
@@ -80,18 +80,18 @@ It runs light on modest hardware and makes use of stronger machines. The accurac
 
 
 <p align="center">
-  <img src="docs/img/digest.png" alt="Daily digest" width="49%">
-  <img src="docs/img/coverage.png" alt="Coverage view" width="49%">
+  <img src="tests/golden/screens_live/digest.png" alt="Daily digest" width="49%">
+  <img src="tests/golden/screens_live/coverage.png" alt="Coverage view" width="49%">
 </p>
 
 <details>
 <summary><strong>More screens</strong></summary>
 
-![Headlines, grouped by story](docs/img/headlines.png)
+![Headlines, grouped by story](tests/golden/screens_live/headlines.png)
 
-![Sources, with feed health and full-text coverage](docs/img/sources.png)
+![Sources, with feed health and full-text coverage](tests/golden/screens_live/sources.png)
 
-![Settings, with theme, reading font and live preview](docs/img/settings.png)
+![Settings, with theme, reading font and live preview](tests/golden/screens_live/settings.png)
 
 </details>
 
@@ -141,7 +141,7 @@ Runs happen hourly or on **Run now**, one at a time.
 
 Models run under llama.cpp, pinned to commit `12d47ba`. Everything lives in the repo under `.local/` and `models/`, both gitignored.
 
-The chat model is Unsloth Nemotron 3.5 Bolt E4B (UD-Q3_K_XL). Download `Unsloth-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf` from [LINK TO ADD] into `models/`, then link it as `models/chat.gguf`. The embed model is multilingual-e5-small, which you build yourself from the official weights because the prebuilt conversions are unusable. Start both with `scripts/llama.sh start` (also `status`, `stop` and `flags`).
+The recommended chat model is NVIDIA Nemotron 3.5 Bolt E4B, quantised by Unsloth (UD-Q3_K_XL). Download `NVIDIA-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf` from [unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF](https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF) into `models/`, then link it as `models/chat.gguf`. Keep that file name: the server's reasoning flag is set per file name. The embed model is [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small), which you build yourself from the official weights because the prebuilt conversions are unusable. Start both with `scripts/llama.sh start` (also `status`, `stop` and `flags`). See [docs/research/MODEL_BENCHMARKS.md](docs/research/MODEL_BENCHMARKS.md) for model comparisons.
 
 Without the model servers, a run still ingests and tallies coverage; it skips clustering and extraction.
 

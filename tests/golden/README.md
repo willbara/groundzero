@@ -23,7 +23,6 @@ Paths are kept where they are: scripts write their sheets to these paths, and co
 | `diff/gold.json` | Hand labels for 10 stories (link status and scoring) | `scripts/diff_eval.py`, `scripts/coverage.py` |
 | `diff/stories*.json` | Stories for the link tests: `stories.json` (10, the rules' development set), `stories-unseen.json` (10), `stories-fresh.json` (61), `stories-holdout.json` (78) | `scripts/diff_probe.py`, `scripts/diff_eval.py` |
 | `diff/rows-v4-s*.json` | Saved link rows per seed, for `scripts/diff_probe.py --rows` | `scripts/diff_probe.py` |
-| `status/labels.json` | Labels for task 4 (v10 status and actor fields; failed, not adopted) | Not read by any script now; kept as the record |
 
 ## Review sheets (`reviews/`)
 
@@ -31,19 +30,13 @@ Written by scripts or by hand, for a person to read. The `*-REVIEW.md` sheets ar
 
 | Sheet | Written by | Shows |
 |---|---|---|
-| `reviews/cluster-gold-{orig-revised,corpus,added,fresh,test}-REVIEW.md` | `scripts/cluster_gold.py` | Each labelled story with its headline, for checking by eye |
-| `reviews/cluster-refused-joins-REVIEW.md` | earlier run of the refused-joins sample | Blind sample of joins the grouping refused, with the pass mark |
-| `reviews/diff-REVIEW.md` | `scripts/diff_eval.py --review` | Link review of the saved results |
 | `reviews/diff-FRESH-REVIEW.md` | the fresh-article test (`diff-FRESH-METHOD.md`) | 61 stories, 693 links judged blind. Cited by `gz/pipeline/related.py` |
-| `reviews/diff-HOLDOUT-REVIEW.md` | the holdout test (`diff-HOLDOUT-METHOD.md`) | 78 unseen stories |
-| `reviews/diff-ONE-OUTLET-REVIEW.md`, `reviews/diff-LINKS-REVIEW.md` | No script names them now; written by an earlier run | One-outlet rows; link rows. Kept as the record |
 | `reviews/coverage-REVIEW.md` | `scripts/coverage.py --review` | Labelled set with how often runs covered each item. Gitignored (depends on local runs) |
 
 | Method and hand check | What it is |
 |---|---|
 | `reviews/diff-FRESH-METHOD.md` | How the fresh-article link test was run and judged |
 | `reviews/diff-HOLDOUT-METHOD.md` | How the holdout test was run and judged (the three removal rules) |
-| `reviews/diff-CLAIMS-CHECK.md` | Hand check of "Attributed" rows with no obvious attribution (53 of 154 claims) |
 
 ## Local only (gitignored, not in git)
 
@@ -52,4 +45,16 @@ Written by scripts or by hand, for a person to read. The `*-REVIEW.md` sheets ar
 - `reviews/coverage-REVIEW.md`: see above.
 
 ## Removed
+
+Record-only files that no script or test reads, dropped 2026-12-06. Their history is in git:
+`status/labels.json` (the failed v10 status labels), `reviews/diff-LINKS-REVIEW.md`, `reviews/diff-ONE-OUTLET-REVIEW.md`
+and `reviews/cluster-refused-joins-REVIEW.md`.
+
+Dropped 2026-12-06 to cut the repo's size, as the sheets are regenerable or kept elsewhere: the `cluster-gold-*-REVIEW.md`
+sheets (regenerate with `scripts/cluster_gold.py`), `reviews/diff-REVIEW.md` (`scripts/diff_eval.py --review`),
+`reviews/diff-HOLDOUT-REVIEW.md` and `reviews/diff-CLAIMS-CHECK.md`, which held article excerpts and reader comments.
+The `*-METHOD.md` files and `reviews/diff-FRESH-REVIEW.md` (cited by `gz/pipeline/related.py`) stay.
+
+The `diff/rows-9b-*.json` files moved to the archive drive (`golden-rows-9b/`, with checksums). The six screenshots
+that `docs/img/` held were identical to `screens_live/`, so the README now points there.
 

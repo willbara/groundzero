@@ -7,7 +7,7 @@
 #   scripts/llama.sh flags                    # check that the flags we use exist in this build
 #   scripts/llama.sh run chat|embed           # foreground (systemd units)
 #
-# CPU profile with target emulation (pinned cores + RAM cap) is the default.
+# CPU profile without target emulation by default; GZ_EMULATE=1 pins to [emulate] cores and caps RAM.
 # The app never spawns these; it only talks to their URLs.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; export ROOT
@@ -37,6 +37,7 @@ PY
 # Overrides (used by scripts/bench.py to run a candidate beside the normal servers)
 chat_model="${GZ_CHAT_MODEL:-$chat_model}"
 chat_url="${GZ_CHAT_URL:-$chat_url}"
+emulate_enabled="${GZ_EMULATE:-$emulate_enabled}"                         # 1 = pin and cap as the target (off by default)
 emulate_cpus="${GZ_EMULATE_CPUS:-$emulate_cpus}"                          # parallel benches: one core set each
 emulate_memory_max_gb="${GZ_EMULATE_MEMORY_MAX_GB:-$emulate_memory_max_gb}"  # the cap is on a shared slice: raise it for several
 emulate_speed_pct="${GZ_EMULATE_SPEED_PCT:-${emulate_speed_pct:-100}}"     # per-core speed; below 100 sets CPUQuota
