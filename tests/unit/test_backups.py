@@ -2,6 +2,7 @@
 and the zone and backup settings that feed them."""
 from __future__ import annotations
 
+import os
 import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -157,6 +158,29 @@ def test_run_now_records_the_result_and_the_last_good_copy_time(empty_db, tmp_pa
     with empty_db.tx(write=False) as c:
         last = backups.status(c)
     assert last["ok"] and last["file"] == result["file"] and last["scheduled"] is False
+
+
+def test_a_copy_put_in_the_folder_by_hand_is_the_last_copy(empty_db, tmp_path):
+    folder = tmp_path / "copies"
+    good = utc(2026, 12, 1, 9, 0)
+    with empty_db.tx() as c:
+        backups.record(c, at=good.isoformat(), ok=True, ok_at=good.isoformat(), file="old", bytes=1, dir="d",
+                       scheduled=True, error="")
+    out = backups.take(empty_db.path, folder, keep=14)  # what scripts/backup_db.py does: no record is written
+    later = utc(2026, 12, 6, 10, 0).timestamp()
+    os.utime(out, (later, later))
+    with empty_db.tx(write=False) as c:
+        last = backups.last_copy(c, folder)
+        assert last["ok"] and last["file"] == out.name and last["scheduled"] is False
+        assert backups.last_good_at(c, folder) == utc(2026, 12, 6, 10, 0)  # the scheduler counts it too
+
+
+def test_the_apps_own_copy_is_not_mistaken_for_one_made_by_hand(empty_db, tmp_path):
+    values = {"backupDir": str(tmp_path / "copies"), "backupKeep": 14}
+    result = backups.run_now(empty_db, values, scheduled=True)  # the file is written after the record's time
+    with empty_db.tx(write=False) as c:
+        last = backups.last_copy(c, tmp_path / "copies")
+    assert last["file"] == result["file"] and last["scheduled"] is True
 
 
 def test_run_now_reports_a_folder_it_cannot_write_to(empty_db, tmp_path):

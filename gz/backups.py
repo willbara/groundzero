@@ -16,7 +16,6 @@ import re
 import threading
 import time
 import uuid
-from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -187,6 +186,49 @@ def _last_ok(c) -> datetime | None:
     return datetime.fromisoformat(raw) if raw else None
 
 
+def _newest_on_disk(d: Path) -> Path | None:
+    """The newest copy in the folder by file time, whoever made it (the app or scripts/backup_db.py)."""
+    if not d.is_dir():
+        return None
+    files = [p for p in d.glob("gz-*.db") if NAME.fullmatch(p.name)]
+    return max(files, key=lambda p: p.stat().st_mtime, default=None)
+
+
+def _mtime(p: Path) -> datetime:
+    return datetime.fromtimestamp(p.stat().st_mtime, UTC)
+
+
+def last_good_at(c, d: Path) -> datetime | None:
+    """When the newest good copy was made: the app's own record, or a copy in the folder the record does not know."""
+    ok = _last_ok(c)
+    p = _newest_on_disk(d)
+    if p is None or p.name == _known_name(status(c)):
+        return ok
+    return _mtime(p) if ok is None or _mtime(p) > ok else ok
+
+
+def _known_name(s: dict[str, Any] | None) -> str:
+    """The file the app recorded as its last good copy (kept through a later failure)."""
+    s = s or {}
+    return s.get("ok_file") or s.get("file") or ""
+
+
+def last_copy(c, d: Path) -> dict[str, Any] | None:
+    """What the page shows as the last copy. A good copy newer than the app's record (copied into the folder by hand)
+    is shown as a copy made by hand. A failed attempt newer than that copy is shown as the failure."""
+    s = status(c) or {}
+    when = last_good_at(c, d)
+    if when is None or (_last_ok(c) == when):
+        return s or None
+    failed_later = bool(s) and not s.get("ok") and s.get("at") and datetime.fromisoformat(s["at"]) > when
+    if failed_later:
+        return s
+    p = _newest_on_disk(d)
+    iso = when.isoformat()
+    return {"at": iso, "ok": True, "file": p.name, "bytes": p.stat().st_size, "dir": str(d), "scheduled": False,
+            "error": "", "ok_at": iso}
+
+
 def _failed_recently(c, now: datetime) -> bool:
     """The last attempt failed less than RETRY_AFTER_FAILURE ago: do not retry the scheduled copy yet."""
     s = status(c) or {}
@@ -212,7 +254,8 @@ def run_now(db: Database, values: dict[str, Any], *, scheduled: bool = False) ->
         result = {"at": when, "ok": False, "file": "", "bytes": 0, "dir": str(d), "scheduled": scheduled,
                   "error": f"{type(e).__name__}: {e}"[:300]}
     with db.tx() as c:
-        record(c, **result, **({"ok_at": when} if result["ok"] else {}))  # a failure keeps the last good time
+        # a failure keeps the last good time and file
+        record(c, **result, **({"ok_at": when, "ok_file": result["file"]} if result["ok"] else {}))
     return result
 
 
@@ -247,7 +290,7 @@ class Keeper:
         now = utc_now()
         with self.db.tx(write=False) as c:
             values = settings.load(c)
-            last = _last_ok(c)
+            last = last_good_at(c, folder(values["backupDir"]))
             backing_off = _failed_recently(c, now)
         zone = settings.zone(values, self.cfg.time.display_tz)
         if backing_off or not due(now, values["backupEvery"], values["backupAt"], zone, last):

@@ -68,9 +68,9 @@ def backups_status(db: Database = Depends(deps.db), cfg: Config = Depends(deps.c
     """Settings → Data → Backups: the folder (made if missing), the schedule, the last copy and the copies kept."""
     with db.tx(write=False) as c:
         values = user_settings.load(c)
-        last = backups.status(c)
+        d = backups.folder(values["backupDir"])
+        last = backups.last_copy(c, d)
     zone = user_settings.zone(values, cfg.time.display_tz)
-    d = backups.folder(values["backupDir"])
     err = backups.check_folder(d)
     nxt = backups.next_slot(utc_now(), values["backupEvery"], values["backupAt"], zone)
     return {"dir": str(d), "default": str(backups.DEFAULT_DIR), "error": err or "", "every": values["backupEvery"],
