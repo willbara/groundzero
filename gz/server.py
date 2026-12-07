@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import auth, backups, memory, repo
 from . import settings as user_settings
-from .api import routes_data, routes_feeds, routes_llm, routes_models, routes_runs, routes_state, routes_user, sse
+from .api import routes_data, routes_feeds, routes_groups, routes_llm, routes_models, routes_runs, routes_state, routes_user, sse
 from .api.sse import Bus
 from .config import Config, get_config
 from .db import Database
@@ -92,6 +92,7 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
     app.include_router(routes_state.router)
     app.include_router(routes_user.router)
     app.include_router(routes_data.router)
+    app.include_router(routes_groups.router)
     app.include_router(routes_runs.router)
     app.include_router(routes_feeds.router)
     app.include_router(routes_llm.router)

@@ -13,7 +13,7 @@ import { headlineResults, moreHeadlines } from "./render/headlines.js";
 import { paintDetail, refreshLLM, startRun } from "./render/pipeline.js";
 import { cancelDownload, deleteFile, download, listRepo, useForChat } from "./render/models.js";
 import { loadServers, serverAction, serverProfile, setTrial, startNewOnly, toggleLog } from "./render/servers.js";
-import { SHOW, applySettings, backupNow, estimate, fromZoneInput, loadBackups, range, rangeFill, revertAppearance, select, toggle, updateAppearance, updateSample, zoneField } from "./render/settings.js";
+import { SHOW, applySettings, backupNow, estimate, fromZoneInput, loadBackups, loadGroupHealth, range, rangeFill, revertAppearance, select, toggle, updateAppearance, updateSample, zoneField } from "./render/settings.js";
 import { flushSettings } from "./state.js";
 import { applyRestore, paintRestore, previewRestore } from "./restore.js";
 import { D, DEFAULTS, FD, FM, FOLDERS, S, SM, cfgOf, hasSide, inScope, isStory, markRead, minIso, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, setSides, setSourcesShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
@@ -45,6 +45,32 @@ async function toggleClosest(sid, feeds) {
   catch (e) { got = { error: e.message }; }
   if (st.closest.get(key) !== "loading") return;  // closed while it was looking
   st.closest.set(key, got); again();
+}
+
+// A reader's "This group is wrong": saved for the grouping health figures. The grouping itself does not change.
+async function reportGroup(sid, k, reason) {
+  const gk = `${sid}s${k}`, group = SM[sid]?.facts?.shared?.[k];
+  if (!group?.lines?.length) { st.grpAsk = null; rerenderReader(); toast("rose", "alert", "That group is no longer on the page."); return; }
+  try {
+    await api.post("/api/groups/report", { story: sid, lines: group.lines.map(x => ({ o: x.o, t: x.t })), reason });
+    st.grpDone.add(gk); st.grpAsk = null;
+    toast("slate", "check", "Thanks. The report is saved.");
+  } catch (e) { toast("rose", "alert", `The report was not saved. ${e.message}`); }
+  rerenderReader();
+}
+
+// Developer tools: a story's join record, asked for when a group's "Why" is opened and kept until the page reloads.
+async function toggleWhy(sid, k) {
+  const gk = `${sid}s${k}`;
+  if (st.grpWhy === gk) { st.grpWhy = null; rerenderReader(); return; }
+  st.grpWhy = gk;
+  if (!st.grouping.has(sid) || st.grouping.get(sid)?.error) {  // an earlier failure is asked again
+    st.grouping.set(sid, "loading"); rerenderReader();
+    let got;
+    try { got = await api.get(`/api/stories/${encodeURIComponent(sid)}/grouping`); } catch (e) { got = { error: e.message }; }
+    st.grouping.set(sid, got);
+  }
+  rerenderReader();
 }
 
 // A story's own spot on the Coverage page: its folder, a list long enough to hold it, picked and in view.
@@ -166,6 +192,10 @@ export function bindActions() {
       case "exportopml": exportOPML(); break;
       case "dbcopy": copyDatabase(); break;
       case "backupnow": backupNow(); break;
+      case "grouphealth": loadGroupHealth(); break;
+      case "grpwrong": { const gk = `${el.dataset.s}s${el.dataset.k}`; st.grpAsk = st.grpAsk === gk ? null : gk; rerenderReader(); break; }
+      case "grpreason": reportGroup(el.dataset.s, +el.dataset.k, el.dataset.reason); break;
+      case "grpwhy": toggleWhy(el.dataset.s, +el.dataset.k); break;
       case "restoreapply": applyRestore(el); break;
       case "sidetoggle": S.sideCollapsed = !S.sideCollapsed; save(); hideTip(); renderRail(); renderSide(); break;
       case "copyurl": navigator.clipboard?.writeText(el.dataset.u).catch(() => {}); toast("slate", "copy", "Feed URL copied"); break;

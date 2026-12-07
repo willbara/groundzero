@@ -229,6 +229,50 @@ export function singleBody(s) {
     </section>${coveragePanel(s)}`;
 }
 
+// A reader can say a matched group is wrong. The report is kept for the grouping health figures and changes nothing
+// else. Developer tools also show the join record behind the group. Open and reported states last for this view only.
+export const GROUP_REASONS = [["different_story", "Different story"], ["partly_same", "Only partly the same fact"], ["other", "Something else"]];
+const groupFoot = (s, r, k) => {
+  if (!r.lines?.length) return "";
+  const gk = `${s.id}s${k}`, sid = esc(s.id);
+  const report = st.grpDone.has(gk) ? `<span class="grp-done">${I("check")}Reported. Thanks.</span>`
+    : st.grpAsk === gk ? `<div class="grp-ask" role="group" aria-label="What is wrong with this group?">${GROUP_REASONS.map(([v, l]) => `<button type="button" class="chip" data-act="grpreason" data-s="${sid}" data-k="${k}" data-reason="${v}">${esc(l)}</button>`).join("")}<button type="button" class="btn sm ghost" data-act="grpwrong" data-s="${sid}" data-k="${k}" aria-expanded="true">Cancel</button></div>`
+    : `<button type="button" class="btn sm ghost" data-act="grpwrong" data-s="${sid}" data-k="${k}" aria-expanded="false">${I("x")}This group is wrong</button>`;
+  const why = S.developerTools && st.grpWhy === gk;
+  const dev = S.developerTools ? `<button type="button" class="btn sm ghost" data-act="grpwhy" data-s="${sid}" data-k="${k}" aria-expanded="${why}">${I("info")}Why is this grouped?</button>` : "";
+  return `<div class="grp-foot">${dev}${report}</div>${why ? whyPanel(s, r) : ""}`;
+};
+// Developer tools: each line of the group beside its article's join score, and the rule the story joins by.
+// The score says how alike the wording and topic are; it does not say whether a claim is true.
+const whyPanel = (s, r) => {
+  const g = st.grouping.get(s.id);
+  if (!g || g === "loading") return `<div class="grp-why"><p class="gw-foot">Looking up the joins…</p></div>`;
+  if (g.error) return `<div class="grp-why"><p class="gw-foot" role="alert">The joins could not be read. ${esc(g.error)}</p></div>`;
+  const bar = g.rule.join_score;
+  const by = new Map(g.articles.map(a => [a.article_id, a]));
+  const pill = a => !a ? `<span class="gw-pill gw-none">not in this story now</span>`
+    : a.first ? `<span class="gw-pill gw-first">starts the story</span>`
+    : `<span class="gw-pill ${a.sim >= bar ? "gw-above" : "gw-below"}"><b>${a.sim.toFixed(3)}</b>${a.sim >= bar ? "above" : "below"} ${bar}</span>`;
+  const rows = r.lines.map(l => {
+    const a = by.get(l.a);
+    return `<li class="gw-line"><div class="gw-head"><span class="gw-outlet">${fav(l.o, "sm")}${esc(FD[l.o]?.name || l.o)}</span>${pill(a)}</div><p class="gw-text">${esc(l.t)}</p></li>`;
+  }).join("");
+  const folder = FM[g.folder] ? FM[g.folder].name : g.folder;
+  const rule = [
+    ["Folder", `${folder} only`],
+    ["Join score", `${bar} or more`],
+    ["Name and time", g.rule.sanity ? `Share a name with the story and fall within ${g.rule.max_gap_h} h` : "Off"],
+    ...(g.rule.sanity ? [["Headline name", `Needed below ${g.rule.sure_score}`]] : []),
+  ].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+  const refused = g.refused.length ? `${g.refused.length} refused join${g.refused.length > 1 ? "s" : ""} recorded` : "No refused joins recorded";
+  return `<div class="grp-why">
+    <p class="gw-title">${I("info")}How these lines were grouped</p>
+    <dl class="gw-rule">${rule}</dl>
+    <ul class="gw-lines" aria-label="Lines in this group">${rows}</ul>
+    <p class="gw-foot">${refused}. The score measures similarity in topic and wording, not whether a claim is true.</p>
+  </div>`;
+};
+
 export function factsPanel(s) {
   const f = s.facts, rev = st.reveal === s.id, fs = factStats(s);
   let i = 0;
@@ -241,7 +285,7 @@ export function factsPanel(s) {
   const lineText = (k, l, where) => l.again && !open(k) ? `<span class="f-again">${I("chevR")}${where}</span>` : `<span class="quote f-src">${esc(l.t)}</span>`;
   const lineRow = (k, l, { head = "", cls = "", attrs = "", where = "same sentence as above" } = {}) => `<div class="fact${open(k) ? " open" : ""}${cls}"${attrs}><button class="f-row f-line" data-act="fact" data-k="${k}" aria-expanded="${open(k)}"><span class="f-side">${lineBy(l)}${head}</span>${lineText(k, l, where)}</button>${open(k) ? lineDetail(s, l) : ""}</div>`;
   const shared = f.shared.map((r, k) => src
-    ? `<div class="match${rev ? " reveal" : ""}"${anim()}>${r.lines.map((l, j) => lineRow(`${s.id}s${k}l${j}`, l)).join("")}</div>`
+    ? `<div class="match${rev ? " reveal" : ""}"${anim()}>${r.lines.map((l, j) => lineRow(`${s.id}s${k}l${j}`, l)).join("")}${groupFoot(s, r, k)}</div>`
     : row(`${s.id}s${k}`, r, `<span class="f-text">${esc(r.t)}</span>${countPill(r.o)}`)).join("");
   const ownRow = (k, r, head = "") => lineRow(k, r.lines[0], { head, cls: rev ? " reveal" : "", attrs: anim(), where: SHOWN_IN[r.lines[0].again] });
   // individual voices read by outlet, A to Z; one outlet's lines keep their order in its articles

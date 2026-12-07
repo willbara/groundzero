@@ -1762,3 +1762,28 @@ a.h:hover { color: var(--tone-ink); }
 .bk-sum.bk-bad { color: var(--err); }
 .bk-sum.bk-missing { color: var(--faint); }
 
+/* grouping: a reader's report on a matched group, and the developer join record */
+.grp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 6px 8px 4px; font-size: 12px; }
+.grp-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.grp-done { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); }
+.grp-why { margin: 6px 8px 10px; padding: 14px 16px 12px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface); font-size: 13px; color: var(--text); }
+.gw-title { display: flex; align-items: center; gap: 7px; margin: 0 0 12px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.gw-title svg { width: 14px; height: 14px; }
+.gw-rule { display: grid; grid-template-columns: max-content 1fr; gap: 7px 18px; margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.gw-rule dt { color: var(--muted); }
+.gw-rule dd { margin: 0; font-variant-numeric: tabular-nums; }
+.gw-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gw-line { padding: 10px 12px 11px; border-radius: 10px; background: var(--hover); }
+.gw-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 6px; }
+.gw-outlet { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--text-strong); }
+.gw-text { margin: 0; font-size: 13.5px; line-height: 1.55; }
+.gw-pill { display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; color: var(--muted); border: 1px solid var(--line-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gw-pill b { font-weight: 600; color: var(--text-strong); }
+.gw-above { color: var(--ok); border-color: var(--ok); }
+.gw-above b { color: var(--ok); }
+.gw-below { color: var(--err); border-color: var(--err); }
+.gw-below b { color: var(--err); }
+.gw-foot { margin: 12px 0 0; font-size: 12px; color: var(--faint); line-height: 1.5; }
+.gh-figs { margin: 0 0 10px; }
+.gh-reasons { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.gh-reasons li { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }

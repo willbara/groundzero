@@ -86,6 +86,25 @@ const extractionTab = () => cards(
   S.developerTools ? card("Fact checking",
     field("Quote matching", select("gate", ["normalized", "strict"]), "normalized ignores quote style, case and spacing.")
     + field("Show dropped facts", toggle("showDropped"), "Lists the facts that failed the check.")) : "");
+// Grouping health: over the last 30 days, how many matched groups on the pages readers flagged. A report changes
+// nothing by itself; it is a count to look at before any change to the grouping.
+export async function loadGroupHealth() {
+  try { st.groupHealth = await api.get("/api/groups/health"); } catch (e) { st.groupHealth = { error: e.message }; }
+  const el = $("#group-health"); if (el) el.innerHTML = groupHealthBody();
+}
+function groupHealthBody() {
+  const h = st.groupHealth;
+  if (!h) return `<p class="note">Loading…</p>`;
+  if (h.error) return `<p class="note" role="alert">The figures could not be read. ${esc(h.error)}</p>`;
+  const share = h.groups_shown ? ` (${Math.round(100 * h.groups_reported / h.groups_shown)}%)` : "";
+  return `<p class="gh-figs"><b>${h.groups_reported}</b> of <b>${h.groups_shown}</b> matched groups on the pages were reported${share}, in the last ${h.days} days.</p>
+    <ul class="gh-reasons" aria-label="Reports by reason">${h.reasons.map(r => `<li><span>${esc(r.label)}</span><b>${r.n}</b></li>`).join("")}</ul>
+    <p class="note">${h.reports_total} report${h.reports_total === 1 ? "" : "s"} in total. Reports are kept; they change no grouping.</p>`;
+}
+const groupHealthCard = () => {
+  if (!st.groupHealth) loadGroupHealth();
+  return card("Grouping health", `<div id="group-health">${groupHealthBody()}</div>`, `<button type="button" class="btn sm ghost" data-act="grouphealth">Refresh</button>`);
+};
 const clusteringTab = () => cards(
   card("Stories",
     field("Minimum sources", range("minSources", 2, 10, 1), "Outlets needed to list a story. Copies count once.")
@@ -97,7 +116,7 @@ const clusteringTab = () => cards(
   S.developerTools ? card("Matching",
     field("Similarity threshold", range("sim", 0.85, 0.99, 0.002), "How alike an article must be to join a story. Higher groups fewer together.")
     + field("Entity / time check", toggle("sanity"), "An article joins a story only if it shares a name with it and falls within 36 hours of it.")
-    + field("Embedder", `<span>${esc(D.llm?.embed_name || "")}</span>`)) : "");
+    + field("Embedder", `<span>${esc(D.llm?.embed_name || "")}</span>`)) : "", groupHealthCard());
 // A fetching limit: "Default" is whatever the server's config says, shown beside it.
 const limit = (label, k, values, show = v => v, hint = "") => field(label, `<select data-set="${k}" aria-label="${label}">${[0, ...values].map(v => `<option value="${v}" ${S[k] === v ? "selected" : ""}>${v ? show(v) : `Default · ${show(D.fetchDefaults?.[k] ?? "–")}`}</option>`).join("")}</select>`, hint);
 const seconds = v => `${v} s`;
