@@ -151,7 +151,7 @@ function storyTools(s) {
 // "Has it moved?", beside Original on a story with facts: download the articles again; read the story afresh, from
 // its newest development, if anything changed (extract.js refreshStory)
 const REFRESH_LIMIT = 30;
-const REFRESH_TIP = `<b>Check for updates</b><span class='m'>Downloads up to ${REFRESH_LIMIT} of the newest article pages and looks for ones that joined. If anything changed, the facts and summary are read again from the story's newest development, and it follows that from now on.</span>`;
+const REFRESH_TIP = `<b>Check for updates</b><span class='m'>Looks through the ${REFRESH_LIMIT} newest articles for new ones on this story. If something has changed, the facts and summary are updated.</span>`;
 function refreshButton(s) {
   if (!showFacts(s) || !s.facts?.checked) return "";
   const busy = Boolean(st.extracting?.id === s.id && st.extracting.refresh);
