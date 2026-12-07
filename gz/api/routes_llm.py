@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import os
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
 
 from .. import repo
 from .. import settings as user_settings
+from ..config import ROOT
 from ..servers import ACTIONS, SERVICES, Refused
 
 router = APIRouter(prefix="/api")
@@ -17,6 +20,15 @@ async def llm_status(request: Request):
     llm = request.app.state.llm
     chat, emb = await asyncio.gather(llm.chat.status(), llm.embed_client.status())
     return {"chat": chat.as_dict(), "embed": {**emb.as_dict(), "name": llm.embedder.model}}
+
+
+def _model_bytes(path: str) -> int | None:
+    """Size of the model file the server loads (a symlink is followed), or None if it isn't there."""
+    p = Path(os.path.expanduser(path))
+    try:
+        return (p if p.is_absolute() else ROOT / p).resolve().stat().st_size
+    except OSError:
+        return None
 
 
 @router.get("/servers")
@@ -55,13 +67,13 @@ async def servers(request: Request):
              "unit": u("app"), "process": srv.app_process(), "actions": actions("app", True)},
             {"id": "chat", "name": chat.model or c.name or "Chat model", "role": "Extracts facts and checks matched groups",
              "url": c.url, "health": chat.as_dict(), "unit": u("chat"), "actions": actions("chat", chat.state != "down"),
-             "profile": profiles["chat"],
+             "profile": profiles["chat"], "model_bytes": _model_bytes(c.model),
              "config": {"Context": c.ctx, "Parallel slots": c.parallel, "Threads": c.threads, "Max output": c.max_tokens,
                         "Temperature": c.temperature, "Seed": c.seed, "Thinking": "off" if c.no_think else "on",
                         "Prompt": c.prompt}},
             {"id": "embed", "name": (llm.embedder.model or e.name).removesuffix("-spm"),
              "role": "Groups similar articles and facts", "url": e.url, "health": emb.as_dict(), "unit": u("embed"),
-             "profile": profiles["embed"],
+             "profile": profiles["embed"], "model_bytes": _model_bytes(e.model),
              "actions": actions("embed", emb.state != "down"),
              "config": {"Context": e.ctx, "Threads": e.threads, "Batch": e.batch, "Pooling": e.pooling}},
         ],

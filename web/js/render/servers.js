@@ -82,15 +82,23 @@ const LABEL = { start: ["play", "Start"], restart: ["refresh", "Restart"], stop:
 function tile(s) {
   const [dot, word] = stateOf(s), u = s.unit, h = s.health || {}, mem = u?.memory ?? s.process?.memory, on = dot !== "off";
   // one line of what matters: where it is, how it answers, how long it has run; the unit is in the pill's tooltip
-  const meta = S.developerTools ? [
-    `<code>${esc(s.url.replace(/^https?:\/\//, ""))}</code>`,
-    s.profile ? `<span class="srv-prof-on">${s.profile.toUpperCase()}</span>` : "",
-    s.id !== "app" && h.ok && h.latency_ms != null ? `${Math.round(h.latency_ms)} ms` : "",
-    h.ok && h.n_ctx ? `${h.n_ctx.toLocaleString("en-US")} tokens${h.slots > 1 ? ` × ${h.slots}` : ""}` : "",
-    on && u?.since_s != null ? `up ${upFor(u.since_s)}` : "",
-    on && mem ? bytes(mem) : "",
-    u?.restarts ? `<span class="warn">${u.restarts} restart${u.restarts > 1 ? "s" : ""}</span>` : "",
-  ].filter(Boolean) : [];
+  // the app's line is one row, as before; a model server gets the same divider and label columns as the app's schedule
+  const url = `<code>${esc(s.url.replace(/^https?:\/\//, ""))}</code>`;
+  const profile = s.profile ? `<span class="srv-prof-on">${s.profile.toUpperCase()}</span>` : "";
+  const latency = h.ok && h.latency_ms != null ? `${Math.round(h.latency_ms)} ms` : "";
+  const ctx = h.ok && h.n_ctx ? `${h.n_ctx.toLocaleString("en-US")} tokens${h.slots > 1 ? ` × ${h.slots}` : ""}` : "";
+  const upTime = on && u?.since_s != null ? `up ${upFor(u.since_s)}` : "";
+  const ram = on && mem ? bytes(mem) : "";
+  const restarts = u?.restarts ? `<span class="warn">${u.restarts} restart${u.restarts > 1 ? "s" : ""}</span>` : "";
+  const model = s.model_bytes != null ? `${bytes(s.model_bytes)}${s.profile ? ` on ${s.profile.toUpperCase()}` : ""}` : "";
+  const metaLine = items => items.length ? `<p class="srv-meta-line">${items.join('<span class="sep">·</span>')}</p>` : "";
+  const metaRows = !S.developerTools ? "" : s.id === "app"
+    ? metaLine([url, upTime, ram, restarts].filter(Boolean))
+    : (() => {
+      const rows = [["Address", url], ["Runs on", profile], ["Latency", latency], ["Context", ctx], ["Up", upTime],
+        ["RAM", ram], ["Model", model], ["Restarts", restarts]].filter(([, v]) => v);
+      return rows.length ? `<dl class="srv-sched srv-facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : "";
+    })();
   const why = effect(s, dot), err = S.developerTools && !h.ok && h.error && dot !== "off" && dot !== "run" ? h.error : "";
   const busy = !!st.srvBusy?.[s.id], d = st.servers, logOpen = !!st.srvLogOpen?.[s.id];
   // CPU or GPU: only where there's a GPU build to choose and systemd to restart the server on it
@@ -101,7 +109,7 @@ function tile(s) {
   return `<article class="srv srv-${s.id} t-${TONE[s.id]} is-${dot}" aria-label="${esc(s.name)}: ${word}">
     <header><span class="srv-ico">${I(ICON[s.id])}</span><div class="srv-name"><b>${esc(s.name)}</b><small>${esc(s.role)}</small></div>
       <span class="srv-state ${dot}"${S.developerTools && u ? ` title="systemd unit ${esc(u.name)}"` : ""}><span class="dot ${dot}"></span>${word}</span></header>
-    ${meta.length ? `<p class="srv-meta-line">${meta.join('<span class="sep">·</span>')}</p>` : ""}
+    ${metaRows}
     ${s.id === "app" ? `<dl class="srv-sched">${schedule().filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
     ${why || err ? `<p class="srv-why">${esc(why)}${err ? ` <span class="err">${esc(err)}</span>` : ""}</p>` : ""}
     ${prof || logBtn || acts ? `<footer>${prof}${logBtn}${acts ? `<div class="srv-acts">${acts}</div>` : ""}</footer>` : ""}
