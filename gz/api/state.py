@@ -116,8 +116,8 @@ def image_path(a: Article) -> str | None:
 
 
 def full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None = None, *, defer_previews: bool = False) -> dict:
-    tz = cfg.time.display_tz
     snap = snapshot(c, asof)
+    tz = user_settings.zone(snap.settings, cfg.time.display_tz)  # Settings → Appearance → Time zone, else config
     now = snap.now
     applied_by: dict[int, list[dict]] = {}
     for e in snap.applied:

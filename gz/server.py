@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from . import auth, memory, repo
+from . import auth, backups, memory, repo
 from . import settings as user_settings
 from .api import routes_data, routes_feeds, routes_llm, routes_models, routes_runs, routes_state, routes_user, sse
 from .api.sse import Bus
@@ -55,10 +55,13 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
                                         resume=app.state.runner.resume_pending)
         frozen = repo.clock(app.state.db.conn)[1]
         app.state.keeper = ChatKeeper(app)
+        app.state.copies = backups.Keeper(app.state.db, cfg)  # Settings → Data → Backups
         if cfg.server.scheduler and not frozen:
             app.state.scheduler.start()
             app.state.keeper.start()
+            app.state.copies.start()
         yield
+        await app.state.copies.stop()
         await app.state.keeper.stop()
         await app.state.models.close()
         await app.state.scheduler.stop()

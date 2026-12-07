@@ -1,9 +1,11 @@
 """User-editable, non-secret settings. Stored as JSON in the `settings` table."""
 from __future__ import annotations
 
+import re
 import sqlite3
 from collections.abc import Mapping
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import repo
 from .config import IngestCfg
@@ -11,7 +13,8 @@ from .config import IngestCfg
 # The defaults (minus an API-key option, which isn't built) unless a real service needs otherwise. web/js/state.js holds the same list,
 # which "Reset settings" saves; a test keeps the two equal.
 DEFAULTS: dict[str, Any] = {
-    "theme": "dark", "clock": "24h", "hue": 32, "sat": 92, "grain": 0.08, "glow": 1,
+    "theme": "dark", "clock": "24h", "displayTz": "",  # "" follows [time] display_tz in config/gz.toml
+    "hue": 32, "sat": 92, "grain": 0.08, "glow": 1,
     "readerSize": "standard", "uiScale": 100, "readFont": "serif", "readLeading": "standard",
     "readWidth": "standard", "paraGap": "standard", "listDensity": "comfortable",
     "provider": "local", "trunc": 1500,
@@ -35,6 +38,8 @@ DEFAULTS: dict[str, Any] = {
     # one line or are hidden; words to be alerted to, from how many outlets, and stories followed
     "muteStories": [], "muteMode": "fold", "alerts": [], "alertMin": 3, "alertDesktop": False, "follow": [],
     "chatServer": "always",  # Settings → Model: "runs" stops the chat server between runs (gz/keeper.py)
+    # Settings → Data → Backups (gz/backups.py). "" for the folder means data/backups inside the repo.
+    "backupEvery": "Daily", "backupAt": "03:30", "backupKeep": 14, "backupDir": "",
     "folderOrder": [],  # folder ids in the order they were dragged into; any not listed follow, A to Z
     "mySources": [],  # feeds you read; Blindspots lists what they missed
     "sideCollapsed": False, "syncRead": True, "syncStars": True,
@@ -72,6 +77,8 @@ CHOICES = {
     "staleAfter": {24, 48, 168, 336},  # hours without a new item
     "muteMode": {"fold", "hide"},
     "chatServer": {"always", "runs"},
+    "backupEvery": {"Off", "Daily", "Weekly"},
+    "backupKeep": {7, 14, 30, 90},  # copies kept; the oldest go first
     "alertMin": {2, 3, 5, 8},  # independent outlets a matching story needs before it alerts
 }
 # which [ingest] value each fetching limit stands in for
@@ -88,6 +95,20 @@ RETIRED = {"apiProvider", "apiBase", "apiModel", "perFolder", "ntfy", "ntfyChang
 
 class SettingsError(ValueError):
     pass
+
+
+_HHMM = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+
+
+def _zone(v: str) -> str:
+    """"" (follow config) or an IANA time zone name the system knows."""
+    if v == "":
+        return v
+    try:
+        ZoneInfo(v)
+    except (ZoneInfoNotFoundError, ValueError) as e:
+        raise SettingsError(f"displayTz: unknown time zone {v!r}") from e
+    return v
 
 
 def _typed(k: str, v: Any) -> Any:
@@ -108,6 +129,10 @@ def _typed(k: str, v: Any) -> Any:
     if isinstance(d, str):
         if not isinstance(v, str) or len(v) > 500:
             raise SettingsError(f"{k}: expected a short string")
+        if k == "displayTz":
+            return _zone(v)
+        if k == "backupAt" and not _HHMM.fullmatch(v):
+            raise SettingsError("backupAt: expected a time as HH:MM, 24-hour")
         return v
     if isinstance(d, list):
         if not isinstance(v, list) or not all(isinstance(x, str) and len(x) <= 100 for x in v) or len(v) > 200:
@@ -137,6 +162,11 @@ def validate(values: dict[str, Any]) -> dict[str, Any]:
             raise SettingsError(f"{k}: must be one of {sorted(CHOICES[k], key=str)}")
         out[k] = v
     return out
+
+
+def zone(values: Mapping[str, Any], config_zone: str) -> str:
+    """The display time zone: the one chosen in Settings → Appearance, else the one in config/gz.toml."""
+    return values.get("displayTz") or config_zone
 
 
 def ingest_cfg(base: IngestCfg, values: Mapping[str, Any]) -> IngestCfg:

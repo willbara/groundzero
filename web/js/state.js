@@ -9,7 +9,7 @@ export const STATE_URL = "/api/state?defer_previews=true";
 
 /* ── settings: SQLite is the source of truth. The tab holds changes until the server acknowledges them. ── */
 export const DEFAULTS = {
-  theme: "dark", clock: "24h", hue: 32, sat: 92, grain: 0.08, glow: 1,
+  theme: "dark", clock: "24h", displayTz: "", hue: 32, sat: 92, grain: 0.08, glow: 1,
   readerSize: "standard", uiScale: 100, readFont: "serif", readLeading: "standard",
   readWidth: "standard", paraGap: "standard", listDensity: "comfortable",
   provider: "local", trunc: 1500,
@@ -23,7 +23,7 @@ export const DEFAULTS = {
   fetchTimeout: 0, fetchTotal: 0, fetchPerHost: 0, fetchGap: 0, fetchPages: 0, fetchImages: 0,
   headlineImages: true, staleAfter: 48,
   folderTones: {}, folderRules: {}, mute: [],
-  muteStories: [], muteMode: "fold", alerts: [], alertMin: 3, alertDesktop: false, follow: [], chatServer: "always",
+  muteStories: [], muteMode: "fold", alerts: [], alertMin: 3, alertDesktop: false, follow: [], chatServer: "always", backupEvery: "Daily", backupAt: "03:30", backupKeep: 14, backupDir: "",
   folderOrder: [],
   sideCollapsed: false, syncRead: true, syncStars: true,
 };
@@ -72,7 +72,19 @@ export function flushSettings({ keepalive = false } = {}) {
       }
       return true;
     } catch (e) {
-      toast("rose", "alert", `Could not save settings. ${e.message}`);
+      // A value the server refuses would stay pending and block every later save: drop those keys, one at a time.
+      const refused = [];
+      if (/: 422 /.test(e.message)) {
+        for (const key of Object.keys(pendingSettings)) {
+          const value = pendingSettings[key];
+          try { await api.put(SETTINGS_URL, { [key]: value }); }
+          catch (err) { if (/: 422 /.test(err.message)) refused.push(key); else break; }
+          // a control may have changed again while this was in flight: keep the newer value pending
+          if (Object.is(pendingSettings[key], value)) delete pendingSettings[key];
+        }
+        cachePendingSettings();
+      }
+      toast("rose", "alert", refused.length ? `Not saved: ${refused.join(", ")}. ${e.message}` : `Could not save settings. ${e.message}`);
       return false;
     } finally { saving = null; }
   })();

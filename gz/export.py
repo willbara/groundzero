@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 
 from . import repo
+from . import settings as user_settings
 from .config import Config
 from .ingest.clean import safe_url
 from .pipeline.text import esc
@@ -56,7 +57,7 @@ def _a(url: str | None, label: str) -> str:
 def digest_html(c: sqlite3.Connection, cfg: Config, limit: int = 30) -> str:
     from .api.state import snapshot  # local import: api depends on this module's siblings
     snap = snapshot(c)
-    tz = cfg.time.display_tz
+    tz = user_settings.zone(snap.settings, cfg.time.display_tz)
     clock = lambda t: esc(fmt_clock(t, snap.now, tz, snap.settings.get("clock") == "12h"))  # noqa: E731
     feeds = {f.id: f for f in repo.list_feeds(c)}
     folders = {f.id: f.name for f in repo.list_folders(c)}

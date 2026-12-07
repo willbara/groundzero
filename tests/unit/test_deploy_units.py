@@ -96,10 +96,10 @@ def test_rendered_units_are_fully_substituted_and_pinned_only_as_configured(tmp_
         assert ("CPUAffinity=" in limits) == bool(cpus), f"{inst}: CPUAffinity should follow [units] cpus={cpus!r}"
 
 
-def test_backup_timer_runs_the_backup_service():
-    timer = _parse(UNITS / "groundzero-backup.timer")
-    assert timer.get("Timer", "OnCalendar", fallback="")
-    assert "groundzero-backup.timer" in _enabled_instances()
-    assert (UNITS / "groundzero-backup.service").exists()
+def test_backups_are_taken_by_the_app_not_a_timer():
+    # Settings → Data → Backups runs the copies inside the app, so no second scheduler is installed.
+    assert not (UNITS / "groundzero-backup.timer").exists()
+    assert not (UNITS / "groundzero-backup.service").exists()
+    assert not any("backup" in n for n in _enabled_instances())
 
 

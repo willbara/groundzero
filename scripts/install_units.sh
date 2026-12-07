@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Install the systemd --user units for this checkout, check the host has what they need, then enable them.
-#   scripts/install_units.sh              # app, chat and embed servers, and the daily backup timer
-#   scripts/install_units.sh --app-only   # app and backup timer; the model servers are not touched
+#   scripts/install_units.sh              # app, chat and embed servers
+#   scripts/install_units.sh --app-only   # app only; the model servers are not touched
+# Backups are taken by the app itself (Settings → Data → Backups), so there is no backup timer.
 #   scripts/install_units.sh --render DIR # write the unit files to DIR only: no checks, no systemctl
 # Memory limits and any core pin come from config/models.toml [units].
 set -euo pipefail
@@ -59,6 +60,7 @@ if [[ -z "$RENDER" ]]; then preflight; fi
 mkdir -p "$DEST"
 ROOT_ESC="$(sed_esc "$ROOT")"
 UV_ESC="$(sed_esc "$UV")"
+shopt -s nullglob  # a kind of unit with none (no timers now) expands to nothing
 for f in "$ROOT"/deploy/systemd/*.service "$ROOT"/deploy/systemd/*.timer; do
   sed -e "s|@ROOT@|$ROOT_ESC|g" -e "s|@UV@|$UV_ESC|g" "$f" > "$DEST/$(basename "$f")"
   echo "wrote $DEST/$(basename "$f")"
@@ -92,6 +94,6 @@ fi
 
 systemctl --user daemon-reload
 if (( ! APP_ONLY )); then systemctl --user enable --now groundzero-llama@chat groundzero-llama@embed; fi
-systemctl --user enable --now groundzero groundzero-backup.timer
-echo "status: systemctl --user status groundzero 'groundzero-llama@*' groundzero-backup.timer"
+systemctl --user enable --now groundzero
+echo "status: systemctl --user status groundzero 'groundzero-llama@*'"
 echo "a service that was already running keeps its old limits: restart it to apply new ones"

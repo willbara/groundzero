@@ -2,14 +2,18 @@
 (OPML import is in routes_feeds.)"""
 from __future__ import annotations
 
+import asyncio
 import os
 import tempfile
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from .. import backup, repo
+from .. import backup, backups, repo
+from .. import settings as user_settings
+from ..config import Config
 from ..db import Database
 from ..ingest import opml
 from ..time import utc_now
@@ -59,8 +63,31 @@ async def restore(request: Request, apply: bool = False, settings: bool = False)
     return {**report, "applied": apply}
 
 
+@router.get("/backups")
+def backups_status(db: Database = Depends(deps.db), cfg: Config = Depends(deps.cfg)):
+    """Settings → Data → Backups: the folder (made if missing), the schedule, the last copy and the copies kept."""
+    with db.tx(write=False) as c:
+        values = user_settings.load(c)
+        last = backups.status(c)
+    zone = user_settings.zone(values, cfg.time.display_tz)
+    d = backups.folder(values["backupDir"])
+    err = backups.check_folder(d)
+    nxt = backups.next_slot(utc_now(), values["backupEvery"], values["backupAt"], zone)
+    return {"dir": str(d), "default": str(backups.DEFAULT_DIR), "error": err or "", "every": values["backupEvery"],
+            "at": values["backupAt"], "keep": values["backupKeep"], "zone": zone,
+            "next": nxt.isoformat() if nxt else None, "last": last, "copies": backups.list_copies(d)[:40]}
+
+
+@router.post("/backups")
+async def backups_now(db: Database = Depends(deps.db)):
+    """Take a copy now, with the folder and retention chosen in Settings. The result is shown on the page."""
+    with db.tx(write=False) as c:
+        values = user_settings.load(c)
+    return await asyncio.to_thread(backups.run_now, db, values)
+
+
 @router.get("/backup")
-def database_copy(db: Database = Depends(deps.db)):
+def database_copy(db: Database = Depends(deps.db), cfg: Config = Depends(deps.cfg)):
     """A copy of the whole database. Pictures are files beside it and aren't included."""
     handle, name = tempfile.mkstemp(prefix=".download-", suffix=".db", dir=db.path.parent)  # beside it: same disk
     os.close(handle)
@@ -76,6 +103,8 @@ def database_copy(db: Database = Depends(deps.db)):
             while block := f.read(1 << 20):
                 yield block
 
-    stamp = utc_now().astimezone().strftime("%Y-%m-%d-%H%M")
+    with db.tx(write=False) as c:
+        zone = user_settings.zone(user_settings.load(c), cfg.time.display_tz)
+    stamp = utc_now().astimezone(ZoneInfo(zone)).strftime("%Y-%m-%d-%H%M")
     return StreamingResponse(chunks(), media_type="application/vnd.sqlite3",
                              headers=_attachment(f"groundzero-{stamp}.db"))

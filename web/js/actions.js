@@ -13,7 +13,8 @@ import { headlineResults, moreHeadlines } from "./render/headlines.js";
 import { paintDetail, refreshLLM, startRun } from "./render/pipeline.js";
 import { cancelDownload, deleteFile, download, listRepo, useForChat } from "./render/models.js";
 import { loadServers, serverAction, serverProfile, setTrial, startNewOnly, toggleLog } from "./render/servers.js";
-import { SHOW, applySettings, estimate, fromZoneInput, range, rangeFill, revertAppearance, select, toggle, updateAppearance, updateSample } from "./render/settings.js";
+import { SHOW, applySettings, backupNow, estimate, fromZoneInput, loadBackups, range, rangeFill, revertAppearance, select, toggle, updateAppearance, updateSample, zoneField } from "./render/settings.js";
+import { flushSettings } from "./state.js";
 import { applyRestore, paintRestore, previewRestore } from "./restore.js";
 import { D, DEFAULTS, FD, FM, FOLDERS, S, SM, cfgOf, hasSide, inScope, isStory, markRead, minIso, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, setSides, setSourcesShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
@@ -164,6 +165,7 @@ export function bindActions() {
       case "export": exportConfig(); break;
       case "exportopml": exportOPML(); break;
       case "dbcopy": copyDatabase(); break;
+      case "backupnow": backupNow(); break;
       case "restoreapply": applyRestore(el); break;
       case "sidetoggle": S.sideCollapsed = !S.sideCollapsed; save(); hideTip(); renderRail(); renderSide(); break;
       case "copyurl": navigator.clipboard?.writeText(el.dataset.u).catch(() => {}); toast("slate", "copy", "Feed URL copied"); break;
@@ -239,6 +241,7 @@ export function bindActions() {
         S[k] = typeof DEFAULTS[k] === "number" ? +val : typeof DEFAULTS[k] === "boolean" ? val === "true" : val;
         if (el.closest(".ap-controls")) { commitAppearance(k); break; }
         applySettings(); save();
+        if (k.startsWith("backup")) flushSettings().then(loadBackups);
         if (k === "alertMin") checkAlerts(true);
         if (k === "provider") { st.conn = null; syncDerived().then(() => renderAll(true)); }
         renderAll(true); break;
@@ -332,6 +335,13 @@ export function bindActions() {
   document.addEventListener("change", e => {
     const el = e.target;
     if (el.matches?.("[data-scope-select]")) setScope(el.value);
+    else if (el.dataset?.setting) {
+      const key = el.dataset.setting;
+      // a time the copy schedule cannot use is put back, not sent (the server would refuse the whole save)
+      if (key === "backupAt" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(el.value)) { el.value = S[key]; toast("amber", "alert", "Enter a time as HH:MM, 24 hours."); return; }
+      S[key] = el.value; save();
+      flushSettings().then(ok => { if (ok && key === "displayTz") location.reload(); else if (ok) loadBackups(); });
+    }
     else if (el.dataset?.coverage) {
       const key = el.dataset.coverage;
       S[key] = key === "coverageMinSources" ? +el.value : el.value;

@@ -27,6 +27,10 @@ import numpy as np
 
 from ..llm.embed import Embedder
 from ..time import DEFAULT_TZ
+
+# The dates the summary model reads. Fixed on purpose: Settings → Time zone does not change them, so the frozen summary
+# design and its saved cards stay as tested.
+MODEL_TZ = DEFAULT_TZ
 from . import related
 from .verify import _fold, _lacking, check_lines, other_speaker, says
 
@@ -153,7 +157,7 @@ def _lines_of(shown: dict, arts: Sequence, version: str, *, balance: bool = Fals
 def _when(dt) -> str:
     try:
         from zoneinfo import ZoneInfo
-        d = dt.astimezone(ZoneInfo(DEFAULT_TZ))
+        d = dt.astimezone(ZoneInfo(MODEL_TZ))
         return f"{d:%b} {d.day}, {d.hour % 12 or 12}:{d:%M} {'AM' if d.hour < 12 else 'PM'}"
     except (AttributeError, ValueError, TypeError):
         return str(dt)

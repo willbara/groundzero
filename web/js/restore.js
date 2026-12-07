@@ -20,7 +20,7 @@ const NAMES = {
   alerts: "Watch for", alertMin: "Outlets needed", alertDesktop: "Desktop notifications", follow: "Followed stories", theme: "Theme", hue: "Brand accent",
   sat: "Brand accent strength", grain: "Film grain", glow: "Glow", readFont: "Reading font", readLeading: "Line spacing", paraGap: "Paragraph spacing",
   uiScale: "Interface scale", readWidth: "Reader width", listDensity: "List density", readerSize: "Text size", summaryStyle: "Summary style",
-  clock: "Time format", sideCollapsed: "Feeds sidebar", keepSaved: "Keep saved articles", deleteAfter: "Delete old articles",
+  clock: "Time format", displayTz: "Time zone", backupEvery: "Backup schedule", backupKeep: "Copies kept", sideCollapsed: "Feeds sidebar", keepSaved: "Keep saved articles", deleteAfter: "Delete old articles",
   developerTools: "Developer tools", coverageSort: "Coverage sort", coverageMinSources: "Coverage minimum sources", coverageSources: "Coverage source selections",
 };
 const WORDS = {

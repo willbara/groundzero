@@ -9,8 +9,9 @@ import { viewFolders } from "./folders.js";
 import { boardHTML, loadServers } from "./servers.js";
 import { modelsCard } from "./models.js";
 import { alertOf, alerting } from "../alerts.js";
-import { D, DEFAULTS, FD, S, SM, cutoffOf, indep, isoMin, live, loadText, multi, nowMin, rankCmp, secPerArticle, showFacts, st, wordIn } from "../state.js";
+import { D, DEFAULTS, FD, S, SM, cutoffOf, flushSettings, indep, isoMin, live, loadText, multi, nowMin, rankCmp, secPerArticle, showFacts, st, wordIn } from "../state.js";
 import { $, CLOCK, I, durStr, esc, fmt, plural, span } from "../util.js";
+import { toast } from "../ui.js";
 
 /* ── settings ── */
 export const ACCENTS = [["Amber", 32, 92], ["Ember", 12, 85], ["Signal", 150, 62], ["Ice", 200, 80], ["Violet", 262, 70], ["Newsprint", 40, 10]];
@@ -256,8 +257,70 @@ const appearanceTab = () => `<div class="ap-layout">${previewPanel()}<div class=
       [["written", "Written"], ["lines", "Outlets' sentences"]]))}
   ${card("Interface behaviour",
     apChoice("Time format", "clock", "Shows times in 24-hour format or with AM and PM.")
+    + zoneField()
     + apChoice("Feeds sidebar", "sideCollapsed", "Shows or hides the feeds list. Press [ to toggle the sidebar on pages that use it."))}
   </div></div>`;
+/* ── time zone: every time on the page is shown in it. The page reloads once the choice is saved (CLOCK is set at load). ── */
+const zoneNow = z => new Intl.DateTimeFormat("en-GB", { timeZone: z || D.tzName, hour: "2-digit", minute: "2-digit", timeZoneName: "short" }).format(new Date());
+export const zoneField = () => {
+  const cur = S.displayTz || "";
+  const all = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
+  const names = [...new Set([...all, ...(cur ? [cur] : [])])].sort();
+  return field("Time zone",
+    `<select data-setting="displayTz" aria-label="Time zone">
+       <option value=""${cur ? "" : " selected"}>Server setting (${esc(D.tzName)})</option>
+       ${names.map(z => `<option value="${esc(z)}"${z === cur ? " selected" : ""}>${esc(z.replaceAll("_", " "))}</option>`).join("")}
+     </select> <span class="note" data-zone-now>${esc(zoneNow(cur))}</span>`,
+    "Every time on the page is shown in this zone. The server setting comes from config/gz.toml.");
+};
+/* ── backups: copies of the database, on a schedule, into a folder you choose (gz/backups.py) ── */
+const bkWhen = iso => new Intl.DateTimeFormat("en-GB", { timeZone: D.tzName, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: S.clock === "12h" ? "h12" : "h23" }).format(new Date(iso));
+const SUM = { ok: "checksum OK", missing: "no checksum", bad: "checksum does not match" };
+let backupsBusy = false;
+export async function loadBackups() {
+  if (backupsBusy) return;
+  backupsBusy = true;
+  try { st.backups = await api.get("/api/backups"); } catch (e) { st.backups = { fetchError: e.message }; }
+  backupsBusy = false;
+  const el = $("#backups-card"); if (el) el.innerHTML = backupsBody();
+}
+export async function backupNow() {
+  const btn = $("#backup-now"); if (btn) btn.disabled = true;
+  try {
+    await flushSettings();
+    const r = await api.post("/api/backups");
+    if (r.ok) toast("slate", "check", `Copy made: ${r.file}, ${bytes(r.bytes)}.`);
+    else toast("rose", "alert", `The copy failed. ${r.error}`);
+  } catch (e) { toast("rose", "alert", `The copy failed. ${e.message}`); }
+  await loadBackups();
+}
+function backupsBody() {
+  const b = st.backups;
+  if (!b) return `<p class="note">Checking the folder…</p>`;
+  if (b.fetchError) return `<p class="bk-warn" role="alert">The backup status could not be read. ${esc(b.fetchError)}</p>`;
+  const lines = [];
+  if (b.error) lines.push(`<p class="bk-warn" role="alert">This folder can't be written to: ${esc(b.error)}</p>`);
+  const last = b.last;
+  if (last) lines.push(last.ok
+    ? `<p class="note">Last copy ${esc(bkWhen(last.at))} · ${esc(last.file)} · ${bytes(last.bytes)}${last.scheduled ? "" : " · made by hand"}</p>`
+    : `<p class="bk-warn" role="alert">Last copy failed ${esc(bkWhen(last.at))}: ${esc(last.error)}</p>`);
+  lines.push(!b.next ? `<p class="note">The schedule is off. Copies are made by hand.</p>` : `<p class="note">Next copy ${esc(bkWhen(b.next))}.</p>`);
+  const copies = !b.copies?.length ? `<p class="note">No copies in this folder yet.</p>`
+    : `<ul class="bk-list" aria-label="Copies in this folder">${b.copies.slice(0, 8).map(c => `<li><span>${esc(bkWhen(c.at))}</span><span>${bytes(c.bytes)}</span><span class="bk-sum bk-${c.checksum}">${SUM[c.checksum] || c.checksum}</span></li>`).join("")}</ul>`
+      + (b.copies.length > 8 ? `<p class="note">${b.copies.length - 8} older ${b.copies.length - 8 === 1 ? "copy" : "copies"} not shown.</p>` : "");
+  return `${field("Schedule", segSet("backupEvery", [["Off", "Off"], ["Daily", "Every day"], ["Weekly", "Mondays"]]), "Copies are checked before they are kept. A copy missed while the app was off is made when it starts.")}
+    ${field("Time", `<input type="time" data-setting="backupAt" value="${esc(S.backupAt)}" aria-label="Time of the copy">`, "Local time, in the time zone above.")}
+    ${field("Copies kept", segSet("backupKeep", [[7, "7"], [14, "14"], [30, "30"], [90, "90"]]), "The oldest copy is deleted when a new one is made.")}
+    ${field("Folder", `<input type="text" data-setting="backupDir" value="${esc(S.backupDir)}" placeholder="${esc(b.default)}" spellcheck="false" aria-label="Folder for copies">`, "Empty uses data/backups in the app's folder. A relative path starts from the app's folder. The folder is made if it is missing.")}
+    ${field("Now", `<button type="button" class="btn" id="backup-now" data-act="backupnow">${I("download")}Back up now</button>`, "Makes one copy with the settings above, right away.")}
+    <div class="bk-status" role="status">${lines.join("")}</div>
+    ${copies}
+    <p class="note">A copy holds the articles, settings and sources. Pictures and icons are not in it.</p>`;
+}
+const backupsCard = () => {
+  if (!st.backups) loadBackups();
+  return card("Backups", `<div id="backups-card">${backupsBody()}</div>`);
+};
 const fileButton = (id, accept) => `<label class="btn">${I("upload")}Choose file<input type="file" id="${id}" accept="${accept}" hidden></label>`;
 const download = (act, label) => `<button class="btn" data-act="${act}">${I("download")}${label}</button>`;
 /* ── storage: measured by the server each time the Data tab is opened ── */
@@ -291,6 +354,7 @@ const dataTab = () => cards(
   card("Source lists (OPML)",
     field("Import", fileButton("opmlIn", ".opml,.xml,text/xml"), "Adds sources and folders. Skips duplicates.")
     + field("Export", download("exportopml", "Export OPML"), "Sources in their folders, for another reader.")),
+  backupsCard(),
   card("Backup and restore",
     field("Settings and sources", download("export", "Export JSON"), "Settings, folders, sources and saved articles with their text.")
     + field("Restore", fileButton("restoreIn", ".json,application/json"), "Takes a JSON export. You see what would change before anything does.")

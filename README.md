@@ -168,7 +168,7 @@ Build the embed file with `scripts/convert_embed.py` (the commands are at the to
 
 Export and restore are under **Settings → Data**. Restore shows what it would change before it does anything.
 
-Once installed (see [Deploy](#deploy)), a timer backs the database up every day at 03:30 into `data/backups/`, keeping the newest 14. Run one by hand with `uv run python scripts/backup_db.py`. A backup on the same disk does not survive that disk, so copy the newest one somewhere else too.
+The app makes its own copies. **Settings → Data → Backups** chooses the schedule (off, every day or Mondays), the time, how many copies to keep, and the folder. The default folder is `data/backups/` in the app's folder; a relative path starts there. Each copy is checked before it is kept and has a `.sha256` file beside it. A copy missed while the app was off is made when it starts. Copies hold the articles, settings and sources, not pictures. Run one by hand with the **Back up now** button, or with `uv run python scripts/backup_db.py`. A copy on the same disk does not survive that disk, so copy the newest one somewhere else too.
 
 To put a downloaded database in place, stop the app, move the old database and its `-wal` and `-shm` files aside together, copy the download to `data/inbox.db`, and start again.
 
@@ -199,12 +199,12 @@ This runs the app and both model servers on one Linux host as `systemd --user` s
    scripts/install_units.sh
    ```
 
-   It checks for `uv`, the llama-server build and both model files, and stops without installing anything if one is missing. Then it writes the units, sets each model server's memory limit from `[units]` in `config/models.toml`, turns on lingering so the services start after a reboot, and enables the app, both model servers and the backup timer. `--app-only` leaves the model servers alone; the app then runs without a model.
+   It checks for `uv`, the llama-server build and both model files, and stops without installing anything if one is missing. Then it writes the units, sets each model server's memory limit from `[units]` in `config/models.toml`, turns on lingering so the services start after a reboot, and enables the app and both model servers. `--app-only` leaves the model servers alone; the app then runs without a model.
 
 5. Check it:
 
    ```sh
-   systemctl --user status groundzero 'groundzero-llama@*' groundzero-backup.timer
+   systemctl --user status groundzero 'groundzero-llama@*'
    curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8081/health
    curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8082/health
    ```
