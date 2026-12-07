@@ -317,24 +317,33 @@ function backupsBody() {
   const b = st.backups;
   if (!b) return `<p class="note">Checking the folder…</p>`;
   if (b.fetchError) return `<p class="bk-warn" role="alert">The backup status could not be read. ${esc(b.fetchError)}</p>`;
-  const lines = [];
-  if (b.error) lines.push(`<p class="bk-warn" role="alert">This folder can't be written to: ${esc(b.error)}</p>`);
   const last = b.last;
-  if (last) lines.push(last.ok
-    ? `<p class="note">Last copy ${esc(bkWhen(last.at))} · ${esc(last.file)} · ${bytes(last.bytes)}${last.scheduled ? "" : " · made by hand"}</p>`
-    : `<p class="bk-warn" role="alert">Last copy failed ${esc(bkWhen(last.at))}: ${esc(last.error)}</p>`);
-  lines.push(!b.next ? `<p class="note">The schedule is off. Copies are made by hand.</p>` : `<p class="note">Next copy ${esc(bkWhen(b.next))}.</p>`);
+  const lastLine = !last ? `<b>None yet</b>`
+    : last.ok ? `<b>${esc(bkWhen(last.at))}</b><span class="bk-meta">${esc(last.file)} · ${bytes(last.bytes)}${last.scheduled ? "" : " · made by hand"}</span>`
+    : `<b class="bk-err">Failed ${esc(bkWhen(last.at))}</b><span class="bk-meta bk-err">${esc(last.error)}</span>`;
+  const nextLine = !b.next ? `<b>Off</b><span class="bk-meta">Copies are made by hand.</span>` : `<b>${esc(bkWhen(b.next))}</b>`;
+  const warn = b.error ? `<p class="bk-warn" role="alert">This folder can't be written to: ${esc(b.error)}</p>` : "";
+  const item = (label, hint, ctl, cls = "") => `<div class="bk-item${cls ? ` ${cls}` : ""}"><div class="bk-lab"><span>${label}</span><small>${hint}</small></div><div class="bk-ctl">${ctl}</div></div>`;
   const copies = !b.copies?.length ? `<p class="note">No copies in this folder yet.</p>`
-    : `<ul class="bk-list" aria-label="Copies in this folder">${b.copies.slice(0, 8).map(c => `<li><span>${esc(bkWhen(c.at))}</span><span>${bytes(c.bytes)}</span><span class="bk-sum bk-${c.checksum}">${SUM[c.checksum] || c.checksum}</span></li>`).join("")}</ul>`
+    : `<ul class="bk-list" aria-label="Copies in this folder"><li class="bk-head"><span>When</span><span>Size</span><span>Check</span></li>${b.copies.slice(0, 8).map(c => `<li><span>${esc(bkWhen(c.at))}</span><span>${bytes(c.bytes)}</span><span class="bk-pill bk-${c.checksum}">${SUM[c.checksum] || c.checksum}</span></li>`).join("")}</ul>`
       + (b.copies.length > 8 ? `<p class="note">${b.copies.length - 8} older ${b.copies.length - 8 === 1 ? "copy" : "copies"} not shown.</p>` : "");
-  return `${field("Schedule", segSet("backupEvery", [["Off", "Off"], ["Daily", "Every day"], ["Weekly", "Mondays"]]), "Copies are checked before they are kept. A copy missed while the app was off is made when it starts.")}
-    ${field("Time", `<input type="time" data-setting="backupAt" value="${esc(S.backupAt)}" aria-label="Time of the copy">`, "Local time, in the time zone above.")}
-    ${field("Copies kept", segSet("backupKeep", [[7, "7"], [14, "14"], [30, "30"], [90, "90"]]), "The oldest copy is deleted when a new one is made.")}
-    ${field("Folder", `<input type="text" data-setting="backupDir" value="${esc(S.backupDir)}" placeholder="${esc(b.default)}" spellcheck="false" aria-label="Folder for copies">`, "Empty uses data/backups in the app's folder. A relative path starts from the app's folder. The folder is made if it is missing.")}
-    ${field("Now", `<button type="button" class="btn" id="backup-now" data-act="backupnow">${I("download")}Back up now</button>`, "Makes one copy with the settings above, right away.")}
-    <div class="bk-status" role="status">${lines.join("")}</div>
+  return `<div class="bk">
+    <div class="bk-summary" role="status">
+      <div class="bk-stat"><span class="bk-kicker">Last copy</span>${lastLine}</div>
+      <div class="bk-stat"><span class="bk-kicker">Next copy</span>${nextLine}</div>
+      <button type="button" class="btn bk-now" id="backup-now" data-act="backupnow">${I("download")}Back up now</button>
+    </div>
+    ${warn}
+    <div class="bk-grid">
+      ${item("Schedule", "Copies are checked before they are kept. A copy missed while the app was off is made when it starts.", segSet("backupEvery", [["Off", "Off"], ["Daily", "Every day"], ["Weekly", "Mondays"]]))}
+      ${item("Time", "Local time, in the time zone above.", `<input class="bk-input bk-time" type="time" data-setting="backupAt" value="${esc(S.backupAt)}" aria-label="Time of the copy">`)}
+      ${item("Copies kept", "The oldest copy is deleted when a new one is made.", segSet("backupKeep", [[7, "7"], [14, "14"], [30, "30"], [90, "90"]]))}
+      ${item("Folder", "Empty uses data/backups in the app's folder. A relative path starts from the app's folder. The folder is made if it is missing.", `<input class="bk-input" type="text" data-setting="backupDir" value="${esc(S.backupDir)}" placeholder="${esc(b.default)}" spellcheck="false" aria-label="Folder for copies">`, "bk-wide")}
+    </div>
+    <h4 class="bk-sub">Copies in this folder</h4>
     ${copies}
-    <p class="note">A copy holds the articles, settings and sources. Pictures and icons are not in it.</p>`;
+    <p class="note">A copy holds the articles, settings and sources. Pictures and icons are not in it.</p>
+  </div>`;
 }
 const backupsCard = () => {
   if (!st.backups) loadBackups();

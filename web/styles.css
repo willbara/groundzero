@@ -1752,15 +1752,46 @@ a.h:hover { color: var(--tone-ink); }
 /* the reader's Follow and Mute when on */
 .r-actions .btn.on { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent-line); }
 
-/* Settings → Data → Backups: the status lines and the list of copies */
-.bk-status { margin-top: 8px; }
-.bk-status .note { margin-top: 4px; }
-.bk-warn { font-size: 13px; color: var(--err); margin: 6px 0 0; line-height: 1.5; }
-.bk-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13px; font-variant-numeric: tabular-nums; }
-.bk-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; padding: 4px 0; border-top: 1px solid var(--line, rgba(128,128,128,.2)); }
-.bk-sum.bk-ok { color: var(--ok); }
-.bk-sum.bk-bad { color: var(--err); }
-.bk-sum.bk-missing { color: var(--faint); }
+/* Settings → Data → Backups: last and next copy, the settings, and the copies in the folder */
+.bk { display: grid; gap: 14px; }
+.bk-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 14px 22px; align-items: center; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line-2); background: rgba(127, 127, 127, .04); }
+.bk-stat { display: grid; gap: 3px; min-width: 0; }
+.bk-kicker { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+.bk-stat b { font-size: 15px; color: var(--text-strong); font-weight: 600; font-variant-numeric: tabular-nums; }
+.bk-meta { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.bk-err { color: var(--err); }
+.bk-now { justify-self: end; }
+.bk-warn { font-size: 13px; color: var(--err); margin: 0; line-height: 1.5; }
+.bk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+.bk-item { display: grid; gap: 10px; align-content: start; padding: 12px 0; border-top: 1px solid var(--line); }
+.bk-wide { grid-column: 1 / -1; }
+.bk-lab { display: grid; gap: 3px; }
+.bk-lab > span { font-size: 13.5px; color: var(--text-strong); }
+.bk-lab small { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.bk-ctl { min-width: 0; }
+.bk-input { width: 100%; height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line-2); background: rgba(127, 127, 127, .05); color: var(--text); font: 13px var(--mono); outline: none; color-scheme: light dark; }
+.bk-input:focus { border-color: var(--tone-line); box-shadow: 0 0 0 3px var(--tone-soft); }
+.bk-time { width: auto; min-width: 150px; }
+.bk-sub { margin: 8px 0 0; font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+.bk-list { list-style: none; margin: 0; padding: 0; border-radius: 12px; border: 1px solid var(--line-2); overflow: hidden; font-size: 13px; font-variant-numeric: tabular-nums; }
+.bk-list li { display: grid; grid-template-columns: minmax(0, 1fr) 90px 170px; gap: 14px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--line); }
+.bk-list li:first-child { border-top: 0; }
+.bk-list li > span:nth-child(2) { text-align: right; color: var(--muted); }
+.bk-list .bk-head { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); background: rgba(127, 127, 127, .04); padding: 7px 14px; }
+.bk-list .bk-head span:nth-child(2) { text-align: right; }
+.bk-pill { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); }
+.bk-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.bk-pill.bk-ok { color: var(--ok); }
+.bk-pill.bk-bad { color: var(--err); }
+.bk-pill.bk-missing { color: var(--faint); }
+@container (max-width: 560px) {
+  .bk-summary { grid-template-columns: minmax(0, 1fr); }
+  .bk-now { justify-self: start; }
+  .bk-grid { grid-template-columns: minmax(0, 1fr); }
+  .bk-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .bk-list li > span:nth-child(3) { grid-column: 1 / -1; }
+  .bk-list .bk-head span:nth-child(3) { display: none; }
+}
 
 /* grouping: a reader's report on a matched group, and the developer join record */
 .grp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 6px 8px 4px; font-size: 12px; }
