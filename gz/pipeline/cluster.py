@@ -6,7 +6,8 @@ inside the rolling window and are in the same folder, if
   1. score(article, story) >= sim, where score is the cosine to the story's average embedding plus
      LEX_WEIGHT times the TF-IDF cosine to the story's words, and
   2. the sanity check passes (when enabled): the article shares at least one named entity with the
-     story and lies within 36 h of it.
+     story and lies within 36 h of it. Unless its score reaches SURE_SIM, it must also share a name with a
+     headline of the story: a body-only name (a shared "Senate" in a healthcare piece) is not enough.
 Otherwise it starts a new story "s<article id>". Assigned articles never move, so story IDs are stable
 across runs. Stories are never merged or split silently; a refused join is logged as a story event. A separate,
 logged and reversible pass (`merge_candidates`, `apply_merge`, `undo_merge`) joins stories that split; runs never call it.
@@ -27,6 +28,7 @@ import json
 import math
 import re
 import sqlite3
+import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -42,6 +44,7 @@ from .text import STOP
 
 MAX_GAP_H = 36
 SIM = 0.922         # join score needed. Chosen on labelled real articles; not a plain cosine (can exceed 1)
+SURE_SIM = 0.95    # a join this close needs no shared headline name (live replay, 2026-12-06)
 LEX_WEIGHT = 0.1    # how much the word overlap adds to the embedding cosine
 TITLE_WEIGHT = 3    # a headline word counts this many times
 LEX_CHARS = 600     # how much of the text's opening is counted
@@ -131,12 +134,26 @@ def entities(title: str, text: str = "", text_chars: int = 400) -> set[str]:
     return out
 
 
+# Pages that are guides or listings rather than news: they stand alone, as roundups and shopping pages do.
+_GUIDE = re.compile(r"walkthrough|\bhow to watch\b|^\d{1,2}/\d{1,2}:|^today in \w+ history", re.I)
+
+
+def _keys(names: set[str]) -> set[str]:
+    """Headline names as compared: accents dropped, and a trailing n or s dropped from longer words (Moldovan, Moldova)."""
+    out = set()
+    for n in names:
+        k = "".join(ch for ch in unicodedata.normalize("NFKD", n) if not unicodedata.combining(ch))
+        out.add(k[:-1] if len(k) >= 6 and k[-1] in "ns" else k)
+    return out
+
+
 @dataclass
 class Params:
     sim: float = SIM
     window_h: float = 72
     sanity: bool = True
     max_gap_h: float = MAX_GAP_H
+    sure_sim: float = SURE_SIM
 
     @classmethod
     def from_settings(cls, s: Mapping) -> Params:
@@ -154,6 +171,7 @@ class _Story:
     last: datetime
     ents: set[str]
     lex: dict[str, float] = field(default_factory=dict)  # sum of the members' unit TF-IDF vectors
+    heads: set[str] = field(default_factory=set)         # names in the members' headlines
 
     @cached_property
     def centroid(self) -> np.ndarray | None:
@@ -170,7 +188,8 @@ class _Story:
         norm = self.word_norm
         return sum(x * self.lex.get(w, 0.0) for w, x in doc.items()) / norm if norm else 0.0
 
-    def add(self, v: np.ndarray | None, at: datetime, ents: set[str], doc: Mapping[str, float]) -> None:
+    def add(self, v: np.ndarray | None, at: datetime, ents: set[str], doc: Mapping[str, float],
+            head: set[str] | None = None) -> None:
         self.__dict__.pop("centroid", None)
         self.__dict__.pop("word_norm", None)
         for w, x in doc.items():
@@ -180,6 +199,8 @@ class _Story:
             self.n += 1
         self.first, self.last = min(self.first, at), max(self.last, at)
         self.ents |= ents
+        if head:
+            self.heads |= head
 
 
 @dataclass
@@ -229,16 +250,19 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: Par
                 closed.add(r["id"])
                 continue
             s = stories[r["id"]] = _Story(r["id"], r["folder_id"], None, 0, at, at, set())
-        s.add(vectors.get(r["aid"]), at, entities(r["title"], r["text"]), docs[r["aid"]])
+        s.add(vectors.get(r["aid"]), at, entities(r["title"], r["text"]), docs[r["aid"]],
+              head=_keys(entities(r["title"])))
 
     for r in todo:
         aid, at = r["id"], parse_iso(r["published_at"])
         v = vectors.get(aid)
         ents = entities(r["title"], r["text"])
+        title_ents = _keys(entities(r["title"]))
         if v is None:
             res.no_vector.append(aid)
             continue
-        doc, alone = docs[aid], stands_alone(r["title"])
+        doc = docs[aid]
+        alone = stands_alone(r["title"]) or bool(_GUIDE.search(r["title"]))
         best, best_sim = None, -1.0
         for s in stories.values() if not alone else ():
             if s.folder != r["folder_id"]:
@@ -259,21 +283,29 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: Par
         if join and p.sanity:
             shared = ents & best.ents
             gap = _gap_h(at, best)
-            if not shared or gap > p.max_gap_h:
-                why = "no shared named entity" if not shared else f"{gap:.0f} h apart"
+            named = bool(title_ents & best.heads)
+            why = None
+            if not shared:
+                why = "no shared named entity"
+            elif gap > p.max_gap_h:
+                why = f"{gap:.0f} h apart"
+            elif not named and best_sim < p.sure_sim:
+                why = "no shared name in the headlines"
+            if why:
                 res.refused.append({"article": aid, "story": best.id, "sim": round(best_sim, 3), "why": why})
                 repo.log_story_event(c, best.id, "refused_join", res.refused[-1])
                 join = False
         if join:
             repo.add_to_story(c, best.id, aid, at, sim=round(best_sim, 4))
-            best.add(v, at, ents, doc)
+            best.add(v, at, ents, doc, head=title_ents)
             res.joined.append((aid, best.id, best_sim))
         else:
             sid = f"s{aid}"
             repo.create_story(c, sid, r["folder_id"], at)
             repo.add_to_story(c, sid, aid, at, sim=None)
             if not alone:
-                stories[sid] = _Story(sid, r["folder_id"], v.copy(), 1, at, at, set(ents), dict(doc))
+                stories[sid] = _Story(sid, r["folder_id"], None, 0, at, at, set())
+                stories[sid].add(v, at, ents, doc, head=title_ents)
             res.created.append(sid)
     return res
 
