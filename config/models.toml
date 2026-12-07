@@ -26,6 +26,16 @@ memory_max_gb = 10                    # the hard limit; systemd-run --user --sco
 # single-core and memory-bandwidth ratios to the dev box, not a measurement. GZ_EMULATE_SPEED_PCT overrides it.
 speed_pct = 100
 
+[units]
+# Limits for the installed systemd --user model servers (scripts/install_units.sh writes them as drop-ins).
+# MemoryMax is a ceiling: systemd restarts a server that goes over it, so set it above the measured peak on the
+# target. These are starting values, not measurements. With the app's 2 GB cap they total 9 GB, under the 10 GB
+# hard budget. The dev box's [emulate] pinning does not apply to installed units.
+chat_memory_max_gb = 5
+embed_memory_max_gb = 2
+# Cores to pin the model servers to on the target, e.g. "0-5". Empty = no pin (every core is available).
+cpus = ""
+
 [chat]
 url = "http://127.0.0.1:8081"
 model = "models/chat.gguf"            # symlink to the chosen candidate (default: Unsloth Nemotron 3.5 Bolt E4B UD-Q3_K_XL)

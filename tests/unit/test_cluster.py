@@ -86,6 +86,19 @@ def test_join_new_within_a_folder_and_stable_ids(db):
     assert assigned(db)[6] == "s4"
 
 
+def test_a_name_only_in_the_text_joins_only_with_a_score_near_the_story(db):
+    # a Senate story; the joiner's headline names nothing in it, only its opening text does
+    add(db, 1, "a", "Senate passes budget bill", 0)
+    add(db, 2, "b", "Health care compromise needed", 1, text="The Senate majority leader wants a deal.")
+    add(db, 3, "b", "Health care talks resume", 2, text="The Senate majority leader wants a deal.")
+    vec = {1: unit(1), 2: unit(1, 0.4), 3: unit(1, 0.02)}
+    with db.tx() as c:
+        r = cluster.cluster_new(c, vec, cluster.Params(sim=0.9))
+    assert [x["why"] for x in r.refused] == ["no shared name in the headlines"]
+    a = assigned(db)
+    assert a[2] == "s2" and a[3] == "s1"  # the close match joins on score alone
+
+
 def test_sanity_check_refuses_and_logs(db):
     add(db, 1, "a", "Senate passes budget bill", 0)
     add(db, 2, "b", "Wildfire spreads near Denver", 1)      # same vector, no shared entity
@@ -131,6 +144,23 @@ def test_roundups_coupons_and_digests_stand_alone(title):
 ])
 def test_ordinary_headlines_do_not_stand_alone(title):
     assert not cluster.stands_alone(title)
+
+
+@pytest.mark.parametrize("title", [
+    "Hollow Tide walkthrough: every mission in Sable Creek", "How to watch Hawks vs Ravens tonight",
+    "Today in Norland history: a 1990 uprising", "3/12: Who is on the ballot this week",
+])
+def test_guides_and_listings_are_caught_by_the_guide_pattern(title):
+    assert cluster._GUIDE.search(title)
+
+
+def test_news_about_cheat_codes_is_not_a_guide():
+    assert not cluster._GUIDE.search("Scam Mossgate cheat codes are injecting malware into computers")
+
+
+def test_headline_names_compare_without_accents_or_a_trailing_n_or_s():
+    assert cluster._keys({"moldovan", "moldova"}) == {"moldova"}
+    assert cluster._keys({"élysée", "jaén"}) == {"elysee", "jaen"}
 
 
 def test_a_page_that_stands_alone_joins_nothing_and_nothing_joins_it(db):
