@@ -192,6 +192,12 @@ _HEDGE = re.compile(r"\b(?:could|may|might|reportedly|allegedly|alleged|believed
 # The line says where its fact comes from; a sentence that keeps the fact must keep that it was said or reported.
 _SOURCED = re.compile(r"\b(?:according to|said|says|told|reported|reports|reportedly)\b", re.I)
 _QUOTED = re.compile(r"[“\"]([^“”\"]{3,})[”\"]")
+# A written sentence that opens with a person as its subject ("He hopes…") and follows a claim by a named speaker
+# reads as that speaker ("Trump said … He hopes …"). Shortened prose must not guess who "he" is, so such a sentence
+# is left out. A source line shown whole (the picked form) is exact and keeps the pronoun. A claim by the same
+# speaker, or a sentence after a plain line, is not refused: the pronoun then has only one person it can mean.
+# Possessives ("His publicist said…") and "it" are left alone.
+_DANGLING = re.compile(r"^(?:he|she)\b", re.I)
 _SUFFIX = re.compile(r"(?:'s|’s|ies|es|s|ed|ing|ly)$")
 
 
@@ -261,6 +267,36 @@ def sentence_fails(text: str, line: dict) -> str:
     return ""
 
 
+def verbatim(text: str, line_text: str) -> bool:
+    """The sentence is the line's own words, ignoring case, punctuation and quote marks. A headline shown whole is
+    the outlet's text; one that is shortened or rewritten as prose is refused ("headline used as prose")."""
+    norm = lambda t: re.sub(r"[^0-9a-z]", "", t.lower().replace("\u2019", "'").replace("\u201c", '"')  # noqa: E731
+                            .replace("\u201d", '"'))
+    return bool(norm(text)) and norm(text) == norm(line_text)
+
+
+REPEAT_RUN = 5  # words in the same order that make two sentences one point (docs/research/SUMMARY.md)
+
+
+def body_point(a: dict | None, b: dict | None) -> bool:
+    """Both are the story's body lines: a headline is not a point of its own, so it is never compared."""
+    return bool(a and b and a.get("f") != "title" and b.get("f") != "title")
+
+
+def _tokens(t: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", t.lower().replace("\u2019", "'").replace("'", ""))
+
+
+def _same_point(a: str, b: str) -> bool:
+    """Two sentences make one point when they share a run of REPEAT_RUN words in the same order, and that run has at
+    least two words which are not joining words ("and", "the"). A shared name alone is not enough."""
+    from difflib import SequenceMatcher
+    ta, tb = _tokens(a), _tokens(b)
+    m = SequenceMatcher(None, ta, tb, autojunk=False).find_longest_match(0, len(ta), 0, len(tb))
+    run = ta[m.a:m.a + m.size]
+    return m.size >= REPEAT_RUN and sum(w not in JOINERS for w in run) >= 2
+
+
 def _kept_without(rx: re.Pattern, src: str, t: str) -> bool:
     """Whether the sentence keeps a word the line negates or hedges ("not due", "could threaten") but none of the
     line's negations or hedges: the first content word after each one in the line is what it governs. A sentence
@@ -305,17 +341,45 @@ _FREE_NUM = re.compile(r"(?<![\w.])\d[\d,.]*\d(?![\w])")
 
 
 def _repeats(a: str, b: str) -> bool:
-    """Two sentences that share a figure of two digits or more, standing alone (not "G20"), and a name: on the
-    tuning set, that was the same point told twice ("died at 85" and "died on Saturday aged 85")."""
+    """Two sentences that report the same statement: they quote the same words (four or more), or they share a
+    figure of two digits or more, standing alone (not "G20"), and a name. On the tuning set, the first caught a
+    quotation repeated in two outlets' lines (with a headline line it was the same "Nobody's forcing anybody"
+    sentence), and the second caught "died at 85" and "died on Saturday aged 85"."""
+    quote = lambda t: [_fold(q.strip())[0].strip(" .,;:!?") for q in _QUOTED.findall(t)]  # noqa: E731
+    if any(q and r and len(q.split()) >= 4 and (q in r or r in q) for q in quote(a) for r in quote(b)):
+        return True
     figs = lambda t: {n.replace(",", "") for n in _FREE_NUM.findall(t)}  # noqa: E731
     return bool(figs(a) & figs(b)) and bool({n.lower() for n in _names(a)} & {n.lower() for n in _names(b)})
+
+
+def _speaker_key(who: str) -> str:
+    """A claims speaker's surname, for comparing "President Trump" with "Donald Trump"."""
+    parts = [w for w in _words(who or "") if w[0].isupper()]
+    return parts[-1].lower() if len(parts) >= 2 else ""
+
+
+def _same_statement(a: str, ia: dict, b: str, ib: dict) -> bool:
+    """Two claims from different outlets, by the same speaker, that name the same two other people or places: on the
+    tuning set, that was one statement reported twice in different words ("on the same wavelength" and "held similar
+    views"). The speaker's own name does not count as one of the two; a second claim about a different subject does
+    not qualify."""
+    if ia.get("k") != "claim" or ib.get("k") != "claim" or ia.get("o") == ib.get("o"):
+        return False
+    key = _speaker_key(ia.get("who", ""))
+    if not key or key != _speaker_key(ib.get("who", "")):
+        return False
+    speaker = {n.lower() for n in _names(ia.get("who", ""))} | {n.lower() for n in _names(ib.get("who", ""))}
+    shared = {n.lower() for n in _names(a)} & {n.lower() for n in _names(b)}
+    return len(shared - speaker) >= 2
 
 
 def build(data, lines: Sequence[dict], version: str = VERSION) -> dict:
     """The saved summary from the model's reply: {v, form, sentences: [{text, from}], lines, dropped, fail}. `from`
     is an index into `lines`, the lines shortened, in reading order. A sentence after the first that fails the check
-    is left out (`dropped`, kept for checking), as is a second sentence from a line already used. The card falls
-    back to the picked form when the first sentence fails, or fewer than two sentences or two outlets are left.
+    is left out (`dropped`, kept for checking), as is a second sentence from a line already used, one that quotes
+    the same words, shares a figure and name, or reports one statement the same speaker made twice, and a voice
+    sentence that opens with a person pronoun after a claim by a named speaker. The card falls back to the picked
+    form when the first sentence fails, or fewer than two sentences or two outlets are left.
     No card: `lines` is empty."""
     items = data.get("summary") if isinstance(data, dict) else None
     tried: list[tuple[str, dict | None, str]] = []
@@ -331,25 +395,47 @@ def build(data, lines: Sequence[dict], version: str = VERSION) -> dict:
         line = lines[n - 1]
         if n in used:
             why = "line used twice"
-        elif version == CANDIDATE and line["f"] == "title":
+        elif line["f"] == "title" and (version == CANDIDATE or not verbatim(text, line["t"])):
             why = "headline used as prose"
         else:
             why = sentence_fails(text, line)
         tried.append((text, line, why))
         used.add(n)
     for i, (t, x, why) in enumerate(tried):  # a later sentence making an earlier one's point again
-        if not why and (k := next((j for j, (u, _, w) in enumerate(tried[:i]) if not w and _repeats(u, t)), None)) is not None:
+        if not why and (k := next((j for j, (u, xu, w) in enumerate(tried[:i])
+                                   if not w and (_repeats(u, t) or (x and xu and _same_statement(u, xu, t, x))
+                                                 or (version != CANDIDATE and body_point(xu, x) and _same_point(u, t)))), None)) is not None:
             tried[i] = (t, x, f"repeats sentence {k + 1}")
+    # A sentence that opens with a person pronoun and follows a claim by a named speaker reads as that speaker
+    # ("Trump said … He hopes …"), so a voice sentence written that way is left out. A claim by the same speaker,
+    # or a sentence after a plain line, is not refused: the pronoun then has only one person it can mean.
+    prev: dict | None = None
+    for i, (t, x, why) in enumerate(tried):
+        if why:
+            continue
+        if _DANGLING.match(t) and prev and prev.get("k") == "claim" and (x is None or x.get("k") != "claim"):
+            tried[i] = (t, x, "dangling pronoun")
+            continue
+        prev = x
     kept = [(t, x) for t, x, why in tried if not why]
     cited = [x for _, x in kept]
     dropped = [{"text": t, "line": x["t"] if x else "", "fail": why} for t, x, why in tried if why]
     fail = ("no sentences" if not tried else f"sentence 1: {tried[0][2]}" if tried[0][2]
             else "fewer than 2 sentences" if len(kept) < 2 else "fewer than 2 outlets" if _outlets(cited) < 2 else "")
     if fail:
-        named = list(dict.fromkeys(id(x) for _, x, _ in tried if x))
+        # A card that fell back only because a repeat or a dangling pronoun was removed must not show that line
+        # again word for word: the picked form would repeat the same fault. Any other fallback keeps the cited
+        # lines as they are; those are exact outlet sentences even when the model's shortening of one failed.
+        drop = {id(x) for _, x, why in tried if x and why.startswith(("repeats sentence", "dangling pronoun"))}
+        named = [i for i in dict.fromkeys(id(x) for _, x, _ in tried if x) if i not in drop]
         by_id = {id(x): x for _, x, _ in tried if x}
-        return as_picked({"v": version, "form": "written", "sentences": [], "lines": [by_id[i] for i in named],
-                          "dropped": dropped, "fail": fail}, lines)
+        shown: list[dict] = []  # a line making a point already shown is left out, as a sentence would be
+        for i in named:
+            if version == CANDIDATE or not any(body_point(y, by_id[i]) and _same_point(by_id[i]["t"], y["t"]) for y in shown):
+                shown.append(by_id[i])
+        pool = [x for x in lines if id(x) not in drop]
+        return as_picked({"v": version, "form": "written", "sentences": [], "lines": shown,
+                          "dropped": dropped, "fail": fail}, pool)
     return {"v": version, "form": "written", "lines": cited, "dropped": dropped, "fail": "",
             "sentences": [{"text": t, "from": i} for i, (t, _) in enumerate(kept)]}
 
@@ -363,7 +449,8 @@ def as_picked(s: dict, pool: Sequence[dict] = ()) -> dict:
     lines = list(s["lines"])
     if lines and _outlets(lines) < 2:
         have = {x["o"] for x in lines}
-        more = next((x for x in sorted(pool, key=lambda x: x["k"] != "matched") if x["o"] not in have), None)
+        more = next((x for x in sorted(pool, key=lambda x: x["k"] != "matched") if x["o"] not in have
+                     and (s.get("v") == CANDIDATE or not any(body_point(y, x) and _same_point(x["t"], y["t"]) for y in lines))), None)
         if more:
             lines = lines[:MAX_SENTENCES - 1] + [more]
     lines = lines[:MAX_SENTENCES]
@@ -468,7 +555,9 @@ def recheck(f: dict) -> None:
     if s.get("form") == "written":
         lost_speaker = any(x.get("k") == "claim" and not _keeps_speaker(sentence["text"], x)
                            for x, sentence in zip(s["lines"], s["sentences"], strict=False))
-        if len(lines) != len(s["lines"]) or lost_speaker:
+        headline_prose = any(x.get("f") == "title" and not verbatim(sentence["text"], x["t"])
+                             for x, sentence in zip(s["lines"], s["sentences"], strict=False))
+        if len(lines) != len(s["lines"]) or lost_speaker or headline_prose:
             s = {**s, "form": "picked"}
     if s.get("form") == "picked":
         lines = lines[:MAX_SENTENCES]

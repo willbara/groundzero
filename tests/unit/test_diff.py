@@ -211,7 +211,8 @@ async def test_the_model_is_asked_about_the_lines_a_repaired_result_shows(empty_
 
     assert await facts_job.remake_summary(empty_db, llm, cfg, {}, story, [])
     assert READ_TEXT in llm.chat.asked[-1] and "6–1" not in llm.chat.asked[-1]
-    assert [x["t"] for x in page(empty_db, arts)["summary"]["lines"]][0] == READ_TEXT
+    # the two lines the model may cite say the same thing ("the council approved the plan"), so there is no card
+    assert "summary" not in page(empty_db, arts)
 
     assert await facts_job.check_saved(empty_db, llm, {sid: arts}, lambda *a: None) == {sid}
     (match,) = page(empty_db, arts)["shared"]  # the changed sentence is matched again once approved

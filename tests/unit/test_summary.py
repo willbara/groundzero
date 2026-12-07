@@ -107,6 +107,18 @@ def test_naming_the_right_person_does_not_make_them_the_speaker():
     assert [x["t"] for x in f["summary"]["lines"]] == [line["t"], other["t"]]
 
 
+def test_the_page_turns_saved_headline_prose_into_picked():
+    headline = {**L("Council votes to close the pool", "a"), "f": "title"}
+    body = L("The council voted 5-2 to close the Elm Street pool.", "b", a=2)
+    f = {"shared": [{"lines": [headline, body]}], "unique": [], "claims": [], "summary": {
+        "v": summary.VERSION, "form": "written", "lines": [headline, body],
+        "sentences": [{"text": "Council votes to shut the pool.", "from": 0}, {"text": body["t"], "from": 1}],
+    }}
+    summary.recheck(f)
+    assert f["summary"]["form"] == "picked"
+    assert [x["t"] for x in f["summary"]["lines"]] == [headline["t"], body["t"]]
+
+
 def test_a_place_qualifier_must_belong_to_the_speaker_in_both_sentences():
     line = L("Mayor Ana Ruiz of Springfield said Miguel Reyes knew about the repairs.", k="claim", who="Ana Ruiz")
     assert fails("Mayor Ana Ruiz of Springfield said Reyes knew about the repairs.", line) == ""
@@ -248,6 +260,67 @@ def test_candidate_spreads_matches_across_the_outlets_that_reported_each_point()
         ("a", "Point 0 as A wrote it."), ("a", "Point 2 as A wrote it."), ("a", "Point 4 as A wrote it."),
         ("b", "Point 1 as B wrote it."), ("b", "Point 3 as B wrote it."),
     ]
+
+
+def test_a_headline_shortened_as_prose_is_never_written():
+    headline = {**L("Council votes to close the Elm Street pool", "a"), "f": "title"}
+    body = L("The council voted 5-2 on Tuesday to shut the park.", "b", a=2)
+    card = summary.build(reply((1, "Council votes to close the pool."), (2, body["t"])), [headline, body])
+    assert card["form"] == "picked" and card["dropped"][0]["fail"] == "headline used as prose"
+    assert card["lines"] == [headline, body]
+    # a headline shown whole is the outlet's own text, so it may be a sentence
+    whole = summary.build(reply((1, headline["t"]), (2, body["t"])), [headline, body])
+    assert whole["form"] == "written"
+
+
+def test_a_repeated_quotation_is_left_out():
+    first = L("The boss said “Nobody is forcing anybody to join the plan.”", "a")
+    second = L("The boss insisted “Nobody is forcing anybody to join the plan” after the layoffs.", "b", a=2)
+    other = L("The studio will announce a new game next year.", "c", a=3)
+    card = summary.build(reply((1, first["t"]), (2, second["t"]), (3, other["t"])), [first, second, other])
+    assert [x["text"] for x in card["sentences"]] == [first["t"], other["t"]]
+    assert card["dropped"][0]["fail"] == "repeats sentence 1"
+
+
+def test_one_statement_reported_twice_by_the_same_speaker_is_left_out():
+    first = L("Kwan said he and Brandt were on the same wavelength on Iran.", "a", "claim", "Daniel Kwan")
+    second = L("Kwan said in particular that he and Brandt held similar views on Iran.", "b", "claim",
+               "Daniel Kwan")
+    other = L("The two leaders met in Jerusalem.", "c", a=3)
+    card = summary.build(reply((1, first["t"]), (2, second["t"]), (3, other["t"])), [first, second, other])
+    assert [x["text"] for x in card["sentences"]] == [first["t"], other["t"]]
+    assert card["dropped"][0]["fail"] == "repeats sentence 1"
+
+
+def test_a_pronoun_after_a_claim_is_left_out():
+    claim = L("President Kwan said he and Joel Brandt were on the same wavelength.", "a", "claim", "Daniel Kwan")
+    pronoun = L("He hopes to hold a Assembly vote on Thursday.", "b", a=2)
+    other = L("The vote would be the first since 2022.", "c", a=3)
+    card = summary.build(reply((1, claim["t"]), (2, pronoun["t"]), (3, other["t"])), [claim, pronoun, other])
+    assert [x["text"] for x in card["sentences"]] == [claim["t"], other["t"]]
+    assert card["dropped"][0]["fail"] == "dangling pronoun"
+    # after a plain line the pronoun has only one person it can mean, so it is kept
+    plain = L("Edmund Caine was a British actor.", "a")
+    after = L("He retired from acting in 2023.", "b", a=2)
+    more = L("Tributes poured in.", "c", a=3)
+    card = summary.build(reply((1, plain["t"]), (2, after["t"]), (3, more["t"])), [plain, after, more])
+    assert [x["text"] for x in card["sentences"]] == [plain["t"], after["t"], more["t"]]
+    # "it" is not a person: a sentence that starts with it is not refused for this reason
+    thing = L("It opened in 1962.", "d")
+    assert summary.sentence_fails(thing["t"], thing) == ""
+
+
+def test_a_picked_card_does_not_readd_a_line_its_repeat_dropped():
+    lines = [L("Caine died at 93.", "a", "matched"),
+             L("He was 93.", "a", "voice"),
+             L("Caine has died, aged 93.", "b", "voice")]
+    card = summary.build(reply((1, "Caine died at 93."), (2, "He was 93."),
+                               (3, "Caine has died, aged 93.")), lines)
+    assert card["lines"] == []  # no second outlet is left once the repeated line is left out
+    lines.append(L("Tributes poured in.", "c", "voice"))
+    card = summary.build(reply((1, "Caine died at 93."), (2, "He was 93."),
+                               (3, "Caine has died, aged 93.")), lines)
+    assert [x["t"] for x in card["lines"]] == ["Caine died at 93.", "He was 93.", "Tributes poured in."]
 
 
 def test_sum2_uses_the_body_of_a_matched_story_when_the_first_line_is_a_headline():
@@ -398,6 +471,38 @@ def test_an_old_or_missing_summary_shows_nothing():
     f["summary"] = {"v": "old", "lines": [{"o": "a"}]}
     assert "summary" not in checked(f)
     assert "summary" not in checked(built())
+
+
+def test_the_same_run_of_words_in_another_sentence_is_left_out():
+    first = L("The council voted to close the Elm Street pool on Tuesday.", "a")
+    second = L("Officials said the council voted to close the Elm Street pool on Tuesday night.", "b", a=2)
+    other = L("Repairs would have cost $1.2 million.", "c", a=3)
+    card = summary.build(reply((1, first["t"]), (2, second["t"]), (3, other["t"])), [first, second, other])
+    assert [x["text"] for x in card["sentences"]] == [first["t"], other["t"]]
+    assert card["dropped"][0]["fail"] == "repeats sentence 1"
+
+
+def test_they_after_a_claim_is_kept_it_may_mean_two_people():
+    claim = L("Kwan said in a proclamation that gratitude still matters.", "a", "claim", "Daniel Kwan")
+    they = L("They are set to begin their calls at around 5:30 p.m.", "b", a=2)
+    other = L("Service members will receive the calls.", "c", a=3)
+    card = summary.build(reply((1, claim["t"]), (2, they["t"]), (3, other["t"])), [claim, they, other])
+    assert [x["text"] for x in card["sentences"]] == [claim["t"], they["t"], other["t"]]
+
+
+def test_a_shared_name_alone_is_not_a_repeat():
+    first = L("All eight episodes of Lantern Warden 2099 are streaming on Prime Video.", "a")
+    second = L("In the first episode we follow one of the new Lantern Wardens, Olwen, who has eight days to live.", "b", a=2)
+    assert not summary._same_point(first["t"], second["t"])
+
+
+def test_a_headline_is_not_compared_with_the_body():
+    headline = {**L("The Tidal Kingdoms: The Silver Tide renewed for Season 4 at Prime Video", "a"), "f": "title"}
+    body = L("Today the last two episodes of The Tidal Kingdoms: The Silver Tide's third season began streaming.",
+             "b", a=2)
+    other = L("Season 4 will begin filming in Spring 2027.", "c", a=3)
+    card = summary.build(reply((1, headline["t"]), (2, body["t"]), (3, other["t"])), [headline, body, other])
+    assert card["form"] == "written" and len(card["sentences"]) == 3
 
 
 def test_the_prompt_is_the_one_frozen_for_the_test():
