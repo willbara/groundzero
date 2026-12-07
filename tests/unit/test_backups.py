@@ -2,10 +2,12 @@
 and the zone and backup settings that feed them."""
 from __future__ import annotations
 
+import asyncio
 import os
 import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -229,3 +231,90 @@ def test_a_failed_scheduled_copy_is_retried_after_the_back_off_not_every_check(e
         assert backups._last_ok(c) == good  # the failure did not move the last good copy
         assert backups._failed_recently(c, datetime.fromisoformat(failed["at"]) + timedelta(minutes=5))
         assert not backups._failed_recently(c, datetime.fromisoformat(failed["at"]) + timedelta(hours=2))
+
+
+# ── the scheduler: an empty database is not copied, and the first copy waits for the next slot ──
+
+class _Calls:
+    def __init__(self):
+        self.n = 0
+
+    def run(self, db, values, *, scheduled=False, when=None):
+        self.n += 1
+        return {"ok": True, "scheduled": scheduled}
+
+
+@pytest.fixture
+def scheduler(monkeypatch, tmp_path):
+    calls = _Calls()
+    monkeypatch.setattr(backups, "run_now", calls.run)
+    monkeypatch.setattr(backups, "DEFAULT_DIR", tmp_path / "copies")
+    return calls
+
+
+def _keeper(db):
+    return backups.Keeper(db, SimpleNamespace(time=SimpleNamespace(display_tz="America/Chicago")))
+
+
+def test_a_database_with_no_feeds_is_not_copied_on_schedule(empty_db, scheduler):
+    asyncio.run(_keeper(empty_db).tick(now=utc(2026, 12, 8, 15, 0)))  # well past a 03:30 slot
+    assert scheduler.n == 0
+    with empty_db.tx(write=False) as c:
+        assert backups.repo.meta_get(c, backups.SINCE_KEY) is None  # no anchor either: timing starts with feeds
+
+
+def test_the_first_copy_waits_for_the_next_slot(seeded_db, scheduler):
+    keeper = _keeper(seeded_db)
+    asyncio.run(keeper.tick(now=utc(2026, 12, 7, 22, 56)))  # 16:56 Chicago: the 03:30 slot has passed
+    assert scheduler.n == 0
+    asyncio.run(keeper.tick(now=utc(2026, 12, 8, 9, 31)))  # 03:31 Chicago the next day: the slot is due
+    assert scheduler.n == 1
+
+
+def test_a_missed_slot_is_caught_up_once_the_schedule_has_a_start(seeded_db, scheduler):
+    keeper = _keeper(seeded_db)
+    asyncio.run(keeper.tick(now=utc(2026, 12, 7, 22, 56)))  # sets the start
+    asyncio.run(keeper.tick(now=utc(2026, 12, 9, 16, 0)))  # the app was off through two slots: one catch-up copy
+    assert scheduler.n == 1
+
+
+def test_the_schedule_run_by_real_copies_waits_fails_and_retries(seeded_db, monkeypatch, tmp_path):
+    good, blocker = tmp_path / "copies", tmp_path / "a-file"
+    blocker.write_text("not a folder")
+    monkeypatch.setattr(backups, "DEFAULT_DIR", blocker / "copies")  # cannot be written to, for now
+    keeper = _keeper(seeded_db)
+    t0 = utc(2026, 12, 8, 9, 31)  # 03:31 Chicago: the first slot after the start
+    asyncio.run(keeper.tick(now=utc(2026, 12, 7, 22, 56)))  # the start: nothing yet
+    asyncio.run(keeper.tick(now=t0))  # due, but the folder cannot be written to
+    with seeded_db.tx(write=False) as c:
+        assert backups.status(c)["ok"] is False
+        first_failure = backups.status(c)["at"]
+    asyncio.run(keeper.tick(now=t0 + timedelta(minutes=30)))  # backed off: no new attempt
+    with seeded_db.tx(write=False) as c:
+        assert backups.status(c)["at"] == first_failure
+    monkeypatch.setattr(backups, "DEFAULT_DIR", good)  # the folder is fixed
+    asyncio.run(keeper.tick(now=t0 + timedelta(minutes=61)))  # retried after the hour and copied
+    assert len(backups.list_copies(good)) == 1
+    asyncio.run(keeper.tick(now=t0 + timedelta(minutes=62)))  # the copy counts: no second copy today
+    assert len(backups.list_copies(good)) == 1
+
+
+def _set_setting(db, key, value):
+    import json
+    with db.tx() as c:
+        c.execute("INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)", (key, json.dumps(value)))
+
+
+def test_switching_the_schedule_off_forgets_the_start(seeded_db, monkeypatch, tmp_path):
+    monkeypatch.setattr(backups, "DEFAULT_DIR", tmp_path / "copies")
+    keeper = _keeper(seeded_db)
+    asyncio.run(keeper.tick(now=utc(2026, 12, 7, 22, 56)))  # Daily: the start is set
+    with seeded_db.tx(write=False) as c:
+        assert backups.repo.meta_get(c, backups.SINCE_KEY) is not None
+    _set_setting(seeded_db, "backupEvery", "Off")
+    asyncio.run(keeper.tick(now=utc(2026, 12, 7, 23, 0)))
+    with seeded_db.tx(write=False) as c:
+        assert backups.repo.meta_get(c, backups.SINCE_KEY) is None
+    _set_setting(seeded_db, "backupEvery", "Daily")
+    asyncio.run(keeper.tick(now=utc(2026, 12, 8, 9, 31)))  # on again: the start is now, so no copy yet
+    assert backups.list_copies(tmp_path / "copies") == []

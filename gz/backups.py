@@ -31,6 +31,7 @@ log = logging.getLogger("gz.backups")
 DEFAULT_DIR = ROOT / "data" / "backups"
 NAME = re.compile(r"gz-\d{8}-\d{6}(-\d+)?\.db")
 META_KEY = "backup.last"
+SINCE_KEY = "backup.since"  # when the schedule first saw this database with feeds and no copy
 RETRY_AFTER_FAILURE = timedelta(hours=1)  # a failed scheduled copy is tried again after this, not every check
 CHECK_EVERY_S = 60
 _LOCK = threading.Lock()  # one copy at a time: the schedule and "Back up now" share it
@@ -229,6 +230,11 @@ def last_copy(c, d: Path) -> dict[str, Any] | None:
             "error": "", "ok_at": iso}
 
 
+def has_feeds(c) -> bool:
+    """A database with no feeds has nothing worth a scheduled copy, and its copies would push good ones out."""
+    return c.execute("SELECT 1 FROM feeds LIMIT 1").fetchone() is not None
+
+
 def _failed_recently(c, now: datetime) -> bool:
     """The last attempt failed less than RETRY_AFTER_FAILURE ago: do not retry the scheduled copy yet."""
     s = status(c) or {}
@@ -237,26 +243,32 @@ def _failed_recently(c, now: datetime) -> bool:
     return now - datetime.fromisoformat(s["at"]) < RETRY_AFTER_FAILURE
 
 
-def run_now(db: Database, values: dict[str, Any], *, scheduled: bool = False) -> dict[str, Any]:
+def run_now(db: Database, values: dict[str, Any], *, scheduled: bool = False,
+            when: datetime | None = None) -> dict[str, Any]:
     """Take one copy with the folder and retention in `values` (the saved settings). Returns the status it recorded."""
     d = folder(values.get("backupDir", ""))
     keep = int(values.get("backupKeep", 14))
-    when = utc_now().isoformat()
+    stamp = (when or utc_now()).isoformat()  # the scheduler passes its own clock, so the back-off compares like with like
     err = check_folder(d)
     try:
         if err:
             raise OSError(f"cannot write to {d}: {err}")
         out = take(db.path, d, keep)
-        result = {"at": when, "ok": True, "file": out.name, "bytes": out.stat().st_size, "dir": str(d),
+        result = {"at": stamp, "ok": True, "file": out.name, "bytes": out.stat().st_size, "dir": str(d),
                   "scheduled": scheduled, "error": ""}
     except Exception as e:  # noqa: BLE001 - a failed copy is reported on the page, never raised into the app
         log.warning("database copy failed: %s", e)
-        result = {"at": when, "ok": False, "file": "", "bytes": 0, "dir": str(d), "scheduled": scheduled,
+        result = {"at": stamp, "ok": False, "file": "", "bytes": 0, "dir": str(d), "scheduled": scheduled,
                   "error": f"{type(e).__name__}: {e}"[:300]}
     with db.tx() as c:
         # a failure keeps the last good time and file
-        record(c, **result, **({"ok_at": when, "ok_file": result["file"]} if result["ok"] else {}))
+        record(c, **result, **({"ok_at": stamp, "ok_file": result["file"]} if result["ok"] else {}))
     return result
+
+
+def _write_since(db: Database, value: str | None) -> None:
+    with db.tx() as c:  # a write can wait for the lock: it runs in a worker thread, not on the event loop
+        repo.meta_set(c, SINCE_KEY, value)
 
 
 class Keeper:
@@ -286,13 +298,25 @@ class Keeper:
                 log.exception("backup schedule check failed")
             await asyncio.sleep(CHECK_EVERY_S)
 
-    async def tick(self) -> dict[str, Any] | None:
-        now = utc_now()
+    async def tick(self, now: datetime | None = None) -> dict[str, Any] | None:
+        now = now or utc_now()
         with self.db.tx(write=False) as c:
             values = settings.load(c)
+            feeds = has_feeds(c)
             last = last_good_at(c, folder(values["backupDir"]))
+            since = repo.meta_get(c, SINCE_KEY)
             backing_off = _failed_recently(c, now)
+        active = feeds and values["backupEvery"] in ("Daily", "Weekly")  # no feeds, or the schedule is off: no start
+        if not active:
+            if last is None and since is not None:  # forget the start, so turning the schedule back on waits again
+                await asyncio.to_thread(_write_since, self.db, None)
+            return None
+        if last is None and since is None:  # first sight of this database: its first copy waits for the next slot
+            since = now.isoformat()
+            await asyncio.to_thread(_write_since, self.db, since)
+        if last is None:
+            last = datetime.fromisoformat(since)
         zone = settings.zone(values, self.cfg.time.display_tz)
         if backing_off or not due(now, values["backupEvery"], values["backupAt"], zone, last):
             return None
-        return await asyncio.to_thread(run_now, self.db, values, scheduled=True)
+        return await asyncio.to_thread(run_now, self.db, values, scheduled=True, when=now)

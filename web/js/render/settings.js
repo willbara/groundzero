@@ -321,7 +321,9 @@ function backupsBody() {
   const lastLine = !last ? `<b>None yet</b>`
     : last.ok ? `<b>${esc(bkWhen(last.at))}</b><span class="bk-meta">${esc(last.file)} · ${bytes(last.bytes)}${last.scheduled ? "" : " · made by hand"}</span>`
     : `<b class="bk-err">Failed ${esc(bkWhen(last.at))}</b><span class="bk-meta bk-err">${esc(last.error)}</span>`;
-  const nextLine = !b.next ? `<b>Off</b><span class="bk-meta">Copies are made by hand.</span>` : `<b>${esc(bkWhen(b.next))}</b>`;
+  const nextLine = !b.next ? `<b>Off</b><span class="bk-meta">Copies are made by hand.</span>`
+    : b.feeds === false ? `<b>Waiting</b><span class="bk-meta">Copies start once the database has feeds.</span>`
+    : `<b>${esc(bkWhen(b.next))}</b>`;
   const warn = b.error ? `<p class="bk-warn" role="alert">This folder can't be written to: ${esc(b.error)}</p>` : "";
   const item = (label, hint, ctl, cls = "") => `<div class="bk-item${cls ? ` ${cls}` : ""}"><div class="bk-lab"><span>${label}</span><small>${hint}</small></div><div class="bk-ctl">${ctl}</div></div>`;
   const copies = !b.copies?.length ? `<p class="note">No copies in this folder yet.</p>`
