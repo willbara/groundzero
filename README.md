@@ -141,7 +141,7 @@ Runs happen hourly or on **Run now**, one at a time.
 
 Models run under llama.cpp, pinned to commit `12d47ba`. Everything lives in the repo under `.local/` and `models/`, both gitignored.
 
-The chat model is Unsloth Nemotron 3.5 Bolt E4B (UD-Q3_K_XL), linked as `models/chat.gguf`. The embed model is multilingual-e5-small, which you build yourself from the official weights because the prebuilt conversions are unusable. Start both with `scripts/llama.sh start` (also `status`, `stop` and `flags`).
+The chat model is Unsloth Nemotron 3.5 Bolt E4B (UD-Q3_K_XL). Download `Unsloth-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf` from [LINK TO ADD] into `models/`, then link it as `models/chat.gguf`. The embed model is multilingual-e5-small, which you build yourself from the official weights because the prebuilt conversions are unusable. Start both with `scripts/llama.sh start` (also `status`, `stop` and `flags`).
 
 Without the model servers, a run still ingests and tallies coverage; it skips clustering and extraction.
 
@@ -168,7 +168,7 @@ Build the embed file with `scripts/convert_embed.py` (the commands are at the to
 
 Export and restore are under **Settings → Data**. Restore shows what it would change before it does anything.
 
-Scheduled backups: `uv run python scripts/backup_db.py`.
+Once installed (see [Deploy](#deploy)), a timer backs the database up every day at 03:30 into `data/backups/`, keeping the newest 14. Run one by hand with `uv run python scripts/backup_db.py`. A backup on the same disk does not survive that disk, so copy the newest one somewhere else too.
 
 To put a downloaded database in place, stop the app, move the old database and its `-wal` and `-shm` files aside together, copy the download to `data/inbox.db`, and start again.
 
@@ -188,7 +188,51 @@ scripts/inbox.sh start
 
 ## 🚀 Deploy
 
-Use `scripts/install_units.sh` for systemd. For a container, `deploy/Containerfile` runs the app only; model servers stay on the host. Binding beyond localhost requires `GZ_SERVER__AUTH_TOKEN`. Settings are in [docs/CONFIG.md](docs/CONFIG.md).
+This runs the app and both model servers on one Linux host as `systemd --user` services. The target is a CPU-only machine with 6 cores and about 10 GB of RAM for the whole stack.
+
+1. Install [uv](https://docs.astral.sh/uv/), then run `uv sync --frozen` in the checkout.
+2. Build llama.cpp and the embed model ([Model servers](#model-servers)). Build on the host itself: the CPU build targets AVX2 and does not use `-march=native`, so the build runs on any AVX2 CPU.
+3. Put the chat model in place as described in [Model servers](#model-servers).
+4. Install the services:
+
+   ```sh
+   scripts/install_units.sh
+   ```
+
+   It checks for `uv`, the llama-server build and both model files, and stops without installing anything if one is missing. Then it writes the units, sets each model server's memory limit from `[units]` in `config/models.toml`, turns on lingering so the services start after a reboot, and enables the app, both model servers and the backup timer. `--app-only` leaves the model servers alone; the app then runs without a model.
+
+5. Check it:
+
+   ```sh
+   systemctl --user status groundzero 'groundzero-llama@*' groundzero-backup.timer
+   curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8081/health
+   curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8082/health
+   ```
+
+   Then open http://127.0.0.1:8000 and add sources under **Sources**.
+
+**Other machines.** The app listens on `127.0.0.1` only. To reach it from the network, set both of these in `.env` (read by the services, never committed):
+
+```sh
+GZ_SERVER__HOST=0.0.0.0
+GZ_SERVER__AUTH_TOKEN=a-long-random-string
+```
+
+Then run `systemctl --user restart groundzero`. The app refuses to listen beyond loopback without the token. Open only the port you need in the firewall, or put a proxy with TLS in front of it. The model servers always stay on `127.0.0.1`.
+
+**Upgrade.** From the checkout: `git pull && uv sync --frozen && scripts/install_units.sh`, then `systemctl --user restart groundzero 'groundzero-llama@*'`. A run in progress stops; start it again.
+
+**Container.** `deploy/Containerfile` runs the app alone; the model servers stay on the host. It uses the host's network so the default URLs reach them:
+
+```sh
+podman build -f deploy/Containerfile -t groundzero .
+podman run -d --name groundzero --network=host -v gz-data:/app/data \
+  -e GZ_SERVER__AUTH_TOKEN=a-long-random-string groundzero
+```
+
+Stop the systemd app first; both use port 8000.
+
+Settings are in [docs/CONFIG.md](docs/CONFIG.md).
 
 <a id="tests"></a>
 
