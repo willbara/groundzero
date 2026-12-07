@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import configparser
 import re
+import subprocess
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,11 +30,11 @@ def _parse(path: Path) -> configparser.ConfigParser:
 
 
 def _enabled_instances() -> set[str]:
-    """The units install_units.sh turns on, normalised to their .service names."""
+    """The units install_units.sh turns on, normalised to their unit file names."""
     script = INSTALLER.read_text()
     names = {n for line in re.findall(r"systemctl --user enable --now ([^;\n]+)", script)
              for n in line.split()}
-    return {n if n.endswith(".service") else f"{n}.service" for n in names}
+    return {n if n.endswith((".service", ".timer")) else f"{n}.service" for n in names}
 
 
 def _known_units() -> set[str]:
@@ -63,5 +65,41 @@ def test_app_does_not_require_the_model_servers():
 def test_installer_substitutes_every_placeholder():
     script = INSTALLER.read_text()
     substituted = set(re.findall(r"s\|@([A-Z]+)@\|", script))
-    used = {p for path in _unit_files() for p in re.findall(r"@([A-Z]+)@", path.read_text())}
+    files = _unit_files() + sorted(UNITS.glob("*.timer"))
+    used = {p for path in files for p in re.findall(r"@([A-Z]+)@", path.read_text())}
     assert used <= substituted, f"installer leaves placeholders unresolved: {used - substituted}"
+
+
+def _render(tmp_path: Path) -> Path:
+    out = tmp_path / "units"
+    subprocess.run(["bash", str(INSTALLER), "--render", str(out)], check=True, capture_output=True, text=True)
+    return out
+
+
+def test_model_servers_get_their_own_memory_limits(tmp_path):
+    out = _render(tmp_path)
+    units = tomllib.loads((ROOT / "config" / "models.toml").read_text())["units"]
+    for inst, key in (("chat", "chat_memory_max_gb"), ("embed", "embed_memory_max_gb")):
+        limits = (out / f"groundzero-llama@{inst}.service.d" / "limits.conf").read_text()
+        assert f"MemoryMax={units[key]:g}G" in limits, f"{inst}: {limits!r}"
+
+
+def test_rendered_units_are_fully_substituted_and_pinned_only_as_configured(tmp_path):
+    out = _render(tmp_path)
+    cpus = tomllib.loads((ROOT / "config" / "models.toml").read_text())["units"].get("cpus", "")
+    for path in out.rglob("*"):
+        if path.is_file():
+            text = path.read_text()
+            assert not re.search(r"@[A-Z]+@", text), f"{path.name} has a placeholder"
+    for inst in ("chat", "embed"):
+        limits = (out / f"groundzero-llama@{inst}.service.d" / "limits.conf").read_text()
+        assert ("CPUAffinity=" in limits) == bool(cpus), f"{inst}: CPUAffinity should follow [units] cpus={cpus!r}"
+
+
+def test_backup_timer_runs_the_backup_service():
+    timer = _parse(UNITS / "groundzero-backup.timer")
+    assert timer.get("Timer", "OnCalendar", fallback="")
+    assert "groundzero-backup.timer" in _enabled_instances()
+    assert (UNITS / "groundzero-backup.service").exists()
+
+
