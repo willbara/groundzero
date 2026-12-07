@@ -13,4 +13,8 @@ for arg in "$@"; do
     *) echo "unknown option $arg"; exit 2 ;;
   esac
 done
+# The model servers' Start, Stop and Restart on the Model page run as transient units through scripts/inbox.sh serve:
+# nothing is installed. The homelab's installed units (scripts/install_units.sh) stay the config default.
+export GZ_SERVER__UNITS='{"app": "gz-dev", "chat": "gz-inbox-chat", "embed": "gz-inbox-embed"}'
+export GZ_SERVER__START_SCRIPT=scripts/inbox.sh
 exec "$UV" run uvicorn gz.server:app --host 127.0.0.1 --port "${GZ_SERVER__PORT:-8000}" --reload --reload-dir gz --timeout-graceful-shutdown 3
