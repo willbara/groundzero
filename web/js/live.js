@@ -46,9 +46,30 @@ const RELOAD = "gz-reload";
 export function reloadHere(note, icon) {
   try {
     const was = JSON.parse(sessionStorage.getItem(RELOAD) || "null");
-    sessionStorage.setItem(RELOAD, JSON.stringify({ view: st.view, tab: st.setTab, folder: st.folderSel, y: $("#view").scrollTop, note: note || was?.note, icon: icon || was?.icon }));
+    // on Settings, the section at the top and how far into it: panels above it fill in after the page opens
+    const v = $("#view"), sec = st.view === "settings" && [...document.querySelectorAll(".sp-sec:not([hidden])")].filter(e => e.getBoundingClientRect().top <= v.getBoundingClientRect().top + 90).at(-1);  // the one marked in "On this page"
+    const end = v.scrollTop > 0 && v.scrollTop + v.clientHeight >= v.scrollHeight - 4;  // at the foot of the page, where the last section is marked
+    const at = sec ? { sec: sec.dataset.sec, off: sec.getBoundingClientRect().top - v.getBoundingClientRect().top, end } : {};
+    sessionStorage.setItem(RELOAD, JSON.stringify({ view: st.view, tab: st.setTab, folder: st.folderSel, y: v.scrollTop, ...at, note: note || was?.note, icon: icon || was?.icon }));
   } catch { /* private mode: the page opens on Overview */ }
   location.reload();
+}
+// back where the page was before it reloaded; a Settings section (or the foot of the page) is held in place while panels fill in,
+// until the reader scrolls or a few seconds pass
+export function backTo(at) {
+  const v = $("#view"), sec = () => at.sec && document.querySelector(`.sp-sec[data-sec="${at.sec}"]`);
+  if (!sec()) { v.scrollTop = at.y; return; }
+  const put = () => { const s = sec(); if (at.end) v.scrollTop = v.scrollHeight; else if (s) v.scrollTop += s.getBoundingClientRect().top - v.getBoundingClientRect().top - at.off; };
+  // late fonts resize the page without changing its markup, and panels fill in or are drawn again: follow both
+  const ro = new ResizeObserver(put);
+  const watch = () => { ro.disconnect(); const page = v.querySelector(".sp"); if (page) ro.observe(page); put(); };
+  const mo = new MutationObserver(watch);
+  const ends = ["wheel", "touchstart", "keydown", "pointerdown"];
+  const stop = () => { ro.disconnect(); mo.disconnect(); ends.forEach(e => v.removeEventListener(e, stop)); };
+  mo.observe(v, { childList: true, subtree: true });
+  ends.forEach(e => v.addEventListener(e, stop, { passive: true }));
+  watch();
+  setTimeout(stop, 4000);
 }
 export function takeReload() {
   try {

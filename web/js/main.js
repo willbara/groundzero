@@ -3,7 +3,7 @@ import { bindActions } from "./actions.js";
 import { api } from "./api.js";
 import { grain } from "./grain.js";
 import { checkAlerts } from "./alerts.js";
-import { connect, takeReload } from "./live.js";
+import { backTo, connect, takeReload } from "./live.js";
 import { applyAddress, bindAddress } from "./nav.js";
 import { renderAll, renderStrip, renderTop } from "./render/chrome.js";
 import { refreshLLM } from "./render/pipeline.js";
@@ -25,7 +25,7 @@ applyAddress();   // where the address bar says the reader was: view, scope, Set
 const back = takeReload();
 if (back) Object.assign(st, { view: back.view, setTab: back.tab || st.setTab, folderSel: back.folder });
 renderAll();
-if (back) { $("#view").scrollTop = back.y; if (back.note) toast("slate", back.icon || "trash", back.note); }
+if (back) { backTo(back); if (back.note) toast("slate", back.icon || "trash", back.note); }
 connect();
 checkAlerts();   // stories that matched a watch word, or followed stories that moved on, since the last visit
 refreshLLM().then(() => { renderTop(); renderStrip(); });   // the model the server reports, for the strip and header
