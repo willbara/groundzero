@@ -6,7 +6,8 @@ import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportC
 import { observePreviews } from "./previews.js";
 import { closestKey, pickSideA } from "./render/blind.js";
 import { closeNotes, notesAction, renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView, toggleNotes } from "./render/chrome.js";
-import { coverageEligible, revealCoverageStory, setCoverageLimit } from "./render/coverage.js";
+import { closeMenus, keepMenus } from "./render/menu.js";
+import { coverageEligible, revealCoverageStory, setCoverageSort, setCoverageView } from "./render/coverage.js";
 import { drawList, readerHTML, shownStories } from "./render/digest.js";
 import { dragFolder, nudgeFolder, paintPick } from "./render/folders.js";
 import { headlineResults, moreHeadlines } from "./render/headlines.js";
@@ -82,7 +83,7 @@ function showInCoverage(id) {
   if (st.view === "coverage") renderAll(true); else setView("coverage");
   const row = $(`.cv-story[data-id="${CSS.escape(id)}"]`);
   // beside the detail pane the row sits mid-list; on narrow screens it goes to the top, its details below
-  row?.scrollIntoView({ block: $(".cv-side")?.offsetParent ? "center" : "start" });
+  row?.scrollIntoView({ block: "center" });
   row?.focus({ preventScroll: true });
 }
 
@@ -109,15 +110,23 @@ export function bindActions() {
     const v = e.currentTarget;
     if (st.view === "headlines" && v.scrollHeight - v.scrollTop - v.clientHeight < 1200) moreHeadlines();
   }, { passive: true });
-  const closeOvCfg = keep => document.querySelectorAll(".ov-cfg[open]").forEach(d => { if (!d.contains(keep)) d.open = false; });
-  document.addEventListener("keydown", e => { if (e.key === "Escape") { closeOvCfg(null); closeNotes(!!e.target.closest?.("#notes")); } });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { closeMenus(null); closeNotes(!!e.target.closest?.("#notes")); } });
+  // Coverage: the row and the column under the pointer light up
+  let hc = null;
+  document.addEventListener("pointerover", e => {
+    const c = e.target.closest?.(".cv [data-c]")?.dataset.c ?? null;
+    if (c === hc) return;
+    hc = c;
+    let tag = $("#cv-hc"); if (!tag) { tag = document.createElement("style"); tag.id = "cv-hc"; document.head.append(tag); }
+    tag.textContent = c === null ? "" : `.cv [data-c="${c}"] { --col-hl: 1; }`;
+  });
   document.addEventListener("pointerdown", e => { const grip = e.target.closest?.("[data-grip]"); if (grip) dragFolder(e, grip); });
   document.addEventListener("keydown", e => {
     if (!e.target.matches?.("[data-grip]") || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
     e.preventDefault(); nudgeFolder(e.target, e.key === "ArrowUp");
   });
   document.addEventListener("click", e => {
-    closeOvCfg(e.target);
+    closeMenus(e.target);
     if (!e.target.closest("#notes, .bell-pill")) closeNotes();  // the bell's panel closes on any other click
     if (e.target === modal) { modal.close(); return; }
     const el = e.target.closest("[data-act]");
@@ -241,8 +250,12 @@ export function bindActions() {
       case "notesset": closeNotes(); st.setTab = "filters"; if (st.view === "settings") renderView(true); else setView("settings"); break;
       case "pal": palGo(+el.dataset.i); break;
       case "close": modal.close(); break;
-      case "cgn": setCoverageLimit(val === "all" ? val : +val); renderView(); break;
-      case "cgfolder": st.cgFolder = val; renderView(); break;
+      case "cgn": st.cgN = +val; renderView(true); break;
+      case "cgfolder": st.cgFolder = val; st.cgSel = null; renderView(); break;
+      case "cvview": setCoverageView(val); renderView(true); $(`[data-act="cvview"][data-val="${val}"]`)?.focus({ preventScroll: true }); break;
+      case "cvsort": setCoverageSort(val); save(); keepMenus($("#view"), () => renderView(true)); break;
+      case "cvmin": S.coverageMinSources = +val; save(); redrawCoverage(); break;
+      case "cvsrc": pickSideA(el.dataset.f); setView("blind"); break;
       case "cgsources": pickCoverageSources(el.dataset.f); break;
       case "cgsourceall": case "cgsourcenone":
         modal.querySelectorAll('[name="coverage-source"]').forEach(i => { i.checked = act === "cgsourceall"; });
@@ -251,9 +264,12 @@ export function bindActions() {
       case "cgsourcesave":
         if (saveCoverageSources(el.dataset.f)) redrawCoverage('[data-act="cgsources"]');
         break;
-      case "cgpick": { const id = el.dataset.id, shut = st.cgSel === id && !$(".cv-side")?.offsetParent;  // narrow: a second tap closes it
-        const other = $(".cv-list li.on .cv-story")?.dataset.id !== id;
-        st.cgSel = shut ? null : id; renderView(true); if (other && $(".cv-side")) $(".cv-side").scrollTop = 0; const b = $(`.cv-story[data-id="${CSS.escape(id)}"]`); b?.scrollIntoView({ block: "nearest" }); b?.focus({ preventScroll: true }); break; }
+      case "cgpick": {
+        const id = el.dataset.id; st.cgSel = st.cgSel === id ? null : id; renderView(true);
+        const b = $(`.cv-story[data-id="${CSS.escape(id)}"]`); b?.focus({ preventScroll: true });
+        (st.cgSel ? $("#cv-spread") : b)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        break;
+      }
       case "hlgroup": st.hlGroup = val; renderView(true); break;
       case "hlqual": st.hlQual = val; renderView(true); break;
       case "pause": { const f = FD[el.dataset.o]; f.paused = !f.paused; patchFeed(f.id, { paused: f.paused }).catch(err => toast("rose", "alert", err.message)); renderView(true); renderSide(); toast(toneOf(f.folder), "rss", `${f.name} ${f.paused ? "paused" : "resumed"}`); break; }

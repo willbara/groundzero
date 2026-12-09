@@ -1,109 +1,150 @@
-// The Coverage page: one folder's stories ranked on one side; on the other, who covered the picked one and who didn't.
-import { fav, feedTip, noData, seg, short } from "./common.js";
-import { FD, S, copyOf, feedsIn, indep, live, rankCmp, scopeFolders, scopeOf, st, toneOf } from "../state.js";
-import { I, esc, fmt, pct, plural } from "../util.js";
+// The Coverage page: a grid of one folder's stories (rows) by its sources (columns, grouped by kind of outlet). A lit
+// cell is a source that ran the story. Picking a row opens how the story spread, under it.
+import { fav, noData, sThumb, seg, short } from "./common.js";
+import { menu, menuChoice, menuSection } from "./menu.js";
+import { FD, FM, S, copyOf, feedsIn, indep, live, rankCmp, scopeFolders, scopeOf, st, toneOf } from "../state.js";
+import { I, esc, fmt, fmtTick, plural } from "../util.js";
 
-const ORDERS = [["outlets", "Most independent sources"], ["newest", "Newest coverage"], ["gaps", "Most coverage gaps"]];
+const ORDERS = [["outlets", "Most sources", "The most independent sources first"], ["newest", "Newest", "The latest coverage first"], ["gaps", "Biggest gaps", "The most sources that didn't run it"], ["fast", "Fastest spread", "The most sources within its first hour"]];
+const PAGE = 25;
 const minimum = () => S.coverageMinSources || S.minSources;
 export const coverageEligible = s => indep(s) >= minimum();
 const unavailable = f => f.paused || noData(f);
-const currentFolder = (folders = scopeFolders()) => folders.find(f => f.id === st.cgFolder) || folders[0];
+// "Fastest spread" isn't a value the server keeps, so this browser keeps it
+const sortKey = () => { try { if (localStorage.getItem("gz-cov-sort") === "fast") return "fast"; } catch { /* private mode */ } return S.coverageSort; };
+export function setCoverageSort(v) {
+  try { v === "fast" ? localStorage.setItem("gz-cov-sort", "fast") : localStorage.removeItem("gz-cov-sort"); } catch { /* private mode */ }
+  if (v !== "fast") S.coverageSort = v;
+}
+// the folder: the scope's own, or with All feeds the one picked here
+export function coverageFolder() {
+  const { k, id } = scopeOf();
+  if (k === "folder") return FM[id];
+  if (k === "feed") return FM[FD[id].folder];
+  const folders = scopeFolders();
+  return folders.find(f => f.id === st.cgFolder) || folders[0];
+}
 
 export function comparedSources(folder) {
   const all = feedsIn(folder), ids = S.coverageSources[folder];
   const selected = Array.isArray(ids) ? all.filter(f => ids.includes(f.id)) : [];
   return selected.length ? selected : all;
 }
+// each source's first article in the story, earliest first
+const firsts = (s, ids) => { const seen = new Set(); return s.arts.filter(a => ids.has(a.f) && !seen.has(a.f) && seen.add(a.f)); };
+const inFirstHour = (s, ids) => firsts(s, ids).filter(a => a.time - s.first <= 60).length;
 
 const folderStories = (folder, stories) => stories.filter(s => s.folder === folder && coverageEligible(s));
 export function coverageStories(folder, all = comparedSources(folder), stories = live()) {
-  const list = folderStories(folder, stories);
-  if (S.coverageSort === "newest") return list.sort((a, b) => b.last - a.last || rankCmp(a, b));
-  if (S.coverageSort === "gaps") {
+  const list = folderStories(folder, stories), key = sortKey();
+  if (key === "newest") return list.sort((a, b) => b.last - a.last || rankCmp(a, b));
+  if (key === "gaps") {
     const available = all.filter(f => !unavailable(f));
     const gaps = new Map(list.map(s => [s.id, available.filter(f => !s.feeds.has(f.id)).length]));
     return list.sort((a, b) => gaps.get(b.id) - gaps.get(a.id) || rankCmp(a, b));
   }
+  if (key === "fast") {
+    const ids = new Set(all.map(f => f.id)), fast = new Map(list.map(s => [s.id, inFirstHour(s, ids)]));
+    return list.sort((a, b) => fast.get(b.id) - fast.get(a.id) || rankCmp(a, b));
+  }
   return list.sort(rankCmp);
 }
-
-// Expand the temporary row limit when a selection moves down the sorted list.
-function revealRank(rank) {
-  if (st.cgN !== "all" && rank >= st.cgN) st.cgN = rank < 12 ? 12 : "all";
-}
-
+// a story picked from elsewhere: enough rows drawn to hold it
 export function revealCoverageStory(s) {
   const rank = coverageStories(s.folder).indexOf(s);
   if (rank < 0) return false;
-  revealRank(rank);
+  if (rank >= st.cgN) st.cgN = Math.ceil((rank + 1) / PAGE) * PAGE;
   return true;
 }
+export function setCoverageLimit(n) { st.cgN = n; }
+// two ways to see it: the compact grid, or a feed of cards; this browser keeps the choice
+export const coverageView = () => { try { return localStorage.getItem("gz-cov-view") === "feed" ? "feed" : "grid"; } catch { return "grid"; } };
+export function setCoverageView(v) { try { localStorage.setItem("gz-cov-view", v); } catch { /* private mode */ } }
 
-export function setCoverageLimit(limit) {
-  st.cgN = limit;
-  const folder = currentFolder();
-  if (folder && limit !== "all" && !coverageStories(folder.id).slice(0, limit).some(s => s.id === st.cgSel)) st.cgSel = null;
+// the columns: sources by kind of outlet, each kind in the folder's own order
+function columns(all) {
+  const kinds = [...new Set(all.map(f => f.type || "Other"))];
+  return kinds.map(t => [t, all.filter(f => (f.type || "Other") === t)]);
 }
-
-// each source's first article in the story, earliest first
-const firsts = (s, all) => {
-  const compared = new Set(all.map(f => f.id)), seen = new Set();
-  return s.arts.filter(a => compared.has(a.f) && !seen.has(a.f) && seen.add(a.f));
-};
-
-function detail(s, all, picked) {
-  const arts = firsts(s, all), cp = copyOf(s), missed = all.filter(f => !s.feeds.has(f.id));
-  const silent = missed.filter(f => !unavailable(f)), unknown = missed.filter(unavailable);
-  const types = [...new Set(all.map(f => f.type))].map(t => {
-    const list = all.filter(f => f.type === t);
-    return { t, n: list.length, on: list.filter(f => s.feeds.has(f.id)).length };
-  });
-  // type boxes fill every row: all in one up to six, else two rows; a narrow pane takes three a row, never leaving one alone
-  const n = types.length, per = n <= 6 ? n : Math.ceil(n / 2), narrow = n === 4 ? 2 : n % 3 === 1 ? 4 : 3;
-  const hl = id => id === picked ? " hl" : "";
-  const covered = arts.map((a, i) => `<button class="cv-src${hl(a.f)}" data-act="article" data-s="${s.id}" data-o="${a.f}" data-tip="${feedTip(FD[a.f], s)}">${fav(a.f)}<span class="who"><b>${esc(short(FD[a.f].name))}</b><small>${fmt(a.time)}${i ? "" : ` · <em>first</em>`}${cp[a.f] ? ` · copy of ${esc(short(FD[cp[a.f]].name))}` : ""}</small></span></button>`).join("");
-  const gap = (f, why) => `<span class="cv-src off${hl(f.id)}" data-tip="${feedTip(f, s)}">${fav(f.id)}<span class="who"><b>${esc(short(f.name))}</b><small>${esc(why)}</small></span></span>`;
-  const group = (title, n, body) => n ? `<h5>${title} <span>${n}</span></h5><div class="cv-srcs">${body}</div>` : "";
-  return `<div class="cv-detail">
-    <button class="cv-title" data-act="story" data-id="${s.id}"><span>${esc(s.title)}</span><span class="open-label">Open story</span>${I("chevR")}</button>
-    <div class="cv-types" style="--per:${per};--per-narrow:${narrow}">${types.map(r => `<div class="cv-type${r.on ? "" : " none"}"><span>${esc(r.t)}</span><b>${r.on}<small>/${r.n}</small></b><span class="meter"><i style="width:${pct(r.on, r.n)}%"></i></span></div>`).join("")}</div>
-    ${group("No coverage in this window", silent.length, silent.map(f => gap(f, f.type)).join(""))}
-    ${group("No data", unknown.length, unknown.map(f => gap(f, f.paused ? "Paused" : f.note || "Feed problem")).join(""))}
-    ${group("Covered it, earliest first", arts.length, covered)}</div>`;
+const gridCols = groups => `28px minmax(0, 1fr) 52px ${groups.map(([, l]) => `repeat(${l.length}, 16px)`).join(" 10px ")}`;
+// every row is as wide as the widest it needs, so the columns line up and a narrow window scrolls the grid sideways
+const gridWidth = groups => { const n = groups.reduce((k, [, l]) => k + l.length, 0), tracks = 3 + n + groups.length - 1; return 28 + 220 + 52 + n * 16 + (groups.length - 1) * 10 + (tracks - 1) * 3; };
+function cell(s, f, cp, c) {
+  const a = s.arts.find(x => x.f === f.id);
+  const cls = !a ? (unavailable(f) ? "nd" : "") : cp[f.id] ? "cp" : a.time - s.first <= 60 ? "a" : "b";
+  return `<i class="${cls}" data-c="${c}"></i>`;
+}
+function spreadChart(s, ids) {
+  const W = 640, H = 120, L = 30, R = 12, T = 10, B = 22, arts = firsts(s, ids), n = ids.size;
+  if (!arts.length) return "";
+  const t0 = s.first, t1 = Math.max(arts.at(-1).time, t0 + 60) + 10, x = t => L + (t - t0) / (t1 - t0) * (W - L - R), y = k => T + (1 - k / n) * (H - T - B);
+  let d = `M${x(t0)},${y(0)}`;
+  arts.forEach((a, i) => { d += ` H${x(a.time).toFixed(1)} V${y(i + 1).toFixed(1)}`; });
+  d += ` H${x(t1)}`;
+  const step = [30, 60, 120, 180, 360, 720].find(v => (t1 - t0) / v <= 6) || 1440;
+  let g = `<line class="g" x1="${L}" x2="${W - R}" y1="${y(n)}" y2="${y(n)}"/><text class="yl" x="${L - 6}" y="${y(n) + 4}" text-anchor="end">${n}</text><text class="yl" x="${L - 6}" y="${y(0) + 4}" text-anchor="end">0</text>`;
+  for (let m = Math.ceil(t0 / step) * step; m <= t1; m += step) g += `<line class="g" x1="${x(m)}" x2="${x(m)}" y1="${T}" y2="${H - B}" stroke-dasharray="2 4"/><text class="xl" x="${x(m)}" y="${H - 6}" text-anchor="middle">${fmtTick(m)}</text>`;
+  const hour = x(Math.min(t1, t0 + 60));
+  g += `<rect class="hr" x="${x(t0)}" y="${T}" width="${hour - x(t0)}" height="${H - T - B}"/>`;
+  g += `<path class="ln" d="${d}"/>` + arts.map((a, i) => `<circle class="pt" cx="${x(a.time).toFixed(1)}" cy="${y(i + 1).toFixed(1)}" r="3"><title>${esc(FD[a.f].name)} · ${fmt(a.time)}</title></circle>`).join("");
+  return `<svg class="cv-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sources that had run the story, over time">${g}</svg>`;
+}
+function spread(s, all) {
+  const ids = new Set(all.map(f => f.id)), arts = firsts(s, ids), cp = copyOf(s);
+  const missed = all.filter(f => !s.feeds.has(f.id)), silent = missed.filter(f => !unavailable(f)), unknown = missed.filter(unavailable);
+  const first = arts[0], hour = inFirstHour(s, ids);
+  const who = list => list.map(f => esc(short(f.name))).join(", ");
+  return `<div class="cv-spread" id="cv-spread">
+    <header><h3>How it spread</h3><span class="cv-sum">${first ? `First by <b>${esc(short(FD[first.f].name))}</b> at ${fmt(first.time)} · <b>${hour}</b> within the hour · <b>${arts.length}</b> of ${all.length} by now` : "None of these sources ran it"}</span>
+      <span class="cv-acts"><button type="button" class="btn sm" data-act="story" data-id="${s.id}">Open story${I("chevR")}</button></span></header>
+    ${spreadChart(s, ids)}
+    <div class="cv-who">
+      <div><h4>First five</h4><p class="chips">${arts.slice(0, 5).map(a => `<span class="chip">${fav(a.f, "sm")}${esc(short(FD[a.f].name))}${cp[a.f] ? ` <small>copy</small>` : ""}</span>`).join("")}</p></div>
+      <div><h4>Didn't run it <span>${silent.length}</span>${unknown.length ? ` <span class="cv-nd">${unknown.length} no data</span>` : ""}</h4><p>${silent.length ? who(silent) : "Every source with data ran it."}</p>${unknown.length ? `<p class="cv-ndl">No data: ${who(unknown)}</p>` : ""}</div>
+    </div></div>`;
 }
 
 export function viewCoverage() {
-  const { k, id } = scopeOf(), folders = scopeFolders(), picked = k === "feed" ? id : null;
-  const fo = currentFolder(folders);
+  const fo = coverageFolder();
   if (!fo) return `<div class="empty">No sources yet.</div>`;
-  const tone = toneOf(fo.id), all = comparedSources(fo.id), stories = live();
-  let list = coverageStories(fo.id, all, stories);
-  revealRank(list.findIndex(s => s.id === st.cgSel));
-  if (st.cgN !== "all") list = list.slice(0, st.cgN);
-  const tabs = folders.length > 1 ? seg("cgfolder", fo.id, folders.map(f => [f.id, `${esc(f.name)} <small>${folderStories(f.id, stories).length}</small>`]), "cg-folders") : "";
-  const highlighting = all.some(f => f.id === picked) ? picked : null;
-  const had = highlighting ? list.filter(s => s.feeds.has(highlighting)).length : 0;
-  const select = (key, label, icon, choices) => `<label class="cv-option"><span class="cv-label">${label}</span>
-    <span class="cv-select">${I(icon)}<select class="cv-control" data-coverage="${key}">${choices.map(([value, name]) => `<option value="${value}"${S[key] === value ? " selected" : ""}>${name}</option>`).join("")}</select>${I("chevD", "cv-chevron")}</span></label>`;
-  const minimums = [[0, `App default (${S.minSources})`], ...Array.from({ length: 9 }, (_, i) => [i + 2, i + 2])];
-  const bar = `<div class="toolbar cv-toolbar">${tabs}${seg("cgn", st.cgN, [[8, "Top 8"], [12, "Top 12"], ["all", "All matching"]])}
-    <div class="cv-controls t-${tone}">
-      ${select("coverageSort", "Sort by", "sort", ORDERS)}
-      ${select("coverageMinSources", "Minimum independent sources", "filter", minimums)}
-      ${all.length ? `<button type="button" class="cv-control cv-compare" data-act="cgsources" data-f="${esc(fo.id)}">${I("users")}<span>Compare sources</span><span class="cv-source-count"><span class="sr"> · </span>${all.length === feedsIn(fo.id).length ? "All" : all.length}</span></button>` : ""}
-    </div>
-    ${highlighting ? `<span class="tag">${esc(FD[highlighting].name)} · covered ${had} of ${plural(list.length, "story", "stories")}</span>` : ""}</div>`;
-  if (!list.length) return `${bar}<section class="panel t-${tone}"><div class="empty">No stories meet the minimum of ${minimum()} independent sources.</div></section>`;
-
-  const sel = list.find(s => s.id === st.cgSel) || list[0];
-  const rows = list.map((s, i) => {
-    const on = s === sel, open = s.id === st.cgSel, count = all.filter(f => s.feeds.has(f.id)).length;
-    const mine = highlighting && s.feeds.has(highlighting);
-    const label = mine ? "covered" : highlighting && unavailable(FD[highlighting]) ? "no data" : "missed";
-    return `<li class="${on ? "on" : ""}${open ? " open" : ""}"><button class="cv-story" data-act="cgpick" data-id="${s.id}" aria-pressed="${on}"><span class="rank">${i + 1}</span><span class="h">${esc(s.title)}</span>
-      <span class="reach"><span class="meter"><i style="width:${pct(count, all.length)}%"></i></span><span class="n"><b>${count}</b> of ${all.length}</span>${highlighting ? `<span class="mine${mine ? " yes" : ""}">${I(mine ? "check" : label === "no data" ? "info" : "x")}${label}</span>` : ""}</span></button>
-      ${open ? `<div class="cv-inline">${detail(s, all, highlighting)}</div>` : ""}</li>`;
+  const { k, id } = scopeOf(), all = comparedSources(fo.id), groups = columns(all), cols = groups.flatMap(([, l]) => l);
+  const list = coverageStories(fo.id, all), shown = list.slice(0, st.cgN || PAGE), key = sortKey();
+  const minimums = [[0, `App default (${S.minSources})`], ...Array.from({ length: 9 }, (_, i) => [i + 2, `${i + 2} or more`])];
+  const folderMenu = k === "all" && scopeFolders().length > 1 ? menu({ key: "cv-folder", label: `Folder: ${esc(fo.name)}`, icon: "folder", body: menuSection("", scopeFolders().map(f => menuChoice({ act: "cgfolder", val: f.id, on: f.id === fo.id, label: esc(f.name), n: folderStories(f.id, live()).length })).join("")) }) : "";
+  const bar = `<div class="toolbar cv-toolbar">
+      ${folderMenu}
+      ${menu({ key: "cv-sort", label: `Sort: ${ORDERS.find(o => o[0] === key)[1]}`, icon: "sort", body: menuSection("", ORDERS.map(([v, l, sub]) => menuChoice({ act: "cvsort", val: v, on: key === v, label: l, sub })).join("")) })}
+      ${menu({ key: "cv-min", label: S.coverageMinSources ? `At least ${S.coverageMinSources} sources` : `At least ${S.minSources} sources`, icon: "filter", on: !!S.coverageMinSources, body: menuSection("Independent sources", minimums.map(([v, l]) => menuChoice({ act: "cvmin", val: v, on: S.coverageMinSources === v, label: l })).join("")) })}
+      <button type="button" class="btn" data-act="cgsources" data-f="${esc(fo.id)}">${I("users")}Sources: ${all.length === feedsIn(fo.id).length ? `All ${all.length}` : `${all.length} of ${feedsIn(fo.id).length}`}</button>
+      ${seg("cvview", coverageView(), [["grid", `${I("grid")}Compact`], ["feed", `${I("image")}Feed`]], "round cv-view")}
+      <span class="cv-legend" aria-hidden="true"><span><i class="a"></i>first hour</span><span><i class="b"></i>later</span><span><i class="cp"></i>copy</span><span><i class="nd"></i>no data</span></span>
+    </div>`;
+  if (!shown.length) return `${bar}<p class="sv-empty">${I("grid")}No ${esc(fo.name)} story has ${minimum()} or more independent sources yet.</p>`;
+  const picked = k === "feed" ? id : null, sel = shown.find(s => s.id === st.cgSel);
+  const more = list.length > shown.length ? `<button type="button" class="btn ghost cv-more" data-act="cgn" data-val="${shown.length + PAGE}">Show ${Math.min(PAGE, list.length - shown.length)} more</button>` : "";
+  if (coverageView() === "feed") return `${bar}<ol class="cvf t-${toneOf(fo.id)}">${shown.map((s, i) => feedCard(s, i, groups, cols, all, s === sel, picked)).join("")}</ol>${more}`;
+  const head = `<div class="cv-row cv-kinds" aria-hidden="true"><span></span><span class="cv-n-stories">${plural(list.length, "story", "stories")} in ${esc(fo.name)}</span><span></span>${groups.map(([t, l]) => `<span class="cv-kind" style="grid-column: span ${l.length}">${l.length > 1 ? esc(t) : ""}</span>`).join(`<span></span>`)}</div>
+    <div class="cv-row cv-heads"><span></span><span></span><span></span>${groups.map(([t, l]) => l.map(f => `<button type="button" class="cv-col${f.id === picked ? " picked" : ""}" data-act="cvsrc" data-f="${f.id}" data-c="${cols.indexOf(f)}" aria-label="${esc(f.name)}: its blindspots" data-tip="${esc(`<b>${esc(f.name)}</b><span class='m'>${esc(t)}</span>`)}">${fav(f.id, "sm")}</button>`).join("")).join(`<span></span>`)}</div>`;
+  const rows = shown.map((s, i) => {
+    const cp = copyOf(s), n = cols.filter(f => s.feeds.has(f.id)).length, on = s === sel;
+    const cells = groups.map(([, l]) => l.map(f => cell(s, f, cp, cols.indexOf(f))).join("")).join("<span></span>");
+    return `<li class="${on ? "on" : ""}"><button type="button" class="cv-row cv-story" data-act="cgpick" data-id="${s.id}" aria-expanded="${on}"><span class="rank">${i + 1}</span><span class="h">${esc(s.title)}</span><span class="n"><b>${n}</b>/${cols.length}</span>${cells}</button>${on ? spread(s, all) : ""}</li>`;
   }).join("");
-  return `${bar}<div class="cv t-${tone}"><section class="panel cv-list"><header><h3>${I("folder")}${esc(fo.name)}</h3><span class="pmeta">${plural(list.length, "story", "stories")}</span></header><ol>${rows}</ol></section>
-    <section class="panel cv-side">${detail(sel, all, highlighting)}</section></div>`;
+  return `${bar}<section class="panel cv t-${toneOf(fo.id)}" style="--cols:${gridCols(groups)};--minw:${gridWidth(groups)}px">${head}<ol class="cv-rows">${rows}</ol>
+    ${more}</section>`;
+}
+// Feed: one card per story, its picture and headline large, and every source as its icon under its kind of outlet:
+// lit if it ran the story (glowing in its first hour, outlined for a copy), faded if it didn't, struck if no data
+function feedCard(s, i, groups, cols, all, on, picked) {
+  const cp = copyOf(s), ids = new Set(cols.map(f => f.id)), arts = firsts(s, ids), first = arts[0], n = arts.length;
+  const state = f => { const a = s.arts.find(x => x.f === f.id); return !a ? (unavailable(f) ? "nd" : "no") : cp[f.id] ? "cp" : a.time - s.first <= 60 ? "a" : "b"; };
+  const word = { a: "ran it in the first hour", b: "ran it later", cp: "ran a copy", nd: "no data", no: "didn't run it" };
+  const icon = f => { const k = state(f); return `<span class="cvf-src ${k}${f.id === picked ? " picked" : ""}" data-tip="${esc(`<b>${esc(f.name)}</b><span class='m'>${word[k]}</span>`)}">${fav(f.id, "sm")}</span>`; };
+  return `<li class="${on ? "on" : ""}"><button type="button" class="cvf-card cv-story" data-act="cgpick" data-id="${s.id}" aria-expanded="${on}">
+      ${sThumb(s, "cvf-thumb")}
+      <span class="cvf-body">
+        <span class="cvf-meta"><span class="cvf-rank">${i + 1}</span><b>${n}</b> of ${cols.length} sources${first ? ` · first by ${esc(short(FD[first.f].name))} at ${fmt(first.time)} · ${inFirstHour(s, ids)} within the hour` : ""}</span>
+        <span class="cvf-h">${esc(s.title)}</span>
+        <span class="cvf-kinds">${groups.map(([t, l]) => `<span class="cvf-kind"><span class="lab">${esc(t)}</span><span class="cvf-srcs">${l.map(icon).join("")}</span></span>`).join("")}</span>
+      </span></button>${on ? spread(s, all) : ""}</li>`;
 }
