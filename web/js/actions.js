@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { confirmRefreshAll, extract, refreshStory } from "./extract.js";
 import { checkAlerts, setDesktop, toggleFollow, toggleMuteStory } from "./alerts.js";
+import { markSeen } from "./follow.js";
 import { refresh } from "./live.js";
 import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickCoverageSources, pickSet, pickSources, removeFeed, removeFolder, renameFolder, saveCoverageSources, saveFeed, saveFeedURL, saveFolder, savePick, testFeed } from "./modals.js";
 import { observePreviews } from "./previews.js";
@@ -325,7 +326,8 @@ export function bindActions() {
       case "unalert": S.alerts = S.alerts.filter(w => w !== el.dataset.w); save(); renderAll(true); break;
       case "alertdesk": setDesktop(!S.alertDesktop).then(() => renderView(true)); break;
       case "follow": toggleFollow(el.dataset.id); rerenderReader(); if (st.view === "settings") renderView(true); break;
-      case "unfollow": toggleFollow(el.dataset.id); renderView(true); break;
+      case "unfollow": toggleFollow(el.dataset.id); renderRail(); renderView(true); hideTip(); break;
+      case "fstory": markSeen(el.dataset.id); selectStory(el.dataset.id); break;
       case "mutestory": case "unmutestory": toggleMuteStory(el.dataset.id); renderAll(true); break;
       case "pstage": st.pStage = val; paintDetail(); $(`[data-act="pstage"][data-val="${val}"]`)?.focus({ preventScroll: true }); break;
       case "srv": serverAction(el.dataset.s, el.dataset.a); break;

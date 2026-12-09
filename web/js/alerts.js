@@ -3,6 +3,7 @@
 // when that's on and the page is in the background. What has been announced is kept in this browser.
 import { S, SM, indep, isStory, live, mutedBy, save, st, wordIn } from "./state.js";
 import { notify, toast } from "./ui.js";
+import { followed, unfollowed } from "./follow.js";
 
 const SEEN = "gz-alerted", FOLLOWED = "gz-followed";
 const read = (k, empty) => { try { return JSON.parse(localStorage.getItem(k)) ?? empty; } catch { return empty; } };
@@ -45,8 +46,8 @@ export function checkAlerts(quiet = false) {
 export function toggleFollow(id) {
   const on = !S.follow.includes(id);
   S.follow = on ? [...S.follow, id] : S.follow.filter(x => x !== id);
-  save(); checkAlerts(true);
-  toast("sky", "follow", on ? "Following: you're told when it gets new articles or edits" : "No longer following");
+  save(); checkAlerts(true); on ? followed(id) : unfollowed(id);
+  toast("sky", "follow", on ? "Following: it's listed in Saved, and you're told when it gets new articles or edits" : "No longer following");
   return on;
 }
 export function toggleMuteStory(id) {
