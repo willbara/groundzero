@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
 from gz import groups
 from gz.pipeline import groupcheck
-
 
 SHARED = [
     {"o": "Outlet A", "t": "The bridge closed on Monday.", "a": 1, "s": 0},
