@@ -5,7 +5,8 @@ import { coverageEligible } from "./coverage.js";
 import { articleText, artTip, bmBtn, changeOf, countPill, fav, ftag, kpi, names, noData, outLink, qBadge, sThumb, secHead, seg, short, squares, srcLine, thumb, wordDiff } from "./common.js";
 import { D, FD, FM, S, SM, STOP, copyOf, cutoffOf, editsOf, factStats, feedsOf, folderNames, inScope, indep, isStory, isoMin, live, llmOn, loadText, mutedBy, nowMin, orderedFeedsOf, rankCmp, rankOf, scopeFolders, scopeOf, secPerArticle, showFacts, st, stories, toneOf, typesOf, words, muteHides, showMuted } from "../state.js";
 import { tip } from "../ui.js";
-import { $, I, durStr, esc, fmt, fmtTick, pad2, pct, plural, span } from "../util.js";
+import { menuChoice, menuSection } from "./menu.js";
+import { $, I, durStr, esc, fmt, fmtTick, pad2, pct, plural, safeHref, span } from "../util.js";
 
 /* ── digest ── */
 export const MATCH_NOTE = "Judged to be about the same fact. The accounts can differ.";
@@ -24,9 +25,8 @@ export const SORTS = [
   ["updated", "Latest article", "Stories with the newest article first.", "trend", (a, b) => b.last - a.last || rankCmp(a, b)],
 ];
 const sortOf = () => SORTS.find(x => x[0] === S.digestSort) || SORTS[0];
-const sortChoice = ([v, name, what, icon]) => `<button type="button" class="ov-rank" data-act="dsort" data-val="${v}" aria-pressed="${S.digestSort === v}"><span class="ico">${I(icon)}</span><span class="txt"><b>${name}</b><small>${what}</small></span>${I("check", "tick")}</button>`;
-const sortMenu = () => `<details class="ov-cfg d-sort"><summary class="icon-btn sm${S.digestSort !== "outlets" ? " on" : ""}" aria-label="Sort stories: ${sortOf()[1]}" data-tip="${esc(`<b>Sort · ${sortOf()[1]}</b>`)}">${I("sort")}</summary>
-  <div class="ov-pop"><section role="group" aria-label="Sort by"><h4>Sort by</h4>${SORTS.map(sortChoice).join("")}</section></div></details>`;
+const sortMenu = () => `<details class="menu d-sort" data-menu="d-sort"><summary class="btn icon sm${S.digestSort !== "outlets" ? " on" : ""}" aria-label="Sort stories: ${sortOf()[1]}" data-tip="${esc(`<b>Sort · ${sortOf()[1]}</b>`)}">${I("sort")}</summary>
+  <div class="menu-pop right">${menuSection("Sort by", SORTS.map(([v, name, what]) => menuChoice({ act: "dsort", val: v, on: S.digestSort === v, label: name, sub: what })).join(""))}</div></details>`;
 export function visibleStories() {
   let list = live().filter(s => isStory(s) && inScope(s)).sort(sortOf()[4]);
   if (st.filter === "new") list = list.filter(changeOf);
@@ -79,7 +79,7 @@ export function cardHTML(s, sample = false) {
   return `<${tag} class="s-card t-${toneOf(s.folder)}${sample || st.sel === s.id ? " active" : ""}${st.read.has(s.id) ? " read" : ""}"${attrs}>
     <div class="s-top"><span class="rank">${pad2(rankOf(s))}</span><span>${esc(s.topic || FM[s.folder].name)}</span>${f ? "<span>· Facts</span>" : ""}${c ? `<span class="chg ${c.cls}">${esc(c.label)}</span>` : ""}${alertOf(s) ? `<span class="al-tag" title="Alert: ${esc(alertOf(s))}">${I("bell")}${esc(alertOf(s))}</span>` : ""}${S.follow.includes(s.id) ? `<span class="al-tag fol" title="Following">${I("follow")}</span>` : ""}</div>
     <h3>${esc(s.title)}</h3>${sThumb(s)}
-    <div class="s-foot"><span class="meter"><i style="width:${pct(s.feeds.size, total)}%"></i></span><span>${srcLine(s, total, true)}</span>${s.arts.some(a => a.edits) ? `<span class="edtag">${I("edit")}edited</span>` : ""}<span>since ${fmt(s.first)}</span></div>
+    <div class="s-foot"><span class="meter"><i style="width:${pct(s.feeds.size, total)}%"></i></span><span>${srcLine(s, total, true)}</span><span>since ${fmt(s.first)}</span></div>
   </${tag}>`;
 }
 export function wireHTML() {
@@ -117,7 +117,7 @@ export function readerHTML() {
   const head = `<button class="btn ghost r-back" data-act="back">${I("back")}Stories</button>${eyebrow}
     <div class="r-head"><div>${readerTitle(s.title)}
       <div class="r-meta"><span>${srcLine(s, total)}</span><span>First at <b>${fmt(s.first)}</b> by ${esc(short(FD[first.f].name))}</span>${s.updated != null ? `<span data-tip="${esc("<b>Last updated</b><span class='m'>The latest of: an article joining or arriving in a fetch, an edit seen, the facts being read, or Refresh.</span>")}">Updated <b>${fmt(s.updated)}</b></span>` : ""}</div>
-      <div class="r-actions">${outLink(s.lead, `${I("ext")}Original`, "btn sm")}${refreshButton(s)}${storyTools(s)}<button type="button" class="btn sm ghost" data-act="unread" data-id="${s.id}" aria-label="Mark unread">${I("eye")}<span class="lbl">Mark unread</span></button></div></div>
+      <div class="r-actions">${storyTools(s)}${refreshButton(s)}${moreMenu(s)}</div></div>
       ${sThumb(s)}</div>`;
   if (ind < 2) return `<article class="reader t-${tone}">${head}${editsPanel(s)}${singleBody(s)}</article>`;
 
@@ -133,7 +133,7 @@ export function readerHTML() {
   let factsPart = "", modelPart = "";
   if (f) { factsPart = factsPanel(s); if (st.extracting?.id === s.id && st.extracting.refresh) modelPart = extractingHTML(); }
   else if (st.extracting?.id === s.id) modelPart = extractingHTML();
-  else if (!llmOn()) modelPart = `<div class="callout t-slate r-sec">${I("info")}<div><h4>Tally only</h4><p>The model is off.</p></div><button class="btn act" data-act="view" data-v="settings" data-tab="model">${I("settings")}Model settings</button></div>`;
+  else if (!llmOn()) modelPart = `<p class="r-tally">${I("info")}<span>Tally only: the model is off, so this story has counts but no facts.</span><button type="button" class="link" data-act="view" data-v="settings" data-tab="model">Model settings</button></p>`;
   else {
     const why = [ind < cutoffOf(s.folder) ? `Below the ${esc(FM[s.folder].name)} cutoff of ${cutoffOf(s.folder)} sources.` : "", secPerArticle() ? `Extracting takes about ${durStr(Math.min(n, 6) * secPerArticle())}.` : ""].filter(Boolean).join(" ");
     modelPart = `<div class="callout t-orange r-sec">${I("zap")}<div><h4>Tally only</h4>${why ? `<p>${why}</p>` : ""}</div><button class="btn tone act" data-act="extract" data-id="${s.id}">${I("zap")}Extract facts</button></div>`;
@@ -141,12 +141,19 @@ export function readerHTML() {
 
   return `<article class="reader t-${tone}">${head}${glance}${modelPart}${f ? summaryPanel(s) : ""}${headlinesPanel(s)}${editsPanel(s)}${factsPart}${coveragePanel(s)}</article>`;
 }
-// Follow (alerts.js: told when it gets new articles or edits) and Mute (folded or hidden in lists), for a listed story
+// Follow (alerts.js: told when it gets new articles or edits, and listed in Saved), for a listed story
 function storyTools(s) {
   if (!isStory(s)) return "";
-  const f = S.follow.includes(s.id), m = S.muteStories.includes(s.id);
-  return `<button type="button" class="btn sm ghost${f ? " on" : ""}" data-act="follow" data-id="${s.id}" aria-pressed="${f}" aria-label="${f ? "Following" : "Follow"}">${I("follow")}<span class="lbl">${f ? "Following" : "Follow"}</span></button>`
-    + `<button type="button" class="btn sm ghost${m ? " on" : ""}" data-act="mutestory" data-id="${s.id}" aria-pressed="${m}" aria-label="${m ? "Unmute" : "Mute"}">${I("mute")}<span class="lbl">${m ? "Muted" : "Mute"}</span></button>`;
+  const f = S.follow.includes(s.id);
+  return `<button type="button" class="btn sm${f ? " on" : ""}" data-act="follow" data-id="${s.id}" aria-pressed="${f}" aria-label="${f ? "Following" : "Follow"}">${I("follow")}<span class="lbl">${f ? "Following" : "Follow"}</span></button>`;
+}
+// The rest of a story's actions: the original article, Mute (folded or hidden in lists), Mark unread
+function moreMenu(s) {
+  const m = S.muteStories.includes(s.id), href = safeHref(s.lead.link);
+  return `<details class="menu r-more" data-menu="r-more"><summary class="btn sm icon" aria-label="More actions" data-tip="<b>More</b>">${I("more")}</summary><div class="menu-pop">
+    ${href ? `<a class="mc" href="${esc(href)}" target="_blank" rel="noopener noreferrer"><span class="tick on">${I("ext")}</span><span class="txt"><b>Open the original</b><small>${esc(short(FD[s.lead.f].name))}</small></span></a>` : ""}
+    ${isStory(s) ? `<button type="button" class="mc" data-act="mutestory" data-id="${s.id}" aria-pressed="false"><span class="tick on">${I("mute")}</span><span class="txt"><b>${m ? "Unmute this story" : "Mute this story"}</b></span></button>` : ""}
+    <button type="button" class="mc" data-act="unread" data-id="${s.id}" aria-pressed="false"><span class="tick on">${I("eye")}</span><span class="txt"><b>Mark unread</b></span></button></div></details>`;
 }
 // "Has it moved?", beside Original on a story with facts: download the articles again; read the story afresh, from
 // its newest development, if anything changed (extract.js refreshStory)
