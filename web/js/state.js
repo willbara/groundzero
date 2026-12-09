@@ -267,14 +267,14 @@ const initSt = () => Object.assign(st, {
 });
 
 export const VIEWS = [
-  { id: "overview", name: "Overview", icon: "home", side: true },
-  { id: "digest", name: "Daily digest", icon: "digest", side: true },
-  { id: "blind", name: "Blindspots", icon: "blind", side: true },
-  { id: "coverage", name: "Coverage grid", icon: "grid", side: true },
-  { id: "headlines", name: "All headlines", icon: "list", side: true },
-  { id: "saved", name: "Saved", icon: "bookmark", side: true },
-  { id: "sources", name: "Sources", icon: "rss" },
-  { id: "pipeline", name: "Pipeline", icon: "pipeline" },
+  { id: "overview", name: "Overview", icon: "home", side: true, group: 0 },
+  { id: "digest", name: "Digest", icon: "digest", side: true, group: 0 },
+  { id: "headlines", name: "Headlines", icon: "list", side: true, group: 0 },
+  { id: "saved", name: "Saved", icon: "bookmark", side: true, group: 0 },
+  { id: "coverage", name: "Coverage", icon: "grid", side: true, group: 1 },
+  { id: "blind", name: "Blindspots", icon: "blind", side: true, group: 1 },
+  { id: "sources", name: "Sources", icon: "rss", group: 2 },
+  { id: "pipeline", name: "Pipeline", icon: "pipeline", group: 2 },
 ];
 export const hasSide = () => !!VIEWS.find(v => v.id === st.view)?.side;
 

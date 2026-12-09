@@ -101,6 +101,7 @@ function commitAppearance(k) {
   applySettings(); updateAppearance(k); save();
   if (k === "theme") renderRail();
   if (k === "clock") { renderTop(); renderStrip(); }
+  if (k === "sideCollapsed") renderRail();
 }
 function focusSetting(field) {
   const ctl = field?.querySelector(".ctl");
@@ -385,7 +386,7 @@ export function bindActions() {
     }
     if (modal.open || /input|textarea|select/i.test(e.target.tagName)) return;
     if (e.key === "/") { e.preventDefault(); openPalette(); }
-    if (e.key === "[" && hasSide()) { S.sideCollapsed = !S.sideCollapsed; save(); renderRail(); renderSide(); }
+    if (e.key === "[") { S.sideCollapsed = !S.sideCollapsed; save(); renderRail(); renderSide(); }
     if (st.view === "digest" && (e.key === "j" || e.key === "k")) {
       const list = shownStories(), i = list.findIndex(s => s.id === st.sel);
       const nx = list[Math.max(0, Math.min(list.length - 1, i + (e.key === "j" ? 1 : -1)))];

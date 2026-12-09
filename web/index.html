@@ -18,13 +18,16 @@
   <div class="bg" aria-hidden="true"><div class="smoke"></div><div class="vignette"></div><canvas class="grain" id="grain"></canvas></div>
 
   <div class="app">
-    <nav class="rail" id="rail" aria-label="Views"></nav>
-    <aside class="side" id="side" aria-label="Feeds and folders"></aside>
+    <nav class="nav" id="nav" aria-label="Groundzero">
+      <div class="nav-views" id="rail"></div>
+      <div class="nav-feeds" id="side" aria-label="Feeds and folders"></div>
+      <div class="nav-foot" id="navFoot"></div>
+    </nav>
     <main class="main">
       <header class="top" id="top"></header>
-      <div class="strip" id="strip" role="status" aria-live="polite"></div>
       <section class="view" id="view"></section>
     </main>
+    <nav class="mbar" id="mbar" aria-label="Views"></nav>
   </div>
 
   <div class="tip" id="tip" hidden></div>

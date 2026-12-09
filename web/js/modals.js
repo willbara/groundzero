@@ -334,6 +334,8 @@ export function palette(q) {
   q = q.trim().toLowerCase();
   const hit = t => !q || t.toLowerCase().includes(q), items = [];
   [...VIEWS, { id: "settings", name: "Settings" }].forEach(v => { if (hit(v.name)) items.push({ k: "View", tone: "accent", h: v.name, s: "", act: () => setView(v.id) }); });
+  const light = document.documentElement.dataset.theme === "light", themeName = `Switch to ${light ? "dark" : "light"} theme`;
+  if (q && hit(themeName)) items.push({ k: "Action", tone: "accent", h: themeName, s: "", act: () => $('[data-act="theme"]').click() });
   FOLDERS.forEach(fo => { if (hit(fo.name)) items.push({ k: "Folder", tone: toneOf(fo.id), h: fo.name, s: plural(feedsIn(fo.id).length, "feed"), act: () => { if (!hasSide()) st.view = "digest"; st.scope = "folder:" + fo.id; renderAll(); } }); });
   multi().forEach(s => { if (hit(s.title) || hit(s.topic || "")) items.push({ k: "Story", tone: toneOf(s.folder), h: s.title, s: `${s.feeds.size} sources`, act: () => selectStory(s.id) }); });
   // (a story's own headline is left out only where the story itself is listed above)

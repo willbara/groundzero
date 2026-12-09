@@ -11,23 +11,55 @@ import { paintPick } from "./folders.js";
 import { viewHeadlines } from "./headlines.js";
 import { overviewTools, viewOverview } from "./overview.js";
 import { STAGES, viewPipeline } from "./pipeline.js";
-import { viewSaved } from "./saved.js";
-import { select, viewSettings } from "./settings.js";
+import { savedBadge, viewSaved } from "./saved.js";
+import { afterSettings, viewSettings } from "./settings.js";
 import { viewSources } from "./sources.js";
-import { D, FD, FEEDS, FM, S, SM, VIEWS, articles, hasSide, inScope, isoMin, live, multi, nowMin, savedInScope, savedShown, scopeOf, sideTree, st, toneOf, totals } from "../state.js";
+import { D, FD, FEEDS, FM, S, SM, VIEWS, articles, hasSide, inScope, isoMin, live, multi, nowMin, ruleOf, savedInScope, savedShown, scopeOf, sideTree, st, toneOf, totals } from "../state.js";
 import { hideTip, noteState, notes, saveNotes, tip, unread } from "../ui.js";
-import { $, I, cssZoom, esc, fmt, plural, span } from "../util.js";
+import { $, I, cssZoom, esc, fmt } from "../util.js";
+import { closeMenus, keepMenus } from "./menu.js";
 
-/* ── rail, sidebar, header, strip ── */
+/* ── the sidebar: views by name in three groups, then the feeds, then Settings. Collapses to an icon rail ([ or a
+   narrow window). Below 760px a bottom bar takes its place. ── */
+const num = n => Number(n).toLocaleString("en-US");
+function viewBadge(id) {
+  if (id === "digest") { const n = multi().filter(s => !st.read.has(s.id)).length; return n ? { n, cls: "new" } : null; }
+  if (id === "saved") { const n = savedBadge(); return n ? { n, cls: "" } : null; }
+  return null;
+}
+const navBtn = v => {
+  const b = viewBadge(v.id), cur = st.view === v.id || (v.id === "settings" && st.view === "settings");
+  return `<button class="nav-btn" data-act="view" data-v="${v.id}" ${cur ? 'aria-current="page"' : ""} aria-label="${esc(v.name)}${b ? `, ${b.n}` : ""}" data-tip="${esc(`<b>${esc(v.name)}</b>`)}">${I(v.icon)}<span class="nm">${esc(v.name)}</span>${b ? `<span class="nav-n ${b.cls}">${b.n > 999 ? "999+" : b.n}</span>` : ""}</button>`;
+};
+const NARROW = matchMedia("(max-width: 1099px)");
+NARROW.addEventListener("change", () => $(".app").classList.toggle("narrow", NARROW.matches));
 export function renderRail() {
-  const unread = multi().filter(s => !st.read.has(s.id)).length;
+  $(".app").classList.toggle("narrow", NARROW.matches);
+  const groups = [0, 1, 2].map(g => VIEWS.filter(v => v.group === g));
+  $(".app").classList.toggle("collapsed", !!S.sideCollapsed);
   $("#rail").innerHTML = `
-    <div class="brand-mark" data-tip="${esc("<b>Groundzero</b>")}">${I("logo")}</div>
-    ${hasSide() && S.sideCollapsed ? `<button class="rail-btn desk-only side-open" data-act="sidetoggle" aria-label="Show feeds" data-tip="${esc("<b>Show feeds</b><span class='m'>[</span>")}">${I("sidebar")}</button>` : ""}
-    ${VIEWS.map(v => `<button class="rail-btn" data-act="view" data-v="${v.id}" aria-label="${v.name}" ${st.view === v.id ? 'aria-current="page"' : ""} data-tip="${esc(`<b>${v.name}</b>`)}">${I(v.icon)}${v.id === "digest" && unread ? `<span class="badge">${unread}</span>` : v.id === "saved" && savedShown().length ? `<span class="badge">${savedShown().length}</span>` : ""}</button>`).join("")}
-    <div class="grow"></div>
-    <button class="rail-btn desk-only" data-act="theme" aria-label="Toggle theme" data-tip="${esc("<b>Toggle theme</b>")}">${I(document.documentElement.dataset.theme === "light" ? "moon" : "sun")}</button>
-    <button class="rail-btn" data-act="view" data-v="settings" aria-label="Settings" ${st.view === "settings" ? 'aria-current="page"' : ""} data-tip="${esc("<b>Settings</b>")}">${I("settings")}</button>`;
+    <div class="brand"><span class="brand-mark">${I("logo")}</span><span class="brand-name">Groundzero</span>
+      <button class="icon-btn ghost nav-collapse" data-act="sidetoggle" aria-label="${S.sideCollapsed ? "Expand" : "Collapse"} sidebar" aria-expanded="${!S.sideCollapsed}" data-tip="${esc(`<b>${S.sideCollapsed ? "Expand" : "Collapse"} sidebar</b><span class='m'>[</span>`)}">${I("sidebar")}</button></div>
+    ${groups.map(l => `<div class="nav-group">${l.map(navBtn).join("")}</div>`).join("")}`;
+  // Settings, with the theme beside it: one press between dark and light
+  const light = document.documentElement.dataset.theme === "light", to = light ? "dark" : "light";
+  $("#navFoot").innerHTML = navBtn({ id: "settings", name: "Settings", icon: "settings" })
+    + `<button type="button" class="icon-btn theme-btn" data-act="theme" aria-label="Switch to ${to} theme" data-tip="${esc(`<b>Switch to ${to} theme</b>`)}">${I(light ? "moon" : "sun")}</button>`;
+  renderMbar();
+}
+// phones: five labelled places; Compare is Coverage and Blindspots, More holds the rest
+const COMPARE = ["coverage", "blind"], MORE = ["headlines", "sources", "pipeline", "settings"];
+function renderMbar() {
+  const item = (v, icon, name, cur, badge) => `<button class="mbar-btn" data-act="view" data-v="${v}" ${cur ? 'aria-current="page"' : ""}>${I(icon)}<span>${name}</span>${badge ? `<span class="nav-n ${badge.cls}">${badge.n > 99 ? "99+" : badge.n}</span>` : ""}</button>`;
+  const lastCompare = COMPARE.includes(st.view) ? st.view : (st.lastCompare || "coverage");
+  const more = MORE.map(id => VIEWS.find(v => v.id === id) || { id, name: "Settings", icon: "settings" });
+  $("#mbar").innerHTML = item("overview", "home", "Overview", st.view === "overview")
+    + item("digest", "digest", "Digest", st.view === "digest", viewBadge("digest"))
+    + item(lastCompare, "grid", "Compare", COMPARE.includes(st.view))
+    + item("saved", "bookmark", "Saved", st.view === "saved", viewBadge("saved"))
+    + `<details class="menu mbar-more" data-menu="more"><summary class="mbar-btn" ${MORE.includes(st.view) ? 'aria-current="page"' : ""}>${I("list")}<span>More</span></summary>
+        <div class="menu-pop up right">${more.map(v => `<button type="button" class="mc" data-act="view" data-v="${v.id}" aria-pressed="${st.view === v.id}"><span class="tick">${I(v.icon)}</span><span class="txt"><b>${esc(v.name)}</b></span></button>`).join("")}
+        <button type="button" class="mc" data-act="theme"><span class="tick">${I(document.documentElement.dataset.theme === "light" ? "moon" : "sun")}</span><span class="txt"><b>${document.documentElement.dataset.theme === "light" ? "Dark" : "Light"} theme</b></span></button></div></details>`;
 }
 // the sidebar row that shows as chosen: on Blindspots, the outlets on Side A; elsewhere, the page's scope
 const chosenFn = () => {
@@ -40,17 +72,19 @@ export function paintSideActive() {
   document.querySelectorAll("#side .tree [data-act='scope']").forEach(el => el.classList.toggle("active", chosen(el.dataset.scope)));
 }
 export function renderSide() {
-  $(".app").classList.toggle("no-side", !hasSide() || S.sideCollapsed);
+  $(".app").classList.toggle("no-feeds", !hasSide());
   const { count: cnt, folders } = sideTree(), chosen = chosenFn();
+  // folders carry a count; a feed shows nothing on the right unless it has a problem, or its folder is sorted by count
   $("#side").innerHTML = `
-    <div class="side-head"><h2>Feeds</h2><button class="icon-btn" data-act="sidetoggle" aria-label="Hide feeds" data-tip="${esc("<b>Hide feeds</b><span class='m'>[</span>")}">${I("sidebar")}</button><button class="icon-btn" data-act="addfeed" aria-label="Add feed" data-tip="${esc("<b>Add feed</b>")}">${I("plus")}</button></div>
+    <div class="side-head"><h2>Feeds</h2><button class="icon-btn ghost sm" data-act="addfeed" aria-label="Add feed" data-tip="${esc("<b>Add feed</b>")}">${I("plus")}</button></div>
     <div class="tree">
-      <button class="row all${chosen("all") ? " active" : ""}" data-act="scope" data-scope="all">${I("stack", "fold")}<span class="nm">All feeds</span><span class="ct">${articles.length}</span></button>
+      <button class="row all${chosen("all") ? " active" : ""}" data-act="scope" data-scope="all">${I("layers", "fold")}<span class="nm">All feeds</span><span class="ct">${num(articles.length)}</span></button>
       ${folders.map(({ fo, feeds: list }) => {
+        const byCount = ["most", "least"].includes(ruleOf(fo.id, "sort"));
         return `<div class="t-${toneOf(fo.id)}">
           <div class="row folder${chosen("folder:" + fo.id) ? " active" : ""}" data-act="scope" data-scope="folder:${fo.id}" role="button" tabindex="0" aria-expanded="${fo.open}">
-            <button data-act="fold" data-f="${fo.id}" aria-label="${fo.open ? "Collapse" : "Expand"} ${esc(fo.name)}">${I("chevD", "chev" + (fo.open ? "" : " shut"))}</button>${I("folder", "fold")}<span class="nm">${esc(fo.name)}</span><span class="ct">${list.reduce((n, f) => n + cnt(f.id), 0)}</span></div>
-          ${fo.open ? list.map(f => `<button class="row${chosen("feed:" + f.id) ? " active" : ""}" style="--d:1${f.paused ? ";opacity:.5" : ""}" data-act="scope" data-scope="feed:${f.id}" data-tip="${esc(`<b>${esc(f.name)}</b><span class='m'>${esc(f.domain)} · ${esc(f.type)}${f.note ? " · " + esc(f.note) : ""}</span>`)}">${fav(f.id, "sm")}<span class="nm">${esc(f.name)}</span>${f.health !== "ok" ? `<span class="sdot ${f.health}"></span>` : `<span class="ct">${cnt(f.id)}</span>`}</button>`).join("") : ""}
+            <button data-act="fold" data-f="${fo.id}" aria-label="${fo.open ? "Collapse" : "Expand"} ${esc(fo.name)}">${I("chevD", "chev" + (fo.open ? "" : " shut"))}</button><span class="fdot" aria-hidden="true"></span><span class="nm">${esc(fo.name)}</span><span class="ct">${num(list.reduce((n, f) => n + cnt(f.id), 0))}</span></div>
+          ${fo.open ? list.map(f => `<button class="row feed${chosen("feed:" + f.id) ? " active" : ""}${f.paused ? " paused" : ""}" data-act="scope" data-scope="feed:${f.id}" data-tip="${esc(`<b>${esc(f.name)}</b><span class='m'>${esc(f.domain)} · ${esc(f.type)}${f.paused ? " · paused" : ""}</span>`)}">${fav(f.id, "sm")}<span class="nm">${esc(f.name)}</span>${f.health !== "ok" ? `<span class="sdot ${f.health}" aria-label="${f.health === "err" ? "Failing" : "Stale"}"></span>` : byCount ? `<span class="ct">${num(cnt(f.id))}</span>` : ""}</button>`).join("") : ""}
         </div>`;
       }).join("")}
     </div>`;
@@ -61,7 +95,7 @@ export function scopeLabel() {
 }
 /* ── The bell beside Search: a panel of what happened (ui.js notify), newest first, grouped by day. Unread ones are
    marked until the panel closes. A note about a story opens it. Kept in this browser until cleared. ── */
-const bellHTML = () => { const n = unread(); return `<button class="pill bell-pill${noteState.open ? " on" : ""}${n ? " has" : ""}" data-act="notes" aria-label="Notifications${n ? `, ${n} unread` : ""}" aria-expanded="${noteState.open}" aria-controls="notes">${I("bell")}${n ? `<span class="bell-n">${n > 9 ? "9+" : n}</span>` : ""}</button>`; };
+const bellHTML = () => { const n = unread(); return `<button class="btn icon bell-pill${noteState.open ? " on" : ""}${n ? " has" : ""}" data-act="notes" aria-label="Notifications${n ? `, ${n} unread` : ""}" aria-expanded="${noteState.open}" aria-controls="notes">${I("bell")}${n ? `<span class="bell-n">${n > 9 ? "9+" : n}</span>` : ""}</button>`; };
 const dayKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 function dayName(d) {
   const today = new Date(), y = new Date(today); y.setDate(today.getDate() - 1);
@@ -127,53 +161,71 @@ function runRing() {
   const at = Math.max(0, wanted.indexOf(STAGES[r.stage]?.k)), done = Math.max(0, Math.min(1, (at + (r.prog || 0)) / wanted.length));
   return `<svg class="run-ring" aria-hidden="true"><rect class="track" pathLength="100"/><rect class="fill" pathLength="100" style="stroke-dasharray:${(done * 100).toFixed(1)} 100"/></svg>`;
 }
+const TITLES = { overview: "Overview", digest: "Daily digest", blind: "Blindspots", coverage: "Coverage", headlines: "Headlines", saved: "Saved", sources: "Sources", pipeline: "Pipeline", settings: "Settings" };
+// the scope as a menu beside the title: the folder's dot, then its name or "Folder › Feed"
+function scopeChip() {
+  const sc = scopeLabel(), { k, id } = scopeOf();
+  const opts = `<option value="all">All feeds</option>${sideTree().folders.map(({ fo, feeds }) => `<optgroup label="${esc(fo.name)}"><option value="folder:${fo.id}" ${st.scope === "folder:" + fo.id ? "selected" : ""}>All of ${esc(fo.name)}</option>${feeds.map(f => `<option value="feed:${f.id}" ${st.scope === "feed:" + f.id ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</optgroup>`).join("")}`;
+  const label = k === "feed" ? `${esc(FM[FD[id].folder].name)} <span class="sep">›</span> ${esc(FD[id].name)}` : esc(sc.name);
+  return `<label class="scope-chip t-${sc.tone}"><span class="fdot" aria-hidden="true"></span><span class="t">${label}</span>${I("chevD", "caret")}<select data-scope-select aria-label="Folder or feed">${opts}</select></label>`;
+}
+// Coverage and Blindspots share one place on a phone: this switch, under the title, moves between them
+const compareSwitch = () => COMPARE.includes(st.view) ? `<div class="seg round m-compare" role="group" aria-label="Compare">${[["coverage", "Coverage"], ["blind", "Blindspots"]].map(([v, l]) => `<button type="button" data-act="view" data-v="${v}" aria-pressed="${st.view === v}">${l}</button>`).join("")}</div>` : "";
 export function renderTop() {
-  const sc = scopeLabel(), side = hasSide();
-  const [title, sub] = {
-    overview: ["Overview"],
-    digest: ["Daily digest"],
-    blind: ["Blindspots"],
-    coverage: ["Coverage"],
-    headlines: ["Headlines"],
-    saved: ["Saved", `${plural(savedInScope().length, "article")} bookmarked`],
-    sources: ["Sources"],
-    pipeline: ["Pipeline"],
-    settings: ["Settings"],
-  }[st.view];
-  const now = nowMin();
-  const scopeSel = side ? `<select class="scope-select" data-scope-select aria-label="Folder or feed"><option value="all">All feeds</option>${sideTree().folders.map(({ fo, feeds }) => `<option value="folder:${fo.id}" ${st.scope === "folder:" + fo.id ? "selected" : ""}>${esc(fo.name)}</option>${feeds.map(f => `<option value="feed:${f.id}" ${st.scope === "feed:" + f.id ? "selected" : ""}>· ${esc(f.name)}</option>`).join("")}`).join("")}</select>` : "";
+  const side = hasSide();
   // buttons that act on this page only go beside its title; those on the right work everywhere
   const tools = { overview: overviewTools }[st.view]?.() || "";
-  const menuOpen = !!$("#top .page-tools details[open]"), hadFocus = !!document.activeElement?.closest?.("#top .page-tools summary");
-  $("#top").innerHTML = `
-    <div class="title-block t-${side ? sc.tone : "accent"}"><div class="eyebrow">${side ? esc(sc.name) : "Groundzero"}</div><div class="title-row"><h1>${title}</h1>${tools ? `<div class="page-tools">${tools}</div>` : ""}</div>${sub ? `<p>${esc(sub)}</p>` : ""}</div>
+  keepMenus($("#top"), () => {
+    $("#top").innerHTML = `
+    <div class="title-block"><h1>${TITLES[st.view]}</h1>${side ? scopeChip() : ""}${tools ? `<div class="page-tools">${tools}</div>` : ""}</div>
+    ${compareSwitch()}
     <div class="top-right">
-      ${scopeSel}
+      <button class="btn search-btn" data-act="palette" aria-label="Search">${I("search")}<span class="t">Search</span><kbd>Ctrl K</kbd></button>
+      <div class="status-wrap" id="status"></div>
       ${bellHTML()}
-      <button class="pill search-pill" data-act="palette" aria-label="Search">${I("search")}<span class="t">Search</span><kbd>Ctrl K</kbd></button>
-      <div class="pill clock-pill" data-tip="${esc(`<b>${D.frozenClock ? "Fixed clock" : "Server clock"} · ${esc(D.tz)}</b><span class='m'>${D.nextRun ? `Feeds fetched ${esc(S.schedule.toLowerCase())}. ${S.provider === "off" ? "The model is off." : D.nextExtract ? `Facts extracted ${esc(S.extractEvery.toLowerCase())}, next ${fmt(isoMin(D.nextExtract))}.` : "Facts extracted with every fetch."}` : D.frozenClock ? "Runs are manual" : "Scheduler off"}</span>`)}"><span class="val">${fmt(now)}</span><span class="lbl">${D.nextRun ? `next fetch ${fmt(isoMin(D.nextRun))}` : "manual runs"}</span></div>
       ${(() => { const run = st.run.active && st.run.trigger !== "fetch"; // a scheduled fetch leaves Run now free: it queues
-        return `<button class="btn primary lg run-btn ${run ? "running" : ""}" data-act="run" ${run ? "disabled" : ""}>${run ? runRing() : ""}${I(run ? "refresh" : "play")}<span class="t">${run ? "Running" : "Run now"}</span></button>`; })()}
+        return `<button class="btn primary run-btn ${run ? "running" : ""}" data-act="run" ${run ? "disabled" : ""} aria-label="${run ? "Running" : "Run now"}">${run ? runRing() : ""}${I(run ? "refresh" : "play")}<span class="t">${run ? "Running" : "Run now"}</span></button>`; })()}
     </div>`;
-  const menu = $("#top .page-tools details");
-  if (menu && menuOpen) menu.open = true;
-  if (hadFocus) menu?.querySelector("summary").focus({ preventScroll: true });
+  });
+  renderStrip();
 }
-let lastArtCount = null;
+/* ── The status item: what the app is doing in a few words. It opens to the figures the strip used to carry. ── */
+function statusNow() {
+  const r = st.run, details = S.developerTools || st.view === "pipeline";
+  if (r.active) {
+    if (r.trigger === "fetch") return { cls: "run", text: "Fetching feeds" };
+    const wanted = r.wanted?.length ? r.wanted : STAGES.map(x => x.k), at = Math.max(0, wanted.indexOf(STAGES[r.stage]?.k));
+    return { cls: "run", text: `Running · ${at + 1} of ${wanted.length}`, more: details ? STAGES[r.stage]?.now || STAGES[r.stage]?.name : "" };
+  }
+  if (st.offline) return { cls: "err", text: "Offline", more: "Live updates stopped. They resume when the server answers." };
+  if (st.lastRun.stats?.error) return { cls: "err", text: "Last run failed", more: String(st.lastRun.stats.error).slice(0, 140) };
+  if (st.lastRun.n) return { cls: "ok", text: `Updated ${fmt(st.lastRun.at)}` };
+  return { cls: "off", text: "No runs yet" };
+}
 export function renderStrip() {
-  const t = totals(), r = st.run, details = S.developerTools || st.view === "pipeline";
+  const box = $("#status"); if (!box) return;
+  const t = totals(), now = statusNow(), details = S.developerTools || st.view === "pipeline";
   const model = details ? modelName() : S.provider === "off" ? "Off" : st.llm?.chat?.ok === false ? "Unavailable" : "On";
-  const running = r.trigger === "fetch" ? "Fetching feeds" : details ? `Running #${r.id ?? st.lastRun.n + 1}` : "Updating the digest";
-  const bump = lastArtCount !== null && t.arts !== lastArtCount; lastArtCount = t.arts;
-  $("#strip").innerHTML = `<div class="stats">
-    <span>Articles<b class="${bump ? "bump" : ""}">${t.arts}</b></span>
-    <span>Stories<b>${t.stories}</b></span>
-    <span>Feeds ok<b>${t.healthy}/${FEEDS.length}</b></span>
-    <span class="opt">${details ? "Quotes verified" : "Source lines checked"}<b>${t.ok}</b></span>
-    <span class="opt">Model<b>${esc(model)}</b></span>
-    ${details ? '<span class="opt">Fetcher<b>Built-in</b></span>' : ""}</div>
-    ${r.active ? `<span class="state run"><span class="dot run"></span>${running}${details ? ` · ${STAGES[r.stage]?.now || STAGES[r.stage]?.name || ""}` : ""}</span>` : st.offline ? `<span class="state"><span class="dot err"></span>Live updates offline</span>` : st.lastRun.n ? `<span class="state"><span class="dot ${st.lastRun.stats?.error ? "err" : "ok"}"></span>Digest ready · ${fmt(st.lastRun.at)}</span>` : `<span class="state"><span class="dot off"></span>No runs yet</span>`}`;
-  if (bump) setTimeout(() => $("#strip b.bump")?.classList.remove("bump"), 1200);
+  const row = (k, v, cls = "") => `<div class="st-row ${cls}"><dt>${k}</dt><dd>${v}</dd></div>`;
+  const sched = D.nextRun ? `${fmt(isoMin(D.nextRun))}` : D.frozenClock ? "Runs are manual" : "Scheduler off";
+  const bad = FEEDS.length - t.healthy;
+  keepMenus(box, () => {
+    box.innerHTML = `<details class="menu status ${now.cls}" data-menu="status"><summary class="btn status-btn" aria-label="Status: ${esc(now.text)}"><span class="dot ${now.cls}"></span><span class="t">${esc(now.text)}</span></summary>
+      <div class="menu-pop right st-pop">
+        <header><span class="dot ${now.cls}"></span><b>${esc(now.text)}</b>${now.more ? `<p>${esc(now.more)}</p>` : ""}</header>
+        <dl>
+          ${row("Articles", num(t.arts))}
+          ${row("Stories", num(t.stories))}
+          ${row("Feeds working", `${t.healthy} of ${FEEDS.length}${bad ? ` <span class="st-bad">${bad} with problems</span>` : ""}`)}
+          ${row(details ? "Quotes verified" : "Source lines checked", num(t.ok))}
+          ${row("Model", esc(model), details ? "mono" : "")}
+          ${row("Next fetch", sched)}
+          ${D.nextExtract && S.provider !== "off" ? row("Next facts", fmt(isoMin(D.nextExtract))) : ""}
+          ${row(D.frozenClock ? "Fixed clock" : "Clock", `${fmt(nowMin())} <span class="st-tz">${esc(D.tz)}</span>`)}
+        </dl>
+        <footer><button type="button" class="btn sm ghost" data-act="view" data-v="pipeline">${I("pipeline")}Open Pipeline</button>${bad ? `<button type="button" class="btn sm ghost" data-act="view" data-v="sources">${I("rss")}Check sources</button>` : ""}</footer>
+      </div></details>`;
+  });
 }
 
 /* ── views ── */
@@ -196,21 +248,19 @@ export function renderView(keep = false) {
   if (!keep) st.hlView = null;  // Headlines opened afresh starts again with its first articles
   const held = keep && st.view === "headlines" ? topGroup(v) : null;
   const y = keep ? v.scrollTop : 0, ly = keep ? $("#dList")?.scrollTop || 0 : 0, ry = keep ? $("#dRead")?.scrollTop || 0 : 0;
-  const panes = [".cv-list ol", ".cv-side"], at = panes.map(q => keep ? $(q)?.scrollTop || 0 : 0);  // Coverage's two scrolling panes
   v.className = "view" + (st.view === "digest" ? " digest" + (st.reading ? " reading" : "") : st.view === "coverage" ? " coverage" : "") + (keep ? "" : " fade-in");
   v.innerHTML = ({ saved: viewSaved, overview: viewOverview, digest: viewDigest, blind: viewBlind, coverage: viewCoverage, headlines: viewHeadlines, sources: viewSources, pipeline: viewPipeline, settings: viewSettings })[st.view]();
   observePreviews();
   v.scrollTop = y;
   if (held) hold(v, held);
   if (st.view === "digest") { $("#dList").scrollTop = ly; $("#dRead").scrollTop = ry; }
-  if (st.view === "coverage") panes.forEach((q, i) => { const el = $(q); if (el) el.scrollTop = at[i]; });
   if (st.view === "pipeline") { const l = $("#log"); if (l) l.scrollTop = l.scrollHeight; }
-  if (st.view === "settings") paintPick();
+  if (st.view === "settings") { paintPick(); afterSettings(); }
   paintSideActive();
   syncAddress();
 }
-export function renderAll(keep = false) { renderRail(); renderSide(); renderTop(); renderStrip(); renderView(keep); }
-export function setView(id) { if (st.view === id) return; st.view = id; st.reading = false; hideTip(); renderAll(); }
+export function renderAll(keep = false) { renderRail(); renderSide(); renderTop(); renderView(keep); }
+export function setView(id) { if (st.view === id) return; st.view = id; if (COMPARE.includes(id)) st.lastCompare = id; closeMenus(null); st.reading = false; hideTip(); renderAll(); }
 export function setScope(scope) {
   st.scope = scope; st.reading = false;
   if (st.view === "digest" && !inScope(SM[st.sel] || { feeds: new Set() })) {
