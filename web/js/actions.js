@@ -172,6 +172,7 @@ export function bindActions() {
         $(`${at} .sf-fold`).focus({ preventScroll: true });  // redrawing dropped it
         break;
       }
+      case "srcshow": st.srcShow = val === st.srcShow ? "all" : val; renderView(true); $(`[data-act="srcshow"][data-val="${CSS.escape(st.srcShow)}"]`)?.focus({ preventScroll: true }); break;
       case "srcfoldall": setSourcesShut(FOLDERS.map(f => f.id), val === "shut"); renderView(true); $('[data-act="srcfoldall"]').focus({ preventScroll: true }); break;
       case "gosingles": headlinesOneSource(); st.view = "headlines"; st.scope = el.dataset.scope; renderAll(); break;
       case "bltab": st.blTab = val; renderView(true); break;

@@ -1,12 +1,15 @@
 // Sources view.
-import { fav, kpi } from "./common.js";
+import { fav } from "./common.js";
 import { FEEDS, FOLDERS, articles, cfgOf, feedsIn, isStory, live, paywalled, st, toneOf } from "../state.js";
 import { tip } from "../ui.js";
 import { I, esc, fmt, pct, plural, span } from "../util.js";
 
 /* ── sources ── */
 // One panel per folder, which folds away; one row per source, its figures in columns.
+// A line over them counts feeds by health; each count shows only those feeds (st.srcShow).
+const SHOWS = [["all", "All feeds", () => true], ["ok", "working", f => f.health === "ok" && !f.paused], ["err", "failing", f => f.health === "err"], ["warn", "stale", f => f.health === "warn"], ["paused", "paused", f => f.paused]];
 export function viewSources() {
+  const show = SHOWS.find(x => x[0] === st.srcShow) || SHOWS[0], keep = show[2];
   const q = { F: 0, P: 0, T: 0 }, by = {};
   articles.forEach(a => { q[a.q]++; (by[a.f] ||= []).push(a); });
   const stories = live().filter(isStory);
@@ -35,8 +38,9 @@ export function viewSources() {
   // a folder can be renamed any time, and deleted once it has no sources
   const tool = (act, fo, icon, label) => `<button class="icon-btn sm" data-act="${act}" data-f="${fo.id}" aria-label="${label} ${esc(fo.name)}" data-tip="${esc(`<b>${label} folder</b>`)}">${I(icon)}</button>`;
   const section = fo => {
-    const list = feedsIn(fo.id), open = !st.sourcesShut.has(fo.id);
-    const tools = tool("editfolder", fo, "edit", "Rename") + (list.length ? "" : tool("askremovefolder", fo, "trash", "Delete"));
+    const all = feedsIn(fo.id), list = all.filter(keep), open = !st.sourcesShut.has(fo.id);
+    if (show[0] !== "all" && !list.length) return "";
+    const tools = tool("editfolder", fo, "edit", "Rename") + (all.length ? "" : tool("askremovefolder", fo, "trash", "Delete"));
     // problems are counted on the heading, so a folded folder doesn't hide them
     const count = (h, cls, label) => { const n = list.filter(f => f.health === h).length; return n ? `<span class="sf-flag ${cls}">${n} ${label}</span>` : ""; };
     const paused = list.filter(f => f.paused).length;
@@ -49,7 +53,15 @@ export function viewSources() {
   };
   const allShut = FOLDERS.length && FOLDERS.every(f => st.sourcesShut.has(f.id));
   const foldAll = FOLDERS.length > 1 ? `<button class="btn" data-act="srcfoldall" data-val="${allShut ? "open" : "shut"}">${I(allShut ? "chevD" : "chevR")}${allShut ? "Expand all" : "Collapse all"}</button>` : "";
-  return `<div class="kpis">${kpi("sky", "rss", "Feeds", FEEDS.length, plural(FOLDERS.length, "folder"))}${kpi("green", "check", "Healthy", FEEDS.filter(f => f.health === "ok").length)}${kpi("rose", "alert", "Failing", FEEDS.filter(f => f.health === "err").length)}${kpi("amber", "clock", "Stale", FEEDS.filter(f => f.health === "warn").length)}${kpi("indigo", "layers", "Articles", articles.length, `${q.F} full · ${q.P} part · ${q.T} teaser`)}</div>
+  const counts = SHOWS.map(([v, label, f]) => {
+    const n = FEEDS.filter(f).length;
+    if (!n && v !== "all" && v !== st.srcShow) return "";
+    const tone = v === "err" ? " err" : v === "warn" ? " warn" : v === "ok" ? " ok" : "";
+    return `<button type="button" class="src-count${tone}" data-act="srcshow" data-val="${v}" aria-pressed="${show[0] === v}">${v === "all" ? `${label} <b>${n}</b>` : `<b>${n}</b> ${label}`}</button>`;
+  }).filter(Boolean);
+  const status = `<div class="src-status"><span class="src-counts">${counts.join("")}</span><span class="src-arts">${plural(articles.length, "article")} · ${pct(q.F, articles.length || 1)}% full text</span></div>`;
+  const none = show[0] !== "all" && !FEEDS.some(keep) ? `<div class="empty">No ${show[1]} feeds.</div>` : "";
+  return `${status}
     <div class="toolbar"><span class="qlegend"><span><i style="background:var(--c-green)"></i>full text</span><span><i style="background:var(--c-amber)"></i>partial</span><span><i style="background:var(--c-slate)"></i>teaser</span></span><span style="flex:1"></span>${foldAll}<button class="btn" data-act="addfolder">${I("folder")}New folder</button><button class="btn primary" data-act="addfeed">${I("plus")}Add feed</button></div>
-    ${FOLDERS.map(section).join("")}`;
+    ${FOLDERS.map(section).join("")}${none}`;
 }

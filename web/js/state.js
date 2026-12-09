@@ -259,7 +259,7 @@ export const setSides = (folder, sides) => {
   try { localStorage.setItem(SIDES_KEY, JSON.stringify(st.blSides)); } catch { /* private mode */ }
 };
 const initSt = () => Object.assign(st, {
-  view: "overview", scope: "all", tab: "stories", filter: "all", reading: false, digestShut: readShut(SHUT_KEY), sourcesShut: readShut(SOURCES_KEY),
+  view: "overview", scope: "all", tab: "stories", filter: "all", reading: false, digestShut: readShut(SHUT_KEY), sourcesShut: readShut(SOURCES_KEY), srcShow: "all",
   read: new Set(), open: new Set(), covTab: "sources", blTab: "compare", blFolder: null, blBucket: null, blSides: readSides(), closest: new Map(), gateOpen: false, allHeads: false, allEdits: false, openEdits: new Set(), distinct: false,
   cgN: 25, cgFolder: null, cgSel: null, ovOpen: new Set(), seenAt: NOW0 - 135, showMuted: false, ftTest: null, urlDraft: null, hlGroup: "story", hlQ: "", hlQual: "all", hlOne: false,
   wire: [], extracting: null, reveal: null, factTab: {}, checkTab: {}, grpAsk: null, grpWhy: null, grpDone: new Set(), grouping: new Map(), groupHealth: null, llm: null, llmChecked: false, offline: false,
