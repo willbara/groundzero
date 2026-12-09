@@ -9,7 +9,8 @@ import { S, st } from "../state.js";
 import { notify, toast } from "../ui.js";
 import { $, I, esc } from "../util.js";
 
-const showing = () => st.view === "settings" && st.setTab === "model";
+// on Settings' main page, where the Model section shows the files (not on one of its sub-pages)
+const showing = () => st.view === "settings" && !["folders", "muted", "matches", "grouping"].includes(st.setTab);
 const RUNNING = ["starting", "downloading", "verifying"];
 const why = e => e.message.replace(/^\w+ \S+: \d+ /, "");
 let timer = null, loading = false;

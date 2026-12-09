@@ -2,7 +2,7 @@
 // A refresh brings that view, scope and story back, and Back and Forward step through the views visited in the app.
 // The hash never reaches the server.
 import { renderAll } from "./render/chrome.js";
-import { SETTING_TABS } from "./render/settings.js";
+import { SETTING_TABS, settingPlace } from "./render/settings.js";
 import { FD, FM, SM, VIEWS, inScope, st } from "./state.js";
 import { modal } from "./modals.js";
 
@@ -37,6 +37,12 @@ export function syncAddress() {
   } catch { /* a sandboxed frame: the address stays as it is */ }
 }
 
+// Settings: the section scrolled to becomes the address without adding a Back step
+export function replaceAddress() {
+  lastPage = st.view === "settings" ? `settings/${st.setTab}` : st.view;
+  try { history.replaceState(null, "", addressOf()); } catch { /* a sandboxed frame */ }
+}
+
 // Read the address and set the page from it. Anything not recognised is left as the page already has it.
 // Returns false when the address names no view at all.
 export function applyAddress() {
@@ -45,8 +51,8 @@ export function applyAddress() {
   const q = new URLSearchParams(m[3] || "");
   st.view = m[1];
   st.reading = false;
-  if (m[2] === "mute") m[2] = "filters";  // the tab's old name, in saved links
-  if (m[2] && SETTING_TABS.some(t => t.id === m[2])) st.setTab = m[2];
+  const place = m[2] && settingPlace(m[2]);  // the old tabs' names, in saved links, land on their sections
+  if (place && SETTING_TABS.some(t => t.id === place)) { st.setTab = place; st.setJump = true; }
   const scope = q.get("scope") || "all";
   if (validScope(scope)) st.scope = scope;
   const story = q.get("story");

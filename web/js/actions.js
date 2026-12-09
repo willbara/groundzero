@@ -15,8 +15,9 @@ import { headlineResults, headlinesOneSource, moreHeadlines, openHeadlineGroup, 
 import { paintDetail, refreshLLM, startRun } from "./render/pipeline.js";
 import { cancelDownload, deleteFile, download, listRepo, useForChat } from "./render/models.js";
 import { loadServers, serverAction, serverProfile, setTrial, startNewOnly, toggleLog } from "./render/servers.js";
-import { SHOW, applySettings, backupNow, estimate, fromZoneInput, loadBackups, loadGroupHealth, range, rangeFill, revertAppearance, select, toggle, updateAppearance, updateSample, zoneField } from "./render/settings.js";
+import { SHOW, filterSettings, isSettingSub, settingsScrolled, applySettings, backupNow, estimate, fromZoneInput, loadBackups, loadGroupHealth, range, rangeFill, revertAppearance, select, toggle, updateAppearance, updateSample, zoneField } from "./render/settings.js";
 import { flushSettings } from "./state.js";
+import { replaceAddress } from "./nav.js";
 import { applyRestore, paintRestore, previewRestore } from "./restore.js";
 import { D, DEFAULTS, FD, FM, FOLDERS, S, SM, cfgOf, hasSide, inScope, isStory, markRead, minIso, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, setSides, setSourcesShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
@@ -113,6 +114,7 @@ export function bindActions() {
   $("#view").addEventListener("scroll", e => {
     const v = e.currentTarget;
     if (st.view === "headlines" && v.scrollHeight - v.scrollTop - v.clientHeight < 1200) moreHeadlines();
+    if (st.view === "settings" && !isSettingSub(st.setTab)) { const cur = settingsScrolled(); if (cur && cur !== st.setTab) { st.setTab = cur; replaceAddress(); } }
   }, { passive: true });
   document.addEventListener("keydown", e => { if (e.key === "Escape") { closeMenus(null); closeNotes(!!e.target.closest?.("#notes")); } });
   // Coverage: the row and the column under the pointer light up
@@ -138,7 +140,21 @@ export function bindActions() {
     const act = el.dataset.act, val = el.dataset.val;
     switch (act) {
       case "view": if (el.dataset.tab) st.setTab = el.dataset.tab; setView(el.dataset.v); break;
-      case "settab": st.setTab = val; if (val === "data") st.storage = null; hideTip(); renderView(true); $(`#settab-${val}`).focus({ preventScroll: true }); break;  // redrawing dropped it
+      case "settab": case "setjump": {
+        e.preventDefault();
+        st.setTab = val;
+        if (!$(`#set-${val}`)) { st.setJump = true; renderView(); break; }
+        $(`#set-${val}`).scrollIntoView({ block: "start", behavior: "smooth" }); replaceAddress();
+        document.querySelectorAll(".sp-toc a").forEach(a => a.dataset.val === val ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
+        break;
+      }
+      case "setsub": st.setTab = val; st.setJump = !isSettingSub(val); if (val === "data") st.storage = null; hideTip(); renderView(); $(".sp-crumb button, #setSearch")?.focus({ preventScroll: true }); break;
+      case "setadv": {
+        st.setAdv = !st.setAdv;
+        try { localStorage.setItem("gz-set-adv", st.setAdv ? "1" : "0"); } catch { /* private mode */ }
+        $(".sp")?.classList.toggle("adv-on", st.setAdv); el.setAttribute("aria-checked", st.setAdv);
+        break;
+      }
       case "aptab": updateSample(val); break;
       case "apshuffle": updateSample("shuffle"); break;
       case "aprevert": {
@@ -260,7 +276,7 @@ export function bindActions() {
       case "notes": toggleNotes(); break;
       case "notesread": case "notesclear": notesAction(act); break;
       case "notestory": closeNotes(); selectStory(el.dataset.id); break;
-      case "notesset": closeNotes(); st.setTab = "filters"; if (st.view === "settings") renderView(true); else setView("settings"); break;
+      case "notesset": closeNotes(); st.setTab = "alerts"; st.setJump = true; if (st.view === "settings") renderView(true); else setView("settings"); break;
       case "pal": palGo(+el.dataset.i); break;
       case "close": modal.close(); break;
       case "cgn": st.cgN = +val; renderView(true); break;
@@ -378,6 +394,7 @@ export function bindActions() {
   });
   document.addEventListener("input", e => {
     const el = e.target;
+    if (el.id === "setSearch") { filterSettings(el.value); return; }
     if (el.id === "hlSearch") { st.hlQ = el.value; $("#hlResults").innerHTML = headlineResults(); observePreviews(); return; }
     if (el.id === "palIn") { palSearch(el.value); return; }
     if (el.id === "hfRepo") { st.hfRepo = el.value; return; }

@@ -2,14 +2,14 @@
 import { api } from "../api.js";
 import { grain } from "../grain.js";
 import { refresh } from "../live.js";
-import { articleText, ftag, sThumb, short } from "./common.js";
+import { articleText, ftag, kpi, sThumb, short } from "./common.js";
 import { SORTS, cardHTML, readerTitle, summaryPanel } from "./digest.js";
 import { OV_RANKS } from "./overview.js";
 import { viewFolders } from "./folders.js";
 import { boardHTML, loadServers } from "./servers.js";
-import { modelsCard } from "./models.js";
+import { loadModels, modelsCard } from "./models.js";
 import { alertOf, alerting } from "../alerts.js";
-import { D, DEFAULTS, FD, S, SM, cutoffOf, flushSettings, indep, isoMin, live, loadText, multi, nowMin, rankCmp, secPerArticle, showFacts, st, wordIn } from "../state.js";
+import { D, DEFAULTS, FD, FEEDS, FOLDERS, S, SM, cutoffOf, flushSettings, indep, isoMin, live, loadText, multi, nowMin, rankCmp, secPerArticle, showFacts, st, wordIn } from "../state.js";
 import { $, CLOCK, I, durStr, esc, fmt, plural, span } from "../util.js";
 import { toast } from "../ui.js";
 
@@ -36,7 +36,6 @@ export const toggle = (k, label = "") => `<button class="switch" role="switch"${
 export const segSet = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-act="set" data-k="${k}" data-val="${v}" aria-pressed="${String(S[k]) === String(v)}">${l}</button>`).join("")}</div>`;
 // A tab is a set of cards and a card is a set of rows (`field`), so a new setting is one more row or card.
 export const card = (title, body, tools = "", cls = "") => `<section class="panel set-card ${cls}"><header><h3>${title}</h3>${tools}</header>${body}</section>`;
-const cards = (...list) => `<div class="set-cards">${list.join("")}</div>`;
 const nextFetch = () => D.nextRun ? fmt(isoMin(D.nextRun)) : "Manual runs";
 const nextExtraction = () => {
   if (S.provider === "off") return "Model off";
@@ -48,125 +47,6 @@ const zoneParts = ms => Object.fromEntries(new Intl.DateTimeFormat("en-US", { ti
 const asWall = ms => { const p = zoneParts(ms); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
 export const toZoneInput = iso => asWall(Date.parse(iso));
 export const fromZoneInput = v => { const t = Date.parse(`${v}:00Z`); return new Date(t - (Date.parse(`${asWall(t)}:00Z`) - t)).toISOString(); };
-// Which articles runs send to the model: all of a story's at the cutoff, or (the trial limit) only those first seen
-// from a time on
-function extractFrom(d) {
-  const on = !!d.extractSince;
-  const ctl = `<div class="seg"><button type="button" data-act="trial" data-val="off" aria-pressed="${!on}">Every story</button><button type="button" data-act="trial" data-val="now" aria-pressed="${on}">New articles only</button></div>`
-    + (on ? `<label class="trial-since"><span>Since</span><input type="datetime-local" id="trialSince" value="${toZoneInput(d.extractSince)}"></label>` : "");
-  const hint = on ? `Runs read only articles first seen since <b>${fmt(isoMin(d.extractSince))}</b>${d.extractUntil ? ` and before <b>${fmt(isoMin(d.extractUntil))}</b>` : ""}. Older stories are still grouped and counted.`
-    : "Runs extract facts from every story with enough sources, including ones already in your inbox.";
-  return field("Extract from", ctl, hint);
-}
-// Model: what the app asks of the chat model and the settings frozen with the prompt (read here, changed only with a
-// new test), then the servers (what runs, and starting or restarting it), then the model files
-function modelTab() {
-  if (!st.servers || !st.srvTimerOn) { st.srvTimerOn = true; loadServers(); }
-  const d = st.servers, chat = d?.services.find(s => s.id === "chat"), embed = d?.services.find(s => s.id === "embed");
-  const frozen = (title, cfgs) => `<div class="frz"><h4>${title}</h4><dl>${Object.entries(cfgs || {}).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(String(v))}</dd></div>`).join("")}</dl></div>`;
-  return cards(
-      card("Chat model",
-        field("Model", segSet("provider", [["local", S.developerTools ? "On · local llama.cpp" : "On · local"], ["off", "Off"]]), "When the model is off, articles are still grouped into stories.")
-        + (d ? extractFrom(d) : "")
-        + (d?.managed ? field("Chat server", segSet("chatServer", [["always", "Always on"], ["runs", "Only for runs"]]), "Only for runs: stopped between runs to free its memory, and started about 4 minutes before each run that extracts.") : "")
-        + (S.developerTools ? field("Input truncation", range("trunc", 500, 2000, 250), "How much of each article the model reads.") : "")),
-      S.developerTools ? card("Frozen with the prompt",
-        `<p class="note frz-note">Set in <code>config/models.toml</code>. Changing one needs a new test first (docs/EXTRACTION.md).</p>
-        <div class="frz-grid">${frozen("Chat", chat?.config)}${frozen("Embedding", embed?.config)}</div>`) : "")
-    + `<div class="set-cards one">${card(`${I("server")}Servers`, boardHTML(), "", "srv-card")}</div>`
-    + `<div class="set-cards one">${card(`${I("layers")}Model files`, modelsCard(), "", "mf-card")}</div>`;
-}
-const extractionTab = () => cards(
-  card("Which stories",
-    field("Next extraction", `<span>${esc(nextExtraction())}</span>`)
-    + field("Extract facts", select("extractEvery", ["Every fetch", "Hourly", "Every 3 hours", "Every 6 hours", "Twice a day"]), "Model runs follow this schedule. Use Run now to fetch and extract immediately.")
-    + field("Importance cutoff", range("cutoff", 2, 8, 1), "Sources needed before facts are extracted.")
-    + field("Stories per run", range("cap", 1, 30, 1), "The most stories one run extracts facts from: new stories, or ones whose articles changed. The rest wait for the next run.")
-    + `<div class="est" id="est">${estimate()}</div>`),
-  S.developerTools ? card("Fact checking",
-    field("Quote matching", select("gate", ["normalized", "strict"]), "normalized ignores quote style, case and spacing.")
-    + field("Show dropped facts", toggle("showDropped"), "Lists the facts that failed the check.")) : "");
-// Grouping health: over the last 30 days, how many matched groups on the pages readers flagged. A report changes
-// nothing by itself; it is a count to look at before any change to the grouping.
-export async function loadGroupHealth() {
-  try { st.groupHealth = await api.get("/api/groups/health"); } catch (e) { st.groupHealth = { error: e.message }; }
-  const el = $("#group-health"); if (el) el.innerHTML = groupHealthBody();
-}
-function groupHealthBody() {
-  const h = st.groupHealth;
-  if (!h) return `<p class="note">Loading…</p>`;
-  if (h.error) return `<p class="note" role="alert">The figures could not be read. ${esc(h.error)}</p>`;
-  const share = h.groups_shown ? ` (${Math.round(100 * h.groups_reported / h.groups_shown)}%)` : "";
-  return `<p class="gh-figs"><b>${h.groups_reported}</b> of <b>${h.groups_shown}</b> matched groups on the pages were reported${share}, in the last ${h.days} days.</p>
-    <ul class="gh-reasons" aria-label="Reports by reason">${h.reasons.map(r => `<li><span>${esc(r.label)}</span><b>${r.n}</b></li>`).join("")}</ul>
-    <p class="note">${h.reports_total} report${h.reports_total === 1 ? "" : "s"} in total. Reports are kept; they change no grouping.</p>`;
-}
-const groupHealthCard = () => {
-  if (!st.groupHealth) loadGroupHealth();
-  return card("Grouping health", `<div id="group-health">${groupHealthBody()}</div>`, `<button type="button" class="btn sm ghost" data-act="grouphealth">Refresh</button>`);
-};
-const clusteringTab = () => cards(
-  card("Stories",
-    field("Minimum sources", range("minSources", 2, 10, 1), "Outlets needed to list a story. Copies count once.")
-    + field("Rolling window", segSet("window", [[48, "48 h"], [72, "72 h"]]), "How far back articles are shown and grouped.")
-    + field("Overview ranking", segSet("ovRank", OV_RANKS.map(r => [r[0], r[1]])), "How Overview orders stories in each category.")
-    + field("Story stale after", segSet("storyStaleAfter", [[24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]]), "Trending keeps a story at full size until it has had no new outlet for this long, then fades it.")
-    + field("Stories per category", segSet("ovTop", [5, 10, 15, 20].map(n => [n, n])), "How many stories Overview shows in each category.")
-    + field("Digest sort", `<select data-set="digestSort" aria-label="Digest sort">${SORTS.map(([id, label]) => `<option value="${id}"${S.digestSort === id ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`, "How the Daily digest orders stories in each folder.")),
-  S.developerTools ? card("Matching",
-    field("Similarity threshold", range("sim", 0.85, 0.99, 0.002), "How alike an article must be to join a story. Higher groups fewer together.")
-    + field("Entity / time check", toggle("sanity"), "An article joins a story only if it shares a name with it and falls within 36 hours of it.")
-    + field("Embedder", `<span>${esc(D.llm?.embed_name || "")}</span>`)) : "", groupHealthCard());
-// A fetching limit: "Default" is whatever the server's config says, shown beside it.
-const limit = (label, k, values, show = v => v, hint = "") => field(label, `<select data-set="${k}" aria-label="${label}">${[0, ...values].map(v => `<option value="${v}" ${S[k] === v ? "selected" : ""}>${v ? show(v) : `Default · ${show(D.fetchDefaults?.[k] ?? "–")}`}</option>`).join("")}</select>`, hint);
-const seconds = v => `${v} s`;
-const fetcherTab = () => cards(
-  card("Fetching",
-    field("Next fetch", `<span>${esc(nextFetch())}</span>`)
-    + field("Default schedule", select("schedule", ["Every 30 min", "Hourly", "Every 3 hours"]), "Change a folder’s schedule under Folders or an individual feed’s schedule under Sources.")
-    + field("Mark a source stale after", segSet("staleAfter", [[24, "1 day"], [48, "2 days"], [168, "7 days"], [336, "14 days"]]), "With nothing new for this long. Applies from each source's next fetch.")),
-  card("Connections",
-    limit("Request timeout", "fetchTimeout", [10, 20, 30, 60], seconds)
-    + limit("Feeds at once", "fetchTotal", [4, 8, 16])
-    + limit("Feeds at once per site", "fetchPerHost", [1, 2, 4])
-    + limit("Pause per site", "fetchGap", [1, 2, 5, 10], seconds, "The least time between two article or picture requests to one site.")),
-  card("Article text",
-    field("Full text", segSet("fulltext", [["own", "Own extractor"], ["feed", "Feed only"]]), "Feed only uses what the feed sends and doesn't open article pages.")
-    + limit("Article pages per run", "fetchPages", [100, 300, 600, 1200], undefined, "Any left over wait for the next run.")
-    + field("Junk text check", segSet("furnitureDays", [[7, "7 days"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Some pages give a menu or a list of headlines instead of the article. When pages from one source open with the same text, the feed's summary is kept instead. This sets how far back to compare.")),
-  card("Pictures",
-    field("Headline pictures", toggle("headlineImages"), "Off: no new pictures are fetched. Those already stored stay while their articles are shown.")
-    + limit("Pictures per run", "fetchImages", [100, 300, 600, 1200])));
-/* ── Filters & alerts: what to be told about, and what to keep out of the way (alerts.js) ── */
-const chips = (list, act, label) => list.map(w => `<span class="chip plain">${esc(w)}<small>${storiesWith(w)}</small><button data-act="${act}" data-w="${esc(w)}" aria-label="${label} ${esc(w)}">${I("x")}</button></span>`).join("");
-const storiesWith = w => { const k = multi().filter(s => wordIn(w, s)).length; return k ? ` · ${k}` : ""; };
-// a story in one of the tab's lists: its picture, headline and coverage open it; the button beside it acts on it
-const storyLine = (s, act, label, icon = "x") => `<li><button type="button" class="fl-story" data-act="story" data-id="${s.id}">${sThumb(s, "fl-thumb")}<span class="fl-txt"><b>${esc(s.title)}</b><small>${indep(s)} outlets · ${plural(s.arts.length, "article")} · updated ${span(nowMin() - s.last)} ago${alertOf(s) ? ` · <span class="fl-word">“${esc(alertOf(s))}”</span>` : ""}</small></span><span class="fl-go">${I("chevR")}</span></button><button type="button" class="icon-btn sm" data-act="${act}" data-id="${s.id}" aria-label="${label}: ${esc(s.title)}" data-tip="${esc(`<b>${label}</b>`)}">${I(icon)}</button></li>`;
-// a list box on the right: a count in its header, and a list that scrolls inside the box
-const listCard = (title, tone, rows, empty, foot = "") => card(`${title}<span class="fl-n">${rows.length}</span>`,
-  (rows.length ? `<ul class="fl-list">${rows.join("")}</ul>` : `<p class="note fl-empty">${empty}</p>`) + foot, "", `fl-card fl-box t-${tone}`);
-// Left: what to watch for and what to mute. Right: the stories those settings and the Follow button pick, each list
-// in a box of its own that scrolls.
-function filtersTab() {
-  const hits = alerting(), followed = S.follow.map(id => SM[id]).filter(s => s?.arts.length), muted = S.muteStories.map(id => SM[id]).filter(s => s?.arts.length);
-  const gone = S.follow.length - followed.length, perm = "Notification" in window ? Notification.permission : "unsupported";
-  const left = card(`${I("bell")}Alerts`,
-      field("Watch for", `<div class="mute-box">${chips(S.alerts, "unalert", "Stop watching")}<input id="alertIn" placeholder="${S.alerts.length ? "Add a word or phrase" : "Add a word or phrase, e.g. Fed"}" aria-label="Watch for a word or phrase"></div>`, "Whole words, in a story's headlines. The number is how many listed stories match now.")
-      + field("Outlets needed", segSet("alertMin", [2, 3, 5, 8].map(v => [v, `${v}+`])), "A matching story alerts once this many independent outlets carry it.")
-      + field("Desktop notifications", `<button class="switch" role="switch" aria-checked="${!!S.alertDesktop}" data-act="alertdesk" aria-label="Desktop notifications"></button>${perm === "denied" ? `<span class="tag" style="color:var(--err)">blocked by the browser</span>` : ""}`, "While this page is open in the background. Alerts always go to the bell."),
-      "", "fl-card t-amber")
-    + card(`${I("mute")}Muted`,
-      field("Words and phrases", `<div class="mute-box">${chips(S.mute, "unmute", "Unmute")}<input id="muteIn" placeholder="${S.mute.length ? "Add a word or phrase" : "Add a word or phrase, e.g. GTA"}" aria-label="Mute a word or phrase"></div>`, "Stories with it in a headline. The number is how many listed stories it mutes now.")
-      + field("Muted stories show as", segSet("muteMode", [["fold", "One folded line"], ["hide", "Nothing"]]), "Folded: a line at the end of each list opens them. Muted stories still count everywhere.")
-      + `<div class="fl-head">Stories you muted<span>${muted.length}</span></div>${muted.length ? `<ul class="fl-list fl-scroll">${muted.map(s => storyLine(s, "unmutestory", "Unmute")).join("")}</ul>` : `<p class="note fl-empty">Mute one story with the button beside Refresh on its page.</p>`}`,
-      "", "fl-card t-slate");
-  const right = listCard(`${I("bell")}Matching your alerts`, "amber", hits.map(s => storyLine(s, "mutestory", "Mute this story", "mute")),
-      S.alerts.length ? `No listed story with ${S.alertMin}+ outlets matches yet.` : "Add a word or phrase under Watch for, and the stories that match it are listed here.")
-    + listCard(`${I("follow")}Followed stories`, "sky", followed.map(s => storyLine(s, "unfollow", "Stop following")),
-      "Follow a story with the bell beside Refresh on its page. You're told when it gets new articles or edits.",
-      gone ? `<p class="note fl-more">${plural(gone, "followed story has", "followed stories have")} left the window or joined another story.</p>` : "");
-  return `<div class="set-cards fl-cols"><div class="set-col">${left}</div><div class="set-col fl-right">${right}</div></div>`;
-}
 /* ── Appearance: the controls and the same reader components used in the digest ── */
 const AP_OPTIONS = {
   theme: [["dark", "Dark"], ["light", "Light"], ["system", "System"]],
@@ -256,31 +136,128 @@ const apField = (label, k, ctl, hint) => field(label, ctl, hint,
   `<button type="button" class="ap-revert" data-act="aprevert" data-k="${k}" title="Revert to default" aria-label="Revert ${label} to default"${apChanged(k) ? "" : " hidden"}>${I("refresh")}Revert</button>`);
 const apRange = (label, k, min, max, step, hint) => apField(label, k, range(k, min, max, step, label), hint);
 const apChoice = (label, k, hint, opts = AP_OPTIONS[k]) => apField(label, k, segSet(k, opts), hint);
-const appearanceTab = () => `<div class="ap-layout">${previewPanel()}<div class="set-col ap-controls">
-  ${card("Colour and effects",
-    apChoice("Theme", "theme", "Use a dark or light background, or follow your system setting.")
-    + apField("Brand accent", "accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button type="button" data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`, "Changes the colour of active controls, focus rings and highlights.")
-    + apRange("Film grain", "grain", 0, 0.3, 0.01, "Changes the strength of the background texture.")
-    + apRange("Glow", "glow", 0, 1.6, 0.1, "Changes how brightly accents and highlights glow."))}
-  ${card("Type",
-    apChoice("Reading font", "readFont", "Sets the font for reader text and summaries: Inter, Source Serif 4 or JetBrains Mono.")
-    + apChoice("Line spacing", "readLeading", "Changes the space between lines of reading text.", [["tight", "Tight"], ["standard", "Standard"], ["airy", "Airy"]])
-    + apChoice("Paragraph spacing", "paraGap", "Changes the space between article paragraphs and summary blocks.", [["compact", "Compact"], ["standard", "Standard"], ["roomy", "Roomy"]]))}
-  ${card("Layout",
-    apRange("Interface scale", "uiScale", 90, 120, 5, "Scales the whole app without changing browser zoom.")
-    + apChoice("Reader width", "readWidth", "Limits the reading column to 640, 940 or 1200 px when there’s room.", [["narrow", "Narrow"], ["standard", "Standard"], ["wide", "Wide"]])
-    + apChoice("List density", "listDensity", "Changes the vertical padding of story and headline rows.", [["comfortable", "Comfortable"], ["compact", "Compact"]]))}
-  ${card("Reading",
-    apChoice("Text size", "readerSize", "Changes reading text size without resizing the interface.")
-    + apChoice("Summary style", "summaryStyle", "Written summaries show checked shortenings of source sentences. Select Outlets’ sentences to read the source wording every time.",
-      [["written", "Written"], ["lines", "Outlets' sentences"]]))}
-  ${card("Interface behaviour",
-    apChoice("Time format", "clock", "Shows times in 24-hour format or with AM and PM.")
-    + zoneField()
-    + apChoice("Feeds sidebar", "sideCollapsed", "Shows or hides the feeds list. Press [ to toggle the sidebar on pages that use it."))}
-  </div></div>`;
+/* ── Settings is one page: sections of rows, grouped by what you're trying to do. A search above them finds a row by
+   its name or description. Rows for tuning the pipeline are marked Advanced and stay hidden until asked for. What you
+   manage rather than set (folders, model servers, backups, lists of stories) opens as a page of its own. ── */
+const adv = html => html.replace('<div class="field"', '<div class="field adv"');
+const drill = (sub, label, hint, value = "", act = "setsub") => `<button type="button" class="field drill" data-act="${act}" ${act === "view" ? `data-v="${sub}"` : `data-val="${sub}"`}><span class="lab">${label}</span><span class="ctl"><span class="drill-v">${value}</span>${I("chevR")}</span>${hint ? `<span class="hint">${hint}</span>` : ""}</button>`;
+const sec = (id, title, desc, body, extra = "", cls = "", lead = "") => `<section class="sp-sec" id="set-${id}" data-sec="${id}" aria-labelledby="set-${id}-h"><header class="sp-head"><h2 id="set-${id}-h">${title}</h2>${desc ? `<p>${desc}</p>` : ""}</header>${lead}<div class="panel sp-card ${cls}">${body}</div>${extra}</section>`;
+// a panel shown in full under a section's settings, with an address of its own (#settings/servers)
+const rich = (id, icon, title, body, meta = "", cls = "") => `<section class="panel sp-rich ${cls}" id="set-${id}"><header><h3>${I(icon)}${title}</h3>${meta}</header>${body}</section>`;
+// Which articles runs send to the model: all of a story's at the cutoff, or (the trial limit) only those first seen
+// from a time on
+function extractFrom(d) {
+  const on = !!d.extractSince;
+  const ctl = `<div class="seg"><button type="button" data-act="trial" data-val="off" aria-pressed="${!on}">Every story</button><button type="button" data-act="trial" data-val="now" aria-pressed="${on}">New articles only</button></div>`
+    + (on ? `<label class="trial-since"><span>Since</span><input type="datetime-local" id="trialSince" value="${toZoneInput(d.extractSince)}"></label>` : "");
+  const hint = on ? `Runs read only articles first seen since <b>${fmt(isoMin(d.extractSince))}</b>${d.extractUntil ? ` and before <b>${fmt(isoMin(d.extractUntil))}</b>` : ""}. Older stories are still grouped and counted.`
+    : "Runs extract facts from every story with enough sources, including ones already in your inbox.";
+  return field("Extract from", ctl, hint);
+}
+const appearanceSec = () => sec("appearance", "Appearance", "How the app looks on this device.",
+  apChoice("Theme", "theme", "A dark or light background, or follow your system setting.")
+  + apField("Brand accent", "accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button type="button" data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`, "The colour of the current page, buttons and focus.")
+  + apRange("Film grain", "grain", 0, 0.3, 0.01, "Strength of the background texture.")
+  + apRange("Glow", "glow", 0, 1.6, 0.1, "How brightly selected items, buttons and highlights glow.")
+  + apRange("Interface scale", "uiScale", 90, 120, 5, "Makes everything larger or smaller, without the browser's zoom.")
+  + apChoice("Time format", "clock", "Times with AM and PM, or in 24-hour format.")
+  + zoneField()
+  + apChoice("List density", "listDensity", "Space around story and headline rows.", [["comfortable", "Comfortable"], ["compact", "Compact"]])
+  + apChoice("Sidebar", "sideCollapsed", "Press [ to switch. A narrow window always shows icons only.", [[false, "Names"], [true, "Icons only"]]), "", "ap-controls");
+const readingSec = () => sec("reading", "Reading", "Story pages and summaries.",
+  apChoice("Reading font", "readFont", "Inter, Source Serif 4 or JetBrains Mono, for article text and summaries.")
+  + apChoice("Text size", "readerSize", "Reading text only; the rest of the app keeps its size.")
+  + apChoice("Line spacing", "readLeading", "Space between lines of reading text.", [["tight", "Tight"], ["standard", "Standard"], ["airy", "Airy"]])
+  + apChoice("Paragraph spacing", "paraGap", "Space between paragraphs and summary blocks.", [["compact", "Compact"], ["standard", "Standard"], ["roomy", "Roomy"]])
+  + apChoice("Reader width", "readWidth", "The widest the reading column gets: 640, 940 or 1200 px.", [["narrow", "Narrow"], ["standard", "Standard"], ["wide", "Wide"]])
+  + apChoice("Summary style", "summaryStyle", "Written summaries shorten the outlets' sentences, and each shortening is checked. Outlets' sentences shows their own wording.", [["written", "Written"], ["lines", "Outlets' sentences"]]),
+  `<div class="sp-extra">${previewPanel()}</div>`, "ap-controls");
+const storiesSec = () => sec("stories", "Stories", "Which stories you see and in what order.",
+  field("Rolling window", segSet("window", [[48, "48 hours"], [72, "72 hours"]]), "How far back articles are shown and grouped.")
+  + field("Minimum sources", range("minSources", 2, 10, 1, "Minimum sources"), "Outlets a story needs to be listed. Copies count once.")
+  + field("Overview ranking", segSet("ovRank", OV_RANKS.map(r => [r[0], r[1]])), "How Overview orders the stories in each folder.")
+  + field("Stories per folder", segSet("ovTop", [5, 10, 15, 20].map(n => [n, n])), "How many stories Overview shows for each folder.")
+  + field("Digest order", `<select data-set="digestSort" aria-label="Digest order">${SORTS.map(([id, label]) => `<option value="${id}"${S.digestSort === id ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`, "How the Daily digest orders the stories in each folder.")
+  + field("Story stale after", segSet("storyStaleAfter", [[24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]]), "A story with no new outlet for this long fades in Overview.")
+  + adv(field("Similarity threshold", range("sim", 0.85, 0.99, 0.002, "Similarity threshold"), "How alike an article must be to join a story. Higher groups fewer together."))
+  + adv(field("Name and time check", toggle("sanity", "Name and time check"), "An article joins a story only if it shares a name with it and was published within 36 hours of it."))
+  + adv(drill("grouping", "Grouping reports", "Groups readers flagged as wrong, over the last 30 days.")));
+const chips = (list, act, label) => list.map(w => `<span class="chip plain">${esc(w)}<small>${storiesWith(w)}</small><button data-act="${act}" data-w="${esc(w)}" aria-label="${label} ${esc(w)}">${I("x")}</button></span>`).join("");
+const storiesWith = w => { const k = multi().filter(s => wordIn(w, s)).length; return k ? ` · ${k}` : ""; };
+// a story in one of the lists: its picture, headline and coverage open it; the button beside it acts on it
+const storyLine = (s, act, label, icon = "x") => `<li><button type="button" class="fl-story" data-act="story" data-id="${s.id}">${sThumb(s, "fl-thumb")}<span class="fl-txt"><b>${esc(s.title)}</b><small>${indep(s)} outlets · ${plural(s.arts.length, "article")} · updated ${span(nowMin() - s.last)} ago${alertOf(s) ? ` · <span class="fl-word">“${esc(alertOf(s))}”</span>` : ""}</small></span><span class="fl-go">${I("chevR")}</span></button><button type="button" class="icon-btn ghost sm" data-act="${act}" data-id="${s.id}" aria-label="${label}: ${esc(s.title)}" data-tip="${esc(`<b>${label}</b>`)}">${I(icon)}</button></li>`;
+const mutedStories = () => S.muteStories.map(id => SM[id]).filter(s => s?.arts.length);
+function alertsSec() {
+  const perm = "Notification" in window ? Notification.permission : "unsupported", hits = alerting().length, muted = mutedStories().length;
+  return sec("alerts", "Alerts & muting", "What you're told about, and what's kept out of the way.",
+    field("Watch for", `<div class="mute-box">${chips(S.alerts, "unalert", "Stop watching")}<input id="alertIn" placeholder="${S.alerts.length ? "Add a word or phrase" : "Add a word or phrase, e.g. Fed"}" aria-label="Watch for a word or phrase"></div>`, "Whole words in a story's headlines. The number is how many listed stories match now.")
+    + field("Outlets needed", segSet("alertMin", [2, 3, 5, 8].map(v => [v, `${v}+`])), "A matching story alerts once this many independent outlets carry it.")
+    + field("Desktop notifications", `<button class="switch" role="switch" aria-checked="${!!S.alertDesktop}" data-act="alertdesk" aria-label="Desktop notifications"></button>${perm === "denied" ? `<span class="tag sp-bad">Blocked by the browser</span>` : ""}`, "While this page is open in the background. Alerts always go to the bell.")
+    + drill("matches", "Stories matching your alerts", "", hits ? plural(hits, "story", "stories") : "None")
+    + field("Muted words", `<div class="mute-box">${chips(S.mute, "unmute", "Unmute")}<input id="muteIn" placeholder="${S.mute.length ? "Add a word or phrase" : "Add a word or phrase, e.g. GTA"}" aria-label="Mute a word or phrase"></div>`, "Stories with it in a headline. The number is how many listed stories it mutes now.")
+    + field("Muted stories show as", segSet("muteMode", [["fold", "One folded line"], ["hide", "Nothing"]]), "Folded: a line at the end of each list opens them. Muted stories still count everywhere.")
+    + drill("muted", "Muted stories", "Mute one story from its page in the Digest.", muted ? plural(muted, "story", "stories") : "None")
+    + drill("saved", "Followed stories", "Listed in Saved, with what changed since you followed each.", S.follow.length ? plural(S.follow.length, "story", "stories") : "None", "view"));
+}
+// A fetching limit: "Default" is whatever the server's config says, shown beside it.
+const limit = (label, k, values, show = v => v, hint = "") => field(label, `<select data-set="${k}" aria-label="${label}">${[0, ...values].map(v => `<option value="${v}" ${S[k] === v ? "selected" : ""}>${v ? show(v) : `Default · ${show(D.fetchDefaults?.[k] ?? "–")}`}</option>`).join("")}</select>`, hint);
+const seconds = v => `${v} s`;
+const sourcesSec = () => sec("sources", "Sources & fetching", "Where articles come from and how they're fetched.",
+  drill("folders", "Folders", "Names, colours, order, and which sources are in each.", `${plural(FOLDERS.length, "folder")} · ${plural(FEEDS.length, "source")}`)
+  + field("Next fetch", `<span>${esc(nextFetch())}</span>`)
+  + field("Fetch feeds", select("schedule", ["Every 30 min", "Hourly", "Every 3 hours"]), "A folder or a single source can have its own schedule.")
+  + field("Mark a source stale after", segSet("staleAfter", [[24, "1 day"], [48, "2 days"], [168, "7 days"], [336, "14 days"]]), "No new articles for this long. Applies from each source's next fetch.")
+  + field("Full text", segSet("fulltext", [["own", "Open article pages"], ["feed", "Feed only"]]), "Feed only uses what the feed sends and never opens article pages.")
+  + field("Headline pictures", toggle("headlineImages", "Headline pictures"), "Off: no new pictures are fetched. Those already stored stay while their articles are shown.")
+  + adv(limit("Request timeout", "fetchTimeout", [10, 20, 30, 60], seconds))
+  + adv(limit("Feeds at once", "fetchTotal", [4, 8, 16]))
+  + adv(limit("Feeds at once per site", "fetchPerHost", [1, 2, 4]))
+  + adv(limit("Pause per site", "fetchGap", [1, 2, 5, 10], seconds, "The least time between two article or picture requests to one site."))
+  + adv(limit("Article pages per run", "fetchPages", [100, 300, 600, 1200], undefined, "Any left over wait for the next run."))
+  + adv(limit("Pictures per run", "fetchImages", [100, 300, 600, 1200]))
+  + adv(field("Junk text check", segSet("furnitureDays", [[7, "7 days"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Some pages give a menu or a list of headlines instead of the article. When one source's pages open with the same text, the feed's summary is kept instead. This sets how far back to compare.")));
+function modelSec() {
+  if (!st.servers) loadServers();
+  const d = st.servers, chat = d?.services.find(s => s.id === "chat");
+  if (!st.models) loadModels();
+  const cfg = id => d?.services.find(s => s.id === id)?.config;
+  const frozen = (title, c) => `<div class="frz"><h4>${title}</h4><dl>${Object.entries(c || {}).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(String(v))}</dd></div>`).join("")}</dl></div>`;
+  const panels = `<div class="sp-extra sp-rich-list">
+      ${rich("servers", "server", "Model servers", boardHTML(), "", "srv-card")}
+      ${rich("models", "layers", "Model files", modelsCard(), "", "mf-card")}
+      ${S.developerTools ? rich("diagnostics", "terminal", "Started with", `<p class="note frz-note">Fixed in <code>config/models.toml</code> on the server. They can't be changed here.</p>
+        <div class="frz-grid">${frozen("Chat", cfg("chat"))}${frozen("Embedding", cfg("embed"))}</div><p class="note">Embedding model: <code>${esc(D.llm?.embed_name || "–")}</code></p>`) : ""}</div>`;
+  return sec("model", "Model & facts", "The local model that reads stories and lists their facts.",
+    field("Model", segSet("provider", [["local", S.developerTools ? "On · local llama.cpp" : "On"], ["off", "Off"]]), "When the model is off, articles are still grouped into stories.")
+    + (d ? extractFrom(d) : "")
+    + field("Next extraction", `<span>${esc(nextExtraction())}</span>`)
+    + field("Extract facts", select("extractEvery", ["Every fetch", "Hourly", "Every 3 hours", "Every 6 hours", "Twice a day"]), "Run now fetches and extracts straight away.")
+    + field("Importance cutoff", range("cutoff", 2, 8, 1, "Importance cutoff"), "Sources a story needs before its facts are extracted.")
+    + field("Stories per run", range("cap", 1, 30, 1, "Stories per run"), "The most stories one run reads: new stories, or ones whose articles changed. The rest wait for the next run.")
+    + `<div class="est" id="est">${estimate()}</div>`
+    + (d?.managed ? field("Chat server", segSet("chatServer", [["always", "Always on"], ["runs", "Only for runs"]]), "Only for runs: stopped between runs to free its memory, and started about 4 minutes before each run that extracts.") : "")
+    + adv(field("Input truncation", range("trunc", 500, 2000, 250, "Input truncation"), "How much of each article the model reads."))
+    + adv(field("Quote matching", select("gate", ["normalized", "strict"]), "Normalized ignores quote style, case and spacing."))
+    + adv(field("Show dropped facts", toggle("showDropped", "Show dropped facts"), "Lists the facts that failed the check.")), panels);
+}
+
+// Grouping reports: over the last 30 days, how many matched groups on the pages readers flagged. A report changes
+// nothing by itself; it is a count to look at before any change to the grouping.
+export async function loadGroupHealth() {
+  try { st.groupHealth = await api.get("/api/groups/health"); } catch (e) { st.groupHealth = { error: e.message }; }
+  const el = $("#group-health"); if (el) el.innerHTML = groupHealthBody();
+}
+function groupHealthBody() {
+  const h = st.groupHealth;
+  if (!h) return `<p class="note">Loading…</p>`;
+  if (h.error) return `<p class="note" role="alert">The figures could not be read. ${esc(h.error)}</p>`;
+  const share = h.groups_shown ? ` (${Math.round(100 * h.groups_reported / h.groups_shown)}%)` : "";
+  return `<p class="gh-figs"><b>${h.groups_reported}</b> of <b>${h.groups_shown}</b> matched groups on the pages were reported${share}, in the last ${h.days} days.</p>
+    <ul class="gh-reasons" aria-label="Reports by reason">${h.reasons.map(r => `<li><span>${esc(r.label)}</span><b>${r.n}</b></li>`).join("")}</ul>
+    <p class="note">${h.reports_total} report${h.reports_total === 1 ? "" : "s"} in total. Reports are kept; they change no grouping.</p>`;
+}
 /* ── time zone: every time on the page is shown in it. The page reloads once the choice is saved (CLOCK is set at load). ── */
-const zoneNow = z => new Intl.DateTimeFormat("en-GB", { timeZone: z || D.tzName, hour: "2-digit", minute: "2-digit", timeZoneName: "short" }).format(new Date());
+const zoneNow = z => new Intl.DateTimeFormat("en-US", { timeZone: z || D.tzName, hour: "numeric", minute: "2-digit", hour12: S.clock === "12h", timeZoneName: "short" }).format(new Date());
 export const zoneField = () => {
   const cur = S.displayTz || "";
   const all = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
@@ -290,7 +267,7 @@ export const zoneField = () => {
        <option value=""${cur ? "" : " selected"}>Server setting (${esc(D.tzName)})</option>
        ${names.map(z => `<option value="${esc(z)}"${z === cur ? " selected" : ""}>${esc(z.replaceAll("_", " "))}</option>`).join("")}
      </select> <span class="note" data-zone-now>${esc(zoneNow(cur))}</span>`,
-    "Every time on the page is shown in this zone. The server setting comes from config/gz.toml.");
+    "Every time in the app is shown in this zone.");
 };
 /* ── backups: copies of the database, on a schedule, into a folder you choose (gz/backups.py) ── */
 const bkWhen = iso => new Intl.DateTimeFormat("en-GB", { timeZone: D.tzName, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: S.clock === "12h" ? "h12" : "h23" }).format(new Date(iso));
@@ -302,6 +279,7 @@ export async function loadBackups() {
   try { st.backups = await api.get("/api/backups"); } catch (e) { st.backups = { fetchError: e.message }; }
   backupsBusy = false;
   const el = $("#backups-card"); if (el) el.innerHTML = backupsBody();
+  const row = $("#bk-drill"); if (row) row.innerHTML = backupLine();
 }
 export async function backupNow() {
   const btn = $("#backup-now"); if (btn) btn.disabled = true;
@@ -347,18 +325,16 @@ function backupsBody() {
     <p class="note">A copy holds the articles, settings and sources. Pictures and icons are not in it.</p>
   </div>`;
 }
-const backupsCard = () => {
-  if (!st.backups) loadBackups();
-  return card("Backups", `<div id="backups-card">${backupsBody()}</div>`);
-};
 const fileButton = (id, accept) => `<label class="btn">${I("upload")}Choose file<input type="file" id="${id}" accept="${accept}" hidden></label>`;
 const download = (act, label) => `<button class="btn" data-act="${act}">${I("download")}${label}</button>`;
 /* ── storage: measured by the server each time the Data tab is opened ── */
 const bytes = n => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB` : `${Math.ceil(n / 1e3)} kB`;
 const STORED = {
   db: v => bytes(v.db_bytes),
-  pictures: v => `${bytes(v.picture_bytes)} · ${v.pictures.toLocaleString("en-US")} headline ${v.pictures === 1 ? "picture" : "pictures"}`,
-  articles: v => `${v.articles.toLocaleString("en-US")} · ${v.saved} saved`,
+  pictures: v => bytes(v.picture_bytes),
+  pictureCount: v => `${v.pictures.toLocaleString("en-US")} headline ${v.pictures === 1 ? "picture" : "pictures"}`,
+  articles: v => v.articles.toLocaleString("en-US"),
+  saved: v => `${v.saved.toLocaleString("en-US")} saved`,
   oldest: v => v.oldest ? new Date(v.oldest).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: D.tzName }) : "–",
 };
 const stored = k => !st.storage ? "…" : st.storage.error ? "unavailable" : STORED[k](st.storage);
@@ -371,43 +347,95 @@ async function loadStorage() {
   // filled in where they stand: a redraw would take the keyboard off whatever has it
   document.querySelectorAll("[data-store]").forEach(el => { el.textContent = stored(el.dataset.store); });
 }
-function storageCard() {
+const dataSec = () => {
   if (!st.storage) loadStorage();
-  const row = (k, label, hint) => field(label, `<span data-store="${k}">${esc(stored(k))}</span>`, hint);
-  return card("Storage", row("db", "Database") + row("pictures", "Pictures", "Includes source icons.") + row("articles", "Articles") + row("oldest", "Oldest article"));
-}
-const dataTab = () => cards(
-  storageCard(),
-  card("Retention",
-    field("Keep saved articles", toggle("keepSaved"), "Off: saved articles leave Saved once they're older than the rolling window.")
-    + field("Delete old articles", segSet("deleteAfter", [[0, "Never"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Older articles are deleted for good at the next fetch, and so is run and fetch history that old. Kept: saved articles with the rest of their story, each source's latest article, and the latest run records.")),
-  card("Source lists (OPML)",
-    field("Import", fileButton("opmlIn", ".opml,.xml,text/xml"), "Adds sources and folders. Skips duplicates.")
-    + field("Export", download("exportopml", "Export OPML"), "Sources in their folders, for another reader.")),
-  backupsCard(),
-  card("Backup and restore",
-    field("Settings and sources", download("export", "Export JSON"), "Settings, folders, sources and saved articles with their text.")
+  if (!st.backups) loadBackups();
+  // what's stored, as tiles; filled in when the server has measured it
+  const v = k => `<span data-store="${k}">${esc(stored(k))}</span>`;
+  const tiles = `<div class="kpis sp-tiles">${kpi("indigo", "server", "Database", v("db"), "everything but pictures")}${kpi("sky", "columns", "Pictures", v("pictures"), v("pictureCount"))}${kpi("green", "book", "Articles", v("articles"), v("saved"))}${kpi("amber", "clock", "Oldest article", v("oldest"), "kept until deleted below")}</div>`;
+  const backups = `<div class="sp-extra sp-rich-list">${rich("backups", "shield", "Backups", `<div id="backups-card">${backupsBody()}</div>`, `<span class="pmeta" id="bk-drill">${backupLine()}</span>`)}</div>`;
+  return sec("data", "Data & backups", "What's stored, copies of it, and moving it in and out.",
+    field("Keep saved articles", toggle("keepSaved", "Keep saved articles"), "Off: bookmarks leave Saved once they're older than the rolling window.")
+    + field("Delete old articles", segSet("deleteAfter", [[0, "Never"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Older articles are deleted for good at the next fetch, with run and fetch history that old. Kept: bookmarked articles with the rest of their story, each source's latest article, and the latest runs.")
+    + field("Import sources", fileButton("opmlIn", ".opml,.xml,text/xml"), "An OPML file from another reader. Adds sources and folders and skips duplicates.")
+    + field("Export sources", download("exportopml", "Export OPML"), "Sources in their folders, for another reader.")
+    + field("Export settings", download("export", "Export JSON"), "Settings, folders, sources and bookmarks with their text.")
     + field("Restore", fileButton("restoreIn", ".json,application/json"), "Takes a JSON export. You see what would change before anything does.")
-    + field("Database", download("dbcopy", "Download copy"), "Everything but pictures. To use it, stop the app and put it in the database's place (see the README).")),
-  card("Diagnostics", field("Developer tools", toggle("developerTools", "Developer tools"), "Show model benchmarks, server logs and advanced checks.")),
-  card("Reset", field("All settings", `<button class="btn" data-act="reset">${I("refresh")}Reset settings</button>`, "Puts every setting back to its default.")));
+    + field("Database copy", download("dbcopy", "Download copy"), "Everything but pictures. To use it, stop the app and put it in the database's place (see the README).")
+    + field("Developer tools", toggle("developerTools", "Developer tools"), "Model speed figures, server logs and extra checks.")
+    + field("Reset settings", `<button class="btn" data-act="reset">${I("refresh")}Reset</button>`, "Puts every setting back to its default."), backups, "", tiles);
+};
+// the Backups row: when the last copy was made
+const backupLine = () => { const b = st.backups; if (!b) return "…"; if (b.fetchError) return "Unavailable"; const l = b.last; return !l ? "No copies yet" : l.ok ? `Last copy ${esc(bkWhen(l.at))}` : `<span class="sp-bad">Last copy failed</span>`; };
 
-export const SETTING_TABS = [
-  { id: "appearance", name: "Appearance", icon: "sun", tone: "accent", body: appearanceTab },
-  { id: "folders", name: "Folders", icon: "folder", tone: "sky", body: () => viewFolders() },
-  { id: "extraction", name: "Extraction", icon: "zap", tone: "green", body: extractionTab },
-  { id: "fetcher", name: "Fetcher", icon: "rss", tone: "teal", body: fetcherTab },
-  { id: "clustering", name: "Clustering", icon: "grid", tone: "violet", body: clusteringTab },
-  { id: "filters", name: "Filters & alerts", icon: "filter", tone: "amber", body: filtersTab },
-  { id: "model", name: "Model", icon: "cpu", tone: "orange", body: modelTab },
-  { id: "data", name: "Data", icon: "download", tone: "indigo", body: dataTab },
-];
+/* sub-pages */
+function listPage(rows, empty) { return rows.length ? `<ul class="fl-list panel sp-list">${rows.join("")}</ul>` : `<p class="sv-empty">${empty}</p>`; }
+const matchesSub = () => listPage(alerting().map(s => storyLine(s, "mutestory", "Mute this story", "mute")),
+  S.alerts.length ? `No listed story with ${S.alertMin}+ outlets matches yet.` : "Add a word or phrase under Watch for, and the stories that match it are listed here.");
+const mutedSub = () => listPage(mutedStories().map(s => storyLine(s, "unmutestory", "Unmute")), "Mute one story from its page in the Digest.");
+const groupingSub = () => { if (!st.groupHealth) loadGroupHealth(); return `<section class="panel"><header><h3>Over the last 30 days</h3><button type="button" class="btn sm ghost" data-act="grouphealth">Refresh</button></header><div id="group-health">${groupHealthBody()}</div></section>`; };
+
+const SECTIONS = [["appearance", "Appearance", appearanceSec], ["reading", "Reading", readingSec], ["stories", "Stories", storiesSec], ["alerts", "Alerts & muting", alertsSec], ["sources", "Sources & fetching", sourcesSec], ["model", "Model & facts", modelSec], ["data", "Data & backups", dataSec]];
+const SUBS = {
+  folders: ["Folders", "sources", () => viewFolders()], muted: ["Muted stories", "alerts", mutedSub], matches: ["Stories matching your alerts", "alerts", matchesSub],
+  grouping: ["Grouping reports", "stories", groupingSub],
+};
+// panels shown in full on the page, each with an address of its own, and the section they're in
+const PANELS = { servers: ["Model servers", "model"], models: ["Model files", "model"], diagnostics: ["Started with", "model"], backups: ["Backups", "data"] };
+// the old tabs' addresses land on the section that took their settings
+const ALIAS = { extraction: "model", fetcher: "sources", clustering: "stories", filters: "alerts", mute: "alerts" };
+export const settingPlace = id => ALIAS[id] || id;
+export const SETTING_TABS = [...SECTIONS.map(([id, name]) => ({ id, name })), ...Object.entries({ ...SUBS, ...PANELS }).map(([id, [name]]) => ({ id, name }))];
+export const isSettingSub = id => !!SUBS[id];
 export function viewSettings() {
-  const cur = SETTING_TABS.find(t => t.id === st.setTab) || SETTING_TABS[0];
-  return `<div class="set-page">
-    <div class="set-tabs" role="tablist" aria-label="Settings" aria-orientation="${matchMedia("(min-width: 1061px)").matches ? "vertical" : "horizontal"}">${SETTING_TABS.map(t => `<button type="button" role="tab" id="settab-${t.id}" class="t-${t.tone}" data-act="settab" data-val="${t.id}" aria-selected="${t === cur}" aria-controls="setpanel" tabindex="${t === cur ? 0 : -1}">${I(t.icon)}<span>${t.name}</span></button>`).join("")}</div>
-    <div class="t-${cur.tone}" id="setpanel" role="tabpanel" aria-labelledby="settab-${cur.id}">${cur.body()}</div>
-  </div>`;
+  const sub = SUBS[st.setTab];
+  if (sub) return `<div class="sp-subpage"><nav class="sp-crumb"><button type="button" class="btn ghost sm" data-act="setsub" data-val="${sub[1]}">${I("back")}Settings</button><span>${esc(SECTIONS.find(x => x[0] === sub[1])[1])}</span></nav><h2 class="sp-title">${sub[0]}</h2>${sub[2]()}</div>`;
+  if (st.setAdv === undefined) st.setAdv = localStorage.getItem("gz-set-adv") === "1";
+  const cur = SECTIONS.some(x => x[0] === st.setTab) ? st.setTab : PANELS[st.setTab]?.[1] || "appearance";
+  return `<div class="sp${st.setAdv ? " adv-on" : ""}"><div class="sp-main">
+      <div class="sp-tools"><label class="search-box">${I("search")}<input type="search" id="setSearch" placeholder="Find a setting" value="${esc(st.setQ || "")}" aria-label="Find a setting" autocomplete="off"></label>
+        <span class="sp-adv"><button class="switch" role="switch" id="setAdv" aria-checked="${!!st.setAdv}" data-act="setadv" aria-labelledby="setAdvL"></button><span id="setAdvL">Advanced</span></span></div>
+      <p class="sv-empty sp-none" hidden>${I("search")}No setting matches.</p>
+      ${SECTIONS.map(([, , body]) => body()).join("")}
+    </div>
+    <nav class="sp-toc" aria-label="On this page"><h4>On this page</h4>${SECTIONS.map(([id, name]) => `<a href="#settings/${id}" data-act="setjump" data-val="${id}"${id === cur ? ' aria-current="true"' : ""}>${name}</a>`).join("")}</nav></div>`;
+}
+// After drawing: the search's matches, the section asked for, and the "On this page" mark following the scroll
+export function afterSettings() {
+  if (isSettingSub(st.setTab)) return;
+  filterSettings(st.setQ || "");
+  if (st.setJump) { st.setJump = false; const s = $(`#set-${st.setTab}`); if (s && st.setTab !== "appearance") s.scrollIntoView({ block: "start" }); else $("#view").scrollTop = 0; }
+}
+export function filterSettings(q) {
+  st.setQ = q;
+  const sp = $(".sp"); if (!sp) return;
+  q = q.trim().toLowerCase();
+  sp.classList.toggle("searching", !!q);
+  let any = false;
+  sp.querySelectorAll(".sp-sec").forEach(sec => {
+    const inTitle = q && sec.querySelector("h2").textContent.toLowerCase().includes(q);
+    let n = 0;
+    sec.querySelectorAll(".sp-card > .field, .sp-card > .est").forEach(f => {
+      const text = `${f.querySelector(".lab")?.textContent || ""} ${f.querySelector(".hint")?.textContent || ""}`.toLowerCase();
+      const hit = !q || inTitle || (!f.classList.contains("est") && text.includes(q));
+      f.hidden = !hit;
+      if (hit) n++;
+    });
+    sec.hidden = !!q && !n;
+    if (!sec.hidden) any = true;
+  });
+  sp.querySelector(".sp-none").hidden = any;
+}
+// the section at the top of the page, marked in "On this page"
+export function settingsScrolled() {
+  const v = $("#view"), secs = [...document.querySelectorAll(".sp-sec:not([hidden])")];
+  if (!secs.length) return null;
+  const top = v.getBoundingClientRect().top + 90;
+  let cur = secs[0];
+  for (const s of secs) if (s.getBoundingClientRect().top <= top) cur = s;
+  if (v.scrollTop + v.clientHeight >= v.scrollHeight - 4) cur = secs.at(-1);
+  document.querySelectorAll(".sp-toc a").forEach(a => a.dataset.val === cur.dataset.sec ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
+  return cur.dataset.sec;
 }
 export function applySettings() {
   const root = document.documentElement;

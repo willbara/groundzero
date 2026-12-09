@@ -12,7 +12,8 @@ import { loadModels } from "./models.js";
 
 const TONE = { app: "accent", chat: "orange", embed: "indigo" };
 const ICON = { app: "server", chat: "zap", embed: "grid" };
-const showing = () => st.view === "settings" && st.setTab === "model";
+// the board is on its own page; the main page reads the servers too (which stories, the chat server)
+const showing = () => st.view === "settings" && !["folders", "muted", "matches", "grouping"].includes(st.setTab);
 let timer = null, loading = false;
 
 export async function loadServers() {
