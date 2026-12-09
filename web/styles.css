@@ -299,8 +299,9 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .tag { font: 500 9.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
 .ftag { display: inline-flex; align-items: center; gap: 6px; font: 600 9.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--tone-ink); }
 .ftag::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--tone); box-shadow: 0 0 6px var(--tone-glow); }
-.count { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 999px; font: 600 10.5px var(--mono); color: var(--tone-ink); background: var(--tone-soft); border: 1px solid var(--tone-line); white-space: nowrap; }
-.badge-q { font: 600 9px var(--mono); letter-spacing: .08em; padding: 2px 5px; border-radius: 4px; border: 1px solid var(--tone-line); color: var(--tone-ink); }
+.count { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 999px; font: 600 12px var(--font); color: var(--tone-ink); background: var(--tone-soft); border: 1px solid var(--tone-line); white-space: nowrap; }
+.badge-q { font: 500 12px/18px var(--font); padding: 0 8px; border-radius: 999px; white-space: nowrap; color: var(--tone-ink); background: color-mix(in oklab, var(--tone) 12%, transparent); border: 1px solid color-mix(in oklab, var(--tone) 28%, transparent); }
+.q-pill { display: inline-block; box-sizing: border-box; width: 74px; font-size: 11px; line-height: 18px; padding: 0 6px; text-align: center; overflow: hidden; text-overflow: ellipsis; }
 .ext { color: var(--faint); display: inline-grid; place-items: center; font-size: 13px; }
 .ext:hover { color: var(--accent); }
 
@@ -1329,30 +1330,19 @@ button.ntf-item:hover b { text-decoration: underline; text-decoration-color: var
 }
 
 /* ── overview ── */
-.ov-cfg { position: relative; }
 .d-sort { margin-left: auto; }
 .d-sort .ov-pop { left: auto; right: 0; }
 .d-sort summary.on { color: var(--accent-ink); border-color: var(--accent-line, var(--line-2)); }
-.ov-cfg summary { list-style: none; cursor: pointer; }
-.ov-cfg summary::-webkit-details-marker { display: none; }
-.ov-pop { position: absolute; left: 0; top: calc(100% + 8px); z-index: 20; display: grid; width: min(292px, calc(var(--ui-vw) - 24px)); border-radius: 14px; background: linear-gradient(var(--surface-hi), var(--surface-hi)) var(--bg); border: 1px solid var(--line-2); box-shadow: var(--shadow); text-align: left; }
-.ov-pop section { display: grid; gap: 4px; padding: 10px; }
-.ov-pop section + section { border-top: 1px solid var(--line); }
-.ov-pop h4 { margin: 0; padding: 2px 4px 4px; font: 600 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
-.ov-rank { display: grid; grid-template-columns: 28px minmax(0, 1fr) 14px; align-items: center; gap: 10px; padding: 7px 10px 7px 7px; border-radius: 10px; border: 1px solid transparent; text-align: left; }
-.ov-rank:hover { background: var(--hover); }
-.ov-rank .ico { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-size: 14px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); }
-.ov-rank .txt { display: grid; gap: 1px; }
-.ov-rank b { font-size: 12.5px; font-weight: 600; color: var(--text); }
-.ov-rank small { font-size: 11px; line-height: 1.35; color: var(--muted); }
-.ov-rank .tick { font-size: 14px; color: var(--accent); visibility: hidden; }
-.ov-rank[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); }
-.ov-rank[aria-pressed="true"] .ico { color: var(--accent); border-color: var(--accent-line); }
-.ov-rank[aria-pressed="true"] b { color: var(--text-strong); }
-.ov-rank[aria-pressed="true"] .tick { visibility: visible; }
-.ov-pop .ov-count { display: grid; grid-template-columns: repeat(4, 1fr); }
-.ov-pop .ov-count button { justify-content: center; }
-@media (max-width: 900px) { .ov-pop { left: auto; right: 0; } }
+/* a story's other actions; the icons stand where the menu's ticks go */
+.mc .tick.on { visibility: visible; color: var(--muted); filter: none; }
+.r-more .menu-pop { min-width: 230px; }
+/* the model is off: one quiet line instead of a box */
+.r-tally { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 4px 0 18px; font-size: 13px; color: var(--muted); }
+.r-tally > svg { color: var(--faint); flex: none; }
+button.link { font: inherit; color: var(--accent-ink); text-decoration: underline; text-decoration-color: var(--accent-line, currentColor); text-underline-offset: 3px; }
+button.link:hover { color: var(--text-strong); }
+.menu-pop .ov-count { display: grid; grid-template-columns: repeat(4, 1fr); }
+.menu-pop .ov-count button { justify-content: center; }
 .ov { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 22px; align-items: start; }
 .ov-sec { margin-bottom: 30px; }
 .ov-lead { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; width: 100%; text-align: left; padding: 14px; margin-bottom: 10px; border-radius: var(--radius); border: 1px solid var(--line); background: radial-gradient(120% 90% at 0% 0%, var(--tone-soft), transparent 60%), var(--surface); transition: border-color .2s, transform .2s; }
@@ -1363,19 +1353,19 @@ button.ntf-item:hover b { text-decoration: underline; text-decoration-color: var
 .ov-lead .thumb img { position: absolute; inset: 0; object-position: 50% 25%; }  /* a tall picture is cropped, never stretches the card */
 .ov-lead .body { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 2px 0; }
 .ov-lead .h { font: 650 24px/1.22 var(--serif); color: var(--text-strong); text-wrap: balance; }
-.ov-top { display: flex; align-items: center; gap: 10px; font: 500 9.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.ov-top { display: flex; align-items: center; gap: 10px; font: 500 12px var(--font); color: var(--faint); }
 .ov-top .rk { color: var(--tone-ink); font-weight: 600; }
-.mv { font: 600 10px var(--mono); letter-spacing: .02em; white-space: nowrap; }
+.mv { font: 600 12px var(--font); letter-spacing: .02em; white-space: nowrap; }
 .mv.up { color: var(--c-green); } .mv.down { color: var(--c-rose); } .mv.same { color: var(--faint); } .mv.new { color: var(--accent); }
 .heat { display: inline-flex; align-items: center; gap: 3px; color: var(--c-amber, #e0a030); }
 .heat svg { width: 13px; height: 13px; }
 .heat.hot { color: var(--c-rose); }
-.ov-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font: 11px var(--mono); color: var(--faint); margin-top: auto; }
+.ov-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font: 12px var(--font); color: var(--faint); margin-top: auto; }
 .ov-meta b { color: var(--text); font-weight: 500; }
 .favstack { display: flex; align-items: center; }
 .favstack .fav { margin-left: -3px; box-shadow: 0 0 0 2px var(--solid); }
 .favstack .fav:first-child { margin-left: 0; }
-.favstack .more { font: 10.5px var(--mono); color: var(--faint); margin-left: 6px; }
+.favstack .more { font: 12px var(--font); color: var(--faint); margin-left: 6px; }
 .gwrap { display: block; width: 100%; }
 .gspark { display: block; width: 100%; height: 26px; overflow: visible; }
 .ov-lead .gspark { height: 34px; }
@@ -1383,15 +1373,23 @@ button.ntf-item:hover b { text-decoration: underline; text-decoration-color: var
 .gspark path.a { fill: var(--tone-soft); stroke: none; }
 .ov-list { border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); padding: 4px 10px; }
 .ov-row { display: flex; align-items: stretch; gap: 8px; width: 100%; }
-.ov-open { flex: 1; min-width: 0; display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 12px; padding: 11px 6px; text-align: left; }
+.ov-open { flex: 1; min-width: 0; display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 12px; padding: 11px 6px; text-align: left; }
 .ov-open:hover .h { color: var(--tone-ink); }
-.ov-more { flex: none; display: grid; grid-template-columns: 112px 44px 92px 16px; align-items: center; gap: 12px; margin: 6px 0; padding: 5px 8px 5px 12px; border-left: 1px solid var(--line); border-radius: 0 10px 10px 0; }
+/* the story's sources over time, faint behind the row: it rises from the title toward the source icons */
+.ov-open { position: relative; isolation: isolate; }
+.ov-bgline { position: absolute; z-index: -1; right: 0; top: 8px; bottom: 8px; width: min(48%, 460px); opacity: .34; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 70%); mask-image: linear-gradient(90deg, transparent, #000 70%); transition: opacity .2s; }
+.ov-bgline .gspark { height: 100%; }
+.ov-open:hover .ov-bgline { opacity: .6; }
+.ov-more { flex: none; display: grid; grid-template-columns: 124px 16px; align-items: center; gap: 12px; margin: 6px 0; padding: 5px 8px 5px 12px; border-left: 1px solid var(--line); border-radius: 0 10px 10px 0; }
 .ov-more:hover { background: var(--hover); }
 .ov-more:hover .chev { color: var(--tone-ink); }
-.ov-row .rk { font: 600 11px var(--mono); color: var(--tone-ink); }
+.ov-row .rk { font: 500 13px var(--font); color: var(--faint); }
 .ov-row .h { font: 500 15px/1.35 var(--serif); color: var(--text); min-width: 0; transition: color .15s; }
-.ov-row .h small { display: block; margin-top: 3px; font: 10.5px var(--mono); color: var(--faint); }
-.ov-row .count { justify-self: end; }
+.ov-row .h small { display: block; margin-top: 3px; font: 12px var(--font); color: var(--faint); }
+.ov-head h2 { font: 600 16px var(--font); color: var(--text-strong); }
+.ov-head .fdot { margin: 0 2px 0 4px; }
+.ov-list { background: radial-gradient(120% 70% at 0% 0%, color-mix(in oklab, var(--tone) 5%, transparent), transparent 60%), var(--surface); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035), 0 16px 40px -22px rgba(0, 0, 0, .9); }
 .ov-side { position: sticky; top: 0; min-width: 0; }
 .ov-side .sec-ico { color: var(--c-rose); background: color-mix(in oklab, var(--c-rose) 14%, transparent); animation: livePulse 1.8s ease-out infinite; }
 @keyframes livePulse { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--c-rose) 70%, transparent); } 70%, 100% { box-shadow: 0 0 0 8px transparent; } }
@@ -1422,7 +1420,7 @@ button.ntf-item:hover b { text-decoration: underline; text-decoration-color: var
   .ov-lead .thumb { height: auto; min-height: 0; aspect-ratio: 16 / 10; }
   .ov-lead .h { font-size: 20px; }
   .ov-more { grid-template-columns: 40px 16px; }
-  .ov-row .favstack, .ov-row .gwrap { display: none; }
+  .ov-row .favstack, .ov-bgline { display: none; }  /* the titles wrap across the whole row */
 }
 
 /* bookmarks */
@@ -1435,30 +1433,34 @@ button.ntf-item:hover b { text-decoration: underline; text-decoration-color: var
 .w-route .badge-q { flex: none; margin-right: 4px; }
 /* overview expansion: who is reporting what */
 .ov-lead .favstack .fav + .fav { margin-left: 3px; }
-.ov-lead .who { align-self: flex-start; max-width: 100%; height: 36px; gap: 10px; padding: 0 12px 0 8px; font: 11px var(--mono); color: var(--tone-ink); }
+.ov-lead .who { align-self: flex-start; max-width: 100%; height: 36px; gap: 10px; padding: 0 12px 0 8px; font: 12px var(--font); color: var(--tone-ink); }
 .ov-lead button.h:hover { color: var(--tone-ink); }
-.rkcol { display: flex; align-items: center; gap: 10px; }
+.rkcol { display: grid; grid-template-columns: 20px auto; align-items: center; gap: 6px; }  /* the rank, then its movement and heat together */
+.rk-mv { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.rk-mv:empty { display: none; }
 .chev { font-size: 14px; color: var(--faint); transition: transform .2s var(--ease); }
 .chev.open { transform: rotate(180deg); color: var(--tone-ink); }
 .ov-item + .ov-item { border-top: 1px solid var(--line); }
 .ov-leadwrap { margin-bottom: 10px; }
 .ov-leadwrap .ov-lead { margin-bottom: 0; }
 .ov-leadwrap.open .ov-exp { margin-top: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 6px 12px 10px; }
-.ov-exp { display: grid; grid-template-columns: max-content 16px minmax(0, 1fr) auto auto; column-gap: 10px; padding: 0 6px 12px 64px; animation: viewIn .3s var(--ease); }  /* the time column fits the longest time */
+.ov-exp { display: grid; grid-template-columns: max-content 16px minmax(0, 1fr) 74px auto; column-gap: 10px; padding: 0 6px 12px 88px; animation: viewIn .3s var(--ease); }  /* the time column fits the longest time */
 .ov-entry { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: 8px 0; border-top: 1px dashed var(--line); }
 .ov-entry:first-child { border-top: 0; }
 /* the time doesn't wrap; the bookmark stays last, with or without a badge before it */
-.ov-entry .t { font: 10.5px var(--mono); color: var(--faint); white-space: nowrap; }
+.ov-entry .t { font: 12px var(--font); color: var(--faint); white-space: nowrap; }
 .ov-entry .bm-btn { grid-column: -2; }
+.ov-entry .q-pill { grid-column: -3; justify-self: end; }
 .h small .at { display: none; }
 .ov-entry .h { font: 14px/1.35 var(--serif); color: var(--text); min-width: 0; }
-.ov-entry .h small { display: block; margin-top: 2px; font: 10.5px var(--mono); color: var(--faint); }
+.ov-entry .h small { display: block; margin-top: 2px; font: 12px var(--font); color: var(--faint); }
 .ov-entry .h:hover { color: var(--tone-ink); }
 .fcard .ft .ftag { font-size: 9px; }
 @media (max-width: 700px) {
-  .ov-open { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding: 12px 2px; }
+  .ov-open { grid-template-columns: 32px minmax(0, 1fr); gap: 10px; padding: 12px 2px; }
   .ov-more { grid-template-columns: 52px 14px; gap: 10px; padding: 5px 2px 5px 10px; }  /* one width for any count, so the dividers line up */
-  .rkcol { flex-direction: column; align-items: flex-start; gap: 3px; }
+  .rkcol { grid-template-columns: auto; justify-items: start; gap: 3px; }
+  .rk-mv { flex-direction: column; align-items: flex-start; gap: 3px; }
   .ov-list { padding: 2px 12px; }
   .ov-exp { grid-template-columns: 16px minmax(0, 1fr) auto; padding: 0 0 12px; }
   .ov-entry { align-items: start; }
@@ -1469,7 +1471,7 @@ button.ntf-item:hover b { text-decoration: underline; text-decoration-color: var
   .ov-entry .fav { margin-top: 3px; }
   .ov-lead { padding: 10px; gap: 12px; }
   .ov-lead .favstack .fav + .fav { margin-left: -3px; }  /* so the icons and label stay on one line */
-  .ov-entry .badge-q { display: none; }
+  .ov-entry .q-pill { display: none; }
 }
 
 /* dropdowns: one chevron, inset from the rounded edge */

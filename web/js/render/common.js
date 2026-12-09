@@ -73,7 +73,9 @@ const paragraphs = text => text.split(/\n+/).map(l => l.trim()).filter(Boolean).
 export const articleText = (text, markup = esc, cls = "article") => `<div class="${cls}">${text ? paragraphs(text).map(p => `<p>${markup(p)}</p>`).join("") : "<p><em>No summary in the feed.</em></p>"}</div>`;
 export const qLabel = { F: "full text", P: "partial", T: "teaser" };
 export const qTone = { F: "green", P: "amber", T: "slate" };
-export const qBadge = (q, fid) => fid && q !== "F" && paywalled(fid) ? `<span class="badge-q t-violet" data-tip="${esc("<b>Paywalled</b><span class='m'>Only a teaser is reachable. Not counted as low-quality text.</span>")}">PAYWALL</span>` : `<span class="badge-q t-${qTone[q]}" data-tip="${esc(`<b>${q === "F" ? "Full text" : q === "P" ? "Partial text" : "Teaser only"}</b>`)}">${q === "F" ? "FULL" : q === "P" ? "PART" : "TEASE"}</span>`;
+export const qBadge = (q, fid, cls = "") => fid && q !== "F" && paywalled(fid) ? `<span class="badge-q t-violet ${cls}" data-tip="${esc("<b>Paywalled</b><span class='m'>Only a teaser is reachable. Not counted as low-quality text.</span>")}">Paywalled</span>` : `<span class="badge-q t-${qTone[q]} ${cls}" data-tip="${esc(`<b>${q === "F" ? "Full text" : q === "P" ? "Partial text" : "Teaser only"}</b>`)}">${q === "F" ? "Full text" : q === "P" ? "Partial" : "Teaser"}</span>`;
+// in a list of headlines, only what isn't full text is marked, in a pill of one width so a column of them lines up
+export const qNote = (q, fid) => q === "F" ? "" : qBadge(q, fid, "q-pill");
 export const countPill = ids => `<span class="count" data-tip="${esc(`<b>${plural(ids.length, "source")}</b><span class='m'>${esc(names(ids))}</span>`)}">${I("users")}${ids.length}</span>`;
 export const kpi = (tone, icon, label, v, sub = "") => `<div class="kpi t-${tone}"><span>${I(icon)}${label}</span><b>${v}</b>${sub ? `<em>${sub}</em>` : ""}</div>`;
 export const secHead = (tone, icon, title, meta = "", tools = "") => `<div class="sec-head t-${tone}"><span class="sec-ico">${I(icon)}</span><h2>${title}</h2>${meta ? `<span class="sec-meta">${meta}</span>` : ""}${tools}</div>`;

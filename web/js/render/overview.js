@@ -1,4 +1,5 @@
-import { bmBtn, fav, linkClose, linkOpen, names, qBadge, sThumb, secHead, seg, short, srcLine } from "./common.js";
+import { bmBtn, fav, linkClose, linkOpen, names, qNote, sThumb, secHead, short, srcLine } from "./common.js";
+import { menu, menuChoice, menuSection } from "./menu.js";
 import { range } from "./settings.js";
 import { FD, S, SM, articles, copyOf, editsOf, feedsOf, inScope, indep, isStory, live, mutedBy, nowMin, scopeFolders, scopeOf, st, stories, storyDataVersion, toneOf, muteHides, showMuted } from "../state.js";
 import { tip } from "../ui.js";
@@ -12,10 +13,9 @@ export const OV_RANKS = [
   ["newest", "Newest", "Most recently started stories first.", "clock"],
 ];
 // Overview's own buttons, shown beside the page title
-const rankChoice = ([v, name, what, icon]) => `<button type="button" class="ov-rank" data-act="ovrank" data-val="${v}" aria-pressed="${S.ovRank === v}"><span class="ico">${I(icon)}</span><span class="txt"><b>${name}</b><small>${what}</small></span>${I("check", "tick")}</button>`;
-export const overviewTools = () => `<details class="ov-cfg"><summary class="icon-btn sm" aria-label="Overview settings">${I("settings")}</summary>
-  <div class="ov-pop"><section role="group" aria-label="Rank by"><h4>Rank by</h4>${OV_RANKS.map(rankChoice).join("")}</section>
-  <section><h4>Stories per category</h4>${seg("ovtop", S.ovTop, [5, 10, 15, 20].map(n => [n, n]), "ov-count")}</section></div></details>`;
+export const overviewTools = () => menu({ key: "ov-rank", label: `Rank: ${OV_RANKS.find(r => r[0] === S.ovRank)?.[1] || "Trending"}`, icon: "sort",
+  body: menuSection("Rank by", OV_RANKS.map(([v, name, what]) => menuChoice({ act: "ovrank", val: v, on: S.ovRank === v, label: name, sub: what })).join(""))
+    + menuSection("Stories per folder", `<div class="seg ov-count">${[5, 10, 15, 20].map(n => `<button type="button" data-act="ovtop" data-val="${n}" aria-pressed="${S.ovTop === n}">${n}</button>`).join("")}</div>`) });
 
 /* ── overview: the landing page. Every story, ranked by a live importance score ── */
 // Trending, the default: independent outlets plus heat. Heat counts the outlets that joined in the last SURGE_MIN minutes
@@ -72,7 +72,7 @@ function hotRanks(t, seen) {
   if (seen !== undefined) rankedRuns.set(t, folders);
   return folders;
 }
-export function growth(s, w = 100, h = 26) {
+export function growth(s, w = 100, h = 26, tip = true) {
   const now = nowMin(), t0 = Math.floor(s.first / 60) * 60, range = Math.max(30, now - t0);
   const seen = new Set(), steps = [];
   s.arts.forEach(a => { if (!seen.has(a.f)) { seen.add(a.f); steps.push([a.time, seen.size]); } });
@@ -80,8 +80,9 @@ export function growth(s, w = 100, h = 26) {
   let d = `M0 ${Y(0)}`;
   steps.forEach(([t, n]) => { d += ` H${X(t)} V${Y(n)}`; });
   d += ` H${w}`;
-  const tip = esc(`<b>Sources over time</b><span class='m'>1 at ${fmt(s.first)} → ${seen.size} by ${fmt(s.last)}</span>`);
-  return `<span class="gwrap" data-tip="${tip}"><svg class="gspark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="${d} V${h} H0 Z"/><path class="l" d="${d}"/></svg></span>`;
+  const svg = `<svg class="gspark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="${d} V${h} H0 Z"/><path class="l" d="${d}"/></svg>`;
+  if (!tip) return svg;
+  return `<span class="gwrap" data-tip="${esc(`<b>Sources over time</b><span class='m'>1 at ${fmt(s.first)} → ${seen.size} by ${fmt(s.last)}</span>`)}">${svg}</span>`;
 }
 export function favStack(s, max) {
   const ids = [...new Set(s.arts.map(a => a.f))];
@@ -92,7 +93,7 @@ export function moveTag(s, i, base) {
   const j = base.indexOf(s);
   if (j < 0) return `<span class="mv new" data-tip="${esc("<b>New in the ranking in the last run</b>")}">NEW</span>`;
   const d = j - i, tip = `data-tip="${esc(`<b>Rank change in the ${fmt(st.rankAt[0])} run</b>`)}"`;
-  return d > 0 ? `<span class="mv up" ${tip}>▲${d}</span>` : d < 0 ? `<span class="mv down" ${tip}>▼${-d}</span>` : `<span class="mv same" ${tip}>–</span>`;
+  return d > 0 ? `<span class="mv up" ${tip}>▲${d}</span>` : d < 0 ? `<span class="mv down" ${tip}>▼${-d}</span>` : "";
 }
 export function viewOverview() {
   const now = nowMin(), { k, id } = scopeOf();
@@ -105,8 +106,8 @@ export function viewOverview() {
   const seenOf = a => a.seenMin ?? a.time, firstSeen = s => Math.min(...s.arts.map(seenOf));
   const byUpdate = st.rankAt[1] != null && !(st.markedSeen >= st.rankAt[1]), sinceWord = byUpdate ? "in the last update" : "since you looked";
   const sinceN = s => { const seen = new Set(s.arts.filter(a => seenOf(a) <= st.seenAt).map(a => a.f)); return new Set(s.arts.filter(a => seenOf(a) > st.seenAt && !seen.has(a.f)).map(a => a.f)).size; };
-  const sinceTag = s => { const n = sinceN(s), ed = editsOf(s).filter(x => x.e.at > st.seenAt).length; return (firstSeen(s) > st.seenAt ? `<span class="since">new ${sinceWord}</span>` : n ? `<span class="since">+${n} ${sinceWord}</span>` : "") + (ed ? `<span class="edtag">${I("edit")}edited</span>` : ""); };
-  const entries = s => `<div class="ov-exp">${[...s.arts].sort((a, b) => a.time - b.time).map(a => `<div class="ov-entry"><span class="t">${fmt(a.time)}</span>${fav(a.f, "sm")}${linkOpen(a.link, "h")}${esc(a.h)}<small><span class="at">${fmt(a.time)} · </span>${esc(FD[a.f].name)}</small>${linkClose(a.link)}${qBadge(a.q, a.f)}${bmBtn(a)}</div>`).join("")}
+  const sinceTag = s => { const n = sinceN(s), ed = editsOf(s).filter(x => x.e.at > st.seenAt).length; return firstSeen(s) > st.seenAt ? `<span class="since">new ${sinceWord}</span>` : n ? `<span class="since">+${n} ${sinceWord}</span>` : ed ? `<span class="edtag">${I("edit")}edited</span>` : ""; };
+  const entries = s => `<div class="ov-exp">${[...s.arts].sort((a, b) => a.time - b.time).map(a => `<div class="ov-entry"><span class="t">${fmt(a.time)}</span>${fav(a.f, "sm")}${linkOpen(a.link, "h")}${esc(a.h)}<small><span class="at">${fmt(a.time)} · </span>${esc(FD[a.f].name)}</small>${linkClose(a.link)}${qNote(a.q, a.f)}${bmBtn(a)}</div>`).join("")}
   </div>`;
   // Heat, Trending only: outlets joining faster than usual right now. Warm from one above usual, hot from two.
   const heat = s => {
@@ -127,17 +128,17 @@ export function viewOverview() {
     if (!showMuted()) list = list.filter(s => !mutedBy(s));
     if (k === "feed") list = list.filter(s => s.feeds.has(id));
     list = list.slice(0, S.ovTop);
-    const head = secHead(tone, "folder", esc(fo.name));
+    const head = `<div class="sec-head ov-head t-${tone}"><span class="fdot"></span><h2>${esc(fo.name)}</h2></div>`;
     if (!list.length) return `<section class="ov-sec">${head}<div class="empty">No stories with ${S.minSources} or more sources yet.</div></section>`;
     const [lead, ...rest] = list, ln = recentN(lead);
     return `<section class="ov-sec t-${tone}">${head}
       <div class="ov-leadwrap${st.ovOpen.has(lead.id) ? " open" : ""}"><div class="ov-lead t-${tone}" data-act="story" data-id="${lead.id}">${sThumb(lead)}
-        <div class="body"><span class="ov-top"><span class="rk">#1</span>${move(lead)}${heat(lead)}<span>${esc(lead.topic || fo.name)}</span></span>
+        <div class="body"><span class="ov-top">${move(lead)}${heat(lead)}${lead.topic ? `<span>${esc(lead.topic)}</span>` : ""}</span>
           <button type="button" class="h">${esc(lead.title)}</button>
           <button type="button" class="btn sm who" ${who(lead)}>${favStack(lead, 6)}<span class="lbl">Who's reporting</span>${chev(lead)}</button>
           <span class="ov-meta"><span>${srcLine(lead, feedsOf(lead).length)}</span>${sinceTag(lead)}${ln ? `<span><b>+${ln}</b> this hour</span>` : ""}<span>updated ${span(now - lead.last)} ago</span></span>${growth(lead, 200, 34)}</div></div>
         ${st.ovOpen.has(lead.id) ? entries(lead) : ""}</div>
-      ${rest.length ? `<div class="ov-list">${rest.map((s, i) => `<div class="ov-item${st.ovOpen.has(s.id) ? " open" : ""}"><div class="ov-row t-${tone}"><button type="button" class="ov-open" data-act="story" data-id="${s.id}"><span class="rkcol"><span class="rk">${pad2(i + 2)}</span>${move(s)}${heat(s)}</span><span class="h">${esc(s.title)}<small>${s.topic ? `${esc(s.topic)} · ` : ""}updated ${span(now - s.last)} ago ${sinceTag(s)}</small></span></button><button type="button" class="ov-more" ${who(s)} aria-label="Who's reporting: ${esc(s.title)}">${favStack(s, 5)}<span class="count" data-tip="${esc(`<b>${indep(s)} independent of ${s.feeds.size} outlets</b>`)}">${I("users")}${indep(s)}</span>${growth(s)}${chev(s)}</button></div>${st.ovOpen.has(s.id) ? entries(s) : ""}</div>`).join("")}</div>` : ""}
+      ${rest.length ? `<div class="ov-list">${rest.map((s, i) => `<div class="ov-item${st.ovOpen.has(s.id) ? " open" : ""}"><div class="ov-row t-${tone}"><button type="button" class="ov-open" data-act="story" data-id="${s.id}"><span class="ov-bgline">${growth(s, 300, 40, false)}</span><span class="rkcol"><span class="rk">${i + 2}</span><span class="rk-mv">${move(s)}${heat(s)}</span></span><span class="h">${esc(s.title)}<small>${s.topic ? `${esc(s.topic)} · ` : ""}updated ${span(now - s.last)} ago ${sinceTag(s)}</small></span></button><button type="button" class="ov-more" ${who(s)} aria-label="Who's reporting: ${esc(s.title)}">${favStack(s, 5)}${chev(s)}</button></div>${st.ovOpen.has(s.id) ? entries(s) : ""}</div>`).join("")}</div>` : ""}
       ${muted.length && !muteHides() ? `<button class="muted-row" data-act="showmuted">${I("mute")}<span>${plural(muted.length, "muted story", "muted stories")}</span><span class="tag">${st.showMuted ? "hide" : "show"}</span></button>` : ""}
     </section>`;
   }).join("");
