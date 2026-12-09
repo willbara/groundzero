@@ -10,7 +10,7 @@ import { closeMenus, keepMenus } from "./render/menu.js";
 import { coverageEligible, revealCoverageStory, setCoverageSort, setCoverageView } from "./render/coverage.js";
 import { drawList, readerHTML, shownStories } from "./render/digest.js";
 import { dragFolder, nudgeFolder, paintPick } from "./render/folders.js";
-import { headlineResults, moreHeadlines } from "./render/headlines.js";
+import { headlineResults, headlinesOneSource, moreHeadlines, openHeadlineGroup, saveHeadlinePrefs } from "./render/headlines.js";
 import { paintDetail, refreshLLM, startRun } from "./render/pipeline.js";
 import { cancelDownload, deleteFile, download, listRepo, useForChat } from "./render/models.js";
 import { loadServers, serverAction, serverProfile, setTrial, startNewOnly, toggleLog } from "./render/servers.js";
@@ -105,6 +105,9 @@ function focusSetting(field) {
   (ctl?.querySelector('[aria-pressed="true"]') || ctl?.querySelector("button, input"))?.focus({ preventScroll: true });
 }
 
+// a Headlines choice: kept, and the page drawn again with its menu still open
+function hlRedraw() { saveHeadlinePrefs(); keepMenus($("#view"), () => renderView(true)); }
+
 export function bindActions() {
   $("#view").addEventListener("scroll", e => {
     const v = e.currentTarget;
@@ -183,7 +186,6 @@ export function bindActions() {
       case "blclear": st.blFolder = el.dataset.f; S.mySources = S.mySources.filter(id => FD[id] && FD[id].folder !== el.dataset.f); save(); renderView(true); toast("slate", "x", `Cleared your ${FM[el.dataset.f].name} sources`); break;
       case "pickset": pickSet(el.dataset.type); break;
       case "picksave": savePick(); break;
-      case "hlone": st.hlOne = val === "one"; renderView(true); break;
       case "scope-headlines": st.view = "headlines"; st.scope = el.dataset.scope; renderAll(); break;
       case "story": selectStory(el.dataset.id); break;
       case "gocoverage": showInCoverage(el.dataset.id); break;
@@ -270,8 +272,14 @@ export function bindActions() {
         (st.cgSel ? $("#cv-spread") : b)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
         break;
       }
-      case "hlgroup": st.hlGroup = val; renderView(true); break;
-      case "hlqual": st.hlQual = val; renderView(true); break;
+      case "hlgroup": st.hlGroup = val; st.hlOpen.clear(); hlRedraw(); break;
+      case "hltext": st.hlText.has(val) ? st.hlText.delete(val) : st.hlText.add(val); hlRedraw(); break;
+      case "hlcov": st.hlCov = val; hlRedraw(); break;
+      case "hlkind": st.hlKind = val; hlRedraw(); break;
+      case "hlorder": st.hlOrder = val; hlRedraw(); break;
+      case "hllook": st.hlLook = val; hlRedraw(); $(`[data-act="hllook"][data-val="${val}"]`)?.focus({ preventScroll: true }); break;
+      case "hlreset": st.hlText.clear(); st.hlCov = "any"; st.hlKind = ""; hlRedraw(); break;
+      case "hlopen": openHeadlineGroup(el.dataset.g); break;
       case "pause": { const f = FD[el.dataset.o]; f.paused = !f.paused; patchFeed(f.id, { paused: f.paused }).catch(err => toast("rose", "alert", err.message)); renderView(true); renderSide(); toast(toneOf(f.folder), "rss", `${f.name} ${f.paused ? "paused" : "resumed"}`); break; }
       case "addfolder": folderModal(); break;
       case "editfolder": hideTip(); folderModal(el.dataset.f); break;
