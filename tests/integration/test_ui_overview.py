@@ -5,6 +5,7 @@ import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 from shots import new_page  # noqa: E402
+from ui_nav import open_view, settings_at  # noqa: E402
 
 # Scores made-up stories with the page's own ranking. `joins` are minutes before "now", one per outlet.
 SCORE = """async cases => {
@@ -81,15 +82,16 @@ def test_each_ranking_choice_orders_stories_its_own_way(pipeline_server):
         assert got["order"] == {"trending": ["fast", "fresh", "big"], "covered": ["big", "fast", "fresh"],
                                 "rising": ["fast", "fresh", "big"], "newest": ["fresh", "fast", "big"]}, got
         # choosing one redraws Overview, is saved, and shows in Settings
-        page.click(".ov-cfg summary")
+        page.click('[data-menu="ov-rank"] > summary')
         with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
-            page.click('.ov-pop [data-val="covered"]')
+            page.click('[data-menu="ov-rank"] [data-val="covered"]')
             page.clock.run_for(500)
         assert page.request.get(f"{pipeline_server}api/settings").json()["ovRank"] == "covered"
-        assert page.locator(".ov-pop").is_visible()
-        assert page.locator('.ov-pop [data-val="covered"]').get_attribute("aria-pressed") == "true"
-        page.click('[data-act="view"][data-v="settings"]')
-        page.click('[data-act="settab"][data-val="clustering"]')
+        assert page.locator('[data-menu="ov-rank"] .menu-pop').is_visible()  # the menu stays open for another choice
+        assert page.locator('[data-menu="ov-rank"] [data-val="covered"]').get_attribute("aria-pressed") == "true"
+        assert "Most covered" in page.inner_text('[data-menu="ov-rank"] > summary')
+        open_view(page, "settings")
+        settings_at(page, "clustering")
         assert page.locator('[data-k="ovRank"][data-val="covered"]').get_attribute("aria-pressed") == "true"
         browser.close()
 

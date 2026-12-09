@@ -6,6 +6,7 @@ import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 from shots import new_page  # noqa: E402
+from ui_nav import open_view, settings_at  # noqa: E402
 
 
 def open_page(p, url, size=None):
@@ -24,7 +25,7 @@ def open_page(p, url, size=None):
 def test_headlines_follow_the_tiles_and_summary_area(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
-        page.click('[data-act="view"][data-v="digest"]')
+        open_view(page, "digest")
         seen = set()
         for card in page.locator('.s-card[data-act="story"]').all()[:6]:
             card.click()
@@ -55,7 +56,7 @@ def side_folders(page) -> list:
 def test_digest_folders_collapse_apart_from_the_feeds_column_and_stay_so(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
-        go_digest = lambda: page.click('[data-act="view"][data-v="digest"]')  # noqa: E731
+        go_digest = lambda: open_view(page, "digest")  # noqa: E731
         go_digest()
         start = digest_folders(page)
         first, second = list(start)[:2]
@@ -98,7 +99,7 @@ def test_digest_folders_collapse_apart_from_the_feeds_column_and_stay_so(pipelin
         assert digest_folders(page)[first] == (False, 0)
 
         # a listed story opened from somewhere else opens its folder, and stays open next time
-        page.click('[data-act="view"][data-v="overview"]')
+        open_view(page, "overview")
         on_overview = page.locator('#view [data-act="story"]').evaluate_all("els => els.map(e => e.dataset.id)")
         hidden = next(i for i in on_overview if i in theirs)
         # near its corner: the middle of the top story's card can be its "Who's reporting" button
@@ -118,7 +119,7 @@ def test_a_damaged_list_of_collapsed_folders_does_no_harm(pipeline_server, saved
         page.evaluate("v => localStorage.setItem('gz-digest-shut', v)", saved)
         page.reload()
         page.wait_for_selector("#top h1")  # the address bar brings back the view it was on
-        page.click('[data-act="view"][data-v="digest"]')
+        open_view(page, "digest")
         assert all(open_ for open_, _ in digest_folders(page).values())
         page.locator(".sec-fold").first.click()
         assert not next(iter(digest_folders(page).values()))[0]
@@ -132,7 +133,7 @@ def test_j_and_k_step_through_the_cards_as_they_are_listed(pipeline_server):
     """They used to follow the overall rank, jumping between folders, and could land on a muted story not on show."""
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
-        go_digest = lambda: page.click('[data-act="view"][data-v="digest"]')  # noqa: E731
+        go_digest = lambda: open_view(page, "digest")  # noqa: E731
         listed = lambda: page.eval_on_selector_all("#dList .s-card", "c => c.map(e => e.dataset.sid)")  # noqa: E731
         selected = lambda: page.locator("#dList .s-card.active").get_attribute("data-sid")  # noqa: E731
 
@@ -166,44 +167,32 @@ def test_j_and_k_step_through_the_cards_as_they_are_listed(pipeline_server):
 
 @pytest.mark.ui
 @pytest.mark.parametrize("size", [{"width": 1440, "height": 900}, {"width": 390, "height": 844}])
-def test_settings_tabs_show_one_group_at_a_time_in_aligned_rows(pipeline_server, size):
+def test_settings_is_one_page_of_sections_in_aligned_rows(pipeline_server, size):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server, size)
-        page.click('[data-act="view"][data-v="settings"]')
-        tabs = page.locator('.set-tabs [role="tab"]')
-        assert tabs.all_inner_texts() == ["Appearance", "Folders", "Extraction", "Fetcher", "Clustering",
-                                          "Filters & alerts", "Model", "Data"]
-        assert all(t.locator("svg").count() == 1 for t in tabs.all())
+        open_view(page, "settings")
+        page.click("#setAdv")  # every setting, the advanced ones too
+        names = ["Appearance", "Reading", "Stories", "Alerts & muting", "Sources & fetching", "Model & facts", "Data & backups"]
+        assert page.locator(".sp-head h2").all_inner_texts() == names
         wide = "document.querySelector('#view').scrollWidth - document.querySelector('#view').clientWidth"
-        for i in range(tabs.count()):
-            tabs.nth(i).click()
-            assert page.locator('.set-tabs [aria-selected="true"]').inner_text() == tabs.nth(i).inner_text()
-            assert page.evaluate(wide) <= 0, tabs.nth(i).inner_text()
-            for card in page.locator(".set-card:not(.fm-list)").all():  # controls share both edges of one column
-                edges = card.locator(":scope > .field > .ctl").evaluate_all(
-                    "els => els.map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left) + ':' + Math.round(r.right) })")
-                assert len(set(edges)) <= 1, (tabs.nth(i).inner_text(), edges)
-            # narrow: the tabs sit above the cards, as wide as them; wide: a column beside them. Either way the
-            # page ends where the status bar above does
-            sides = "s => s.map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)] })"
-            strip, bar, panel = page.evaluate(sides, ["#strip", ".set-tabs", "#setpanel"])
-            if size["width"] > 1060:
-                assert bar[0] == strip[0] and panel[1] == strip[1] and bar[1] < panel[0], (tabs.nth(i).inner_text(), strip, bar, panel)
-            else:
-                assert bar == panel, (tabs.nth(i).inner_text(), strip, bar, panel)
-        for i in range(tabs.count()):
-            tabs.nth(i).click()
-            tops = page.eval_on_selector_all(".set-card .seg", "segs => segs.map(s => new Set([...s.children].map(b => b.offsetTop)).size)")
-            assert all(t == 1 for t in tops), (tabs.nth(i).inner_text(), tops)
-        widths = tabs.evaluate_all("els => els.map(e => Math.round(e.getBoundingClientRect().width))")
-        assert max(widths) - min(widths) <= 1, widths
-        # arrow keys move between tabs and keep the keyboard there
-        tabs.nth(0).click()
-        page.keyboard.press("ArrowRight")
-        assert page.evaluate("document.activeElement.id") == "settab-folders"
-        page.keyboard.press("ArrowLeft")
-        page.keyboard.press("ArrowLeft")
-        assert page.evaluate("document.activeElement.id") == "settab-data"
+        assert page.evaluate(wide) <= 0
+        for card in page.locator(".sp-card").all():  # controls share both edges of one column
+            edges = card.locator(":scope > .field:not(.drill):visible > .ctl").evaluate_all(
+                "els => els.map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left) + ':' + Math.round(r.right) })")
+            assert len(set(edges)) <= 1, edges
+        wrapped = page.eval_on_selector_all(".sp-card .seg", "segs => segs.filter(s => new Set([...s.children].map(b => b.offsetTop)).size > 1).map(s => s.textContent)")
+        assert not wrapped, wrapped
+        # wide: "On this page" beside the sections marks the one it went to; narrow, it gives way to them
+        toc = page.locator(".sp-toc")
+        if size["width"] > 1060:
+            for name in names[1:]:
+                toc.get_by_text(name, exact=True).click()
+                sync_api.expect(toc.locator('[aria-current="true"]')).to_have_text(name)
+        else:
+            assert toc.is_hidden()
+        # finding a setting leaves only the sections that have it
+        page.fill("#setSearch", "timeout")
+        assert page.locator(".sp-sec:visible .sp-head h2").all_inner_texts() == ["Sources & fetching"]
         browser.close()
     assert not errors, errors
 
@@ -212,7 +201,7 @@ def test_settings_tabs_show_one_group_at_a_time_in_aligned_rows(pipeline_server,
 def test_digest_preview_uses_the_story_cards_headline_style(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
-        page.click('[data-act="view"][data-v="settings"]')
+        open_view(page, "settings")
         page.locator('.ap-tabs [data-val="digest"]').click()
         title = page.locator('#ap-stage .s-card h3')
         assert title.inner_text()
@@ -227,7 +216,7 @@ def test_digest_preview_uses_the_story_cards_headline_style(pipeline_server):
 def test_appearance_settings_can_be_reverted_individually(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server, {"width": 390, "height": 844})
-        page.click('[data-act="view"][data-v="settings"]')
+        open_view(page, "settings")
         assert page.locator('.ap-revert:visible').count() == 0
 
         scale = page.get_by_role("slider", name="Interface scale")
@@ -274,8 +263,8 @@ def test_fetch_limits_layout_choices_and_storage_work_on_the_page(pipeline_serve
             with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
                 page.clock.run_for(500)  # the page saves settings shortly after a change
 
-        page.click('[data-act="view"][data-v="settings"]')
-        page.click('[data-act="settab"][data-val="fetcher"]')
+        open_view(page, "settings")
+        settings_at(page, "fetcher", advanced=True)
         timeout = page.locator('select[data-set="fetchTimeout"]')
         assert timeout.locator("option").first.inner_text() == "Default · 20 s" and timeout.input_value() == "0"
         timeout.select_option("60")
@@ -283,25 +272,25 @@ def test_fetch_limits_layout_choices_and_storage_work_on_the_page(pipeline_serve
         let_save()
         assert saved()["fetchTimeout"] == 60 and saved()["headlineImages"] is False
 
-        page.click('[data-act="settab"][data-val="appearance"]')
+        settings_at(page, "appearance")
         page.click('[data-act="set"][data-k="sideCollapsed"][data-val="true"]')
-        page.click('[data-act="settab"][data-val="clustering"]')
+        settings_at(page, "clustering")
         page.click('[data-act="set"][data-k="ovTop"][data-val="5"]')
         let_save()
         assert saved()["sideCollapsed"] is True and saved()["ovTop"] == 5
-        page.click('[data-act="view"][data-v="overview"]')
+        open_view(page, "overview")
         assert page.locator("#side").is_hidden()
-        page.click('[data-act="view"][data-v="settings"]')
-        page.click('[data-act="settab"][data-val="appearance"]')
+        open_view(page, "settings")
+        settings_at(page, "appearance")
         page.click('[data-act="set"][data-k="sideCollapsed"][data-val="false"]')
-        page.click('[data-act="view"][data-v="overview"]')
+        open_view(page, "overview")
         assert page.locator("#side").is_visible()
 
-        page.click('[data-act="view"][data-v="settings"]')
-        page.click('[data-act="settab"][data-val="data"]')
-        page.wait_for_function("document.querySelector('[data-store=articles]').textContent.includes('saved')")
+        open_view(page, "settings")
+        settings_at(page, "data")
+        page.wait_for_function("document.querySelector('[data-store=saved]').textContent.includes('saved')")
         assert page.inner_text('[data-store="db"]').split()[1] in ("kB", "MB")
-        assert "headline picture" in page.inner_text('[data-store="pictures"]')
+        assert "headline picture" in page.inner_text('[data-store="pictureCount"]')
         assert "2026" in page.inner_text('[data-store="oldest"]')
         browser.close()
     assert not errors, errors
@@ -320,13 +309,13 @@ def test_each_folder_sorts_its_own_sources_in_the_feeds_sidebar(pipeline_server)
         assert in_order([g[0] for g in start]) and all(in_order(g[1:]) for g in start)  # until a folder is told otherwise
 
         def choose(value):  # for the first folder only
-            page.click('[data-act="view"][data-v="settings"]')
-            page.click('[data-act="settab"][data-val="folders"]')
+            open_view(page, "settings")
+            settings_at(page, "folders")
             with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT") as put:
                 page.select_option('[data-frule$=":sort"]', value)
                 page.clock.run_for(500)
             assert put.value.ok
-            page.click('[data-act="view"][data-v="overview"]')
+            open_view(page, "overview")
             got = tree()
             assert in_order([g[0] for g in got]) and got[1:] == start[1:]  # folders and the others stay put
             return got[0][1:]
@@ -353,8 +342,8 @@ def test_folders_are_dragged_into_a_new_order_which_is_kept(pipeline_server):
                 page.clock.run_for(500)
             assert put.value.ok
 
-        page.click('[data-act="view"][data-v="settings"]')
-        page.click('[data-act="settab"][data-val="folders"]')
+        open_view(page, "settings")
+        settings_at(page, "folders")
         start = listed()
         shown = page.inner_text('.fm-list [aria-current="true"] .nm')
 
@@ -368,15 +357,15 @@ def test_folders_are_dragged_into_a_new_order_which_is_kept(pipeline_server):
         saving(drag_first_to_the_end)
         moved = start[1:] + start[:1]
         assert listed() == moved and page.inner_text('.fm-list [aria-current="true"] .nm') == shown
-        page.click('[data-act="view"][data-v="overview"]')
+        open_view(page, "overview")
         assert beside() == moved
         page.reload()
         page.wait_for_selector("#top h1")  # the address bar brings back the view it was on
         assert beside() == moved
 
         # the keyboard does the same, and the handle keeps the focus
-        page.click('[data-act="view"][data-v="settings"]')
-        page.click('[data-act="settab"][data-val="folders"]')
+        open_view(page, "settings")
+        settings_at(page, "folders")
         grip = page.locator(".fm-list .grip").last
         grip.focus()
 
@@ -394,7 +383,7 @@ def test_folders_are_dragged_into_a_new_order_which_is_kept(pipeline_server):
 def test_sources_folders_collapse_and_stay_so(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
-        go = lambda: page.click('[data-act="view"][data-v="sources"]')  # noqa: E731
+        go = lambda: open_view(page, "sources")  # noqa: E731
         folds = lambda: {f: (open_ == "true", rows) for f, open_, rows in page.eval_on_selector_all(  # noqa: E731
             "#view .sf", "all => all.map(s => [s.dataset.folder,"
             " s.querySelector('.sf-fold').getAttribute('aria-expanded'), s.querySelectorAll('.src-row').length])")}
@@ -432,8 +421,8 @@ def test_sources_folders_collapse_and_stay_so(pipeline_server):
 # What was squeezed or cut off with room to spare, by page. Each is short enough to be read whole.
 SQUEEZE = {
     "digest": ".s-foot > span, .s-foot .ind",
-    "headlines": ".hl-row .t, .hl-row .h small .at",
-    "sources": ".sf-name, .kpi em, .src-row .sr-num, .src-row .sr-pct",
+    "headlines": ".hl-row time, .hl-row .src",
+    "sources": ".sf-name, .src-count, .src-row .sr-num, .src-row .sr-pct",
     "pipeline": ".stage .st-v, .stage .st-s",
 }
 
@@ -455,11 +444,11 @@ def test_short_text_is_not_cut_off_and_source_rows_fit(pipeline_server, width):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server, {"width": width, "height": 844})
         for view, sel in SQUEEZE.items():
-            page.locator(f'[data-act="view"][data-v="{view}"]').locator("visible=true").first.click()
+            open_view(page, view)
             assert page.locator(sel).count(), view
             assert page.evaluate(cut, sel) == [], view
             if view == "headlines":  # a time stays on one line
-                assert page.evaluate("""() => [...document.querySelectorAll('.hl-row .t')]
+                assert page.evaluate("""() => [...document.querySelectorAll('.hl-row time')]
                     .filter(e => e.getClientRects().length && e.getBoundingClientRect().height > 20).length""") == 0
             if view == "sources":
                 assert page.evaluate(rows) == []
@@ -479,49 +468,49 @@ def test_short_text_is_not_cut_off_and_source_rows_fit(pipeline_server, width):
 def test_blindspots_lines_all_start_the_same_distance_in(live_server, width):
     """Headings and notes started at the page's edge, while text in the boxes under them was indented, and not
     by the same amount from one box to the next."""
-    # how far in each kind of line starts: its first text, or for chips, pictures and icons, the thing itself
+    # how far in from its panel's edge each kind of line starts: its first text for headings and notes, else its box
     starts = """() => {
-        const edge = document.querySelector('.bs').getBoundingClientRect().left;
         const text = e => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()].find(q => q.width); };
-        const lines = { '.bs > .toolbar .seg button': text,
-            '.bs-side .chips .chip': 0, '.bs > .bs-count': text, '.bs-side .tag': text, '.bs-side h3': text,
-            '.bs-buckets .kpi span': text, '.bs-row .thumb': 0, '.bs-table h3': text, '.bs-table > .note': text,
-            '.bs-th span': text, '.bs-tr .fav': 0 };
-        return Object.entries(lines).flatMap(([sel, how]) => {
-            const e = [...document.querySelectorAll(sel)].find(x => x.getClientRects().length);
-            return e ? [[sel, Math.round((how ? how(e) : e.getBoundingClientRect()).left - edge)]] : [];
+        const lines = ['h3', '.note', '.bs-say', '.bs-stats', '.bs-sub', '.bs-split', '.bs-key', '.bs-title', '.bs-peer', '.bs-heat', '.bs-pr'];
+        return [...document.querySelectorAll('.bs .panel')].filter(p => p.getClientRects().length).flatMap(p => {
+            const edge = p.getBoundingClientRect().left;
+            return lines.flatMap(sel => {
+                const e = [...p.querySelectorAll(sel)].find(x => x.getClientRects().length);
+                return e ? [[sel, Math.round((sel === 'h3' || sel === '.note' ? text(e) : e.getBoundingClientRect()).left - edge)]] : [];
+            });
         });
     }"""
-    want = 15 if width <= 700 else 19
+    want = 13 if width <= 700 else 19
     seen = set()
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, live_server, {"width": width, "height": 844})
-        page.locator('[data-act="view"][data-v="blind"]').locator("visible=true").first.click()
-        for tab in ("compare", "table"):
-            page.click(f'[data-act="bltab"][data-val="{tab}"]')
+        open_view(page, "blind")
+        for mode in ("compare", "map"):
+            page.click(f'[data-act="bltab"][data-val="{mode}"]')
             found = page.evaluate(starts)
             seen.update(sel for sel, _ in found)
-            assert [(s, x) for s, x in found if abs(x - want) > 1] == [], (tab, found)
+            assert [(s, x) for s, x in found if abs(x - want) > 1] == [], (mode, found)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        assert {".bs-side .chips .chip", ".bs > .bs-count", ".bs-side h3", ".bs-table > .note"} <= seen, seen
+        assert {"h3", ".bs-say", ".bs-stats", ".bs-split", ".bs-title", ".bs-heat"} <= seen, seen
         assert not errors, errors
         browser.close()
 
 
 @pytest.mark.ui
-def test_the_top_panel_stays_on_one_line_at_any_desktop_width(live_server):
-    """A long state dropped to a second line of its own, leaving the panel tall and disjointed."""
-    panel = """() => { const s = document.querySelector('#strip'), mid = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; },
-        state = s.querySelector('.state'), first = s.querySelector('.stats > span'), box = s.getBoundingClientRect();
-        return { oneLine: box.height < 45 && Math.abs(mid(state) - mid(first)) < 4,
-                 inside: state.getBoundingClientRect().right <= box.right }; }"""
+def test_the_top_bar_stays_on_one_line_at_any_desktop_width(live_server):
+    """A long state dropped to a second line of its own, leaving the bar tall and disjointed."""
+    bar = """() => { const mid = e => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); };
+        const items = ['#top h1', '.search-btn', '.status-btn', '.bell-pill', '[data-act="run"]'].map(q => document.querySelector(q));
+        const top = document.querySelector('#top').getBoundingClientRect();
+        return { oneLine: new Set(items.map(mid)).size === 1 && top.height < 80,
+                 inside: items.every(e => e.getBoundingClientRect().right <= top.right) }; }"""
     with sync_api.sync_playwright() as p:
         browser = p.chromium.launch()
         ctx, page = new_page(browser, (live_server,))
         page.goto(live_server)
-        page.wait_for_selector("#strip .stats")
-        for width in (1920, 1300, 1100, 950):
+        page.wait_for_selector(".status-btn")
+        for width in (1920, 1300, 1100, 950, 760):
             page.set_viewport_size({"width": width, "height": 800})
-            page.evaluate("document.querySelector('#strip .state').lastChild.textContent = 'Updating the digest · extracting facts'")
-            assert page.evaluate(panel) == {"oneLine": True, "inside": True}, width
+            page.evaluate("document.querySelector('.status-btn .t').textContent = 'Running · 3 of 8'")
+            assert page.evaluate(bar) == {"oneLine": True, "inside": True}, width
         browser.close()

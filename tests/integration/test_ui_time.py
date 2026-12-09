@@ -10,6 +10,7 @@ import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 from shots import new_page  # noqa: E402
+from ui_nav import open_view, settings_at  # noqa: E402
 
 from gz import settings  # noqa: E402
 from gz.api.state import snapshot  # noqa: E402
@@ -67,17 +68,17 @@ def test_older_story_times(pipeline_server, pipeline_db, cfg):
         page.wait_for_selector(".ov-sec")
 
         def check(expected):
-            page.click('[data-act="view"][data-v="digest"]')
+            open_view(page, "digest")
             page.click(f'.s-card[data-sid="{sid}"]')
             kpi = page.locator(".glance > *", has_text="Pickup")
             text = " ".join(kpi.inner_text().split())
             assert pickup(first, last) in text and f"{expected[0]} → {expected[1]}" in text, text
             assert f"First at {expected[0]} by" in " ".join(page.locator(".r-meta").inner_text().split())
             for view in ("overview", "digest", "blind", "coverage", "headlines", "sources", "pipeline"):
-                page.click(f'[data-act="view"][data-v="{view}"]')
+                open_view(page, view)
                 body = page.locator("body").inner_text()
                 assert not NEGATIVE.search(body), (view, NEGATIVE.search(body))
-            page.click('[data-act="view"][data-v="digest"]')
+            open_view(page, "digest")
             page.click(f'.s-card[data-sid="{sid}"]')
             page.click('[data-act="covtab"][data-val="timeline"]')
             boxes = sorted((b["x"], b["x"] + b["width"], t) for t, b in
@@ -88,12 +89,13 @@ def test_older_story_times(pipeline_server, pipeline_db, cfg):
             return [t for *_, t in boxes]
 
         check(h24)
-        page.click('[data-act="view"][data-v="settings"]')
-        page.click('[data-act="settab"][data-val="appearance"]')
+        open_view(page, "settings")
+        settings_at(page, "appearance")
         page.click('[data-act="set"][data-k="clock"][data-val="12h"]')
         ticks = check(h12)
         assert not any(re.fullmatch(r"\d\d:\d\d", t) for t in ticks), ticks
-        assert page.locator(".clock-pill .val").first.inner_text() == fmt_clock(now, now, TZ, True)
+        clock = page.locator("#status .st-row", has_text="Clock").locator("dd").text_content()  # in the status details
+        assert clock.startswith(fmt_clock(now, now, TZ, True) + " "), clock
         page.wait_for_timeout(100)
         page.clock.run_for(1000)  # let the delayed settings save fire
         page.wait_for_timeout(300)

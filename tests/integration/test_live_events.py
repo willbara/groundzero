@@ -11,6 +11,7 @@ from conftest import offline_resolver, serve_app
 from fakellama import FakeLlama
 from fastapi.testclient import TestClient
 from llmfix import router
+from ui_nav import open_view
 
 from gz import repo
 from gz.llm.services import build
@@ -131,7 +132,7 @@ def test_run_events_share_one_browser_paint(live_server):
             constructor() { super(); window.testEvents = this; }
         };""")
         page.goto(live_server)
-        page.click('[data-act="view"][data-v="pipeline"]')
+        open_view(page, "pipeline")
         result = page.evaluate("""() => {
             const paints = [], raf = window.requestAnimationFrame;
             window.requestAnimationFrame = cb => paints.push(cb);

@@ -8,6 +8,7 @@ import pytest
 from test_pipeline_cluster import STAGES, pipe, run  # noqa: F401 - pipe is a fixture
 from test_pipeline_extract import ex, lines  # noqa: F401 - ex is a fixture
 from test_pipeline_extract import run as run_facts
+from ui_nav import open_view
 
 from gz import repo
 from gz.api.state import full_state
@@ -229,7 +230,7 @@ def test_remove_button_asks_first_then_removes(pipeline_server, pipeline_db):
         page.add_init_script("try { localStorage.clear(); } catch {}")
         page.goto(live_server)
         page.wait_for_selector(".ov-sec")
-        page.click('[data-act="view"][data-v="sources"]')
+        open_view(page, "sources")
         button = page.locator(f'[data-act="askremove"][data-f="{fid}"]')
         button.scroll_into_view_if_needed()
         scrolled = page.eval_on_selector("#view", "v => v.scrollTop")
@@ -270,7 +271,7 @@ def test_open_page_drops_a_removed_feed(pipeline_server, pipeline_db):
         page.goto(live_server)
         page.wait_for_selector(".ov-sec")
         row = page.locator(f'[data-act="scope"][data-scope="feed:{fid}"]')
-        page.click('[data-act="view"][data-v="digest"]')
+        open_view(page, "digest")
         assert row.count() == 1
         page.clock.resume()
         page.wait_for_timeout(500)  # the live-updates connection
@@ -278,8 +279,8 @@ def test_open_page_drops_a_removed_feed(pipeline_server, pipeline_db):
             httpx.delete(f"{live_server}api/feeds/{fid}").raise_for_status()
         page.wait_for_selector("#dList")  # reloaded, on the view it was on
         for view in ("digest", "blind", "coverage", "headlines", "saved", "sources", "pipeline", "overview"):
-            page.click(f'[data-act="view"][data-v="{view}"]')
-        page.click('[data-act="view"][data-v="digest"]')
+            open_view(page, view)
+        open_view(page, "digest")
         assert row.count() == 0
         for card in page.locator('.s-card[data-act="story"]').all():
             card.click()

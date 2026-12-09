@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
+from ui_nav import open_view, settings_at
 
 from gz import repo
 from gz.api.state import full_state
@@ -54,15 +55,15 @@ def test_saved_view_and_the_keep_setting(pipeline_server, pipeline_db):
         page.add_init_script("try { localStorage.clear(); } catch {}")
         page.goto(pipeline_server)
         page.wait_for_selector(".ov-sec")
-        badge = page.locator('[data-act="view"][data-v="saved"] .badge')
+        badge = page.locator('#rail [data-act="view"][data-v="saved"] .nav-n')
 
         def saved_titles():
-            page.click('[data-act="view"][data-v="saved"]')
-            return page.locator(".fcard .h").all_inner_texts()
+            open_view(page, "saved")
+            return page.locator(".sv-bm .h").all_inner_texts()
 
         def flip():
-            page.click('[data-act="view"][data-v="settings"]')
-            page.click('[data-act="settab"][data-val="data"]')
+            open_view(page, "settings")
+            settings_at(page, "data")
             page.click('[data-act="toggle"][data-k="keepSaved"]')
 
         assert sorted(saved_titles()) == sorted(titles.values()) and badge.inner_text() == "2"
@@ -73,7 +74,7 @@ def test_saved_view_and_the_keep_setting(pipeline_server, pipeline_db):
         assert badge.inner_text() == "2"
         assert sorted(saved_titles()) == sorted(titles.values())
         # an old saved article can still be removed
-        page.locator(".fcard", has_text=titles[OLD]).locator('[data-act="unsave"]').click()
+        page.locator(".sv-bm", has_text=titles[OLD]).locator('[data-act="unsave"]').click()
         assert saved_titles() == [titles[RECENT]]
         page.clock.run_for(1000)  # let the delete and the settings save go out
         page.wait_for_timeout(500)

@@ -13,6 +13,7 @@ from conftest import serve_app
 from fastapi.testclient import TestClient
 from feedfix import fake_resolver
 from PIL import Image
+from ui_nav import open_view
 
 from gz import db as gzdb
 from gz import repo
@@ -281,7 +282,7 @@ def test_a_storys_picture_follows_the_choice_of_its_title(cfg, empty_db, picture
                     assert page.get_attribute(f"{box} .thumb img", "src") == f"api/images/{stored[shown]}", box
 
             check(".ov-lead")
-            page.click('[data-act="view"][data-v="digest"]')
+            open_view(page, "digest")
             check(".s-card")
             check(".r-head")
             browser.close()
@@ -325,9 +326,9 @@ def test_the_page_shows_the_copy_or_a_placeholder_in_the_same_place(cfg, empty_d
                        else (outside.append(r.request.url), r.abort()))
             page.goto(url)
             page.wait_for_selector(".ov-sec")
-            page.click('[data-act="view"][data-v="saved"]')
-            page.wait_for_function("[...document.querySelectorAll('.fcard .thumb img')].some(i => i.naturalWidth > 0)")
-            page.click('[data-act="view"][data-v="headlines"]')
+            open_view(page, "saved")
+            page.wait_for_function("[...document.querySelectorAll('.sv-bm .thumb img')].some(i => i.naturalWidth > 0)")
+            open_view(page, "headlines")
             page.click('[data-act="scope"][data-scope="feed:a"]')
             page.wait_for_function("document.querySelectorAll('.fcard').length === 2")
             page.wait_for_function("document.querySelector('.fcard .thumb img')?.naturalWidth > 0")
@@ -340,9 +341,9 @@ def test_the_page_shows_the_copy_or_a_placeholder_in_the_same_place(cfg, empty_d
             for f in images.directory(empty_db.path).iterdir():
                 f.unlink()
             page.reload()
-            page.click('[data-act="view"][data-v="saved"]')
-            page.wait_for_function("document.querySelectorAll('.fcard .thumb.ph').length === 1")
-            assert page.locator(".fcard .thumb img").count() == 0
+            open_view(page, "saved")
+            page.wait_for_function("document.querySelectorAll('.sv-bm .thumb.ph').length === 1")
+            assert page.locator(".sv-bm .thumb img").count() == 0
             browser.close()
     finally:
         next(server, None)

@@ -12,6 +12,7 @@ from conftest import serve_app
 from fastapi.testclient import TestClient
 from feedfix import fake_resolver
 from PIL import Image
+from ui_nav import open_view
 
 from gz import repo
 from gz.ingest import icons
@@ -258,7 +259,7 @@ def test_the_page_shows_the_icon_or_the_initials(world):
             tab.route("**/*", lambda r: r.continue_() if r.request.url.startswith(url)
                       else (outside.append(r.request.url), r.abort()))
             tab.goto(url)
-            tab.click('[data-act="view"][data-v="sources"]')
+            open_view(tab, "sources")
             tab.wait_for_function("document.querySelectorAll('#view .src-row .fav img').length === 6 && "
                                   "[...document.querySelectorAll('#view .src-row .fav img')].every(i => i.naturalWidth > 0)")
             assert tab.locator('#view .src-row .fav[data-mono="ST"]:not(:has(img))').count() == 1  # the trap

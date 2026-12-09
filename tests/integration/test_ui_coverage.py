@@ -6,6 +6,7 @@ from datetime import timedelta
 
 import pytest
 from conftest import offline_resolver, serve_app
+from ui_nav import choose, open_view
 
 from gz import repo, settings
 from gz.models import Article, Feed, Folder
@@ -43,19 +44,19 @@ def test_coverage_preferences_sort_filter_and_survive_reload(cfg, empty_db):
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(base + "#coverage?scope=folder:test")
         order = page.locator(".cv-story")
-        minimum = page.get_by_label("Minimum independent sources")
-        sort = page.get_by_label("Sort by")
+        sources = page.locator('[data-act="cgsources"]')
         ids = lambda: order.evaluate_all("rows => rows.map(r => r.dataset.id)")  # noqa: E731
         sync_api.expect(order).to_have_count(1)
         assert ids() == ["s1"]
-        assert page.locator(".cv-side").evaluate("panel => getComputedStyle(panel).position") == "relative"
-        minimum.select_option("2")
+        choose(page, "cvmin", "2")
+        sync_api.expect(order).to_have_count(3)
         assert ids() == ["s1", "s2", "s3"]
-        sort.select_option("newest")
+        choose(page, "cvsort", "newest")
         assert ids() == ["s3", "s2", "s1"]
         order.first.click()
 
-        page.get_by_role("button", name="Compare sources · All").click()
+        sync_api.expect(sources).to_have_text("Sources: All 7")
+        sources.click()
         dialog = page.locator("#modal")
         dialog.get_by_role("button", name="Clear").click()
         dialog.get_by_role("button", name="Save").click()
@@ -64,28 +65,36 @@ def test_coverage_preferences_sort_filter_and_survive_reload(cfg, empty_db):
             dialog.locator(f'[value="{fid}"]').check()
         dialog.get_by_role("button", name="Save").click()
         with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
-            sort.select_option("gaps")
+            choose(page, "cvsort", "gaps")
         assert ids() == ["s2", "s1", "s3"]
-        sync_api.expect(order.last).to_have_attribute("aria-pressed", "true")
-        detail = page.locator(".cv-side")
-        sync_api.expect(detail.get_by_role("heading", name="No data 2")).to_be_visible()
-        assert detail.get_by_role("heading", name="No coverage in this window", exact=False).count() == 0
+        # the story picked stays open under its row: of the five, a paused and a stale source have no data
+        sync_api.expect(order.last).to_have_attribute("aria-expanded", "true")
+        missed = page.locator(".cv-spread h4", has_text="Didn't run it")
+        sync_api.expect(missed).to_have_text("Didn't run it 0 2 no data")
         order.first.click()
-        sync_api.expect(detail.get_by_role("heading", name="No coverage in this window 2")).to_be_visible()
-        sync_api.expect(detail.get_by_role("heading", name="No data 1")).to_be_visible()
+        sync_api.expect(missed).to_have_text("Didn't run it 2 1 no data")
 
         page.reload()
-        sync_api.expect(sort).to_have_value("gaps")
-        sync_api.expect(minimum).to_have_value("2")
-        sync_api.expect(page.get_by_role("button", name="Compare sources · 5")).to_be_visible()
+        sync_api.expect(page.locator('[data-menu="cv-sort"] > summary')).to_contain_text("Sort: Biggest gaps")
+        sync_api.expect(page.locator('[data-menu="cv-min"] > summary')).to_contain_text("At least 2 sources")
+        sync_api.expect(sources).to_have_text("Sources: 5 of 7")
         assert ids() == ["s2", "s1", "s3"]
+        # the feed view: the same stories as cards, each source an icon under its kind; kept across a reload
+        page.click('[data-act="cvview"][data-val="feed"]')
+        cards = page.locator(".cvf-card")
+        sync_api.expect(cards).to_have_count(3)
+        assert cards.first.locator(".cvf-src").count() == 5 and cards.first.locator(".cvf-src.nd").count() == 1
+        page.reload()
+        sync_api.expect(cards).to_have_count(3)
+        page.click('[data-act="cvview"][data-val="grid"]')
+        sync_api.expect(order).to_have_count(3)
         page.goto(base + "#coverage?scope=folder:other")
-        sync_api.expect(page.get_by_role("button", name="Compare sources · All")).to_be_visible()
+        sync_api.expect(sources).to_have_text("Sources: All 1")
         page.goto(base + "#coverage?scope=folder:test")
         with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
-            minimum.select_option("10")
-        sync_api.expect(page.get_by_text("No stories meet the minimum of 10 independent sources.")).to_be_visible()
-        page.click('[data-act="view"][data-v="digest"]')
+            choose(page, "cvmin", "10")
+        sync_api.expect(page.get_by_text("No Test News story has 10 or more independent sources yet.")).to_be_visible()
+        open_view(page, "digest")
         sync_api.expect(page.locator(".s-card")).to_have_count(1)  # app-wide threshold is still 5
         browser.close()
     assert not errors, errors

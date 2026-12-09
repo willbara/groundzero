@@ -7,6 +7,7 @@ from feedfix import FX
 pytest.importorskip("playwright")
 from playwright.sync_api import sync_playwright  # noqa: E402
 from shots import new_page  # noqa: E402
+from ui_nav import choose, open_view, settings_at  # noqa: E402
 
 
 def _close(page):
@@ -47,7 +48,7 @@ def _click_through(page):
         _clickall(page, '[data-act="ovexp"]', 2)
         _clickall(page, '[data-act="markseen"]', 1)
         # digest: open stories, toggle panels, open the article modal and compare
-        page.click('[data-act="view"][data-v="digest"]')
+        open_view(page, "digest")
         _clickall(page, '.s-card[data-act="story"]', 3)
         page.click('.s-card[data-act="story"]')
         _clickall(page, '[data-act="gate"]', 1)
@@ -73,18 +74,27 @@ def _click_through(page):
                 page.clock.run_for(4000)
                 break
         # bookmarks
-        page.click('[data-act="view"][data-v="headlines"]')
+        open_view(page, "headlines")
         page.locator('[data-act="bookmark"]').first.click()
         for g in ("feed", "hour", "story"):
-            page.click(f'[data-act="hlgroup"][data-val="{g}"]')
+            choose(page, "hlgroup", g)
+        # the feed view: a row per article with its picture, the same articles as the compact list; kept across a reload
+        rows = page.locator(".hl-row").count()
+        page.click('[data-act="hllook"][data-val="feed"]')
+        assert page.locator(".hlf-row").count() == rows and page.locator(".hl-row").count() == 0
+        page.reload()
+        assert page.locator(".hlf-row").count() == rows
+        page.click('[data-act="hllook"][data-val="list"]')
+        assert page.locator(".hl-row").count() == rows
         page.fill("#hlSearch", FX.articles[0].title)
-        page.click('[data-act="view"][data-v="saved"]')
-        assert page.locator(".fcard").count() >= 1
+        open_view(page, "saved")
+        assert page.locator(".sv-bm").count() >= 1
         # blindspots, coverage, sources (+ feed settings modal)
-        page.click('[data-act="view"][data-v="blind"]')
-        page.click('[data-act="view"][data-v="coverage"]')
-        page.click('[data-act="cgn"][data-val="all"]')
-        page.click('[data-act="view"][data-v="sources"]')
+        open_view(page, "blind")
+        open_view(page, "coverage")
+        if page.locator('[data-act="cgn"]').count():  # "Show more", when there are more
+            page.locator('[data-act="cgn"]').first.click()
+        open_view(page, "sources")
         page.locator('[data-act="feedcfg"]').first.click()
         page.click('#modal [data-act="fttest"]')
         _close(page)
@@ -94,22 +104,23 @@ def _click_through(page):
         page.keyboard.press("ArrowDown")
         page.keyboard.press("Enter")
         # pipeline: run now, let the fast run finish
-        page.click('[data-act="view"][data-v="pipeline"]')
+        open_view(page, "pipeline")
         page.click('[data-act="run"]')
         page.clock.run_for(15000)
         # settings: a few controls
-        page.click('[data-act="view"][data-v="settings"]')
-        page.click('[data-act="settab"][data-val="model"]')
+        open_view(page, "settings")
+        settings_at(page, "model")
         choices = page.locator('[data-act="set"][data-k="provider"]')
         assert choices.evaluate_all("els => els.map(e => e.dataset.val)") == ["local", "off"]
         assert "API" not in page.inner_text("#view")
         page.click('[data-act="set"][data-k="provider"][data-val="off"]')
         page.click('[data-act="set"][data-k="provider"][data-val="local"]')
-        page.click('[data-act="settab"][data-val="data"]')
+        settings_at(page, "data")
         page.get_by_role("switch", name="Developer tools").click()
-        page.click('[data-act="settab"][data-val="extraction"]')
+        settings_at(page, "extraction", advanced=True)
         page.click('[data-act="toggle"][data-k="showDropped"]')
-        page.click('[data-act="theme"]')
+        settings_at(page, "appearance")
+        page.click('[data-k="theme"][data-val="light"]')
         # let the wire deliver held articles and edits
-        page.click('[data-act="view"][data-v="overview"]')
+        open_view(page, "overview")
         page.clock.run_for(120_000)

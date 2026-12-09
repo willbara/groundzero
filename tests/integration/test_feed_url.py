@@ -4,6 +4,7 @@ from __future__ import annotations
 import pytest
 from conftest import serve_app
 from fastapi.testclient import TestClient
+from ui_nav import open_view
 
 from gz import repo
 from gz.ingest import opml
@@ -88,7 +89,7 @@ def test_the_address_is_edited_in_feed_settings(app, empty_db):
             errors: list[str] = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(url)
-            page.click('[data-act="view"][data-v="sources"]')
+            open_view(page, "sources")
             page.click(f'#view [data-act="feedcfg"][data-f="{fid}"]')
             field, go = page.locator("#furlIn"), page.locator("#furlForm .btn")
             toasted = lambda text: page.wait_for_function(  # noqa: E731

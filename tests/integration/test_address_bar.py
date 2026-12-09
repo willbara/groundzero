@@ -5,6 +5,7 @@ from __future__ import annotations
 from urllib.parse import urlparse
 
 import pytest
+from ui_nav import open_view, settings_at
 
 
 @pytest.mark.ui
@@ -35,7 +36,7 @@ def test_refresh_and_back_keep_the_view_scope_and_settings_tab(pipeline_server):
 
         assert view_part() == "overview"
 
-        page.click('[data-act="view"][data-v="digest"]')
+        open_view(page, "digest")
         heading("Daily digest")
         assert view_part() == "digest"
 
@@ -48,14 +49,14 @@ def test_refresh_and_back_keep_the_view_scope_and_settings_tab(pipeline_server):
         heading("Daily digest")
         assert fragment() == before and scoped_to_a_folder()
 
-        page.click('[data-act="view"][data-v="settings"]')
+        open_view(page, "settings")
         heading("Settings")
-        page.click('[data-act="settab"][data-val="folders"]')
+        settings_at(page, "folders")
         assert view_part() == "settings/folders"
 
         page.go_back()
         heading("Settings")
-        assert view_part() == "settings/appearance"  # Settings opens on its first tab
+        assert view_part() == "settings/appearance"  # Settings opens at its first section
 
         page.go_back()
         heading("Daily digest")
@@ -67,11 +68,12 @@ def test_refresh_and_back_keep_the_view_scope_and_settings_tab(pipeline_server):
         page.go_forward()
         heading("Daily digest")
 
-        page.click('[data-act="view"][data-v="settings"]')
-        page.click('[data-act="settab"][data-val="folders"]')
+        open_view(page, "settings")
+        settings_at(page, "folders")
         page.reload()
         heading("Settings")
-        assert page.get_attribute("#settab-folders", "aria-selected") == "true"
+        page.wait_for_selector(".sp-subpage")
+        assert page.inner_text(".sp-subpage h2") == "Folders"
 
         # an address naming things that no longer exist opens the view it names, without the scope
         page.evaluate("history.replaceState(null, '', '#digest?scope=folder:nope&story=nope')")

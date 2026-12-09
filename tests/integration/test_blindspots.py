@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pytest
+from ui_nav import choose, open_view
 
 from gz import repo
 from gz.api.state import closest_articles
@@ -87,8 +88,8 @@ def test_the_page_counts_what_a_source_missed_and_compares_two_sides(live_server
         mine, other = ok[0], ok[-1]
         missed = {s for s, w in stories.items() if mine not in w}
 
-        page.click('[data-act="view"][data-v="blind"]')
-        page.click(f'[data-act="blfolder"][data-val="{folder}"]')
+        open_view(page, "blind")
+        choose(page, "blfolder", folder)
 
         # an outlet in the sidebar becomes Side A, and the sidebar shows it as chosen
         mine_row = f'#side [data-act="scope"][data-scope="feed:{mine}"]'
@@ -98,27 +99,29 @@ def test_the_page_counts_what_a_source_missed_and_compares_two_sides(live_server
         page.click('[data-act="blpick"][data-for="b"]')
         page.click('[data-act="pickset"][data-type=":rest"]')
         page.click('[data-act="picksave"]')
-        page.click('[data-act="blbucket"][data-val="b"]')
         rows = lambda: set(page.eval_on_selector_all(".bs-row", "r => r.map(e => e.dataset.sid)"))  # noqa: E731
-        assert rows() == missed
-        if missed:
-            first = page.locator(".bs-row").first
-            assert first.locator(".bs-near").count() == 0  # only when asked for
-            first.locator('[data-act="blclose"]').click()
-            page.wait_for_selector(".bs-near-head, .bs-near .note:not(:text('Looking'))")
-            assert "may be unrelated" in first.locator(".bs-near").inner_text().lower()
+        if not missed:  # an empty group takes no room in the bar
+            assert page.locator('.bs-seg[data-val="b"]').count() == 0
+        else:
+            page.click('.bs-seg[data-val="b"]')
             assert rows() == missed
-            first.locator('[data-act="blclose"]').click()
+            first = page.locator(".bs-row").first
+            assert first.locator(".bs-near").count() == 0  # only when the row is opened
+            first.locator('[data-act="blopen"]').click()
+            page.wait_for_selector(".bs-near-row, .bs-near .note:not(:text('Looking'))")
+            assert "may be about something else" in first.locator(".bs-near").inner_text().lower()
+            assert rows() == missed
+            first.locator('[data-act="blopen"]').click()
             assert page.locator(".bs-near").count() == 0
         page.reload()  # the address bar brings Blindspots back
         page.wait_for_selector('[data-act="view"][data-v="blind"][aria-current="page"]')
-        page.click(f'[data-act="blfolder"][data-val="{folder}"]')  # a reload shows the first folder again
+        choose(page, "blfolder", folder)  # a reload shows the first folder again
         assert "active" in page.get_attribute(mine_row, "class")  # Side A is kept across a reload
 
         # compare: the four groups are the stories, each once
-        page.click('[data-act="view"][data-v="blind"]')
+        open_view(page, "blind")
         page.click('[data-act="bltab"][data-val="compare"]')
-        page.click(f'[data-act="blfolder"][data-val="{folder}"]')
+        choose(page, "blfolder", folder)
         for side, feed in (("a", mine), ("b", other)):
             page.click(f'[data-act="blpick"][data-for="{side}"]')
             page.click('[data-act="pickset"][data-type=":none"]')
@@ -129,37 +132,42 @@ def test_the_page_counts_what_a_source_missed_and_compares_two_sides(live_server
                 "b": {s for s, w in stories.items() if other in w and mine not in w},
                 "none": {s for s, w in stories.items() if mine not in w and other not in w}}
         for bucket, ids in want.items():
-            page.click(f'[data-act="blbucket"][data-val="{bucket}"]')
-            assert int(page.inner_text(f'[data-act="blbucket"][data-val="{bucket}"] b')) == len(ids), bucket
+            part = page.locator(f'.bs-seg[data-val="{bucket}"]')
+            if not ids:  # an empty group takes no room in the bar
+                assert part.count() == 0, bucket
+                continue
+            part.click()
+            assert int(page.inner_text(f'.bs-key [data-val="{bucket}"] b')) == len(ids), bucket
             assert rows() == ids, bucket
         # choosing side A's source for side B takes it off side A, never both
         page.click('[data-act="blpick"][data-for="b"]')
         page.click('[data-act="pickset"][data-type=":rest"]')
         page.click('[data-act="picksave"]')
-        assert "Everyone else" in page.inner_text(".bs-sides")
+        assert "Everyone else" in page.inner_text('[data-act="blpick"][data-for="b"]')
 
-        # the table: every source of the folder once, a broken one set apart and never said to have missed anything
-        page.click('[data-act="bltab"][data-val="table"]')
+        # the source map: each source of the folder once, a broken one set apart, never said to have missed anything
+        page.click('[data-act="bltab"][data-val="map"]')
         table = page.eval_on_selector_all('[data-act="blsource"]', "r => r.map(e => e.dataset.f)")
-        assert sorted(table) == sorted(f for f, x in feeds.items() if x["folder"] == folder)
-        if broken:
-            page.click(f'[data-act="blsource"][data-f="{broken[0]}"]')
-            assert page.locator(".bs-row").count() == 0 and "No data" in page.inner_text(".bs")
-            page.click('[data-act="bltab"][data-val="table"]')
+        assert len(table) == len(set(table)) and set(table) <= {f for f, x in feeds.items() if x["folder"] == folder}
+        assert not set(broken) & set(table)
+        left_out = page.locator(".bs-map .note", has_text="Not shown")
+        for f in broken:
+            assert feeds[f]["name"] in left_out.inner_text()
 
         # a row leads to what that source didn't have
-        page.click(f'[data-act="blsource"][data-f="{other}"]')
-        assert rows() == {s for s, w in stories.items() if other not in w}
+        if other in table:
+            page.click(f'[data-act="blsource"][data-f="{other}"]')
+            assert rows() == {s for s, w in stories.items() if other not in w}
 
         # stories only one source ran moved to All headlines, as a filter
-        page.click('[data-act="view"][data-v="digest"]')
+        open_view(page, "digest")
         page.click('#side [data-act="scope"][data-scope="all"]')
         page.locator('[data-act="gosingles"]').first.click()
-        assert page.get_attribute('[data-act="hlone"][data-val="one"]', "aria-pressed") == "true"
+        assert page.get_attribute('[data-act="hlcov"][data-val="one"]', "aria-pressed") == "true"
 
         page.set_viewport_size({"width": 390, "height": 844})
-        page.locator('[data-act="view"][data-v="blind"]').first.click()
-        for tab in ("compare", "table"):
+        open_view(page, "blind")
+        for tab in ("compare", "map"):
             page.click(f'[data-act="bltab"][data-val="{tab}"]')
             assert page.evaluate("document.documentElement.scrollWidth") <= 390, tab
         assert not errors, errors

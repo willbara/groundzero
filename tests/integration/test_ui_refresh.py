@@ -5,6 +5,7 @@ import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 from shots import new_page  # noqa: E402
+from ui_nav import open_view, settings_at  # noqa: E402
 
 
 def open_page(p, url):
@@ -22,7 +23,7 @@ def open_page(p, url):
 def test_each_stage_tile_says_where_its_number_is_from_and_lists_what_it_counts(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
-        page.click('[data-act="view"][data-v="pipeline"]')
+        open_view(page, "pipeline")
         tiles = page.locator("#stages .stage")
         assert tiles.count() == 8 and all(t.locator(".st-src").count() == 1 for t in tiles.all())
         for k in ("tally", "extract", "verify", "diff"):
@@ -40,14 +41,14 @@ def test_each_stage_tile_says_where_its_number_is_from_and_lists_what_it_counts(
 def test_developer_tools_hide_diagnostics_and_leave_pipeline_accessible(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
-        page.goto(pipeline_server + "#settings/model")
+        page.goto(pipeline_server + "#settings/servers")
         page.wait_for_selector("#srvBoard .srv")
         assert page.locator("#srvBoard .srv").count() == 3 and page.locator("#srvBoard .srv-link").count() == 2
         assert "outside Groundzero" in page.locator(".srv-meta").inner_text()  # tests run no systemd units
         assert page.locator('#srvBoard [data-act="srv"]').count() == 0
         assert page.locator(".frz").count() == 0
         assert page.locator(".srv-meta-line").count() == 0
-        page.click('[data-act="view"][data-v="pipeline"]')
+        open_view(page, "pipeline")
         assert page.locator("#stages .stage").count() == 8
         page.goto(pipeline_server + "#settings/data")
         toggle = page.get_by_role("switch", name="Developer tools")
@@ -57,13 +58,16 @@ def test_developer_tools_hide_diagnostics_and_leave_pipeline_accessible(pipeline
             page.clock.run_for(500)
         page.reload()
         sync_api.expect(toggle).to_have_attribute("aria-checked", "true")
-        page.click('[data-act="settab"][data-val="model"]')
-        sync_api.expect(page.locator(".srv-meta-line")).to_have_count(3)
+        settings_at(page, "servers")
+        sync_api.expect(page.locator(".srv-meta-line")).to_have_count(1)  # the app's line; each model server has a grid
+        sync_api.expect(page.locator(".srv-facts")).to_have_count(2)
+        settings_at(page, "diagnostics")
         assert page.locator(".frz dl div").count() >= 8  # the frozen settings, read from the server
-        page.click('[data-act="settab"][data-val="data"]')
+        settings_at(page, "data")
         toggle.click()
-        page.click('[data-act="settab"][data-val="model"]')
-        assert page.locator(".frz").count() == 0
+        assert page.locator("#set-diagnostics").count() == 0
+        settings_at(page, "servers")
+        assert page.locator(".frz").count() == 0 and page.locator(".srv-meta-line").count() == 0
         browser.close()
     assert not errors, errors
 
@@ -99,7 +103,7 @@ def test_a_restarted_server_shows_restarting_until_it_answers(pipeline_server):
         chat["real"] = page.request.get(pipeline_server.rstrip("/") + "/api/servers").json()
         page.route("**/api/servers", board)
         page.route("**/api/servers/chat/restart", control)
-        page.goto(pipeline_server + "#settings/model")
+        page.goto(pipeline_server + "#settings/servers")
         pill = page.locator("#srvBoard .srv-chat .srv-state")
         sync_api.expect(pill).to_have_text("Running")
         page.click('#srvBoard [data-act="srv"][data-s="chat"][data-a="restart"]')
@@ -122,28 +126,30 @@ def test_a_restarted_server_shows_restarting_until_it_answers(pipeline_server):
 def test_a_watch_word_tags_its_stories_and_a_muted_story_folds_away(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
-        page.goto(pipeline_server + "#settings/mute")  # the old name still finds the tab
+        page.goto(pipeline_server + "#settings/mute")  # the old name still finds the section
         page.wait_for_selector("#alertIn")
         page.click('[data-act="set"][data-k="alertMin"][data-val="2"]')
         word = page.evaluate("""async () => { const m = await import('/js/state.js');
             return m.multi()[0].title.split(/\\W+/).find(w => w.length > 5); }""")
         page.fill("#alertIn", word)
         page.press("#alertIn", "Enter")
-        # every match is listed (in a box that scrolls), each with its picture, and a click opens it
+        # every match is listed on a page of its own, each with its picture, and a click opens it
         n = page.evaluate("async () => (await import('/js/alerts.js')).alerting().length")
-        rows = page.locator(".fl-right .fl-box").first.locator(".fl-story")
+        assert page.locator('[data-act="setsub"][data-val="matches"]').inner_text().endswith(f"{n} stor{'y' if n == 1 else 'ies'}")
+        settings_at(page, "matches")
+        rows = page.locator(".sp-subpage .fl-story")
         assert n >= 1 and rows.count() == n and rows.locator(".thumb").count() == n
-        assert page.locator(".fl-right .fl-box").first.locator(".fl-list").evaluate("e => getComputedStyle(e).overflowY") == "auto"
         title = rows.first.locator("b").inner_text()
         rows.first.click()
         sync_api.expect(page.locator("#dRead")).to_contain_text(title)
         page.goto(pipeline_server + "#settings/filters")
         page.wait_for_selector("#alertIn")
-        page.click('[data-act="view"][data-v="digest"]')
+        open_view(page, "digest")
         first = page.locator('.s-card[data-act="story"]').first
         assert word.lower() in first.locator(".al-tag").inner_text().lower()
         sid = first.get_attribute("data-id")
         first.click()
+        page.click("#dRead .r-more > summary")  # Mute is under the story's other actions
         page.click(f'#dRead [data-act="mutestory"][data-id="{sid}"]')
         assert page.locator(f'.s-card[data-id="{sid}"]').count() == 0 and page.locator(".muted-row").count() >= 1
         with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
@@ -211,7 +217,7 @@ def test_model_files_switch_the_chat_model_and_back(pipeline_server, cfg):
     Path(cfg.embed.model).symlink_to(TESTED["embed"])
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
-        page.goto(pipeline_server + "#settings/model")
+        page.goto(pipeline_server + "#settings/models")
         rows = page.locator("#mdlFiles .mf-file")
         sync_api.expect(rows).to_have_count(4)
         row = lambda n: page.locator("#mdlFiles .mf-file", has_text=n)  # noqa: E731
@@ -308,10 +314,11 @@ def test_starting_the_chat_model_asks_which_articles_runs_read(pipeline_server):
         page.route("**/api/trial", trial)
         page.goto(pipeline_server + "#settings/model")
         page.reload()
-        page.wait_for_selector("#srvBoard .srv-chat")
+        page.wait_for_selector('[data-act="set"][data-k="provider"]')
         if page.locator('[data-act="set"][data-k="provider"][data-val="local"][aria-pressed="false"]').count():
             page.click('[data-act="set"][data-k="provider"][data-val="local"]')
         sync_api.expect(page.locator('[data-act="set"][data-k="chatServer"]')).to_have_count(2)
+        settings_at(page, "servers")
         page.click('#srvBoard [data-act="srvprof"][data-s="chat"][data-p="gpu"]')    # stopped: saved for next time
         sync_api.expect(page.locator(".toast", has_text="on the GPU next time")).to_have_count(1)
         page.click('#srvBoard [data-act="srvlog"][data-s="chat"]')
@@ -345,7 +352,7 @@ def test_model_files_compare_the_benchmark_of_the_prompt_in_use(pipeline_server,
     monkeypatch.setenv("GZ_BENCH_FILE", str(bench))
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
-        page.goto(pipeline_server + "#settings/model")
+        page.goto(pipeline_server + "#settings/models")
         sync_api.expect(page.locator("#mdlFiles .mf-table thead th")).to_have_text(["Model", "Actions"])
         assert page.locator(".mf-line, .mf-bench-note").count() == 0
         page.request.put(pipeline_server + "api/settings", data={"developerTools": True})
@@ -360,7 +367,7 @@ def test_model_files_compare_the_benchmark_of_the_prompt_in_use(pipeline_server,
         page.reload()
         sync_api.expect(page.locator(".mf-bench-note")).to_contain_text("No benchmark for the current prompt")
         assert page.locator(".mf-table .mf-num").count() == 0
-        page.click('[data-act="view"][data-v="pipeline"]')
+        open_view(page, "pipeline")
         assert page.locator("#view").inner_text().count("Model benchmark") == 0
         browser.close()
     assert not errors, errors
@@ -372,7 +379,7 @@ def test_refresh_all_shows_the_count_before_posting(pipeline_server):
 
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
-        page.click('[data-act="view"][data-v="digest"]')
+        open_view(page, "digest")
         page.evaluate("""async () => {
             const { st } = await import('/js/state.js');
             const { renderView } = await import('/js/render/chrome.js');

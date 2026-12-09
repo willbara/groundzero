@@ -9,6 +9,7 @@ from datetime import timedelta
 import pytest
 from conftest import make_cfg, offline_resolver, serve_app
 from fastapi.testclient import TestClient
+from ui_nav import open_view, settings_at
 
 from gz import backup, repo, settings
 from gz.db import Database
@@ -297,8 +298,8 @@ def test_export_and_restore_on_the_page(cfg, full, tmp_path):
             errors: list[str] = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(url)
-            page.click('[data-act="view"][data-v="settings"]')
-            page.click('[data-act="settab"][data-val="data"]')
+            open_view(page, "settings")
+            settings_at(page, "data")
             for act, ending in (("export", ".json"), ("exportopml", ".opml"), ("dbcopy", ".db")):
                 with page.expect_download() as got:
                     page.click(f'[data-act="{act}"]')
@@ -339,14 +340,14 @@ def test_export_and_restore_on_the_page(cfg, full, tmp_path):
             page.wait_for_selector("#modal[open] .rs")
             page.click('[data-act="restoreapply"]')
             page.wait_for_function("document.querySelector('#toast').textContent.includes('Restored 2 sources')")
-            page.wait_for_selector('#settab-data[aria-selected="true"]')  # back where it was
+            page.wait_for_selector('.sp-toc [data-val="data"][aria-current="true"]')  # back where it was
             assert [f.id for f in repo.list_feeds(db.conn)] == ["alpha", "beta", "gamma"]
             assert settings.load(db.conn)["deleteAfter"] == 0 and settings.load(db.conn)["theme"] == "dark"
-            page.click('[data-act="view"][data-v="saved"]')
+            open_view(page, "saved")
             assert "Kept story" in page.inner_text("#view")
 
             # with nothing left to add, Restore waits for the settings to be chosen
-            page.click('[data-act="view"][data-v="settings"]')
+            open_view(page, "settings")
             page.set_input_files("#restoreIn", str(file))
             page.wait_for_selector("#modal[open] .rs")
             go = page.locator('[data-act="restoreapply"]')

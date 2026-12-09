@@ -4,6 +4,7 @@ from __future__ import annotations
 import pytest
 from conftest import serve_app
 from feedfix import fake_resolver
+from ui_nav import open_view
 
 from gz import repo
 from gz.server import create_app
@@ -58,7 +59,7 @@ def test_adding_the_first_source_on_the_page(new_install):
             errors: list[str] = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(url)
-            page.click('[data-act="view"][data-v="sources"]')
+            open_view(page, "sources")
 
             def add(name: str):
                 page.locator('[data-act="addfeed"]:visible').first.click()
@@ -76,7 +77,7 @@ def test_adding_the_first_source_on_the_page(new_install):
             page.click('[data-act="savefeed"]')
             page.wait_for_function("document.querySelector('#toast').textContent.includes('Second added to World')")
             for view in ("overview", "digest", "blind", "coverage", "headlines", "saved", "pipeline", "settings", "sources"):
-                page.click(f'[data-act="view"][data-v="{view}"]')
+                open_view(page, view)
             assert page.locator('#view [data-act="askremove"]').count() == 2
             browser.close()
     finally:

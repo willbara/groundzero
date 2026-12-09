@@ -6,6 +6,7 @@ from datetime import timedelta
 import pytest
 from conftest import offline_resolver, serve_app
 from fastapi.testclient import TestClient
+from ui_nav import open_view, settings_at
 
 from gz import repo, settings
 from gz.ingest import opml
@@ -169,8 +170,8 @@ def test_folders_on_the_page(world):
             _, other = new_page(browser, (url,))  # a second open tab
             other.on("pageerror", lambda e: errors.append(str(e)))
             other.goto(url)
-            other.click('[data-act="view"][data-v="sources"]')
-            page.click('[data-act="view"][data-v="sources"]')
+            open_view(other, "sources")
+            open_view(page, "sources")
             def follows(js: str) -> None:
                 """The other tab catches up from the server's event (its clock is frozen, so run its timers)."""
                 for _ in range(100):
@@ -198,7 +199,7 @@ def test_folders_on_the_page(world):
             assert page.evaluate("window.stayed") is True
             games = repo.list_folders(db.conn)[-1].id
             assert "Empty" in page.inner_text(f'section[data-folder="{games}"]')
-            assert [h.lower() for h in heads(page)][-1] == "games" and "Games" in page.inner_text("#side")
+            assert [h.lower() for h in heads(page)][-1] == "games" and "Games" in page.text_content("#side")  # listed, though hidden on this page
             follows("document.querySelectorAll('#view section[data-folder]').length === 3")
 
             # a taken name is refused and the dialog stays
@@ -210,9 +211,9 @@ def test_folders_on_the_page(world):
             page.click('.modal [data-act="close"] >> nth=0')
 
             # an empty folder gets no section in the story views
-            page.click('[data-act="view"][data-v="digest"]')
+            open_view(page, "digest")
             assert "games" not in page.inner_text("#view").lower()
-            page.click('[data-act="view"][data-v="sources"]')
+            open_view(page, "sources")
 
             tool("Games", "editfolder").click()
             assert page.input_value('#folderForm input[name="name"]') == "Games"
@@ -227,18 +228,18 @@ def test_folders_on_the_page(world):
             page.select_option('select[data-fmeta="c:folder"]', games)
             page.click('.modal [data-act="close"] >> nth=0')
             page.wait_for_function("document.querySelector('#view section[data-folder=\"tech\"] .empty') !== null")
-            page.click('[data-act="view"][data-v="digest"]')
+            open_view(page, "digest")
             page.wait_for_function("document.querySelector('#view').textContent.toLowerCase().includes('play')")
             sections = [h.lower() for h in page.locator("#view .sec-name").all_inner_texts()]
             assert sections and "tech" not in sections
-            page.click('[data-act="view"][data-v="sources"]')
+            open_view(page, "sources")
             tool("Tech", "askremovefolder").click()
             page.click('[data-act="removefolder"]')
             toasted("Folder Tech deleted")
             assert [h.lower() for h in heads(page)] == ["news", "play & rest"]
             follows("document.querySelectorAll('#view section[data-folder]').length === 2")
             for view in ("overview", "digest", "blind", "coverage", "headlines", "saved", "pipeline", "settings"):
-                page.click(f'[data-act="view"][data-v="{view}"]')
+                open_view(page, view)
             browser.close()
     finally:
         next(server, None)
@@ -267,8 +268,8 @@ def test_folders_are_managed_from_settings(world):
             errors: list[str] = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(url)
-            page.click('[data-act="view"][data-v="settings"]')
-            page.click('[data-act="settab"][data-val="folders"]')
+            open_view(page, "settings")
+            settings_at(page, "folders")
             listed = lambda: page.locator(".fm-list li .nm").all_inner_texts()  # noqa: E731
             toasted = lambda text: page.wait_for_function(  # noqa: E731
                 "t => document.querySelector('#toast').textContent.includes(t)", arg=text)

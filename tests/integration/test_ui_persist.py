@@ -12,6 +12,7 @@ from gz.server import create_app
 pytest.importorskip("playwright")
 from playwright.sync_api import expect, sync_playwright  # noqa: E402
 from shots import new_page  # noqa: E402
+from ui_nav import open_view  # noqa: E402
 
 
 @pytest.mark.ui
@@ -45,6 +46,7 @@ def test_stale_tab_saves_only_its_own_changes(any_server):
         ctx_new, new = new_page(browser, (any_server,))
         old.goto(any_server + "#settings/fetcher")
         new.goto(any_server + "#settings/appearance")
+        old.click("#setAdv")  # the timeout is an advanced setting
         old.wait_for_selector('[data-set="fetchTimeout"]')
         with new.expect_response(lambda r: r.url == url and r.request.method == "PUT"):
             new.click('[data-k="theme"][data-val="light"]')
@@ -87,7 +89,7 @@ def test_bookmark_survives_new_browser_profile(pipeline_server):
         browser = p.chromium.launch()
         ctx, page = new_page(browser, (pipeline_server,))
         page.goto(pipeline_server)
-        page.click('[data-act="view"][data-v="headlines"]')
+        open_view(page, "headlines")
         btn = page.locator('[data-act="bookmark"]').first
         aid = btn.get_attribute("data-a")
         with page.expect_response(lambda r: f"/api/bookmarks/{aid}" in r.url):
@@ -96,8 +98,8 @@ def test_bookmark_survives_new_browser_profile(pipeline_server):
         # a brand-new profile: empty localStorage, no cookies
         ctx2, page2 = new_page(browser, (pipeline_server,))
         page2.goto(pipeline_server)
-        page2.click('[data-act="view"][data-v="saved"]')
-        assert page2.locator(".fcard").count() == 1
+        open_view(page2, "saved")
+        assert page2.locator(".sv-bm").count() == 1
         ctx2.close()
         browser.close()
 
@@ -110,7 +112,7 @@ def test_unsafe_links_are_not_anchors(pipeline_server, pipeline_db):
         browser = p.chromium.launch()
         ctx, page = new_page(browser, (pipeline_server,))
         page.goto(pipeline_server)
-        page.click('[data-act="view"][data-v="headlines"]')
+        open_view(page, "headlines")
         hrefs = page.eval_on_selector_all("a[href]", "els => els.map(e => e.getAttribute('href'))")
         ctx.close()
         browser.close()
@@ -125,7 +127,7 @@ def test_feed_changes_persist_and_unsafe_feed_refused(pipeline_server, pipeline_
         browser = p.chromium.launch()
         ctx, page = new_page(browser, (pipeline_server,))
         page.goto(pipeline_server)
-        page.click('[data-act="view"][data-v="sources"]')
+        open_view(page, "sources")
         with page.expect_response(lambda r: r.url.endswith(feed_path) and r.request.method == "PATCH"):
             page.click(f'[data-act="pause"][data-o="{feed}"]')
         page.click(f'[data-act="feedcfg"][data-f="{feed}"]')

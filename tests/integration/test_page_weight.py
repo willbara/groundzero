@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 from conftest import serve_app
+from ui_nav import open_view
 
 from gz import repo
 from gz.api.state import PREVIEW_CHARS
@@ -122,17 +123,21 @@ def test_feed_previews_follow_the_viewport_and_retry(empty_db, cfg):
         sync_api.expect(last).to_have_text("Preview 39")
         assert any(ids[-1] in batch for _, batch in calls)
 
-        # A refresh reuses loaded previews, and fetches again only those of changed articles.
+        # A refresh reuses loaded previews, and fetches again only those of changed articles. (A card the redraw
+        # brings into view for the first time may load its own.)
         refresh = "async () => (await import('/js/live.js')).refresh()"
-        fetched = len(calls)
+        loaded = lambda: {i for _, batch in calls[1:] for i in batch}  # noqa: E731  (the first answer failed)
+        before, fetched = loaded(), len(calls)
         page.evaluate(refresh)
         sync_api.expect(page.locator(".fcard .sn").last).to_have_text("Preview 39")
-        assert len(calls) == fetched
+        assert not {i for _, batch in calls[fetched:] for i in batch} & before
         with empty_db.tx() as c:
             c.execute("UPDATE articles SET text='Fuller text 39', text_quality='P' WHERE id=?", (ids[-1],))
+        before, fetched = loaded(), len(calls)
         page.evaluate(refresh)
         sync_api.expect(page.locator(".fcard .sn").last).to_have_text("Fuller text 39")
-        assert [i for _, batch in calls[fetched:] for i in batch] == [ids[-1]]
+        again = {i for _, batch in calls[fetched:] for i in batch}
+        assert ids[-1] in again and not (again - {ids[-1]}) & before
         browser.close()
 
 
@@ -222,7 +227,7 @@ def test_headlines_skip_off_screen_groups_and_keep_your_place(live_server, width
         page.goto(live_server)
         page.wait_for_selector(".ov-sec")
         page.clock.resume()
-        page.click('[data-act="view"][data-v="headlines"]')
+        open_view(page, "headlines")
         assert page.eval_on_selector(".hl-group", "e => getComputedStyle(e).contentVisibility") == "auto"
         page.wait_for_timeout(500)  # the view's fade-in moves it
         for _ in range(30):  # read down the list, so the groups passed have been laid out at their real heights
