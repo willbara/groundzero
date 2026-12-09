@@ -90,7 +90,7 @@ export function stagesHTML() {
     const c = COUNT[s.k](), cls = r.active ? (i === r.stage ? " active" : i > r.stage ? " wait" : "") : "";
     const val = r.active && i >= r.stage ? (i === r.stage ? Math.round(r.prog * 100) + "%" : "–") : c.v;
     return `<button type="button" class="stage t-${s.tone}${cls}${s.k === sel ? " sel" : ""}" data-act="pstage" data-val="${s.k}" aria-pressed="${s.k === sel}">
-      <span class="st-top">${I(s.icon)}<span class="st-name">${s.name}</span>${s.llm ? '<span class="llm">LLM</span>' : ""}</span>
+      <span class="st-top">${I(s.icon)}<span class="st-name">${s.name}</span>${s.llm ? '<span class="llm">Model</span>' : ""}</span>
       <span class="st-v">${val}</span><span class="st-s">${c.sub}</span><span class="st-src ${c.src}">${srcTag(c.src)}</span>
       ${r.active && i === r.stage ? `<span class="progress"><i style="width:${Math.round(r.prog * 100)}%"></i></span>` : ""}</button>`;
   }).join("");
