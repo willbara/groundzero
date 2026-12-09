@@ -4,7 +4,7 @@ import { checkAlerts, setDesktop, toggleFollow, toggleMuteStory } from "./alerts
 import { refresh } from "./live.js";
 import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickCoverageSources, pickSet, pickSources, removeFeed, removeFolder, renameFolder, saveCoverageSources, saveFeed, saveFeedURL, saveFolder, savePick, testFeed } from "./modals.js";
 import { observePreviews } from "./previews.js";
-import { closestKey, pickSideA } from "./render/blind.js";
+import { blindNear, closestKey, pickSideA } from "./render/blind.js";
 import { closeNotes, notesAction, renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView, toggleNotes } from "./render/chrome.js";
 import { closeMenus, keepMenus } from "./render/menu.js";
 import { coverageEligible, revealCoverageStory, setCoverageSort, setCoverageView } from "./render/coverage.js";
@@ -37,7 +37,7 @@ export function rerenderReader() { const rd = $("#dRead"); if (!rd) return; cons
 
 // Blindspots' "closest headline": asked for when opened, then kept until the page reloads.
 async function toggleClosest(sid, feeds) {
-  const key = closestKey(sid, feeds), again = () => { if (st.view === "blind") { renderView(true); $(`[data-act="blclose"][data-id="${CSS.escape(sid)}"]`)?.focus({ preventScroll: true }); } };
+  const key = closestKey(sid, feeds), again = () => { if (st.view === "blind") { renderView(true); $(`[data-act="blopen"][data-id="${CSS.escape(sid)}"]`)?.focus({ preventScroll: true }); } };
   if (st.closest.has(key)) { st.closest.delete(key); again(); return; }
   st.closest.set(key, "loading"); again();
   const asof = D.frozenClock ? `&asof=${encodeURIComponent(minIso(nowMin()))}` : "";
@@ -172,15 +172,24 @@ export function bindActions() {
         break;
       }
       case "srcfoldall": setSourcesShut(FOLDERS.map(f => f.id), val === "shut"); renderView(true); $('[data-act="srcfoldall"]').focus({ preventScroll: true }); break;
-      case "gosingles": st.view = "headlines"; st.hlOne = true; st.scope = el.dataset.scope; renderAll(); break;
-      case "bltab": st.blTab = val; renderView(); break;
-      case "blfolder": st.blFolder = val; st.blBucket = null; renderView(true); break;
-      case "blbucket": st.blBucket = val; renderView(true); break;
+      case "gosingles": headlinesOneSource(); st.view = "headlines"; st.scope = el.dataset.scope; renderAll(); break;
+      case "bltab": st.blTab = val; renderView(true); break;
+      case "blopen": {
+        const id = el.dataset.id; st.blOpen = st.blOpen === id ? null : id;
+        const near = el.closest(".bs-rows") && st.blOpen ? blindNear() : null;
+        if (near?.length && !st.closest.has(closestKey(id, near))) { toggleClosest(id, near); break; }  // draws the page itself
+        renderView(true); $(`[data-act="blopen"][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); break;
+      }
+      case "blsort": st.blSort = val; keepMenus($("#view"), () => renderView(true)); break;
+      case "blmore": st.blShown = (st.blShown || 40) + 40; renderView(true); break;
+      case "blpair": { const fo = FD[el.dataset.a].folder; st.blTab = "compare"; st.blFolder = fo; st.blBucket = null; setSides(fo, { a: [el.dataset.a], b: [el.dataset.b] }); renderView(); break; }
+      case "blfolder": st.blFolder = val; st.blBucket = null; st.blOpen = null; renderView(true); break;
+      case "blbucket": st.blBucket = val; st.blOpen = null; st.blShown = 40; renderView(true); break;
       case "blclose": toggleClosest(el.dataset.id, el.dataset.feeds.split(",")); break;
       case "blsource": {  // a source's misses: Compare, that source against every other one, showing the stories only the others ran
         const fo = FD[el.dataset.f].folder;
-        st.blTab = "compare"; st.blFolder = fo; st.blBucket = "b";
-        setSides(fo, { a: [el.dataset.f], b: "rest" }); renderView(true); break;
+        st.blTab = "compare"; st.blFolder = fo; st.blBucket = "b"; st.blOpen = null;
+        setSides(fo, { a: [el.dataset.f], b: "rest" }); renderView(); break;
       }
       case "blpick": pickSources(el.dataset.for); break;
       case "blclear": st.blFolder = el.dataset.f; S.mySources = S.mySources.filter(id => FD[id] && FD[id].folder !== el.dataset.f); save(); renderView(true); toast("slate", "x", `Cleared your ${FM[el.dataset.f].name} sources`); break;

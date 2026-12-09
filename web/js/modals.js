@@ -111,7 +111,7 @@ export function pickSources(what) {
   const folders = mine ? [fo, ...FOLDERS.filter(f => f !== fo && feedsIn(f.id).length)] : [fo];
   const box = f => `<label><input type="checkbox" value="${f.id}" data-type="${esc(f.type)}" ${chosen.has(f.id) ? "checked" : ""}>${fav(f.id, "sm")}<span>${esc(short(f.name))}</span></label>`;
   const set = (type, label) => `<button class="btn sm" data-act="pickset" data-type="${esc(type)}">${label}</button>`;
-  const quick = mine ? `<div class="pick-tools">${set(":none", "Untick all")}</div>` : `<div class="pick-tools">${mySourcesIn(fo.id).length ? set(":mine", "My sources") : ""}${what === "b" ? set(":rest", "Everyone else") : ""}${typesIn(fo.id).filter(t => feedsIn(fo.id).filter(f => f.type === t).length > 1).map(t => set(t, `All ${esc(t)}`)).join("")}${set(":none", "Clear")}</div>`;
+  const quick = mine ? `<div class="pick-tools">${set(":none", "Untick all")}</div>` : `<div class="pick-tools">${mySourcesIn(fo.id).length ? set(":mine", "My sources") : ""}${what === "b" ? set(":rest", "Everyone else") : ""}${typesIn(fo.id).filter(t => feedsIn(fo.id).filter(f => f.type === t).length > 1).map(t => set(t, `All ${esc(t)}`)).join("")}${[...new Set(feedsIn(fo.id).flatMap(f => cfgOf(f.id).tags))].sort().map(t => set(`:tag:${t}`, `Tagged: ${esc(t)}`)).join("")}${set(":none", "Clear")}</div>`;
   openModal(`<div class="m-head"><h3>${mine ? "Which sources do you read?" : `Side ${what.toUpperCase()} · ${esc(fo.name)}`}</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
     <div class="m-body pick">${quick}${folders.map(f => `<h4>${esc(f.name)}</h4><div class="pick-grid">${[...feedsIn(f.id)].sort((a, b) => short(a.name).replace(/^The /, "").localeCompare(short(b.name).replace(/^The /, ""))).map(box).join("")}</div>`).join("")}</div>
     <div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="picksave">${I("check")}Save</button></div>`, "wide");
@@ -120,7 +120,7 @@ export function pickSources(what) {
 export function pickSet(type) {
   const mine = mySourcesIn(picking.folder), other = picking.for === "mine" ? [] : sidesOf(picking.folder)[picking.for === "a" ? "b" : "a"];
   modal.querySelectorAll(".pick input").forEach(i => {
-    i.checked = type === ":mine" ? mine.includes(i.value) : type === ":rest" ? !other.includes(i.value) : type !== ":none" && i.dataset.type === type;
+    i.checked = type === ":mine" ? mine.includes(i.value) : type === ":rest" ? !other.includes(i.value) : type.startsWith(":tag:") ? cfgOf(i.value).tags.includes(type.slice(5)) : type !== ":none" && i.dataset.type === type;
   });
   picking.rest = type === ":rest";
 }
