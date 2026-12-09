@@ -17,6 +17,7 @@ DEFAULTS: dict[str, Any] = {
     "hue": 32, "sat": 92, "grain": 0.08, "glow": 1,
     "readerSize": "standard", "uiScale": 100, "readFont": "serif", "readLeading": "standard",
     "readWidth": "standard", "paraGap": "standard", "listDensity": "comfortable",
+    "uiFont": "sans", "headFont": "serif",
     "provider": "local", "trunc": 1500,
     "minSources": 5,  # independent outlets before a group of articles is listed as a story
     "ovTop": 10,  # stories Overview lists in each category
@@ -52,6 +53,8 @@ CHOICES = {
     "readWidth": {"narrow", "standard", "wide"},
     "paraGap": {"compact", "standard", "roomy"},
     "listDensity": {"comfortable", "compact"},
+    "uiFont": {"sans", "system", "mono"},
+    "headFont": {"serif", "sans", "mono"},
     "clock": {"24h", "12h"},
     "provider": {"local", "off"},
     "gate": {"normalized", "strict"},

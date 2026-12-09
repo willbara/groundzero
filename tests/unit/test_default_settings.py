@@ -47,6 +47,8 @@ def test_digest_sort_choices():
     ("readWidth", ("narrow", "standard", "wide"), ("full", 940)),
     ("paraGap", ("compact", "standard", "roomy"), ("tight", 14)),
     ("listDensity", ("comfortable", "compact"), ("roomy", False)),
+    ("uiFont", ("sans", "system", "mono"), ("cursive", 3)),
+    ("headFont", ("serif", "sans", "mono"), ("system", 3)),
 ])
 def test_appearance_setting_validation(key, valid, invalid):
     for value in valid:

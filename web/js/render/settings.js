@@ -51,6 +51,8 @@ export const fromZoneInput = v => { const t = Date.parse(`${v}:00Z`); return new
 const AP_OPTIONS = {
   theme: [["dark", "Dark"], ["light", "Light"], ["system", "System"]],
   readFont: [["sans", "Sans"], ["serif", "Serif"], ["mono", "Mono"]],
+  uiFont: [["sans", "Inter"], ["system", "System"], ["mono", "Mono"]],
+  headFont: [["serif", "Serif"], ["sans", "Sans"], ["mono", "Mono"]],
   readerSize: [["small", "Small"], ["standard", "Standard"], ["large", "Large"]],
   clock: [["24h", "24-hour"], ["12h", "12-hour"]],
   sideCollapsed: [[false, "Shown"], [true, "Hidden"]],
@@ -159,6 +161,8 @@ const appearanceSec = () => sec("appearance", "Appearance", "How the app looks o
   + apField("Brand accent", "accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button type="button" data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`, "The colour of the current page, buttons and focus.")
   + apRange("Film grain", "grain", 0, 0.3, 0.01, "Strength of the background texture.")
   + apRange("Glow", "glow", 0, 1.6, 0.1, "How brightly selected items, buttons and highlights glow.")
+  + apChoice("Interface font", "uiFont", "Menus, buttons, labels and numbers. Inter is bundled with the app; System uses your device's own.")
+  + apChoice("Headline font", "headFont", "Story headlines and titles. Sans follows the interface font.")
   + apRange("Interface scale", "uiScale", 90, 120, 5, "Makes everything larger or smaller, without the browser's zoom.")
   + apChoice("Time format", "clock", "Times with AM and PM, or in 24-hour format.")
   + zoneField()
@@ -448,6 +452,8 @@ export function applySettings() {
   root.dataset.readWidth = S.readWidth;
   root.dataset.paraGap = S.paraGap;
   root.dataset.listDensity = S.listDensity;
+  root.dataset.uiFont = S.uiFont;
+  root.dataset.headFont = S.headFont;
   root.style.setProperty("--ui-scale", S.uiScale / 100);
   root.style.setProperty("--hue", S.hue); root.style.setProperty("--acc-s", S.sat + "%");
   root.style.setProperty("--grain", S.grain); root.style.setProperty("--glow", S.glow);

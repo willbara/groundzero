@@ -18,9 +18,14 @@
   --rail-w: 62px;
   --side-w: 272px;
   --ease: cubic-bezier(.2, .8, .2, 1);
-  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  --serif: "Source Serif 4", "Iowan Old Style", Charter, Georgia, serif;
+  --f-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-system: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --f-serif: "Source Serif 4", "Iowan Old Style", Charter, Georgia, serif;
+  /* the interface and headline fonts follow Settings → Appearance; the reader picks its own from the constants above */
+  --font: var(--f-sans);
+  --mono: var(--f-mono);
+  --serif: var(--f-serif);
 }
 
 :root, :root[data-theme="dark"] {
@@ -489,7 +494,7 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 /* Preserve the original metrics at Standard, including the slight differences between text styles. */
 :root {
   --rs: 1;
-  --read-font: var(--serif);
+  --read-font: var(--f-serif);
   --read-width: 940;
   --read-leading: 1.6;
   --read-summary-leading: 1.65;
@@ -500,8 +505,8 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 }
 :root[data-reader-size="small"] { --rs: .9; }
 :root[data-reader-size="large"] { --rs: 1.15; }
-:root[data-read-font="sans"] { --read-font: var(--font); }
-:root[data-read-font="mono"] { --read-font: var(--mono); }
+:root[data-read-font="sans"] { --read-font: var(--f-sans); }
+:root[data-read-font="mono"] { --read-font: var(--f-mono); }
 :root[data-read-width="narrow"] { --read-width: 640; }
 :root[data-read-width="wide"] { --read-width: 1200; }
 :root[data-read-leading="tight"] { --read-leading: 1.35; --read-summary-leading: 1.35; --read-article-leading: 1.35; --read-quote-leading: 1.35; }
@@ -671,9 +676,9 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .cvf-srcs { display: flex; flex-wrap: wrap; gap: 5px; }
 .cvf-src { position: relative; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; border: 1px solid transparent; }
 .cvf-src .fav { width: 18px; height: 18px; }
-.cvf-src.a { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 10px -3px var(--glow-c); }
-.cvf-src.b { border-color: color-mix(in oklab, var(--accent) 40%, transparent); background: color-mix(in oklab, var(--accent) 7%, transparent); }
-.cvf-src.cp { border: 1.5px dashed color-mix(in oklab, var(--accent) 70%, transparent); }
+.cvf-src.a { border-color: var(--k-first); background: color-mix(in oklab, var(--k-first) 14%, transparent); box-shadow: 0 0 10px -3px var(--k-first); }
+.cvf-src.b { border-color: color-mix(in oklab, var(--k-later) 60%, transparent); background: color-mix(in oklab, var(--k-later) 10%, transparent); }
+.cvf-src.cp { border: 1.5px dashed var(--k-copy); background: color-mix(in oklab, var(--k-copy) 8%, transparent); }
 .cvf-src.no { opacity: .3; filter: grayscale(1); }
 .cvf-src.nd { opacity: .35; filter: grayscale(1); background: repeating-linear-gradient(135deg, var(--hatch) 0 2px, transparent 2px 4px); }
 .cvf-src.picked { outline: 2px solid var(--text-strong); outline-offset: 1px; }
@@ -684,18 +689,31 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
   .cvf-thumb { width: 100%; height: auto; min-height: 0; aspect-ratio: 16 / 9; }
   .cvf-h { font-size: 17px; }
 }
-.cv-legend { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--faint); }
-.cv-legend span { display: inline-flex; align-items: center; gap: 6px; }
+/* interface font and headline font (Settings → Appearance) */
+:root[data-ui-font="system"] { --font: var(--f-system); }
+:root[data-ui-font="mono"] { --font: var(--f-mono); }
+:root[data-head-font="sans"] { --serif: var(--font); }
+:root[data-head-font="mono"] { --serif: var(--f-mono); }
+/* what a source did with a story: ran it in the first hour, later, ran a copy, or has no data; the same four colours in both views */
+:root { --k-first: var(--c-green); --k-later: var(--c-sky); --k-copy: var(--c-violet); }
+.cv-legend { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.cv-legend span { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px 0 8px; border-radius: 999px; font: 500 12.5px var(--font); color: var(--text); background: var(--k-bg, var(--hover)); border: 1px solid var(--k-line, var(--line)); }
 .cv-legend i, .cv-story > i { width: 14px; height: 14px; border-radius: 3px; background: var(--line); }
-.cv .a, .cv-legend .a { background: var(--accent); box-shadow: 0 0 7px -1px var(--glow-c); }
-.cv .b, .cv-legend .b { background: color-mix(in oklab, var(--accent) 45%, transparent); }
-.cv .cp, .cv-legend .cp { background: transparent; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.cv-legend i { flex: none; }
+.cv-legend .k-a { --k: var(--k-first); }
+.cv-legend .k-b { --k: var(--k-later); }
+.cv-legend .k-cp { --k: var(--k-copy); }
+.cv-legend :is(.k-a, .k-b, .k-cp) { --k-bg: color-mix(in oklab, var(--k) 12%, transparent); --k-line: color-mix(in oklab, var(--k) 38%, transparent); }
+.cv .a, .cv-legend .a { background: var(--k-first); box-shadow: 0 0 7px -1px var(--k-first); }
+.cv .b, .cv-legend .b { background: color-mix(in oklab, var(--k-later) 60%, transparent); }
+.cv .cp, .cv-legend .cp { background: transparent; box-shadow: inset 0 0 0 1.5px var(--k-copy); }
 .cv .nd, .cv-legend .nd { background: repeating-linear-gradient(135deg, var(--hatch) 0 2px, transparent 2px 4px); box-shadow: inset 0 0 0 1px var(--line); }
 .panel.cv { padding: 12px 14px 10px; overflow-x: auto; scrollbar-width: thin; }
 .cv-row { display: grid; grid-template-columns: var(--cols); column-gap: 3px; align-items: center; width: 100%; min-width: var(--minw); }
 .cv-kinds { min-height: 20px; }
 .cv-kind { font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--line-2); padding-bottom: 2px; }
-.cv-n-stories { font-size: 12px; color: var(--faint); }
+.cv-n-stories { grid-column: 2; font: 500 15px/1.2 var(--font); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cv-n-stories b { font-weight: 650; font-size: 20px; letter-spacing: -.01em; color: var(--tone-ink); margin-right: 3px; }
 .cv-heads { padding: 6px 0 8px; border-bottom: 1px solid var(--line); }
 .cv-col { display: grid; place-items: center; width: 16px; height: 22px; border-radius: 4px; }
 .cv-col .fav { width: 16px; height: 16px; opacity: .85; transition: transform .12s, opacity .12s; }
@@ -727,7 +745,7 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .cv-chart { display: block; width: 100%; max-width: 760px; height: auto; overflow: visible; }
 .cv-chart .g { stroke: var(--line); }
 .cv-chart .xl, .cv-chart .yl { fill: var(--faint); font: 12px var(--font); }
-.cv-chart .hr { fill: var(--accent-soft); }
+.cv-chart .hr { fill: color-mix(in oklab, var(--k-first) 13%, transparent); }
 .cv-chart .ln { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 0 4px var(--glow-c)); }
 .cv-chart .pt { fill: var(--accent); stroke: var(--solid); stroke-width: 1.5; }
 .cv-who { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; margin-top: 10px; }
@@ -859,9 +877,10 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .sv-new { font-weight: 600; color: var(--accent-ink); }
 .sv-end { display: flex; align-items: center; gap: 6px; }
 .sv-when { font-size: 12px; color: var(--faint); white-space: nowrap; }
-/* a bar on the left marks a followed story that changed since you last looked */
-.sv-mark { position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: transparent; }
-.sv-follow.changed .sv-mark { background: var(--accent); box-shadow: 0 0 10px var(--glow-c); }
+/* a followed story that changed since you last looked: a soft wash of the accent from the left, and a lit dot on its label */
+.sv-follow.changed { background: radial-gradient(90% 260% at 0% 50%, color-mix(in oklab, var(--glow-c) 42%, transparent), transparent 62%); }
+.sv-new { display: inline-flex; align-items: center; gap: 6px; }
+.sv-new::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent), 0 0 8px var(--glow-c); }
 .sv-follow.gone .sv-main h3 { color: var(--muted); }
 .sv-empty { display: flex; align-items: center; gap: 10px; margin: 0; padding: 18px; border-radius: var(--radius); border: 1px dashed var(--line-2); font-size: 13px; color: var(--muted); }
 .sv-empty .i { font-size: 16px; color: var(--faint); }

@@ -8,11 +8,10 @@ const ago = m => { const d = Math.max(0, nowMin() - m); return d < 1 ? "just now
 const windowName = () => S.window % 24 === 0 ? plural(S.window / 24, "day") : plural(S.window, "hour");
 
 function followRow(r) {
-  if (r.gone) return `<li class="sv-row sv-follow gone"><span class="sv-mark" aria-hidden="true"></span><div class="sv-main"><h3>${esc(r.title)}</h3><p>Older than your ${windowName()} window${r.feeds ? ` · last seen with ${plural(r.feeds, "source")}` : ""}</p></div>
+  if (r.gone) return `<li class="sv-row sv-follow gone"><div class="sv-main"><h3>${esc(r.title)}</h3><p>Older than your ${windowName()} window${r.feeds ? ` · last seen with ${plural(r.feeds, "source")}` : ""}</p></div>
     <button type="button" class="btn sm ghost" data-act="unfollow" data-id="${esc(r.id)}">Remove</button></li>`;
   const s = r.s, what = r.since.length ? `Since you followed: ${r.since.join(" · ")}` : `No change since you followed · ${plural(s.feeds.size, "source")}`;
-  return `<li class="sv-row sv-follow t-${toneOf(s.folder)}${r.changed ? " changed" : ""}"><span class="sv-mark" aria-hidden="true"></span>
-    <button type="button" class="sv-open" data-act="fstory" data-id="${esc(s.id)}">${sThumb(s, "sv-thumb")}<span class="sv-main"><h3>${esc(s.title)}</h3><p>${r.changed ? `<span class="sv-new">Changed</span>` : ""}${esc(what)}</p></span></button>
+  return `<li class="sv-row sv-follow t-${toneOf(s.folder)}${r.changed ? " changed" : ""}">    <button type="button" class="sv-open" data-act="fstory" data-id="${esc(s.id)}">${sThumb(s, "sv-thumb")}<span class="sv-main"><h3>${esc(s.title)}</h3><p>${r.changed ? `<span class="sv-new">Changed</span>` : ""}${esc(what)}</p></span></button>
     <span class="sv-end"><span class="sv-when">updated ${ago(s.last)}</span><button type="button" class="icon-btn ghost sm row-act" data-act="unfollow" data-id="${esc(s.id)}" aria-label="Stop following" data-tip="<b>Stop following</b>">${I("x")}</button></span></li>`;
 }
 function bookmarkRow(x) {

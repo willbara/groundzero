@@ -117,13 +117,13 @@ export function viewCoverage() {
       ${menu({ key: "cv-min", label: S.coverageMinSources ? `At least ${S.coverageMinSources} sources` : `At least ${S.minSources} sources`, icon: "filter", on: !!S.coverageMinSources, body: menuSection("Independent sources", minimums.map(([v, l]) => menuChoice({ act: "cvmin", val: v, on: S.coverageMinSources === v, label: l })).join("")) })}
       <button type="button" class="btn" data-act="cgsources" data-f="${esc(fo.id)}">${I("users")}Sources: ${all.length === feedsIn(fo.id).length ? `All ${all.length}` : `${all.length} of ${feedsIn(fo.id).length}`}</button>
       ${seg("cvview", coverageView(), [["grid", `${I("grid")}Compact`], ["feed", `${I("image")}Feed`]], "round cv-view")}
-      <span class="cv-legend" aria-hidden="true"><span><i class="a"></i>first hour</span><span><i class="b"></i>later</span><span><i class="cp"></i>copy</span><span><i class="nd"></i>no data</span></span>
+      <span class="cv-legend" aria-hidden="true"><span class="k-a"><i class="a"></i>first hour</span><span class="k-b"><i class="b"></i>later</span><span class="k-cp"><i class="cp"></i>copy</span><span><i class="nd"></i>no data</span></span>
     </div>`;
   if (!shown.length) return `${bar}<p class="sv-empty">${I("grid")}No ${esc(fo.name)} story has ${minimum()} or more independent sources yet.</p>`;
   const picked = k === "feed" ? id : null, sel = shown.find(s => s.id === st.cgSel);
   const more = list.length > shown.length ? `<button type="button" class="btn ghost cv-more" data-act="cgn" data-val="${shown.length + PAGE}">Show ${Math.min(PAGE, list.length - shown.length)} more</button>` : "";
   if (coverageView() === "feed") return `${bar}<ol class="cvf t-${toneOf(fo.id)}">${shown.map((s, i) => feedCard(s, i, groups, cols, all, s === sel, picked)).join("")}</ol>${more}`;
-  const head = `<div class="cv-row cv-kinds" aria-hidden="true"><span></span><span class="cv-n-stories">${plural(list.length, "story", "stories")} in ${esc(fo.name)}</span><span></span>${groups.map(([t, l]) => `<span class="cv-kind" style="grid-column: span ${l.length}">${l.length > 1 ? esc(t) : ""}</span>`).join(`<span></span>`)}</div>
+  const head = `<div class="cv-row cv-kinds" aria-hidden="true"><span></span><span class="cv-n-stories"><b>${list.length}</b>${list.length === 1 ? "story" : "stories"} in ${esc(fo.name)}</span><span></span>${groups.map(([t, l]) => `<span class="cv-kind" style="grid-column: span ${l.length}">${l.length > 1 ? esc(t) : ""}</span>`).join(`<span></span>`)}</div>
     <div class="cv-row cv-heads"><span></span><span></span><span></span>${groups.map(([t, l]) => l.map(f => `<button type="button" class="cv-col${f.id === picked ? " picked" : ""}" data-act="cvsrc" data-f="${f.id}" data-c="${cols.indexOf(f)}" aria-label="${esc(f.name)}: its blindspots" data-tip="${esc(`<b>${esc(f.name)}</b><span class='m'>${esc(t)}</span>`)}">${fav(f.id, "sm")}</button>`).join("")).join(`<span></span>`)}</div>`;
   const rows = shown.map((s, i) => {
     const cp = copyOf(s), n = cols.filter(f => s.feeds.has(f.id)).length, on = s === sel;
