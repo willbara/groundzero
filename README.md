@@ -81,7 +81,7 @@ It runs light on modest hardware and makes use of stronger machines. The accurac
 
 <p align="center">
   <img src="tests/golden/screens_live/digest.png" alt="Daily digest" width="49%">
-  <img src="tests/golden/screens_live/coverage.png" alt="Coverage view" width="49%">
+  <img src="tests/golden/screens_live/blind.png" alt="Blindspots, comparing one outlet's coverage with everyone else's" width="49%">
 </p>
 
 <details>
@@ -91,7 +91,7 @@ It runs light on modest hardware and makes use of stronger machines. The accurac
 
 ![Sources, with feed health and full-text coverage](tests/golden/screens_live/sources.png)
 
-![Settings, with theme, reading font and live preview](tests/golden/screens_live/settings.png)
+![Coverage view](tests/golden/screens_live/coverage.png)
 
 </details>
 

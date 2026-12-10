@@ -11,7 +11,7 @@ Paths are kept where they are: scripts write their sheets to these paths, and co
 |---|---|---|
 | `cluster_baseline.json` | Grouping scores the tests must keep | `scripts/eval_cluster.py`, `tests/integration/test_cluster_eval.py` |
 | `embed_reference.json` | Token ids and vectors from the official e5 model, for checking the converted embed file (`scripts/convert_embed.py --reference`) | `scripts/convert_embed.py`, `tests/integration/test_llm_live.py` |
-| `screens_live/*.png` | Reference screenshots of the current UI (9 screens) | `tests/integration/test_ui_screens.py` |
+| `screens_live/*.png` | Screenshots of the current UI (9 screens), shown in the top-level README. Re-shoot them after a visual change; no test compares them | `README.md` |
 
 ## Labelled inputs (passed to scripts)
 
