@@ -7,7 +7,7 @@
 The copy is taken with sqlite3.backup(), so the inbox may keep writing. Each round unassigns the sampled
 articles (a trigger marks them waiting) and drops the stories left empty, then times cluster.cluster_new
 with the app's live settings and already stored vectors: no embed server and no model call is needed.
-The numbers are wall time on whichever machine runs it (the dev machine is not the i5-8500T); report them with
+The numbers are wall time on whichever machine runs it (usually not the i5-8500T, the target); report them with
 the article count, parameters and peak RSS. Cluster work on a real run is usually 20-60 new articles.
 """
 from __future__ import annotations

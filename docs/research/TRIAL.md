@@ -1,7 +1,7 @@
 # Live extraction trial
 
 **Stopped 2026-11-27, 8:51 PM CST.** The model is off and the inbox keeps collecting. The trial ran from 2026-11-26
-(fourth start) reading new articles only. The chat model ran on the **dev machine's GPU**, so its speed and memory say
+(fourth start) reading new articles only. The chat model ran on the **GPU**, so its speed and memory say
 nothing about the i5-8500T. Full question-by-question record: the earlier versions of this file in git history.
 
 Raw records are local in `data/inbox-trial/` (gitignored: article text). `extractions.jsonl` holds every saved result

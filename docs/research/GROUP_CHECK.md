@@ -106,7 +106,7 @@ the two removal rules.
 | Gemma 4 E4B only | 1.5% | 82.5% |
 
 Requiring both 4B and 9B to approve removes most wrong groups but on the CPU missed the homelab marks (+38.1% time,
-9.5 GB at peak). On the homelab the single checker stays alone. The pair is a dev-machine option only.
+9.5 GB at peak). On the homelab the single checker stays alone. The pair is only an option on a machine with that much memory.
 
 **Tried and not built:** showing only matches of 3+ outlets (0 wrong of 78 on practice, but it keeps only 16–24% of
 right groups); a second "shared fact" pass on hidden groups (met the target on practice by about one group, not tested

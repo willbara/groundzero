@@ -17,21 +17,21 @@ soft_ram_gb = 8.0
 hard_ram_gb = 10.0
 
 [emulate]
-# Imitate the target host (i5-8500T: 6 cores, AVX2) on the dev box. Off by default: set GZ_EMULATE=1 to pin
+# Imitate the target host (i5-8500T: 6 cores, AVX2). Off by default: set GZ_EMULATE=1 to pin
 # and cap the servers started by scripts/llama.sh (scripts/bench.py sets it for its own runs).
 enabled = false
 cpus = "0-5"                          # taskset core list
 memory_max_gb = 10                    # the hard limit; systemd-run --user --scope -p MemoryMax=
 # Per-core speed as a percentage of this machine's (CPUQuota = speed_pct x cores). 100 = no limit, as every
 # emulated timing recorded before 2026-12-02 was taken. About 40 stands for the i5-8500T: an estimate between its
-# single-core and memory-bandwidth ratios to the dev box, not a measurement. GZ_EMULATE_SPEED_PCT overrides it.
+# single-core and memory-bandwidth ratios between the two CPUs, not a measurement. GZ_EMULATE_SPEED_PCT overrides it.
 speed_pct = 100
 
 [units]
 # Limits for the installed systemd --user model servers (scripts/install_units.sh writes them as drop-ins).
 # MemoryMax is a ceiling: systemd restarts a server that goes over it, so set it above the measured peak on the
 # target. These are starting values, not measurements. With the app's 2 GB cap they total 9 GB, under the 10 GB
-# hard budget. The dev box's [emulate] pinning does not apply to installed units.
+# hard budget. The [emulate] pinning does not apply to installed units.
 chat_memory_max_gb = 5
 embed_memory_max_gb = 2
 # Cores to pin the model servers to on the target, e.g. "0-5". Empty = no pin (every core is available).
