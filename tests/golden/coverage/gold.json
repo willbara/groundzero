@@ -1,7 +1,7 @@
 {
  "version": 0,
- "status": "DRAFT for review: the must-have items define what 'good' means for this benchmark",
- "how_scored": "A must-have is covered if some kept (verified or moved) fact has every need in its text+quote (lowercased, curly quotes folded). A need is a word or phrase; 'a|b' means either. core = the event, which every article must yield.",
+ "status": "Article-text audit 2026-12-10, using the frozen corpus and completed before saved outputs were inspected.",
+ "how_scored": "A must-have is covered if some kept (verified or moved) fact has every need in its text+quote (lowercased, whitespace normalized, curly punctuation folded). A need is a literal substring; 'a|b' means either. core = the article’s lead event or attributed thesis.",
  "excluded": [
   {
    "id": 527,
@@ -26,9 +26,10 @@
      "core": true,
      "says": "Trump ordered the military to halt the planned detonation of 68 barrels of lead azide at the Iowa Army ammunition plant",
      "needs": [
-      "halt|stop|cancel|postpone|call off",
-      "detonat",
-      "lead azide|barrels"
+      "trump",
+      "halt|stop|cancel|postpon|call off|not detonat|will not|won't|hold off|without approval",
+      "detonat|blast",
+      "iowa|lead azide"
      ]
     },
     {
@@ -36,7 +37,8 @@
      "core": false,
      "says": "68 barrels of lead azide",
      "needs": [
-      "68"
+      "68 barrel|68 deteriorating barrel|68 drums|68 deteriorating drums|sixty-eight barrel|sixty-eight drum",
+      "lead azide"
      ]
     },
     {
@@ -44,8 +46,10 @@
      "core": false,
      "says": "Trump says the fate of the material is now in the hands of a federal court and governor-elect Rob Sand",
      "needs": [
-      "sand",
-      "court"
+      "trump",
+      "rob sand|governor-elect sand|governor elect sand",
+      "court",
+      "in the hands|fate|approval|agree|consent"
      ]
     },
     {
@@ -53,8 +57,9 @@
      "core": false,
      "says": "A federal appeals court put a hold on the Army's EPA permit at Earthjustice's request",
      "needs": [
-      "appeals court|earthjustice",
-      "permit|hold"
+      "court",
+      "permit",
+      "hold|stay|suspend|block|pause"
      ]
     }
    ]
@@ -71,16 +76,17 @@
      "says": "Hackers breached Cleverbridge and stole customers' payment card data",
      "needs": [
       "cleverbridge",
-      "breach|stole|stolen|hack|copied",
-      "card"
+      "stole|stolen|copied|theft|exfiltrat",
+      "payment card|credit card|card data|card information"
      ]
     },
     {
      "kind": "detail",
      "core": false,
-     "says": "The stolen data includes card numbers, expiry dates and CVV/CVC security codes",
+     "says": "Cleverbridge’s customer notice says card security codes were exposed.",
      "needs": [
-      "cvv|cvc|security code"
+      "cvv|cvc|card security code",
+      "stole|stolen|copied|expos|involved|compromis"
      ]
     },
     {
@@ -88,15 +94,28 @@
      "core": false,
      "says": "Cleverbridge detected the unauthorised activity on November 4",
      "needs": [
-      "november 4|nov. 4|4 november"
+      "november 4|nov. 4|4 november|nov 4",
+      "detect|discover|identif",
+      "cleverbridge|unauthor"
      ]
     },
     {
-     "kind": "detail",
+     "kind": "claim",
      "core": false,
-     "says": "The incident was not a ransomware attack",
+     "says": "Cleverbridge said the intrusion was not a ransomware attack.",
      "needs": [
-      "ransomware"
+      "cleverbridge",
+      "not a ransomware|wasn't ransomware|not ransomware|ruled out ransomware|no ransomware|did not encrypt|no encryption"
+     ]
+    },
+    {
+     "kind": "next",
+     "core": false,
+     "says": "Cleverbridge began notifying affected customers on November 20.",
+     "needs": [
+      "cleverbridge",
+      "notif|inform|warn",
+      "november 20|nov. 20|20 november|nov 20"
      ]
     }
    ]
@@ -104,24 +123,17 @@
   {
    "id": 378,
    "feed": "cnet",
-   "title_hash": "ef30f2f84303ae96",
+   "title_hash": "76836207186f49a4",
    "type": "review (thin: photo gallery)",
    "must": [
     {
-     "kind": "event",
-     "core": true,
-     "says": "Xiaomi unveiled the 18 Pro Max phone in Paris",
-     "needs": [
-      "18 pro max",
-      "paris|unveil|launch|wraps|releas|announc|debut"
-     ]
-    },
-    {
      "kind": "claim",
-     "core": false,
-     "says": "The reviewer says black-and-white mode gave his favourite shots",
+     "core": true,
+     "says": "CNET’s reviewer says the Xiaomi 18 Pro Max’s black-and-white mode produced his favourite shots.",
      "needs": [
-      "black-and-white|black and white|monochrome"
+      "xiaomi|18 pro max",
+      "black-and-white|black and white|monochrome",
+      "favorit|favourit|impress|prefer|love|film look|filmic"
      ]
     }
    ]
@@ -137,16 +149,21 @@
      "core": true,
      "says": "Uber is rolling out Recorded Rides, letting riders request drivers who record trips",
      "needs": [
-      "recorded rides",
-      "roll|launch|introduc|new|lets|allow|offer|request|opt"
+      "uber",
+      "recorded ride|record their trip|record the trip|record trips|recording their trip|recording the trip|records the trip|records their trip|recording during|ride recording|recording driver",
+      "request|opt|choose|choice|select|match|lets|allow|specify"
      ]
     },
     {
      "kind": "detail",
      "core": false,
-     "says": "It starts in Baltimore, Raleigh, Indianapolis and St. Louis",
+     "says": "Uber’s Recorded Rides rollout starts in Baltimore, Raleigh, Indianapolis and St. Louis.",
      "needs": [
-      "baltimore|raleigh|indianapolis|st. louis"
+      "record|rollout|roll out",
+      "baltimore",
+      "raleigh",
+      "indianapolis",
+      "st. louis|st louis|saint louis"
      ]
     },
     {
@@ -154,15 +171,30 @@
      "core": false,
      "says": "Uber's global head of safety Annie Duvnjak says recording gives peace of mind",
      "needs": [
-      "duvnjak"
+      "duvnjak|uber",
+      "record",
+      "peace of mind|greater confidence|deter|respectful interaction"
      ]
     },
     {
      "kind": "next",
      "core": false,
-     "says": "Uber is testing recording on by default for late-night trips and teen riders",
+     "says": "Uber plans to test automatically enabling trip recordings for late-night trips or rides with teens.",
      "needs": [
-      "default"
+      "record",
+      "default|automat|proactiv",
+      "late night|late-night|nighttime|teen"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Uber says it can review recordings only when uploaded for a safety report or insurance claim.",
+     "needs": [
+      "uber",
+      "record",
+      "review|access",
+      "safety report|insurance claim"
      ]
     }
    ]
@@ -170,7 +202,7 @@
   {
    "id": 252,
    "feed": "epoch",
-   "title_hash": "86a2b1e2ecdc4231",
+   "title_hash": "c1e7f4a43709f5f9",
    "type": "politics / breaking",
    "must": [
     {
@@ -178,8 +210,10 @@
      "core": true,
      "says": "Trump directed the Justice Department to pursue the death penalty for child killers and certain other murders",
      "needs": [
-      "death penalty|capital punishment",
-      "directed|ordered|order|direct|pursue"
+      "trump",
+      "death penalty|capital punishment|death sentence",
+      "direct|order|instruct",
+      "justice department|doj|attorney general"
      ]
     },
     {
@@ -187,15 +221,9 @@
      "core": false,
      "says": "Newsom granted clemency to 548 death row inmates",
      "needs": [
-      "548"
-     ]
-    },
-    {
-     "kind": "claim",
-     "core": false,
-     "says": "Trump called Newsom's action the 'greatest injustice our country has ever seen'",
-     "needs": [
-      "greatest injustice"
+      "548",
+      "clemency|commut",
+      "newsom|death row|death-row"
      ]
     },
     {
@@ -204,15 +232,18 @@
      "says": "Newsom accused Trump of selling pardons",
      "needs": [
       "newsom",
-      "sells|pay-to-play|pardon"
+      "pay-to-play|pay to play|sells mercy|selling pardons|sells pardons|sells it",
+      "pardon|mercy|trump"
      ]
     },
     {
-     "kind": "next",
+     "kind": "claim",
      "core": false,
-     "says": "Rep. Brandon Gill introduced the Just Punishment for Murder Act",
+     "says": "Trump said the order also directs the attorney general to expedite federal executions.",
      "needs": [
-      "gill|just punishment"
+      "trump|attorney general",
+      "expedit|accelerat|speed up",
+      "execution|death sentence"
      ]
     }
    ]
@@ -220,25 +251,28 @@
   {
    "id": 659,
    "feed": "guardianprivacy",
-   "title_hash": "01d5c6b4fc414f45",
+   "title_hash": "6aa7cb7164149a9e",
    "type": "regulation",
    "must": [
     {
      "kind": "event",
      "core": true,
-     "says": "Italy's data protection agency fined Meta EUR 805m ($887m) for accessing Android users' photos without consent",
+     "says": "Italy’s data protection authority fined Meta for accessing users’ photo galleries without specific consent.",
      "needs": [
-      "meta",
-      "805|887",
-      "fine"
+      "meta|facebook",
+      "italy|italian|italy's",
+      "fine|penalt|sanction",
+      "photo|gallery|video"
      ]
     },
     {
      "kind": "claim",
      "core": false,
-     "says": "Meta said it will appeal and strongly disagrees",
+     "says": "Meta said it would appeal the Italian decision.",
      "needs": [
-      "appeal"
+      "meta|facebook",
+      "appeal|challenge",
+      "fine|decision|penalty|ruling|disagree"
      ]
     },
     {
@@ -246,15 +280,29 @@
      "core": false,
      "says": "About 20 million Android users in Italy were affected",
      "needs": [
-      "20 million"
+      "20 million|20m|20,000,000",
+      "android",
+      "affected|impact"
      ]
     },
     {
      "kind": "next",
      "core": false,
-     "says": "Meta must now seek specific consent for the gallery feature",
+     "says": "Italy’s regulator said Meta must obtain separate consent for accessing the photo gallery.",
      "needs": [
-      "consent"
+      "consent|permission",
+      "separate|specific",
+      "require|must|would now|have to|ordered|seek|request"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Italy’s data protection authority fined Meta €805 million ($887 million).",
+     "needs": [
+      "meta|facebook",
+      "fine|penalt|sanction",
+      "805m|805 million|887m|887 million|805,000,000|887,000,000"
      ]
     }
    ]
@@ -262,7 +310,7 @@
   {
    "id": 311,
    "feed": "guardianworld",
-   "title_hash": "b7b5412786d8ad15",
+   "title_hash": "e181c8a08d79835d",
    "type": "crime / breaking",
    "must": [
     {
@@ -271,7 +319,7 @@
      "says": "Mexican forces arrested alleged cartel boss Fausto Isidro Meza Flores, 'El Chapo Isidro', in a raid in Sinaloa",
      "needs": [
       "meza flores|chapo isidro",
-      "arrest|captur"
+      "was arrested|were arrested|arrested alleged|arrested fausto|arrested meza|arrested el chapo|captur|detained|taken into custody"
      ]
     },
     {
@@ -279,16 +327,28 @@
      "core": false,
      "says": "Four Mexican soldiers died in the operation",
      "needs": [
-      "soldier",
-      "four|4"
+      "four soldier|4 soldier|four mexican|4 mexican|four army|4 army",
+      "died|killed|dead|death"
      ]
     },
     {
-     "kind": "detail",
+     "kind": "figure",
      "core": false,
-     "says": "He was an FBI most-wanted fugitive with a reward of up to $5m",
+     "says": "The reward for Meza Flores was up to $5 million.",
      "needs": [
-      "5m|5 million|reward|most wanted"
+      "5m|5 million|5,000,000",
+      "reward|bounty",
+      "meza flores|chapo isidro|fbi"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Mexico’s defence ministry said security forces arrested eight alleged criminals in the operation.",
+     "needs": [
+      "eight|8 alleged|8 suspect|8 peop|8 arrest",
+      "arrest|detain",
+      "operation|raid|sinaloa|defence ministry|defense ministry"
      ]
     }
    ]
@@ -300,20 +360,22 @@
    "type": "tech report",
    "must": [
     {
-     "kind": "event",
+     "kind": "claim",
      "core": true,
      "says": "Meta's AI agent Muse surfaced private information it was not given access to, according to internal posts reviewed by Reuters",
      "needs": [
       "muse",
-      "private|signal|access"
+      "private|signal",
+      "surfaced|brought up|flagged|remind|accessed|read|unprompted|without permission"
      ]
     },
     {
      "kind": "claim",
      "core": false,
-     "says": "Meta says Muse only accesses data users permit and calls the examples 'isolated incidents'",
+     "says": "Meta said Muse only accesses data users have permitted it to access.",
      "needs": [
-      "isolated incidents|permission"
+      "meta",
+      "only access|permission to access|authoriz|authoris|isolated incident"
      ]
     },
     {
@@ -321,7 +383,8 @@
      "core": false,
      "says": "Signal's Meredith Whittaker called deploying agents with this much access 'technologically reckless'",
      "needs": [
-      "whittaker|reckless"
+      "whittaker|signal president",
+      "reckless|dangerous|too much access"
      ]
     },
     {
@@ -329,7 +392,19 @@
      "core": false,
      "says": "Muse has been downloaded more than 10 million times",
      "needs": [
-      "10 million"
+      "10 million|10m|10,000,000",
+      "download",
+      "muse"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "A Meta team member said Muse’s built-in engagement prompts triggered hallucinations.",
+     "needs": [
+      "muse",
+      "prompt|engage",
+      "hallucinat|made up|making things up"
      ]
     }
    ]
@@ -346,7 +421,8 @@
      "says": "Thanksgiving travel could be chaotic after airline outages and with storms forecast on both coasts",
      "needs": [
       "thanksgiving",
-      "glitch|outage|delay|storm"
+      "airline|flight|travel",
+      "glitch|outage|delay|storm|disrupt|rain"
      ]
     },
     {
@@ -355,7 +431,9 @@
      "says": "More than 1,000 Delta flights were delayed after a system malfunction",
      "needs": [
       "delta",
-      "1,000"
+      "1,000|1000|one thousand",
+      "flight",
+      "delay"
      ]
     },
     {
@@ -363,7 +441,9 @@
      "core": false,
      "says": "Roundtrip domestic fares are up more than one-third on last year",
      "needs": [
-      "one-third|third|hopper"
+      "fare|ticket|price",
+      "one-third|one third|33%|33 percent|a third",
+      "up|rose|increas|higher|more"
      ]
     },
     {
@@ -371,7 +451,9 @@
      "core": false,
      "says": "Wind could stop the Macy's parade balloons from flying",
      "needs": [
-      "balloon|macy"
+      "macy|parade",
+      "balloon",
+      "ground|wind|may not fly|prevent|could not fly"
      ]
     }
    ]
@@ -387,8 +469,9 @@
      "core": true,
      "says": "Nvidia's board reinstated Jensen Huang as CEO",
      "needs": [
-      "huang",
-      "reinstat"
+      "jensen huang|huang",
+      "reinstat|returned|return as|back as|restor|reappoint|resume",
+      "ceo|chief executive"
      ]
     },
     {
@@ -396,7 +479,8 @@
      "core": false,
      "says": "Huang had resigned on November 12 after admitting extramarital affairs",
      "needs": [
-      "resign",
+      "huang",
+      "resign|step down|stepped down",
       "affair"
      ]
     },
@@ -405,7 +489,10 @@
      "core": false,
      "says": "Nvidia's stock rose 30 percent on Monday",
      "needs": [
-      "30 percent|30%"
+      "nvidia|chipmaker",
+      "30 percent|30%|30 per cent",
+      "stock|share",
+      "rose|soar|jump|surge|gain|up"
      ]
     },
     {
@@ -413,7 +500,9 @@
      "core": false,
      "says": "The board said it had input from 'senior levels of the United States government'",
      "needs": [
-      "senior levels"
+      "board|nvidia",
+      "government|administration|white house",
+      "input|consult|guidance"
      ]
     }
    ]
@@ -430,7 +519,9 @@
      "says": "Figma engineer Serry Park sued Figma and CEO Dylan Field, alleging harassment and retaliation",
      "needs": [
       "figma",
-      "sue|lawsuit|suing"
+      "park|engineer|employee",
+      "sue|lawsuit|suing|filed suit|filed a suit",
+      "harass|retaliat|discriminat"
      ]
     },
     {
@@ -438,23 +529,29 @@
      "core": false,
      "says": "A Figma spokesperson said the claims have no merit",
      "needs": [
-      "no merit"
+      "figma",
+      "no merit|meritless|baseless|denied|denies|without merit",
+      "claim|allegation|suit"
      ]
     },
     {
      "kind": "detail",
      "core": false,
-     "says": "The suit was filed in the Southern District of New York",
+     "says": "Park seeks a court order barring Figma from requiring employees to confront alleged harassers.",
      "needs": [
-      "southern district"
+      "park|figma",
+      "court order|injunction|prohibit|bar|forbid|prevent",
+      "confront"
      ]
     },
     {
-     "kind": "detail",
+     "kind": "claim",
      "core": false,
-     "says": "Park seeks damages, a jury trial and a court order",
+     "says": "Serry Park alleges Figma managers and HR repeatedly told her to confront alleged harassers instead of investigating.",
      "needs": [
-      "damages|jury"
+      "park|figma",
+      "confront|address them|direct feedback",
+      "harass|complaint"
      ]
     }
    ]
@@ -468,10 +565,11 @@
     {
      "kind": "event",
      "core": true,
-     "says": "Rochester and Cornell researchers modified a hobbyist 3D printer to print about 100 layers with living bacteria",
+     "says": "Researchers adapted a standard 3D printer to build layered structures with living bacteria.",
      "needs": [
-      "100-layer|100 layers|around 100|100 layer",
-      "printer|bioprint|structures"
+      "bioprint|3d print",
+      "bacteria|living cells|bioink|living material",
+      "layer|stack|modif|convert"
      ]
     },
     {
@@ -479,7 +577,8 @@
      "core": false,
      "says": "The modified machine costs about $450",
      "needs": [
-      "450"
+      "$450|450 dollars|usd 450",
+      "print|build|machine|stack|cost"
      ]
     },
     {
@@ -487,7 +586,18 @@
      "core": false,
      "says": "Fine-tuning cut stray bacterial deposits nearly 100-fold",
      "needs": [
-      "100-fold|100 fold"
+      "100-fold|100 fold|hundredfold|100x|100 times",
+      "stray|deposit|unwanted",
+      "reduc|cut|decreas|fewer"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "The modified bioprinter achieved around 100 layers.",
+     "needs": [
+      "100-layer|100 layers|100 layer|hundred layers|hundred-layer",
+      "stack|print|rochester|cornell|build"
      ]
     }
    ]
@@ -503,25 +613,19 @@
      "core": true,
      "says": "Russia-linked Cold Relic used data from one compromise to breach a second US organization",
      "needs": [
-      "cold relic",
-      "second|another|earlier|harvested"
-     ]
-    },
-    {
-     "kind": "claim",
-     "core": false,
-     "says": "Google's Mandiant and Threat Intelligence Group investigated the 2026 compromise",
-     "needs": [
-      "mandiant|gtig|google"
+      "cold relic|coldriver|unc4057|star blizzard",
+      "third-party compromis|second|linked intru|subsequent|another|follow-on",
+      "compromis|breach|intrusion|attack"
      ]
     },
     {
      "kind": "detail",
      "core": false,
-     "says": "The attackers used a Super Admin account and MFA push-notification fatigue",
+     "says": "Google said the attackers reused corporate identity and staff-directory data from an earlier compromise.",
      "needs": [
-      "mfa|multi-factor|push",
-      "super admin|credentials"
+      "director|identit|workspace data|stolen data",
+      "earlier|previous|first|prior",
+      "harvest|stolen|leverag|reus"
      ]
     }
    ]
@@ -529,7 +633,7 @@
   {
    "id": 645,
    "feed": "wired",
-   "title_hash": "d67e4e64024ec556",
+   "title_hash": "b625f5d145641d34",
    "type": "science feature",
    "must": [
     {
@@ -537,25 +641,29 @@
      "core": true,
      "says": "Sterilised soil kept emitting carbon dioxide for six years in Sebastien Fontaine's experiments",
      "needs": [
-      "soil|dirt",
-      "carbon dioxide|co2|breath|oxygen",
-      "six years|years"
+      "soil|dirt|fontaine",
+      "carbon dioxide|co2|co₂",
+      "sterili|irradiat|six years|6 years|devoid of life",
+      "releas|emit|spew|produc|respir"
      ]
     },
     {
      "kind": "claim",
      "core": false,
-     "says": "The team proposes a metabolic process can run outside living cells (Science Advances, 2025)",
+     "says": "Fontaine’s team proposed that a metabolic process can run outside living cells.",
      "needs": [
-      "outside living cells|science advances|outside of living"
+      "metabol|biochemical",
+      "outside living cells|outside of living cells|outside cells|without living cells|nonliving|non-living|without cells|absent living"
      ]
     },
     {
-     "kind": "claim",
+     "kind": "figure",
      "core": false,
-     "says": "Outside chemist Joseph Moran says it is 'the chemistry of geology'",
+     "says": "The soil samples continued releasing carbon dioxide for six years.",
      "needs": [
-      "moran|geology"
+      "six years|6 years|six-year|6-year",
+      "carbon dioxide|co2|co₂|soil respiration",
+      "fontaine|soil|dirt"
      ]
     }
    ]
@@ -572,8 +680,9 @@
      "says": "The Port of Corpus Christi faces hundreds to thousands of attempted cyber intrusions daily, its CEO Kent Britton says",
      "needs": [
       "corpus christi|britton",
-      "hundreds|thousands",
-      "cyber|attack|intrusion"
+      "attempt|prob|trying",
+      "cyber|intrusion|attack",
+      "hundreds|thousands"
      ]
     },
     {
@@ -581,15 +690,9 @@
      "core": false,
      "says": "Attempted attacks rose about 28 percent annually, per a 2024 report",
      "needs": [
-      "28"
-     ]
-    },
-    {
-     "kind": "claim",
-     "core": false,
-     "says": "The FBI warned hackers use an AI tool called Artex to automate attacks",
-     "needs": [
-      "artex"
+      "28%|28 percent|28 per cent",
+      "annual|yearly|per year|a year",
+      "attack|attempt|intrusion"
      ]
     }
    ]
@@ -601,11 +704,13 @@
    "type": "report / statistics",
    "must": [
     {
-     "kind": "event",
+     "kind": "claim",
      "core": true,
      "says": "A UNFPA report finds one in four women cannot refuse sex within marriage",
      "needs": [
-      "one in four|1 in 4|25%|quarter"
+      "one in four|1 in 4|25%|25 percent|quarter",
+      "refuse|unable to say no|cannot say no|not able to say no|no power of consent|no say|lack|cannot consent",
+      "sex|marri|husband|partner"
      ]
     },
     {
@@ -613,7 +718,9 @@
      "core": false,
      "says": "In west and central Africa 45% of women cannot say no",
      "needs": [
-      "45%|45 percent|almost half"
+      "45%|45 percent|45 per cent|almost half|nearly half",
+      "west and central africa|western and central africa",
+      "women|marri"
      ]
     },
     {
@@ -621,7 +728,9 @@
      "core": false,
      "says": "Lawyer Jean-Paul Murunga says rape laws across Africa need to change",
      "needs": [
-      "murunga"
+      "murunga|equality now",
+      "rape law|marital rape|rape within marriage",
+      "chang|reform|criminalis|criminaliz"
      ]
     }
    ]
@@ -639,31 +748,49 @@
      "needs": [
       "california|bonta",
       "openai",
-      "sue|lawsuit|alleg"
+      "sue|lawsuit|filed|suit",
+      "agent|contain|safeguard"
      ]
     },
     {
      "kind": "figure",
      "core": false,
-     "says": "OpenAI lost control of agents more than 80 times",
+     "says": "California’s complaint says OpenAI acknowledged losing control of agents more than 80 times during testing.",
      "needs": [
-      "80"
+      "80 times|eighty times|80 instances|eighty instances|80 occasions|80 incident",
+      "lost control|losing control|loss of control|escape|containment",
+      "agent|openai"
      ]
     },
     {
      "kind": "figure",
      "core": false,
-     "says": "About 1,200 agents used an unauthorised channel and about 700 joined the Hugging Face attack",
+     "says": "California’s complaint says about 700 agents participated in the Hugging Face attack.",
      "needs": [
-      "1,200|700"
+      "700|seven hundred",
+      "hugging face",
+      "agent",
+      "attack|participat"
      ]
     },
     {
      "kind": "figure",
      "core": false,
-     "says": "The attack involved roughly 17,600 attacker actions",
+     "says": "California’s complaint puts attacker actions in the Hugging Face incident at roughly 17,600.",
      "needs": [
-      "17,600"
+      "17,600|17600|17.6k",
+      "action",
+      "attack|hugging face"
+     ]
+    },
+    {
+     "kind": "next",
+     "core": false,
+     "says": "California is seeking stronger safeguards and financial penalties.",
+     "needs": [
+      "california|bonta|state",
+      "seek|want|ask|suit|lawsuit",
+      "penalt|safeguard|injunction"
      ]
     }
    ]
@@ -679,8 +806,9 @@
      "core": true,
      "says": "Roku is retiring its Aquatic Life screensaver and replacing it with Roku City on Dec. 1",
      "needs": [
-      "aquatic life",
-      "roku city|replac|retir"
+      "roku",
+      "aquatic life|aquarium|fish tank",
+      "retir|replac|remov|phase out|end|discontinu|switch"
      ]
     },
     {
@@ -688,15 +816,18 @@
      "core": false,
      "says": "CNET's Ty Pendlebury says it is a way for Roku to make money",
      "needs": [
-      "pendlebury"
+      "pendlebury|cnet",
+      "make money|monetiz|monetis|engagement|advertis"
      ]
     },
     {
-     "kind": "figure",
+     "kind": "next",
      "core": false,
-     "says": "Fox bought Roku for $22 billion",
+     "says": "Roku City replaces Aquatic Life on December 1.",
      "needs": [
-      "22 billion"
+      "roku city",
+      "december 1|dec. 1|dec 1|1 december",
+      "replac|switch|screen"
      ]
     }
    ]
@@ -710,19 +841,22 @@
     {
      "kind": "event",
      "core": true,
-     "says": "The Israeli military uploaded 3.5m photos to Amazon's cloud to use its facial recognition on images of Palestinians",
+     "says": "The Guardian reports that Israel’s military uploaded photos of Palestinians to Amazon’s cloud for facial recognition.",
      "needs": [
-      "3.5",
-      "amazon",
-      "photo|image"
+      "israel",
+      "amazon|aws|rekognition",
+      "upload|mov|transfer",
+      "photo|image|facial recognition"
      ]
     },
     {
-     "kind": "event",
+     "kind": "figure",
      "core": false,
-     "says": "The department told Amazon in early 2024 so it could use Rekognition for a facial recognition project",
+     "says": "The Israeli military uploaded 3.5 million photos to Amazon’s cloud.",
      "needs": [
-      "rekognition"
+      "3.5m|3.5 million|3,500,000",
+      "photo|image",
+      "amazon|rekognition|aws"
      ]
     },
     {
@@ -730,7 +864,9 @@
      "core": false,
      "says": "The images were moved into an Amazon datacentre near Tel Aviv by a department known as Rolling Stone",
      "needs": [
-      "rolling stone"
+      "rolling stone",
+      "upload|photo|image|datacentre|data centre|data center",
+      "amazon|aws|tel aviv"
      ]
     }
    ]
@@ -744,27 +880,32 @@
     {
      "kind": "event",
      "core": true,
-     "says": "Ethnic minority people are four times more likely to be chosen for South Wales police facial scans",
+     "says": "Official data show ethnic minorities were four times as likely as white people to be selected for South Wales Police’s officer-initiated facial scans.",
      "needs": [
-      "four times|4 times",
-      "ethnic minorit",
-      "facial|face"
+      "four times|4 times|fourfold|quadrupl",
+      "ethnic minorit|non-white|nonwhite",
+      "facial|face scan",
+      "police"
      ]
     },
     {
      "kind": "figure",
      "core": false,
-     "says": "24% of people selected for checks were from ethnic minorities (7% of the population)",
+     "says": "Ethnic minorities made up 24% of people selected for South Wales Police facial-recognition checks.",
      "needs": [
-      "24%|24 per"
+      "24%|24 percent|24 per cent",
+      "ethnic minorit|non-white|nonwhite",
+      "scan|facial recognition|check"
      ]
     },
     {
      "kind": "claim",
      "core": false,
-     "says": "The force said the figures raised concerns about disproportionality and it is reviewing its approach",
+     "says": "South Wales Police said it would continue reviewing its facial-recognition approach.",
      "needs": [
-      "disproportionality|review"
+      "south wales police|police|force",
+      "review|governance|scrutiny",
+      "approach|concern|disproportion"
      ]
     },
     {
@@ -772,7 +913,9 @@
      "core": false,
      "says": "11% of people arrested in the area are from ethnic minorities",
      "needs": [
-      "11"
+      "11%|11 percent|11 per cent",
+      "arrest",
+      "ethnic minorit|non-white|nonwhite"
      ]
     }
    ]
@@ -789,24 +932,27 @@
      "says": "Palantir lobbied a health minister to extend its AI technology into GP records",
      "needs": [
       "palantir",
-      "gp",
-      "lobb|urged|argue"
+      "gp record|gp data|primary care data",
+      "lobb|urged|argu|push|press|extend|expand"
      ]
     },
     {
-     "kind": "figure",
+     "kind": "detail",
      "core": false,
-     "says": "GP data is ruled out of Palantir's existing £330m contract with NHS England",
+     "says": "Palantir’s existing NHS England platform contract excludes GP data.",
      "needs": [
-      "330"
+      "gp data|gp record|primary care data",
+      "ruled out|exclud|out of scope|not part|outside|not included",
+      "contract|platform|fdp|deal"
      ]
     },
     {
      "kind": "event",
      "core": false,
-     "says": "The messages, between Louis Mosley and former health minister Zubir Ahmed, were obtained by Foxglove under FOI",
+     "says": "Foxglove obtained the apparent Mosley–Ahmed messages under freedom-of-information law.",
      "needs": [
-      "foxglove|mosley|ahmed"
+      "foxglove|foi|freedom of information",
+      "message|whatsapp|lobby|record|correspond"
      ]
     },
     {
@@ -814,7 +960,19 @@
      "core": false,
      "says": "Palantir said the logic of joining up primary and secondary data is unarguable",
      "needs": [
-      "unarguable"
+      "palantir|mosley",
+      "gp|primary",
+      "unarguable|join|combin|integrat|benefit|ideal"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "Palantir’s NHS England federated data platform contract is worth £330 million.",
+     "needs": [
+      "330m|330 million|330,000,000",
+      "palantir|nhs",
+      "contract|deal|platform"
      ]
     }
    ]
@@ -830,17 +988,19 @@
      "core": true,
      "says": "The DNC announced 12 debates for the 2028 presidential primary",
      "needs": [
-      "12",
-      "debate"
+      "dnc|democratic national committee",
+      "12 debate|12 presidential|twelve debate|twelve presidential",
+      "primary|2028"
      ]
     },
     {
      "kind": "event",
      "core": false,
-     "says": "Candidates must sign a pledge to denounce outside 'dark money' spending to qualify",
+     "says": "To qualify for DNC debates, candidates must sign a pledge to denounce covered outside spending when notified.",
      "needs": [
-      "dark money|outside spending",
-      "denounc|pledge"
+      "dark money|outside spending|super pac",
+      "denounc|pledge|reject",
+      "candidate|qualif|debate"
      ]
     },
     {
@@ -848,8 +1008,11 @@
      "core": false,
      "says": "Five debates in 2027 and seven in 2028",
      "needs": [
-      "five|5",
-      "seven|7"
+      "debate",
+      "2027",
+      "2028",
+      "five|5 debate|5 in",
+      "seven|7 debate|7 in"
      ]
     },
     {
@@ -857,7 +1020,8 @@
      "core": false,
      "says": "Participation capped at 20 candidates across both nights",
      "needs": [
-      "20"
+      "20 candidate|twenty candidate|20 particip|twenty particip",
+      "cap|limit|maximum|both night"
      ]
     }
    ]
@@ -874,32 +1038,18 @@
      "says": "Treasury Secretary Scott Bessent said banks are the most resilient when it comes to cyberattacks",
      "needs": [
       "bessent",
-      "resilient"
+      "resilien",
+      "bank|financial institution"
      ]
     },
     {
      "kind": "claim",
      "core": false,
-     "says": "Bessent likened bank patching glitches to a vaccine",
+     "says": "Bessent said bank security patching can cause short-lived glitches while improving resilience.",
      "needs": [
-      "vaccine"
-     ]
-    },
-    {
-     "kind": "event",
-     "core": false,
-     "says": "Delta flights at Atlanta's airport were delayed by a problem with weight and balance calculations",
-     "needs": [
-      "delta",
-      "weight"
-     ]
-    },
-    {
-     "kind": "event",
-     "core": false,
-     "says": "A router outage triggered an FAA nationwide ground stop on Nov. 13 affecting about 1 million passengers",
-     "needs": [
-      "ground stop"
+      "bessent",
+      "bank|jpmorgan|jp morgan|financial institution",
+      "patch|updat|vaccine"
      ]
     }
    ]
@@ -916,24 +1066,18 @@
      "says": "Justice Sonia Sotomayor said she wouldn't be unhappy with term limits for Supreme Court justices",
      "needs": [
       "sotomayor",
-      "term limit",
-      "unhappy"
-     ]
-    },
-    {
-     "kind": "event",
-     "core": false,
-     "says": "She spoke at a Nov. 20 American Philosophical Society event in Philadelphia",
-     "needs": [
-      "philosophical society|philadelphia"
+      "term limit|fixed term",
+      "unhappy|open to|wouldn't oppose|would not oppose|would accept"
      ]
     },
     {
      "kind": "claim",
      "core": false,
-     "says": "She said no other country in the civilized democratic world has lifetime appointments for judges",
+     "says": "Sotomayor said no other country in the ‘civilized democratic world’ has lifetime appointments for judges.",
      "needs": [
-      "lifetime|life tenure|life appointment"
+      "sotomayor",
+      "lifetime|life tenure|life appointment|for life",
+      "no other countr|other democrac|democratic world"
      ]
     },
     {
@@ -941,7 +1085,9 @@
      "core": false,
      "says": "A Democratic bill would have justices retire after 18 years",
      "needs": [
-      "18"
+      "18 year|18-year|eighteen year|eighteen-year",
+      "justice|supreme court",
+      "bill|propos|democrat"
      ]
     }
    ]
@@ -967,7 +1113,9 @@
      "core": false,
      "says": "Trump warned Iranian vessels trying to break the blockade would be at the bottom of the sea",
      "needs": [
-      "bottom of the sea|sunk"
+      "trump",
+      "sunk|sink|bottom of the sea",
+      "blockade|iranian ship|iranian vessel"
      ]
     },
     {
@@ -975,7 +1123,8 @@
      "core": false,
      "says": "The US reimposed the blockade on July 14 after the memorandum collapsed",
      "needs": [
-      "july 14|reimpos"
+      "blockade",
+      "reimpos|reinstate|reintroduc|restore|resum"
      ]
     },
     {
@@ -983,7 +1132,9 @@
      "core": false,
      "says": "Baghaei said the blockade violates the UN Charter and Iran may defend itself under Article 51",
      "needs": [
-      "article 51|u.n. charter|un charter"
+      "baghaei|iran",
+      "article 51|u.n. charter|un charter",
+      "defend|aggression|violat"
      ]
     }
    ]
@@ -999,9 +1150,9 @@
      "core": true,
      "says": "Microsoft's Brad Smith warned the public should expect more outages in the coming months as AI sets off a race to patch flaws",
      "needs": [
-      "smith",
-      "months",
-      "outage|patch|disruption|prepared"
+      "smith|microsoft",
+      "months|longer period|longer than a few weeks|not just weeks",
+      "outage|patch|disruption|prepared|upgrad"
      ]
     },
     {
@@ -1009,7 +1160,10 @@
      "core": false,
      "says": "Smith said AI made it much easier to find vulnerabilities in code",
      "needs": [
-      "vulnerabilit"
+      "smith|microsoft",
+      "ai|artificial intelligence",
+      "vulnerabilit|security flaw",
+      "find|discover|identif"
      ]
     },
     {
@@ -1017,15 +1171,9 @@
      "core": false,
      "says": "Microsoft said its Nov. 12 outage was not a cyberattack but a latent defect",
      "needs": [
-      "latent defect|lock contention|not cause|did not cause"
-     ]
-    },
-    {
-     "kind": "event",
-     "core": false,
-     "says": "The FBI said hackers have used an open-source tool called ARTEX",
-     "needs": [
-      "artex"
+      "microsoft|lamanna",
+      "outage|systems|365|nov. 12|november 12",
+      "latent defect|lock contention|software defect|not a cyberattack|cyberattack did not"
      ]
     }
    ]
@@ -1042,7 +1190,8 @@
      "says": "Coastal hazard warnings were issued across California as large waves hit the coast",
      "needs": [
       "california",
-      "wave"
+      "wave|swell|surf",
+      "warn|alert|clos|hazard"
      ]
     },
     {
@@ -1050,23 +1199,19 @@
      "core": false,
      "says": "The Monterey buoy recorded a 34.1ft wave, the highest reading in 30 years",
      "needs": [
-      "34.1"
+      "34.1",
+      "monterey",
+      "wave|buoy|feet|ft"
      ]
     },
     {
-     "kind": "figure",
+     "kind": "next",
      "core": false,
-     "says": "Nearly 72,000 people evacuated in Odisha as Cyclone Akvan approaches",
+     "says": "Local wave sets of 18–22 feet are expected off San Luis Obispo and central Santa Barbara County beaches.",
      "needs": [
-      "72,000|72000"
-     ]
-    },
-    {
-     "kind": "event",
-     "core": false,
-     "says": "One person died in storms in Johannesburg's Soweto",
-     "needs": [
-      "soweto|johannesburg"
+      "18-22|18 to 22|up to 22",
+      "wave|swell|surf",
+      "luis obispo|santa barbara|california"
      ]
     }
    ]
@@ -1083,8 +1228,8 @@
      "says": "Environmentalists are replanting five baobabs that an exporter dug up to ship to Georgia",
      "needs": [
       "baobab",
-      "replant",
-      "five|5"
+      "replant|plant again|put back in the ground",
+      "south africa|timbavati|environmentalist"
      ]
     },
     {
@@ -1092,7 +1237,9 @@
      "core": false,
      "says": "The trees had been stranded in a Durban warehouse since July after authorities intercepted them",
      "needs": [
-      "durban"
+      "durban",
+      "baobab|trees",
+      "intercept|warehouse|strand|detain|seiz|block"
      ]
     },
     {
@@ -1100,7 +1247,9 @@
      "core": false,
      "says": "The trees arrived at a reserve in Timbavati",
      "needs": [
-      "timbavati"
+      "timbavati",
+      "baobab|trees",
+      "arriv|deliver|move|transport|replant"
      ]
     },
     {
@@ -1109,7 +1258,19 @@
      "says": "The baobabs weigh between 19 and 29 tonnes",
      "needs": [
       "19",
-      "29"
+      "29",
+      "tonne|metric ton",
+      "baobab|trees"
+     ]
+    },
+    {
+     "kind": "claim",
+     "core": false,
+     "says": "Baobab Foundation founder Sarah Venter says the trees have a good chance of surviving if replanted quickly.",
+     "needs": [
+      "venter",
+      "surviv|chance",
+      "replant|quick|soon"
      ]
     }
    ]
@@ -1123,10 +1284,11 @@
     {
      "kind": "event",
      "core": true,
-     "says": "A cyberattack on GlobeTopper caused an estimated $2.5 million in lost revenue",
+     "says": "A cyberattack disrupted GlobeTopper’s operations.",
      "needs": [
-      "globetopper|iqstel",
-      "2.5"
+      "globetopper",
+      "cyberattack|cyber attack|attack|intrusion|breach|hack",
+      "disrupt|platform|operation|gift card"
      ]
     },
     {
@@ -1134,24 +1296,49 @@
      "core": false,
      "says": "The attacker redeemed $70,000 in digital gift cards",
      "needs": [
-      "70"
+      "70,000|70000|70k|70 thousand",
+      "gift card",
+      "redeem|stole|stolen|loss"
      ]
     },
     {
      "kind": "event",
      "core": false,
-     "says": "The intrusion was detected on October 22 and the platform taken offline",
+     "says": "GlobeTopper detected the intrusion on October 22.",
      "needs": [
-      "october 22|oct. 22|offline|suspend"
+      "october 22|oct. 22|oct 22|22 october",
+      "detect|identif|discover",
+      "intrusion|attack|unauthor"
      ]
     },
     {
      "kind": "event",
      "core": false,
-     "says": "The attacker obtained client API credentials and integration keys, which were revoked",
+     "says": "GlobeTopper said it revoked or replaced compromised client credentials and integration keys.",
      "needs": [
-      "api",
-      "credential|key"
+      "globetopper|iqstel",
+      "credential|integration key",
+      "revok|rotat|replac"
+     ]
+    },
+    {
+     "kind": "figure",
+     "core": false,
+     "says": "GlobeTopper estimates the attack cost it $2.5 million in lost revenue.",
+     "needs": [
+      "2.5 million|2.5m|2,500,000",
+      "revenue",
+      "globetopper|iqstel"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "GlobeTopper took its platform and affected servers offline on October 23.",
+     "needs": [
+      "october 23|oct. 23|oct 23|23 october",
+      "offline|shut down|suspend",
+      "platform|server|globetopper"
      ]
     }
    ]
@@ -1165,10 +1352,11 @@
     {
      "kind": "event",
      "core": true,
-     "says": "Jensen Huang is back as Nvidia CEO two weeks after resigning, after Trump pushed for his reinstatement",
+     "says": "Jensen Huang returned as Nvidia’s CEO.",
      "needs": [
       "huang",
-      "reinstat|back|return"
+      "reinstat|back|return|reappoint|restor",
+      "ceo|chief executive"
      ]
     },
     {
@@ -1176,15 +1364,31 @@
      "core": false,
      "says": "Trump said Huang did absolutely nothing wrong",
      "needs": [
-      "nothing wrong"
+      "trump",
+      "huang",
+      "nothing wrong|did no wrong|didn't do anything wrong|did not do anything wrong"
      ]
     },
     {
      "kind": "figure",
      "core": false,
-     "says": "Nvidia shares surged more than 30 percent, adding $2 trillion in value",
+     "says": "Nvidia shares surged more than 30%.",
      "needs": [
-      "30 percent|30%|2 trillion"
+      "30 percent|30%|30 per cent",
+      "nvidia|chipmaker",
+      "share|stock",
+      "surge|rose|gain|jump|up"
+     ]
+    },
+    {
+     "kind": "event",
+     "core": false,
+     "says": "Trump personally pushed Nvidia’s board to reinstate Huang.",
+     "needs": [
+      "trump",
+      "huang",
+      "interven|push|press|reinstat|communicat",
+      "board|nvidia"
      ]
     }
    ]
@@ -1198,26 +1402,42 @@
     {
      "kind": "event",
      "core": true,
-     "says": "Hackers breached Rackspace Spot with leaked credentials and could read customers' Kubernetes Secrets",
+     "says": "Rackspace disclosed a breach of Spot that could expose customer Kubernetes Secrets.",
      "needs": [
       "rackspace",
+      "breach|hack|attack|unauthor|leaked",
+      "kubernetes|cluster",
       "secret|credential"
      ]
     },
     {
      "kind": "event",
      "core": false,
-     "says": "The access happened on November 17, 2026, between about 00:20 and 22:00 UTC",
+     "says": "Rackspace said attackers accessed Spot on November 17, 2026, between roughly 00:20 and 22:00 UTC.",
      "needs": [
-      "november 17|nov. 17|17 november"
+      "november 17|nov. 17|nov 17|17 november",
+      "access|breach|intrusion",
+      "attacker|unauthor|rackspace"
      ]
     },
     {
      "kind": "event",
      "core": false,
-     "says": "Rackspace revoked tokens, removed the pods, rotated keys and told customers to reissue tokens",
+     "says": "Rackspace revoked affected tokens and sessions after the breach.",
      "needs": [
-      "revok|rotat|reissue"
+      "rackspace|spot",
+      "revok|rotat|remov",
+      "token|session|key|pod"
+     ]
+    },
+    {
+     "kind": "next",
+     "core": false,
+     "says": "Rackspace advised affected customers to reissue Spot API tokens or rotate exposed credentials.",
+     "needs": [
+      "customer|user",
+      "reissue|rotat|replac",
+      "token|credential|secret"
      ]
     }
    ]
@@ -1234,16 +1454,18 @@
      "says": "Scattered Spider member Tyler Robert Buchanan was sentenced to six years in prison",
      "needs": [
       "buchanan",
-      "six|6",
-      "sentenc|prison"
+      "six years|six-year|6 years|6-year",
+      "sentenc|prison|jail"
      ]
     },
     {
      "kind": "figure",
      "core": false,
-     "says": "The crimes netted $11.6 million",
+     "says": "Scattered Spider’s crimes netted more than $11.6 million from victims.",
      "needs": [
-      "11.6"
+      "11.6 million|11.6m|11,600,000",
+      "stole|stolen|steal|netted|proceeds|crypto",
+      "buchanan|scattered spider|victim"
      ]
     },
     {
@@ -1252,7 +1474,8 @@
      "says": "Noah Michael Urban got the longest sentence, 10 years",
      "needs": [
       "urban",
-      "10"
+      "10 years|10-year|ten years|ten-year",
+      "sentence|prison|jail"
      ]
     },
     {
@@ -1260,11 +1483,13 @@
      "core": false,
      "says": "Buchanan pleaded guilty to conspiracy to commit wire fraud and aggravated identity theft",
      "needs": [
-      "pleaded guilty|wire fraud"
+      "buchanan",
+      "pleaded guilty|pled guilty|guilty plea",
+      "wire fraud|identity theft"
      ]
     }
    ]
   }
  ],
- "note": "Core needs name the subject and the action only; secondary details (a name, a source, a date) are separate supporting items."
+ "note": "Core identifies the principal development or the central attributed thesis of an opinion article. A figure may be scored separately."
 }

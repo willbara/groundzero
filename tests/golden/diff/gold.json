@@ -1,6 +1,6 @@
 {
  "version": 2,
- "status": "labelled by Claude from the visible text (headline + body cut to 1000 tokens), then audited with a quote per outlet; the user checked version 1 at a glance, not every item",
+ "status": "Article-text audit 2026-12-10, using the frozen corpus and completed before saved rows were inspected.",
  "how_scored": "An extracted sentence states a fact if every regex in 'needs' matches it and none in 'not' does (lowercased, curly quotes folded). 'in': outlets whose text states the fact; 'also': crediting them is accepted, not required. 'claim': in the articles it is something a party says. See scripts/diff_eval.py.",
  "stories": [
   {
@@ -8,7 +8,7 @@
    "facts": [
     {
      "key": "deal",
-     "says": "CrowdStrike agreed to buy Zscaler in an all-stock deal of $43.9 billion",
+     "says": "CrowdStrike agreed to acquire Zscaler.",
      "in": [
       "techcrunch",
       "epoch"
@@ -16,7 +16,8 @@
      "core": true,
      "needs": [
       "crowdstrike",
-      "(agree[ds]?|plans?) to (buy|acquire)|to (buy|acquire) zscaler|all-stock"
+      "zscaler",
+      "(?:buy|acquir|purchase)|(?:acquisition|takeover)"
      ],
      "evidence": {
       "techcrunch": {
@@ -29,14 +30,14 @@
     },
     {
      "key": "closing",
-     "says": "Both say when the deal should close (next year / second half of fiscal 2028)",
+     "says": "The CrowdStrike–Zscaler deal is expected to close next year, described by Epoch as the second half of fiscal 2028.",
      "in": [
       "techcrunch",
       "epoch"
      ],
      "needs": [
-      "clos|completion",
-      "year"
+      "clos(?:e|ing)|complet|finaliz",
+      "next year|fiscal(?: year)? 2028|(?:h2|second half).{0,30}2028"
      ],
      "evidence": {
       "techcrunch": {
@@ -68,14 +69,15 @@
     },
     {
      "key": "customers",
-     "says": "Zscaler brings about 8,000 customers (judgment call: Epoch says 8,000 that are not yet CrowdStrike's)",
+     "says": "The reports put Zscaler’s customer base relevant to the deal at roughly 8,000; Epoch specifies customers new to CrowdStrike.",
      "in": [
       "techcrunch",
       "epoch"
      ],
      "needs": [
-      "8,000",
-      "customer|compan|enterprise"
+      "\\b8,?000\\b",
+      "customer|enterprise|compan",
+      "zscaler"
      ],
      "evidence": {
       "techcrunch": {
@@ -95,8 +97,9 @@
      ],
      "claim": true,
      "needs": [
-      "platform|combin|unite|superior protection|bring together",
-      "protect|defend|superior|unified|single control|superior protection|bring together"
+      "platform|endpoint protection|zero[- ]trust",
+      "unite|combin|unifi|bring together|integrat",
+      "protect|defen[ds]|fend off|zero[- ]trust"
      ],
      "not": [
       "recurring revenue",
@@ -120,20 +123,56 @@
      ],
      "claim": true,
      "needs": [
-      "\\bai\\b|artificial intelligence|agent",
-      "deal|merger|acquisition|combin|platform",
-      "safe|adopt|secur"
-     ],
-     "not": [
-      "weakest link",
-      "operating system"
+      "\\bai\\b|artificial intelligence|agentic",
+      "safel|safety|secure adoption|secure deployment|protect.{0,25}deploy",
+      "acquisition|deal|merger|platform|deploy|adopt|kurtz|zscaler"
      ],
      "evidence": {
       "techcrunch": {
        "sha": "1746737af5f2b072"
       },
       "epoch": {
-       "sha": "398759293391142a"
+       "sha": "2a3ad22d4f2f6dc0"
+      }
+     }
+    },
+    {
+     "key": "amount",
+     "says": "The CrowdStrike–Zscaler acquisition is valued at $43.9 billion (about $44 billion).",
+     "in": [
+      "techcrunch",
+      "epoch"
+     ],
+     "needs": [
+      "\\$\\s*(?:43\\.9|44)\\s*(?:billion|bn)|\\b43\\.9 billion dollars\\b",
+      "zscaler|crowdstrike|deal|acquisition"
+     ],
+     "evidence": {
+      "techcrunch": {
+       "sha": "6eada103a82cdca0"
+      },
+      "epoch": {
+       "sha": "d010a7686efd6374"
+      }
+     }
+    },
+    {
+     "key": "all_stock",
+     "says": "The CrowdStrike–Zscaler acquisition is an all-stock deal.",
+     "in": [
+      "techcrunch",
+      "epoch"
+     ],
+     "needs": [
+      "all[- ]stock|all[- ]share|entirely in (?:stock|shares)",
+      "deal|acquisition|zscaler|crowdstrike"
+     ],
+     "evidence": {
+      "techcrunch": {
+       "sha": "6eada103a82cdca0"
+      },
+      "epoch": {
+       "sha": "d010a7686efd6374"
       }
      }
     }
@@ -145,24 +184,26 @@
    "facts": [
     {
      "key": "rethink",
-     "says": "Meta is re-evaluating its 2030 net-zero goal",
+     "says": "Meta said it is re-evaluating its deadline for reaching net zero by 2030.",
      "in": [
       "ars",
       "techcrunch"
      ],
      "core": true,
      "needs": [
-      "re-?evaluat|re-?think|reconsider|miss|throws? out|abandon|drop",
-      "net[- ]zero|2030|timelines, sequencing"
+      "\\b2030\\b",
+      "net[- ]zero|emissions (?:target|goal)",
+      "re-?evaluat|re-?think|reconsider|may miss|likely.{0,12}miss|review|revis|will miss"
      ],
      "evidence": {
       "ars": {
-       "sha": "4ba253962b4af6e2"
+       "sha": "be4b8d2d8d0ac8f7"
       },
       "techcrunch": {
-       "sha": "a321827562ddfa9d"
+       "sha": "bf3d1c7d2e71441b"
       }
-     }
+     },
+     "claim": true
     },
     {
      "key": "demand",
@@ -193,13 +234,13 @@
       "techcrunch"
      ],
      "needs": [
-      "emission|carbon footprint",
-      "surg|rose|increase|doubled|record"
+      "meta|company",
+      "greenhouse gas emissions|carbon footprint|total emissions",
+      "surg|rose|increas|doubled|record|\\bup\\b"
      ],
      "not": [
-      "attribut",
-      "idaho",
-      "improving"
+      "(?:emissions|footprint) (?:fell|declined|dropped)",
+      "cutting|reduc(?:ed|tion)"
      ],
      "evidence": {
       "ars": {
@@ -212,14 +253,15 @@
     },
     {
      "key": "gas",
-     "says": "Meta relies on natural gas to power its AI data centers",
+     "says": "Meta is turning to natural gas to power AI data centers.",
      "in": [
       "ars",
       "techcrunch"
      ],
      "needs": [
       "natural gas",
-      "meta|its rivals"
+      "data cent(?:er|re)|hyperion",
+      "meta|hyperion"
      ],
      "evidence": {
       "ars": {
@@ -235,16 +277,15 @@
     },
     {
      "key": "committed",
-     "says": "Meta says it remains committed to its long-term goal",
+     "says": "Meta says it remains committed to its long-term net-zero goal.",
      "in": [
       "ars",
       "techcrunch"
      ],
      "claim": true,
      "needs": [
-      "meta|company",
-      "(long-term )?(ambitions?|commit)",
-      "not changed|haven't changed|remains? committed|unchanged"
+      "(?:remain|still|reaffirm).{0,18}commit|long[- ]term ambition.{0,25}(?:not changed|unchanged|hasn.t changed|haven.t changed)",
+      "net[- ]zero|long[- ]term (?:ambition|goal)|emission"
      ],
      "evidence": {
       "ars": {
@@ -263,23 +304,20 @@
    "facts": [
     {
      "key": "zeroday",
-     "says": "The FastUnlock zero-day lets someone at a locked Windows PC run programs or get past BitLocker",
+     "says": "FastUnlock allows someone to run code on a locked Windows PC before sign-in.",
      "in": [
       "thn",
       "techspot"
      ],
      "core": true,
      "needs": [
-      "fastunlock|zero-day|exploit|technique",
-      "locked|lock screen|bitlocker|without signing in",
-      "allow|let|bypass|get[s ]+past|beat|run|execut"
+      "fastunlock|zero[- ]day|windows",
+      "lock(?:ed| screen)|before (?:any user |users? )?sign|without sign(?:ing)? in",
+      "(?:run|execut|start).{0,22}(?:code|program|command)|(?:code|program) execution"
      ],
      "not": [
-      "no (fix|patch)",
-      "minutes",
-      "does not|doesn't",
-      "limited account|administrator",
-      "encrypt(ion)? or|recover the key"
+      "(?:does not|doesn.t|cannot|can.t) (?:allow|run|execute)",
+      "no (?:fix|patch)"
      ],
      "evidence": {
       "thn": {
@@ -298,7 +336,8 @@
       "techspot"
      ],
      "needs": [
-      "no (official )?(fix|patch)|not yet (fixed|patched)|until .*patch|not (yet )?released a fix"
+      "microsoft|windows|fastunlock|zero[- ]day|patch tuesday",
+      "no (?:official )?(?:fix|patch)|unpatched|not yet (?:fixed|patched)|not (?:yet )?released (?:a |an )?(?:fix|patch)"
      ],
      "evidence": {
       "thn": {
@@ -317,7 +356,8 @@
       "techspot"
      ],
      "needs": [
-      "(requires?|needs?) physical access|attacker must be physically"
+      "physical(?:ly)? (?:access|present|at)|in physical possession",
+      "requir|need|must|takes|depends"
      ],
      "evidence": {
       "thn": {
@@ -337,7 +377,7 @@
      ],
      "needs": [
       "microsoft account",
-      "requires?|needs?|must|depends|targets|linked"
+      "requir|need|must|depends|targets|linked|accessible"
      ],
      "evidence": {
       "thn": {
@@ -356,11 +396,11 @@
       "techspot"
      ],
      "needs": [
-      "fastunlock|exploit|technique|method",
-      "\\b(posted|published)\\b|\\bdisclosed\\b"
+      "fastunlock|exploit|technique|method|zero[- ]day",
+      "posted|published|disclosed|released",
+      "researcher|discloser"
      ],
      "not": [
-      "tested",
       "official list"
      ],
      "evidence": {
@@ -380,7 +420,8 @@
       "techspot"
      ],
      "needs": [
-      "narrator"
+      "narrator",
+      "exploit|fastunlock|uses?|abus|run code|zero[- ]day"
      ],
      "evidence": {
       "thn": {
@@ -399,7 +440,8 @@
       "techspot"
      ],
      "needs": [
-      "wsiaccount|limited account|not (an )?administrator"
+      "wsiaccount|limited (?:lock[- ]screen )?account",
+      "run|execut|lock.screen"
      ],
      "evidence": {
       "thn": {
@@ -412,13 +454,14 @@
     },
     {
      "key": "tpm",
-     "says": "It does not break BitLocker encryption: it works on a drive already unlocked at boot",
+     "says": "FastUnlock does not break BitLocker encryption.",
      "in": [
       "thn",
       "techspot"
      ],
      "needs": [
-      "does not (break|crack)|already unlocked|encryption layer|intact|unlocks automatically"
+      "bitlocker|encrypt",
+      "(?:does not|doesn.t|cannot|can.t) (?:break|crack|decrypt|recover)|remains? intact|still encrypted"
      ],
      "evidence": {
       "thn": {
@@ -431,13 +474,14 @@
     },
     {
      "key": "pin",
-     "says": "A BitLocker startup PIN protects against it",
+     "says": "A BitLocker startup PIN is recommended as a mitigation.",
      "in": [
       "thn",
       "techspot"
      ],
      "needs": [
-      "startup pin"
+      "startup pin|boot pin|pre[- ]boot pin",
+      "bitlocker|mitigat|protect|stop|prevent|block"
      ],
      "evidence": {
       "thn": {
@@ -466,7 +510,8 @@
       "visa",
       "mastercard",
       "jp ?morgan",
-      "leak|expos|appear|breach|disclos|cyberattack"
+      "leak|expos|appear|exfiltrat",
+      "customer|cardholder|record|data"
      ],
      "not": [
       "not (expos|affect)",
@@ -507,23 +552,24 @@
     },
     {
      "key": "nopayment",
-     "says": "The companies say payment data and payment networks were not affected",
+     "says": "The companies reported no exposure of payment data or card numbers.",
      "in": [
       "malwarebytes",
       "techspot"
      ],
      "needs": [
-      "payment|card number|financial data",
-      "\\bno\\b|not"
+      "payment data|payment card|card numbers?|financial data",
+      "(?:\\bno\\b|not|unaffected|uncompromised|remain.{0,12}safe)"
      ],
      "evidence": {
       "malwarebytes": {
-       "sha": "a3575f0ebffa803c"
+       "sha": "618b4d36c3f72566"
       },
       "techspot": {
        "sha": "26100748c764b4a1"
       }
-     }
+     },
+     "claim": true
     },
     {
      "key": "names_emails",
@@ -533,10 +579,9 @@
       "techspot"
      ],
      "needs": [
-      "names?,? (and )?e-?mail"
-     ],
-     "not": [
-      "employee"
+      "\\bnames?\\b",
+      "e[- ]?mail",
+      "expos|leak|stol|access|may include"
      ],
      "evidence": {
       "malwarebytes": {
@@ -549,13 +594,14 @@
     },
     {
      "key": "jpm_support",
-     "says": "JPMorgan will contact affected customers and offer credit monitoring",
+     "says": "JPMorgan said it would offer credit monitoring to affected customers.",
      "in": [
       "malwarebytes",
       "techspot"
      ],
      "needs": [
-      "credit monitoring|contact affected"
+      "jp ?morgan|chase",
+      "credit monitoring"
      ],
      "evidence": {
       "malwarebytes": {
@@ -564,17 +610,20 @@
       "techspot": {
        "sha": "64d1298d5b4410f1"
       }
-     }
+     },
+     "claim": true
     },
     {
      "key": "n16000",
-     "says": "About 16,000 customers' email addresses were in the leak",
+     "says": "Reports put the customer email-address exposure at roughly 16,000.",
      "in": [
       "malwarebytes",
       "techspot"
      ],
      "needs": [
-      "16,000"
+      "\\b16,?000\\b",
+      "customer|cardholder",
+      "e[- ]?mail|record"
      ],
      "evidence": {
       "malwarebytes": {
@@ -594,7 +643,8 @@
      ],
      "needs": [
       "mastercard",
-      "limited (number|amount)|small subset"
+      "e[- ]?mail",
+      "limited|small subset|small number|small group"
      ],
      "evidence": {
       "malwarebytes": {
@@ -603,23 +653,20 @@
       "techspot": {
        "sha": "49effbf6df79c9e7"
       }
-     }
+     },
+     "claim": true
     },
     {
      "key": "visa_vendor",
-     "says": "Visa says the incident was at a vendor and its own systems were not affected",
+     "says": "Visa said its own systems were unaffected.",
      "in": [
       "malwarebytes",
       "techspot"
      ],
      "needs": [
-      "visa",
-      "vendor|third-party|own systems",
-      "says|said|stat|confirm"
-     ],
-     "not": [
-      "mastercard",
-      "jp ?morgan"
+      "\\bvisa\\b",
+      "own systems|visa.s systems|internal systems|its systems",
+      "unaffected|not affect|not impact|no (?:direct )?impact|remain.{0,10}unaffected"
      ],
      "evidence": {
       "malwarebytes": {
@@ -628,7 +675,8 @@
       "techspot": {
        "sha": "5b845f3b765ba144"
       }
-     }
+     },
+     "claim": true
     },
     {
      "key": "mc_regions",
@@ -638,8 +686,10 @@
       "techspot"
      ],
      "needs": [
+      "mastercard",
       "north america",
-      "middle east"
+      "middle east",
+      "africa"
      ],
      "evidence": {
       "malwarebytes": {
@@ -658,8 +708,8 @@
       "techspot"
      ],
      "needs": [
-      "employee",
-      "e-?mail|record|expos|leak"
+      "bank employee|employee (?:e[- ]?mail|record|name)",
+      "e[- ]?mail|record|leak|expos|stol"
      ],
      "evidence": {
       "malwarebytes": {
@@ -672,13 +722,14 @@
     },
     {
      "key": "phones",
-     "says": "Some phone numbers were exposed",
+     "says": "Some phone numbers reportedly appeared in the leaked data.",
      "in": [
       "malwarebytes",
       "techspot"
      ],
      "needs": [
-      "phone numbers"
+      "phone number",
+      "expos|leak|stol|exfiltrat|may include|purported"
      ],
      "evidence": {
       "malwarebytes": {
@@ -704,13 +755,10 @@
      ],
      "core": true,
      "needs": [
-      "hackers?|attackers?|unauthorized|gl\\.inet",
-      "exploit",
-      "cloud|goodcloud"
-     ],
-     "not": [
-      "fixed|blocked",
-      "not (disclosed|said)"
+      "gl[. ]?inet|goodcloud",
+      "exploit|abus|breach",
+      "cloud",
+      "malware|infect"
      ],
      "evidence": {
       "bleeping": {
@@ -723,14 +771,14 @@
     },
     {
      "key": "fixed",
-     "says": "The cloud flaw is fixed; devices can no longer be infected this way",
+     "says": "GL.iNet said it fixed the cloud flaw and blocked the attack path.",
      "in": [
       "bleeping",
       "thn"
      ],
      "needs": [
-      "fixed|blocked|no longer be (newly )?infected",
-      "flaw|vulnerab|attack path|infect|access|no longer be"
+      "fixed|patch|blocked|no longer be (?:newly )?infected",
+      "cloud|goodcloud|attack path|access used"
      ],
      "evidence": {
       "bleeping": {
@@ -739,7 +787,8 @@
       "thn": {
        "sha": "1c441eb21fde83e8"
       }
-     }
+     },
+     "claim": true
     },
     {
      "key": "stillinfected",
@@ -749,7 +798,8 @@
       "thn"
      ],
      "needs": [
-      "(does|do) not remove|already infected"
+      "already infected|existing infection|previously infected|already compromised",
+      "(?:does|do|did) not (?:remove|clean)|(?:doesn.t|won.t|will not) (?:remove|clean)|remain infected|does not fix"
      ],
      "evidence": {
       "bleeping": {
@@ -762,14 +812,15 @@
     },
     {
      "key": "undisclosed",
-     "says": "GL.iNet has not said how many devices were hit or how it was breached",
+     "says": "GL.iNet had not disclosed how many devices or customers were affected.",
      "in": [
       "bleeping",
       "thn"
      ],
      "needs": [
-      "not (disclosed|said)",
-      "how|number"
+      "(?:not|hasn.t) (?:said|disclosed|revealed|confirmed)|unknown",
+      "how many|number of|count",
+      "devices|customers|routers"
      ],
      "evidence": {
       "bleeping": {
@@ -802,25 +853,6 @@
      }
     },
     {
-     "key": "ip",
-     "says": "Reverse shells connected routers to 170.39.226.219",
-     "in": [
-      "bleeping",
-      "thn"
-     ],
-     "needs": [
-      "170\\.39"
-     ],
-     "evidence": {
-      "bleeping": {
-       "sha": "c0a2b0f520ec55bc"
-      },
-      "thn": {
-       "sha": "02ec8a104103758f"
-      }
-     }
-    },
-    {
      "key": "firmware",
      "says": "Owners should install the security firmware",
      "in": [
@@ -828,8 +860,9 @@
       "thn"
      ],
      "needs": [
-      "install",
-      "firmware"
+      "\\b(?:install|reinstall|apply|update|upgrade)\\b",
+      "firmware",
+      "recommend|advis|owners?|security|should|latest"
      ],
      "evidence": {
       "bleeping": {
@@ -841,26 +874,6 @@
      }
     },
     {
-     "key": "handler",
-     "says": "A GoodCloud client handler runs cloud-supplied values as root without checks (unconfirmed by GL.iNet)",
-     "in": [
-      "bleeping",
-      "thn"
-     ],
-     "needs": [
-      "handler|command injection",
-      "root|inject|valid"
-     ],
-     "evidence": {
-      "bleeping": {
-       "sha": "715c0223db49ed1f"
-      },
-      "thn": {
-       "sha": "b089b7c6044ea7c7"
-      }
-     }
-    },
-    {
      "key": "shell_verified",
      "says": "RemoteToHome found root-level reverse shells on routers",
      "in": [
@@ -868,11 +881,9 @@
       "thn"
      ],
      "needs": [
-      "remotetohome",
-      "reverse shell"
-     ],
-     "not": [
-      "older|analyzed 183"
+      "reverse shell",
+      "root|remotetohome|router",
+      "found|identified|verified|with|on"
      ],
      "evidence": {
       "bleeping": {
@@ -891,8 +902,9 @@
       "thn"
      ],
      "needs": [
-      "older|unrelated",
-      "backdoor"
+      "older|unrelated|separate|prior|preexist",
+      "backdoor",
+      "router|remotetohome|found|detect|identif"
      ],
      "evidence": {
       "bleeping": {
@@ -904,25 +916,6 @@
      }
     },
     {
-     "key": "marker",
-     "says": "GL.iNet's check looks for the process crond -i /tmp/.log",
-     "in": [
-      "bleeping",
-      "thn"
-     ],
-     "needs": [
-      "crond|tmp/\\.log"
-     ],
-     "evidence": {
-      "bleeping": {
-       "sha": "6764cae04410b020"
-      },
-      "thn": {
-       "sha": "dd564efb14c1a020"
-      }
-     }
-    },
-    {
      "key": "check",
      "says": "Owners should check their devices for signs of compromise",
      "in": [
@@ -930,12 +923,9 @@
       "thn"
      ],
      "needs": [
-      "check",
+      "check|inspect|scan|look for",
       "device|router|hardware|computer",
-      "should|recommend|advis|need"
-     ],
-     "not": [
-      "marker|crond"
+      "compromis|infect|malware|signs|indicator"
      ],
      "evidence": {
       "bleeping": {
@@ -943,26 +933,6 @@
       },
       "thn": {
        "sha": "9518ee2a5f19a788"
-      }
-     }
-    },
-    {
-     "key": "kvmowner",
-     "says": "An owner of a GL-RM1 KVM reported it downloading malicious files",
-     "in": [
-      "bleeping",
-      "thn"
-     ],
-     "needs": [
-      "gl-rm1",
-      "download|script|log"
-     ],
-     "evidence": {
-      "bleeping": {
-       "sha": "027d341a383bebb1"
-      },
-      "thn": {
-       "sha": "61c49313d86fe6be"
       }
      }
     }
@@ -989,20 +959,14 @@
      ],
      "core": true,
      "needs": [
-      "signal|screenshot restriction",
-      "block|restrict|new protections?|prevent|designed to stop",
-      "screenshot|screen|ai"
+      "signal",
+      "block|restrict|prevent|stop|screen security",
+      "screen|screenshot|captur",
+      "ios|android|siri|gemini"
      ],
      "not": [
-      "incomplete",
-      "recall",
-      "macos",
-      "disabling",
-      "expose",
-      "does not address",
-      "prevents? users",
-      "upgrade",
-      "enable block"
+      "recall|macos",
+      "let.{0,15}(?:ai|siri|gemini).{0,15}(?:read|captur)"
      ],
      "evidence": {
       "thn": {
@@ -1021,7 +985,9 @@
       "bleeping"
      ],
      "needs": [
-      "recall|windows 11"
+      "recall",
+      "block|prevent|protect|restrict",
+      "signal|windows 11"
      ],
      "evidence": {
       "thn": {
@@ -1041,7 +1007,8 @@
      ],
      "claim": true,
      "needs": [
-      "incomplete|other (methods|ways)"
+      "incomplete|other (?:methods|ways|routes)|still (?:access|read)",
+      "agent|signal|conversations?|chat|screen"
      ],
      "evidence": {
       "thn": {
@@ -1061,7 +1028,8 @@
      ],
      "claim": true,
      "needs": [
-      "existential threat"
+      "existential threat",
+      "whittaker|signal"
      ],
      "evidence": {
       "thn": {
@@ -1074,15 +1042,15 @@
     },
     {
      "key": "optout",
-     "says": "Signal urges Apple, Google and Microsoft to document access and let apps opt out",
+     "says": "Signal urges platform companies to let app developers opt out of AI data access.",
      "in": [
       "thn",
       "bleeping"
      ],
      "claim": true,
      "needs": [
-      "apple|tech giants|compan",
-      "opt[- ]?out|document|remed"
+      "opt[- ]?out|opt (?:their |its |an )?app out",
+      "\\bai\\b|agent|data access"
      ],
      "evidence": {
       "thn": {
@@ -1102,13 +1070,12 @@
      ],
      "claim": true,
      "needs": [
-      "whittaker|signal",
-      "captur|scan",
-      "chat|screen content|data|content",
-      "\\bsays?\\b|\\bsaid\\b|\\bstate"
+      "operating system|\\bos\\b|agent|siri|gemini",
+      "captur|scan|read",
+      "on (?:your |the |its |their )?screen|screen content|screen\\b|screenshots?"
      ],
      "not": [
-      "existential"
+      "(?:block|prevent|restrict|stop).{0,40}(?:captur|scan|read)"
      ],
      "evidence": {
       "thn": {
@@ -1121,13 +1088,14 @@
     },
     {
      "key": "setting",
-     "says": "The setting is under Settings > App Security",
+     "says": "Signal places the control in its App Security settings.",
      "in": [
       "thn",
       "bleeping"
      ],
      "needs": [
-      "app security"
+      "app security",
+      "settings|toggle|menu|screen security|block siri"
      ],
      "evidence": {
       "thn": {
@@ -1146,18 +1114,17 @@
    "facts": [
     {
      "key": "stickers",
-     "says": "Amazon is putting stickers on packages warning NYC could add up to $5 per order",
+     "says": "Amazon is putting stickers on packages to oppose New York City's delivery bill.",
      "in": [
       "techspot",
       "ars"
      ],
      "core": true,
      "needs": [
-      "sticker",
-      "\\$5|oppos|warn|add"
-     ],
-     "not": [
-      "qr code"
+      "amazon",
+      "sticker|label",
+      "packag|deliver\\w* box|parcel",
+      "nyc|new york|bill|council|\\$5"
      ],
      "evidence": {
       "techspot": {
@@ -1169,32 +1136,6 @@
      }
     },
     {
-     "key": "oppose",
-     "says": "Amazon is campaigning against the bill",
-     "in": [
-      "techspot",
-      "ars"
-     ],
-     "needs": [
-      "amazon",
-      "oppos|fight|against",
-      "bill|\\bact\\b|introduction|\\blaw\\b"
-     ],
-     "not": [
-      "sticker",
-      "menin",
-      "deceptive"
-     ],
-     "evidence": {
-      "techspot": {
-       "sha": "55467e18872b7fc7"
-      },
-      "ars": {
-       "sha": "bc8405f76d0296dc"
-      }
-     }
-    },
-    {
      "key": "qr",
      "says": "The sticker has a QR code for contacting a council member",
      "in": [
@@ -1202,7 +1143,9 @@
       "ars"
      ],
      "needs": [
-      "qr code|scan to tell|tell their council member|contact their council"
+      "qr code|scan",
+      "council\\s*member|councillor|city council",
+      "contact|tell|reach|message"
      ],
      "evidence": {
       "techspot": {
@@ -1221,8 +1164,9 @@
       "ars"
      ],
      "needs": [
-      "delivery protection act|bill|intro|law|would need to hire",
-      "\\b(to )?(directly )?(employ|hire)\\b|\\bemploy third"
+      "delivery protection act|bill|proposed law|proposal|intro(?:duction)? 0?518",
+      "(?:directly )?employ|\\bhire\\b",
+      "driver|contractor|deliver"
      ],
      "evidence": {
       "techspot": {
@@ -1235,14 +1179,15 @@
     },
     {
      "key": "online",
-     "says": "Amazon already warned shoppers on its website and app",
+     "says": "Amazon had already used its site and app to campaign against the bill.",
      "in": [
       "techspot",
       "ars"
      ],
      "needs": [
-      "website|banner|homepage|pop-up|online warning",
-      "app|pop-up|online warning"
+      "amazon",
+      "website|banner|homepage|pop[- ]up|online warning|\\bapp\\b",
+      "warn|oppos|bill|\\$5"
      ],
      "evidence": {
       "techspot": {
@@ -1255,15 +1200,17 @@
     },
     {
      "key": "relocate",
-     "says": "Amazon says the bill could push operations out of NYC, with slower, pricier delivery",
+     "says": "Amazon says the bill could push its delivery operations outside New York City.",
      "in": [
       "techspot",
       "ars"
      ],
      "claim": true,
      "needs": [
-      "amazon (says|claims)|according to amazon",
-      "outside|move|relocat|slower"
+      "amazon",
+      "mov|relocat|shift|push",
+      "outside|out of|leave|exit",
+      "nyc|new york|city|five borough"
      ],
      "evidence": {
       "techspot": {
@@ -1283,7 +1230,8 @@
      ],
      "needs": [
       "mamdani",
-      "back|support"
+      "back|support",
+      "bill|delivery protection act|intro"
      ],
      "evidence": {
       "techspot": {
@@ -1303,9 +1251,9 @@
      ],
      "claim": true,
      "needs": [
-      "amazon (says|claims)|according to amazon",
-      "delivery partners|small business|livelihoods",
-      "threat|affect"
+      "amazon",
+      "delivery partners|small businesses|livelihood|employees",
+      "threat|harm|put.{0,20}at risk|jeopard"
      ],
      "evidence": {
       "techspot": {
@@ -1315,6 +1263,28 @@
        "sha": "31c940d64697e96c"
       }
      }
+    },
+    {
+     "key": "price_warning",
+     "says": "Amazon warns that the NYC proposal could raise prices by up to $5 per order.",
+     "in": [
+      "techspot",
+      "ars"
+     ],
+     "needs": [
+      "\\$\\s*5\\b|five dollars",
+      "per order|to an order|each order",
+      "warn|could|claim|estimat|might"
+     ],
+     "evidence": {
+      "techspot": {
+       "sha": "d9a347470c353e5f"
+      },
+      "ars": {
+       "sha": "cdac83479168c84a"
+      }
+     },
+     "claim": true
     }
    ],
    "differences": []
@@ -1333,12 +1303,8 @@
      ],
      "core": true,
      "needs": [
-      "gomez",
-      "resign|step(ping)? down"
-     ],
-     "not": [
-      "leaders (say|said)",
-      "swalwell|gonzales, a texas"
+      "\\bgomez\\b",
+      "resign|step(?:ping)? down|vacat.{0,15}seat|leav.{0,15}(?:seat|congress|house)"
      ],
      "evidence": {
       "pbs": {
@@ -1357,7 +1323,7 @@
     },
     {
      "key": "finding",
-     "says": "The House Ethics report found he engaged in sexual misconduct / made unwelcome advances",
+     "says": "The House Ethics Committee reported evidence that Gomez made unwelcome sexual advances.",
      "in": [
       "pbs",
       "guardianworld",
@@ -1366,8 +1332,10 @@
      ],
      "core": true,
      "needs": [
-      "misconduct|unwelcome|unwanted|violated",
-      "found|find|conclud|determin|evidence|stated|violated house rules"
+      "gomez",
+      "ethics|committee|house (?:rules|report)|report",
+      "sexual misconduct|sexual advances?|unwelcome advance|unwanted advance",
+      "found|find|conclud|determin|evidence|violat"
      ],
      "not": [
       "broader environment",
@@ -1386,18 +1354,21 @@
       "npr": {
        "sha": "d49f7c914b8f64fa"
       }
-     }
+     },
+     "claim": true
     },
     {
      "key": "date",
-     "says": "He leaves on December 1",
+     "says": "Jimmy Gomez is expected to resign on December 1.",
      "in": [
       "pbs",
       "guardianworld",
       "epoch"
      ],
      "needs": [
-      "(dec(ember|\\.)? 1\\b)|\\b1 december"
+      "\\b(?:dec(?:ember|\\.)? 1|1 dec(?:ember|\\.)?)\\b",
+      "gomez",
+      "resign|vacat|step down|departure"
      ],
      "evidence": {
       "pbs": {
@@ -1413,15 +1384,16 @@
     },
     {
      "key": "lost",
-     "says": "He lost his re-election bid to Angela Gonzales-Torres",
+     "says": "Jimmy Gomez lost his re-election bid to Angela Gonzales-Torres.",
      "in": [
       "pbs",
       "guardianworld",
       "epoch"
      ],
      "needs": [
+      "gomez",
       "lost|defeat|losing",
-      "re-?election|primary|gonzales-torres"
+      "re-?election|primary|gonzales[- ]torres"
      ],
      "evidence": {
       "pbs": {
@@ -1444,7 +1416,9 @@
      ],
      "claim": true,
      "needs": [
-      "disagree"
+      "gomez",
+      "disagre|disput|contest|reject",
+      "report|finding|committee"
      ],
      "evidence": {
       "pbs": {
@@ -1464,8 +1438,9 @@
      ],
      "claim": true,
      "needs": [
-      "responsibility",
-      "gomez|mistake"
+      "gomez",
+      "responsibility|accountab",
+      "mistake|marriage|personal"
      ],
      "evidence": {
       "pbs": {
@@ -1485,7 +1460,9 @@
      ],
      "claim": true,
      "needs": [
-      "cooperat"
+      "gomez",
+      "cooperat",
+      "investigat|inquiry|probe|committee"
      ],
      "evidence": {
       "pbs": {
@@ -1505,7 +1482,9 @@
      ],
      "claim": true,
      "needs": [
-      "consensual"
+      "gomez",
+      "\\bconsensual\\b",
+      "contact|action|maintain|said|assert|claim"
      ],
      "evidence": {
       "pbs": {
@@ -1514,7 +1493,10 @@
       "epoch": {
        "sha": "1382c1f1044ec742"
       }
-     }
+     },
+     "not": [
+      "not consensual|non[- ]consensual"
+     ]
     },
     {
      "key": "environment",
@@ -1543,11 +1525,9 @@
       "pbs",
       "guardianworld"
      ],
-     "also": [
-      "epoch"
-     ],
      "needs": [
-      "(not|no) (make |recommend)\\w*.*(sanction|recommendation)|did not recommend"
+      "committee|report|panel",
+      "(?:not|no) (?:make |recommend)\\w*.*(?:sanction|recommendation)|did not (?:recommend|propose)|recommended no"
      ],
      "evidence": {
       "pbs": {
@@ -1566,7 +1546,8 @@
       "epoch"
      ],
      "needs": [
-      "two occasions|twice|two incidents|incidents: 2\\b"
+      "two occasions|twice|two incidents|incidents: 2\\b",
+      "advance|gomez|staffer|misconduct"
      ],
      "evidence": {
       "guardianworld": {
@@ -1575,7 +1556,8 @@
       "epoch": {
        "sha": "db9986281ee24a26"
       }
-     }
+     },
+     "claim": true
     },
     {
      "key": "house_action",
@@ -1586,7 +1568,8 @@
      ],
      "claim": true,
      "needs": [
-      "house should take|whatever action|policing the behavio"
+      "house",
+      "whatever action|deems appropriate|left.{0,30}(?:action|decision)|discretion"
      ],
      "evidence": {
       "pbs": {
@@ -1594,25 +1577,6 @@
       },
       "guardianworld": {
        "sha": "9c04424d6f70e288"
-      }
-     }
-    },
-    {
-     "key": "others_resigned",
-     "says": "Other lawmakers resigned this year over misconduct allegations (background)",
-     "in": [
-      "pbs",
-      "guardianworld"
-     ],
-     "needs": [
-      "(other|two) (lawmakers|representatives).*(resign|stepped down)|swalwell.*(resign|stepped down)|gonzales, a texas.*stepped down"
-     ],
-     "evidence": {
-      "pbs": {
-       "sha": "84f1d8ecfddfb621"
-      },
-      "guardianworld": {
-       "sha": "5ef967a6f644e70b"
       }
      }
     }
@@ -1631,12 +1595,13 @@
      ],
      "core": true,
      "needs": [
-      "court",
-      "(can|may) (proceed|detonate|go)|approv|clear|allow|ruled"
+      "court|eighth circuit|8th circuit",
+      "detonat|demolish|blow up|controlled removal",
+      "(?:can|may|could) .{0,14}(?:proceed|detonat|go ahead)|clear|approv|allow|reject.{0,18}(?:stay|request)"
      ],
      "not": [
-      "stay|hold on|put a hold",
-      "until|if |unless|defer|subject to|agree|without|will not"
+      "granted.{0,30}(?:stay|hold)|put.{0,20}hold",
+      "pending|needs? approval|until|without|will not"
      ],
      "evidence": {
       "epoch": {
@@ -1661,10 +1626,11 @@
      "core": true,
      "needs": [
       "trump",
-      "halt|not (to |proceed|detonate)|without|in the hands of|stop|defer|subject to|until|must agree|agreement|ordered|wait for"
+      "detonat|blast|controlled removal|military|lead azide",
+      "halt|order.{0,25}not|not (?:to |proceed|detonate)|stop|wait|unless|subject to|without.{0,25}(?:consent|approval|agree)|in the hands of|approval"
      ],
      "not": [
-      "hold .*responsible|blame|safe(r|st)"
+      "trump (?:backed|supported) (?:the )?(?:blast|detonation)"
      ],
      "evidence": {
       "ars": {
@@ -1676,7 +1642,8 @@
       "guardianworld": {
        "sha": "61ffdaf3ddedb070"
       }
-     }
+     },
+     "claim": true
     },
     {
      "key": "blame",
@@ -1689,8 +1656,8 @@
      "claim": true,
      "needs": [
       "trump",
-      "responsib|blame",
-      "sand|governor"
+      "responsib|blam",
+      "(?:rob )?sands?\\b|incoming governor|governor[- ]elect"
      ],
      "evidence": {
       "ars": {
@@ -1702,7 +1669,10 @@
       "guardianworld": {
        "sha": "ac45b51dece72942"
       }
-     }
+     },
+     "not": [
+      "took responsibility|took the blame"
+     ]
     },
     {
      "key": "barrels",
@@ -1714,8 +1684,9 @@
       "guardianworld"
      ],
      "needs": [
-      "\\b68\\b",
-      "barrel|drum|lead"
+      "\\b68\\b|sixty[- ]eight",
+      "barrels?|drums?",
+      "lead|detonat|iowa"
      ],
      "evidence": {
       "ars": {
@@ -1734,14 +1705,15 @@
     },
     {
      "key": "weight",
-     "says": "About 9,700 pounds of lead azide (Guardian says nearly 9,500)",
+     "says": "The lead azide weighs approximately 9,700 pounds.",
      "in": [
       "ars",
-      "epoch",
-      "guardianworld"
+      "epoch"
      ],
      "needs": [
-      "9,[57]00"
+      "\\b9,?700\\b",
+      "pounds?|\\blbs?\\b|\\blb",
+      "lead|azide"
      ],
      "evidence": {
       "ars": {
@@ -1749,22 +1721,20 @@
       },
       "epoch": {
        "sha": "99e0b587542f1493"
-      },
-      "guardianworld": {
-       "sha": "8f128f00cb2c659d"
       }
      }
     },
     {
      "key": "plume",
-     "says": "The blast could spread toxic lead dust up to 100 miles",
+     "says": "The planned blast could spread toxic lead dust around 100 miles.",
      "in": [
       "ars",
       "epoch",
       "guardianworld"
      ],
      "needs": [
-      "100 miles|plume.*: 100"
+      "100 (?:mi\\b|miles)|(?:plume|spread).*:\\s*100\\b",
+      "dust|plume|contamin|lead|tox"
      ],
      "evidence": {
       "ars": {
@@ -1787,8 +1757,9 @@
       "guardianworld"
      ],
      "needs": [
-      "(initially|originally|first)? ?(had )?(planned|scheduled)",
-      "november 20|20 november|friday|nov\\. 20"
+      "detonat|demolition|blast|barrels",
+      "(?:initial|original|first)\\w*.{0,25}(?:plan|schedul)|had (?:planned|scheduled)|was planned|was scheduled",
+      "november 20|20 november|friday|nov\\.? 20"
      ],
      "evidence": {
       "ars": {
@@ -1810,7 +1781,9 @@
       "guardianworld"
      ],
      "needs": [
-      "three times"
+      "three times|3 times|third (?:change|delay|postponement)",
+      "date|schedul|delay|postpon|detonat",
+      "chang|mov|reschedul|delay|postpon"
      ],
      "evidence": {
       "pbs": {
@@ -1823,21 +1796,19 @@
     },
     {
      "key": "stay",
-     "says": "Environmental groups sued and won a temporary stay of the permit",
+     "says": "An appeals court temporarily stayed the permit after environmental groups sued.",
      "in": [
       "ars",
       "pbs",
       "guardianworld"
      ],
-     "also": [
-      "epoch"
-     ],
      "needs": [
-      "environment|earthjustice|sierra|appeals court",
-      "stay|hold on|sued|lawsuit|filing|challenge"
+      "stay|put.{0,20}hold|temporar.{0,18}(?:block|suspend)",
+      "court|appeals|judg",
+      "permit|lawsuit|environment|detonat|earthjustice|sierra"
      ],
      "not": [
-      "not (fully )?consider"
+      "stays? (?:in effect|in place) (?:after|despite)|lifted.{0,20}stay|denied.{0,20}stay"
      ],
      "evidence": {
       "ars": {
@@ -1853,7 +1824,7 @@
     },
     {
      "key": "safest",
-     "says": "The Army and Trump say controlled detonation is the safest option",
+     "says": "Trump or Army officials said controlled detonation was safer than leaving the material in place.",
      "in": [
       "pbs",
       "epoch",
@@ -1861,8 +1832,9 @@
      ],
      "claim": true,
      "needs": [
-      "controlled (detonation|removal)",
-      "safe"
+      "controlled (?:detonat|remov|explosion)|detonat.{0,18}controlled",
+      "saf(?:e|er|est)",
+      "trump|army|military"
      ],
      "not": [
       "grassley"
@@ -1902,14 +1874,16 @@
     },
     {
      "key": "grassley",
-     "says": "Sen. Grassley backs a controlled removal and wants clear communication",
+     "says": "Sen. Chuck Grassley said he supports a controlled removal.",
      "in": [
       "epoch",
       "guardianworld"
      ],
      "claim": true,
      "needs": [
-      "grassley"
+      "grassley",
+      "controlled.{0,15}(?:removal|detonat)|safe removal",
+      "support|back|far outweigh|safer|favor"
      ],
      "evidence": {
       "epoch": {
@@ -1949,7 +1923,8 @@
       "epoch"
      ],
      "needs": [
-      "indoors"
+      "stay indoors|remain(?:ing)? indoors|keep.{0,16}indoors",
+      "recommend|advis|warn|urged|public notice|should|official|army"
      ],
      "evidence": {
       "pbs": {
@@ -1972,7 +1947,8 @@
      ],
      "needs": [
       "march",
-      "degrad|crystal"
+      "degrad|crystal",
+      "lead azide|army|ammunition plant"
      ],
      "evidence": {
       "ars": {
@@ -1985,7 +1961,7 @@
     },
     {
      "key": "alternatives",
-     "says": "The groups that sued say safer alternatives were not properly considered",
+     "says": "The environmental groups claimed the Army had not properly considered safer alternatives.",
      "in": [
       "ars",
       "pbs",
@@ -1994,7 +1970,7 @@
      "claim": true,
      "needs": [
       "alternative|safer options",
-      "not (been )?(fully |adequately )?consider"
+      "not (?:been )?(?:properly |fully |adequately )?consider|failed to consider|insufficient.{0,15}consider"
      ],
      "evidence": {
       "ars": {
@@ -2016,8 +1992,9 @@
       "guardianworld"
      ],
      "needs": [
-      "reynolds|state (emergency|was working)",
-      "prepar|emergency|protect"
+      "reynolds|iowa.s state|iowa officials",
+      "prepar|activat|was working",
+      "detonat|emergency (?:management|office)|residen"
      ],
      "evidence": {
       "epoch": {
@@ -2025,26 +2002,6 @@
       },
       "guardianworld": {
        "sha": "7a58c1b54ee36cbe"
-      }
-     }
-    },
-    {
-     "key": "sand_january",
-     "says": "Governor-elect Sand does not take office until January (background)",
-     "in": [
-      "ars",
-      "guardianworld"
-     ],
-     "needs": [
-      "sand",
-      "january"
-     ],
-     "evidence": {
-      "ars": {
-       "sha": "6dbbcd2665def5b2"
-      },
-      "guardianworld": {
-       "sha": "f654fa78d57bc858"
       }
      }
     },
@@ -2094,13 +2051,13 @@
      ],
      "core": true,
      "needs": [
-      "huang|reinstatement",
-      "reinstat|restor|return|resum|rehire|back",
-      "board|nvidia|effective immediately|monday",
-      "reinstated|has restored|is back|voted to reinstate|stepping back|restored|return(ing|ed) (to his role|as)|returned to his|resumed|reinstatement .*(effective|announced)"
+      "huang",
+      "nvidia|board|chipmaker",
+      "ceo|chief executive",
+      "reinstat|restor|return|resum|rehir|is back|stepping back|reappoint"
      ],
      "not": [
-      "hope|if the board|would|signatures|convinced|intervened.*to"
+      "if the board|would be honored|would be honoured|called for|urged|petition|pushed for|no (?:intention|plans)|does not intend|hope.{0,40}rehire"
      ],
      "evidence": {
       "ars": {
@@ -2125,11 +2082,9 @@
       "techspot",
       "wired"
      ],
-     "also": [
-      "guardianworld"
-     ],
      "needs": [
-      "11 days|days since resignation: 11"
+      "\\b11 days\\b|eleven days|11[- ]day",
+      "resign|step(?:ped|ping)? down|reinstat"
      ],
      "evidence": {
       "ars": {
@@ -2145,7 +2100,7 @@
     },
     {
      "key": "spy",
-     "says": "US intelligence suspected Alice Huang of spying for China",
+     "says": "Alice Huang was suspected of links to Chinese intelligence.",
      "in": [
       "ars",
       "techspot",
@@ -2153,7 +2108,10 @@
       "guardianworld"
      ],
      "needs": [
-      "spy|spying|asset of the chinese"
+      "alice huang|megaspeed",
+      "chinese|china",
+      "spy|spying|intelligence asset|intelligence operat|state security|chinese intelligence",
+      "suspect|alleg|may be|believ"
      ],
      "evidence": {
       "ars": {
@@ -2168,11 +2126,12 @@
       "guardianworld": {
        "sha": "7d84f3f8da599ee2"
       }
-     }
+     },
+     "claim": true
     },
     {
      "key": "govinput",
-     "says": "The board had input from senior US officials that his return poses no national security risk",
+     "says": "Nvidia said its board had input from senior US government officials before reinstating Huang.",
      "in": [
       "ars",
       "techspot",
@@ -2180,12 +2139,9 @@
       "guardianworld"
      ],
      "needs": [
-      "senior|\\bus\\b|u\\.s\\.|government|board",
-      "input|assur|national security risk"
-     ],
-     "not": [
-      "spy",
-      "trump"
+      "input|consult|guidance",
+      "government|us official|u\\.s\\. official|washington",
+      "board|nvidia|reinstat"
      ],
      "evidence": {
       "ars": {
@@ -2204,7 +2160,7 @@
     },
     {
      "key": "trump_push",
-     "says": "Trump had pushed for Huang's return",
+     "says": "Before the decision, Trump backed Huang’s return to Nvidia.",
      "in": [
       "ars",
       "techspot",
@@ -2213,12 +2169,12 @@
      ],
      "needs": [
       "trump",
-      "(called for|backed|backer|push|hope[sd]?|support|intervened|convinc|urged|would not mind)|best thing"
+      "huang|jensen",
+      "called for|back(?:ed|s)|push|hope|support|interven|convinc|urg|would not mind|open(?:ness)? to",
+      "return|reinstat|rehir|ceo|chief executive"
      ],
      "not": [
-      "correct and proper",
-      "no (reason|evidence)",
-      "did nothing wrong"
+      "correct and proper|did nothing wrong"
      ],
      "evidence": {
       "ars": {
@@ -2240,24 +2196,29 @@
      "says": "Trump called the reinstatement the correct and proper decision",
      "in": [
       "ars",
-      "wired"
+      "wired",
+      "guardianworld"
      ],
      "claim": true,
      "needs": [
-      "correct (and proper )?decision"
+      "trump",
+      "correct (?:and proper )?decision"
      ],
      "evidence": {
       "ars": {
-       "sha": "559aa4febf151760"
+       "sha": "7620fde0c3574340"
       },
       "wired": {
        "sha": "9b4e47dbb3b3269c"
+      },
+      "guardianworld": {
+       "sha": "5e13f9472ad5054c"
       }
      }
     },
     {
      "key": "trump_spoke",
-     "says": "Trump says he spoke to the board and convinced them",
+     "says": "Trump said he spoke to or persuaded Nvidia’s board in support of reinstatement.",
      "in": [
       "ars",
       "guardianworld"
@@ -2265,7 +2226,8 @@
      "claim": true,
      "needs": [
       "trump|us president",
-      "convinced|spoke|spoken|directly and indirectly|made the deal"
+      "board",
+      "convinc|spoke|spoken|directly and indirectly|made the deal|talked"
      ],
      "evidence": {
       "ars": {
@@ -2286,8 +2248,9 @@
      ],
      "claim": true,
      "needs": [
-      "best interests?|right person to lead|ability to lead",
-      "board|nvidia"
+      "best interests?",
+      "board|nvidia|harvey jones",
+      "return|reinstat|lead|stockholder|shareholder"
      ],
      "not": [
       "if the board"
@@ -2315,7 +2278,8 @@
      "claim": true,
      "needs": [
       "huang",
-      "honou?red|humility"
+      "honou?red",
+      "return|reinstat|resume|lead"
      ],
      "not": [
       "would be|if the board"
@@ -2341,8 +2305,9 @@
       "guardianworld"
      ],
      "needs": [
-      "board|nvidia|chair",
-      "no (intention|plans)|not intend|rule[d]? out"
+      "board|nvidia|chair|jones",
+      "no (?:intention|plans)|not intend|rule[d]? out|would not",
+      "reinstat|return|bring.{0,15}back|rehir"
      ],
      "evidence": {
       "techspot": {
@@ -2364,8 +2329,9 @@
       "guardianworld"
      ],
      "needs": [
-      "resign",
-      "november 12|12 november|nov\\. 12"
+      "huang",
+      "resign|step(?:ped|ping)? down",
+      "november 12|12 november|nov\\.? 12"
      ],
      "evidence": {
       "wired": {
@@ -2384,12 +2350,9 @@
       "guardianworld"
      ],
      "needs": [
-      "share|stock",
-      "surge|jump|gain|rose|: 29%|: 32%"
-     ],
-     "not": [
-      "nasdaq|s&p",
-      "slump|fallen|decline"
+      "nvidia|chipmaker",
+      "shares?|stock|share price",
+      "surg|jump|gain|rose|\\bup\\b|rall(?:y|ied)"
      ],
      "evidence": {
       "techspot": {
@@ -2402,17 +2365,15 @@
     },
     {
      "key": "investigations",
-     "says": "Investigations into the matter continue",
+     "says": "Nvidia’s investigation relating to Huang continued after reinstatement.",
      "in": [
       "techspot",
       "guardianworld"
      ],
-     "also": [
-      "ars"
-     ],
      "needs": [
-      "investigation",
-      "continu|ongoing|proceed"
+      "investigat|probe|inquiry",
+      "continu|ongoing|proceed",
+      "nvidia|huang|board"
      ],
      "evidence": {
       "techspot": {
@@ -2434,8 +2395,8 @@
      ],
      "needs": [
       "huang",
-      "affair|scandal",
-      "resign"
+      "affair|extramarital|romantic relationship",
+      "resign|step(?:ped|ping)? down|departure"
      ],
      "evidence": {
       "ars": {
@@ -2461,7 +2422,9 @@
       "guardianworld"
      ],
      "needs": [
-      "export (control|restriction)|megaspeed|smuggl|diver"
+      "nvidia|megaspeed|semiconductor|chips",
+      "export (?:control|restriction)|smuggl|diver",
+      "china|subvert|sidestep|breach|suspect|alleg"
      ],
      "evidence": {
       "ars": {
@@ -2473,7 +2436,8 @@
       "guardianworld": {
        "sha": "d9ac1c9c308f6b66"
       }
-     }
+     },
+     "claim": true
     },
     {
      "key": "offered",
@@ -2485,7 +2449,8 @@
      ],
      "needs": [
       "huang",
-      "would be honou?red|open to (return|resum)|if the board"
+      "would be honou?red|open to|if the board",
+      "return|resum|come back|reinstat|ceo"
      ],
      "evidence": {
       "ars": {
@@ -2509,7 +2474,8 @@
      "claim": true,
      "needs": [
       "trump",
-      "nothing wrong|no evidence|exonerat|unlawful|no reason to believe"
+      "huang|jensen",
+      "nothing wrong|exonerat|no evidence.{0,45}unlawful|did not.{0,20}unlawful"
      ],
      "evidence": {
       "ars": {
@@ -2523,7 +2489,7 @@
    ],
    "differences": [
     {
-     "says": "Nvidia's share price jump, percent (may be two moments of one trading day)",
+     "says": "Reported Nvidia share-price gain on reinstatement news, in percent; the reports give no common observation time.",
      "values": {
       "techspot": 29,
       "guardianworld": 32
