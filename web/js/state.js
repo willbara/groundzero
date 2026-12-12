@@ -147,17 +147,34 @@ export function mkStory(id, folder, topic, facts) {
   const s = { id, folder, topic, facts, arts: [], feeds: new Set(), first: 1e9, last: -1e9, extracted: false, live: 0, tier: "C", indep: 0, copyOf: {}, leadId: null, pics: [] };
   stories.push(s); SM[id] = s; return s;
 }
-export function place(a) {
+function attachArticle(a) {
   let s = a.s && SM[a.s];
   if (!s) s = mkStory(a.s || "x" + a.id, FD[a.f].folder, null, null);
   a.story = s.id;
   // oldest first, even when an older article arrives later: arts[0] is "first reported by"
   const i = s.arts.findIndex(x => x.time > a.time);
-  s.arts.splice(i < 0 ? s.arts.length : i, 0, a); articles.push(a); s.feeds.add(a.f);
-  articleCounts.set(a.f, articleCount(a.f) + 1);
+  s.arts.splice(i < 0 ? s.arts.length : i, 0, a); s.feeds.add(a.f);
   storyDataVersion++;
   s.first = Math.min(s.first, a.time); s.last = Math.max(s.last, a.time);
   return s;
+}
+
+export function place(a) {
+  articles.push(a);
+  articleCounts.set(a.f, articleCount(a.f) + 1);
+  return attachArticle(a);
+}
+
+export function moveArticle(a, story) {
+  if (a.s === story) return;
+  const before = SM[a.story];
+  before.arts.splice(before.arts.indexOf(a), 1);
+  before.feeds = new Set(before.arts.map(x => x.f));
+  before.first = before.arts[0]?.time ?? 1e9;
+  before.last = before.arts.at(-1)?.time ?? -1e9;
+  a.s = story;
+  const next = attachArticle(a);
+  if (st.sel === before.id && !before.arts.length) st.sel = next.id;
 }
 
 // Word helpers stay client-side for presentation only ("distinct wording", compare view).

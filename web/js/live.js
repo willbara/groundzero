@@ -7,7 +7,7 @@ import { renderAll } from "./render/chrome.js";
 import { short } from "./render/common.js";
 import { checkAlerts } from "./alerts.js";
 import { STAGES, scheduleRunPaint } from "./render/pipeline.js";
-import { FD, FEEDS, FOLDERS, S, SM, STATE_URL, addFeeds, applyDerived, articles, copyOf, isStory, isoMin, mkStory, place, setOps, st, toneOf } from "./state.js";
+import { FD, FEEDS, FOLDERS, S, SM, STATE_URL, addFeeds, applyDerived, articles, copyOf, isStory, isoMin, mkStory, moveArticle, place, setOps, st, toneOf } from "./state.js";
 import { notify } from "./ui.js";
 import { $, plural } from "./util.js";
 
@@ -38,7 +38,7 @@ export function connect() {
     else notify({ kind: "run", tone, icon, title: `${S.developerTools ? `Run #${d.run_id}` : "Digest update"} ${result}`, body: added });
   });
   ["article.new", "article.edited", "story.updated"].forEach(ev => on(ev, () => { if (!st.run.active) scheduleRefresh(); }));
-  ["feed.removed", "folders.changed"].forEach(ev => on(ev, () => scheduleRefresh(100)));
+  ["feed.changed", "feed.removed", "folders.changed"].forEach(ev => on(ev, () => scheduleRefresh(100)));
   es.onerror = () => { st.offline = true; };
   es.onopen = () => { if (st.offline) { st.offline = false; scheduleRefresh(100); } };
 }
@@ -94,7 +94,7 @@ export async function refresh() {
     if (FOLDERS.some(f => !names.has(f.id))) { reloadHere(); return; }
     addFeeds(N.feeds.filter(f => !FD[f.id]), N.folders);
     FOLDERS.forEach(f => { f.name = names.get(f.id); });
-    N.feeds.forEach(f => { if (FD[f.id]) Object.assign(FD[f.id], { health: f.health, note: f.note, fetch: f.fetch, next_try_at: f.next_try_at, paused: !!f.paused, icon: f.icon }); });
+    N.feeds.forEach(f => Object.assign(FD[f.id], { video: false, ...f, paused: !!f.paused }));
     // a story moves folder when its sources do
     N.stories.forEach(r => { if (SM[r.id]) SM[r.id].folder = r.folder; else mkStory(r.id, r.folder, r.topic, null); });
     const known = new Map(articles.map(a => [a.id, a])), fresh = [], edited = [], stale = [];
@@ -104,6 +104,9 @@ export async function refresh() {
       a.time = isoMin(a.at); a.seenMin = isoMin(a.seen);
       const eds = (a.ed || []).map(e => ({ field: e.field, was: e.was, now: e.now, at: isoMin(e.seen) }));
       if (!old) { a.edits = eds.length ? eds : undefined; place(a); a.arrived = true; fresh.push(a); return; }
+      moveArticle(old, a.s);
+      old.sim = a.sim;
+      if (!a.s) SM[old.story].folder = FD[a.f].folder;
       if (old.q !== a.q || Boolean(old.cut || old.text) !== Boolean(a.cut || a.text)) {
         Object.assign(old, { q: a.q, text: a.text, cut: a.cut });
         stale.push(a.id);

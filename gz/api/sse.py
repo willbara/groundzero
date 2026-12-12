@@ -1,4 +1,4 @@
-"""Server-sent events: article.new, article.edited, run.stage, run.log, run.done, story.updated, feed.removed,
+"""Server-sent events: article.new, article.edited, run.stage, run.log, run.done, story.updated, feed.changed, feed.removed,
 folders.changed, extract.progress.
 
 One in-process bus; each connected browser gets its own bounded queue (a slow client loses events

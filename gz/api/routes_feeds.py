@@ -106,6 +106,7 @@ async def edit_feed(feed_id: str, request: Request, body: dict = Body(...)):
             repo.update_feed_fetch_state(c, feed_id, etag=None, last_modified=None)
         if moved:
             repo.refile_feed_stories(c, f.id)
+        request.app.state.bus.publish_threadsafe("feed.changed", {"id": f.id})
         return feed_out(c, f, request.app.state.cfg)
 
 

@@ -20,6 +20,30 @@ def open_page(p, url):
 
 
 @pytest.mark.ui
+def test_live_refresh_moves_an_already_loaded_article_into_its_story(pipeline_server, pipeline_db):
+    with pipeline_db.tx() as c:
+        row = dict(c.execute("SELECT * FROM story_articles ORDER BY article_id LIMIT 1").fetchone())
+        c.execute("DELETE FROM story_articles WHERE article_id = :article_id", row)
+    aid = row["article_id"]
+    lookup = "(id) => window.__GZ?.stories.find(s => s.arts.some(a => a.id === id))?.id"
+    with sync_api.sync_playwright() as p:
+        browser = p.chromium.launch()
+        try:
+            _, page = new_page(browser, (pipeline_server,))
+            page.add_init_script("window.__probe = true")
+            page.goto(pipeline_server)
+            assert page.wait_for_function(lookup, arg=aid).json_value() == f"x{aid}"
+            with pipeline_db.tx() as c:
+                c.execute("INSERT INTO story_articles(story_id, article_id, joined_at, sim) "
+                          "VALUES(:story_id, :article_id, :joined_at, :sim)", row)
+            page.evaluate("async () => { await (await import('/js/live.js')).refresh(); }")
+            assert page.evaluate(lookup, aid) == row["story_id"]
+            assert page.evaluate("(aid) => window.__GZ.SM['x' + aid].arts.length", aid) == 0
+        finally:
+            browser.close()
+
+
+@pytest.mark.ui
 def test_each_stage_tile_says_where_its_number_is_from_and_lists_what_it_counts(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
