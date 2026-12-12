@@ -72,6 +72,24 @@ def run(db: Database, data: dict, **kw) -> dict:
     return backup.restore(db, backup.read(json.dumps(data).encode()), **kw)
 
 
+def test_exports_round_trip_different_feeds_with_the_same_publisher_and_name(full, other, tmp_path):
+    with full.tx() as c:
+        alpha = repo.get_feed(c, "alpha")
+        sports = alpha.model_copy(update={"id": "sports", "url": "https://alpha.test/sports.xml", "folder": "tech"})
+        repo.upsert_feed(c, sports)
+        aid = repo.insert_article(c, Article(id=0, feed=sports.id, title="Match result", url="https://alpha.test/sports/1",
+                                             at=utc_now()))
+        repo.bookmark_set(c, aid, True)
+    assert len(run(other, exported(full), apply=True)["feeds"]["add"]) == 4
+    restored = repo.article_row_by_url(other.conn, "https://alpha.test/sports/1")
+    assert repo.get_feed(other.conn, restored["feed_id"]).url == sports.url
+    opml_db = Database(tmp_path / "opml.db")
+    with opml_db.tx() as c:
+        xml = opml.export(repo.list_folders(full.conn), repo.list_feeds(full.conn))
+        assert len(opml.import_outlines(c, opml.parse(xml)).added) == 4
+    opml_db.close()
+
+
 def test_a_new_install_gets_everything_back(full, other):
     report = run(other, exported(full), apply=True, replace_settings=True)
     assert report["folders"] == {"add": ["News", "Tech", "Empty"], "have": 0, "invalid": 0}

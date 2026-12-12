@@ -118,7 +118,6 @@ def import_outlines(c: sqlite3.Connection, outlines: list[Outline]) -> ImportSta
     folders = {f.name.lower(): f for f in repo.list_folders(c)}
     feeds = repo.list_feeds(c)
     urls = {f.url for f in feeds}
-    names = {(f.domain, f.name.lower()) for f in feeds}
     for o in outlines:
         url = clean.safe_url(o.xml_url)
         if not url:
@@ -126,7 +125,7 @@ def import_outlines(c: sqlite3.Connection, outlines: list[Outline]) -> ImportSta
             continue
         name = clean.one_line(o.title, 200) or url
         domain = domain_of(o.html_url or url)
-        if url in urls or (domain, name.lower()) in names:
+        if url in urls:
             st.skipped += 1
             continue
         fo = folders.get(o.folder.lower())
@@ -138,6 +137,5 @@ def import_outlines(c: sqlite3.Connection, outlines: list[Outline]) -> ImportSta
         repo.upsert_feed(c, Feed(id=fid, folder=fo.id, name=name, domain=domain, url=url, cfg=FeedCfg(),
                                  sort=repo.next_feed_sort(c)))
         urls.add(url)
-        names.add((domain, name.lower()))
         st.added.append(fid)
     return st

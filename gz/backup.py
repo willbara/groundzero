@@ -199,10 +199,9 @@ def _folders(c: sqlite3.Connection, items: list) -> tuple[dict, dict[str, str], 
 
 
 def _feeds(c: sqlite3.Connection, items: list, folder_map: dict[str, str]) -> tuple[dict, dict[str, str], set[str]]:
-    """A source is already here by the same test as an OPML import: its address, or its site and name."""
+    """Match sources by feed address, consistently with add-source and OPML import."""
     have = repo.list_feeds(c)
     by_url = {f.url: f.id for f in have if f.url}
-    by_name = {(f.domain, f.name.lower()): f.id for f in have}
     ids = {f.id for f in have}
     folder_names = {f.id: f.name for f in repo.list_folders(c)}
     out: dict[str, Any] = {"add": [], "have": 0, "invalid": 0}
@@ -218,7 +217,7 @@ def _feeds(c: sqlite3.Connection, items: list, folder_map: dict[str, str]) -> tu
         domain = domain if len(domain) <= 200 and _DOMAIN.fullmatch(domain) else opml.domain_of(url)
         theirs = _str(item.get("id"))
         derived = opml.slug("u", url)  # the id a source added here by address gets; all an older export implies
-        target = by_url.get(url) or by_name.get((domain, name.lower()))
+        target = by_url.get(url)
         if target:
             out["have"] += 1
         else:
@@ -237,7 +236,7 @@ def _feeds(c: sqlite3.Connection, items: list, folder_map: dict[str, str]) -> tu
                 country=clean.one_line(_str(item.get("country")), 3).upper() or "—",
                 video=item.get("video") is True, paused=item.get("paused") is True, cfg=_cfg(item),
                 sort=repo.next_feed_sort(c)))
-            by_url[url] = by_name[(domain, name.lower())] = target
+            by_url[url] = target
             ids.add(target)
             new.add(target)
             out["add"].append({"name": name, "url": url, "folder": folder_names[folder]})
