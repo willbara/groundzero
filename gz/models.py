@@ -33,6 +33,14 @@ class FeedCfg(BaseModel):
     tags: list[str] = Field(default_factory=list)
 
 
+# Hosts where one domain carries many unrelated publishers.
+SHARED_HOSTS = ("feedburner.com", "feedproxy.google.com", "news.google.com", "youtube.com", "youtu.be", "reddit.com")
+
+
+def shared_host(host: str) -> bool:
+    return any(host == s or host.endswith("." + s) for s in SHARED_HOSTS)
+
+
 class Feed(BaseModel):
     id: str
     folder: str
@@ -47,6 +55,12 @@ class Feed(BaseModel):
     note: str = ""
     cfg: FeedCfg = Field(default_factory=FeedCfg)
     sort: int = 0
+
+    @property
+    def publisher(self) -> str:
+        """Who this feed counts as: its site, or itself on a host that carries many publishers (YouTube, Reddit)."""
+        domain = self.domain.strip().lower().rstrip(".").removeprefix("www.")
+        return f"domain:{domain}" if domain and not shared_host(domain) else f"feed:{self.id}"
 
 
 class Article(BaseModel):

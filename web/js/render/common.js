@@ -101,9 +101,10 @@ export function squares(s, list, label) {
 // The full line always says how many are independent, so no story's header looks to be missing it; the compact
 // one on a card only when some outlet ran a copy.
 export const srcLine = (s, total, compact) => {
-  const n = s.feeds.size, i = indep(s), c = n - i;
-  const why = c ? `${c} ${c === 1 ? "outlet ran" : "outlets ran"} a copy of another source's story` : "No copies of another source's story found";
-  return `<b>${n}</b>/${total}${compact ? "" : " sources"}${c || (!compact && n > 1) ? ` · <span class="ind" data-tip="${esc(`<b>${i} independent</b><span class='m'>${why}</span>`)}">${i} ${compact ? "indep." : "independent"}</span>` : compact ? " sources" : ""}`;
+  const n = s.feeds.size, i = indep(s), copies = Object.keys(copyOf(s)).length, samePublisher = n - i - copies;
+  const why = [copies ? `${copies} ${copies === 1 ? "feed ran" : "feeds ran"} a copy of another source's story` : "",
+    samePublisher > 0 ? "Feeds from the same publisher count once" : ""].filter(Boolean).join(" · ") || "No copies of another source's story found";
+  return `<b>${n}</b>/${total}${compact ? "" : " sources"}${n !== i || (!compact && n > 1) ? ` · <span class="ind" data-tip="${esc(`<b>${i} independent</b><span class='m'>${why}</span>`)}">${i} ${compact ? "indep." : "independent"}</span>` : compact ? " sources" : ""}`;
 };
 export const newSince = () => st.lastRun.at - 180;
 export const changeOf = s => s.live > 0 ? { cls: "live", label: `+${s.live} live` } : s.first >= newSince() ? { cls: "", label: "New" } : null;

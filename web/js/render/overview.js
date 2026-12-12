@@ -33,7 +33,10 @@ const HEAT_WEIGHT = 3, RECENCY = 2, RECENCY_MIN = 6 * 60;
 // what was fetched later. Null when no outlet counts.
 export function measureAt(s, t, seen = Infinity) {
   const arts = s.arts.filter(a => a.time <= t && !(a.seenMin > seen)), cp = copyOf(s), joined = new Map();
-  arts.forEach(a => { if (!cp[a.f]) joined.set(a.f, Math.min(a.time, joined.get(a.f) ?? Infinity)); });
+  arts.forEach(a => {
+    const publisher = FD[a.f]?.publisher || a.f;
+    if (!cp[a.f]) joined.set(publisher, Math.min(a.time, joined.get(publisher) ?? Infinity));
+  });
   if (!joined.size) return null;
   const first = Math.min(...arts.map(a => a.time)), last = Math.max(...arts.map(a => a.time)), from = t - SURGE_MIN;
   const before = [...joined.values()].filter(at => at <= from).length;

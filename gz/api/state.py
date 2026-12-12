@@ -264,7 +264,7 @@ def icon_path(cfg: Config, domain: str, row: sqlite3.Row) -> str | None:
 
 def feed_out(c: sqlite3.Connection, f: Feed, cfg: Config) -> dict:
     row = repo.feed_row(c, f.id)
-    d = {"id": f.id, "name": f.name, "domain": f.domain, "url": f.url, "folder": f.folder, "type": f.type,
+    d = {"id": f.id, "name": f.name, "domain": f.domain, "publisher": f.publisher, "url": f.url, "folder": f.folder, "type": f.type,
          "country": f.country, "health": f.health, "note": f.note, "paused": f.paused, "cfg": f.cfg.model_dump(),
          "fetch": fetch_summary(c, f.id), "next_try_at": row["next_try_at"], "last_ok_at": row["last_ok_at"],
          "icon": icon_path(cfg, f.domain, row)}

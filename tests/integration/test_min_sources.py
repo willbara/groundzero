@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from conftest import offline_resolver
 from fastapi.testclient import TestClient
+from feedfix import FX
 
-from gz import settings
+from gz import repo, settings
 from gz.api.state import snapshot
 from gz.db import Database
 from gz.export import digest_html
+from gz.pipeline.extract import pick_articles
 from gz.server import create_app
 
 
@@ -36,4 +38,18 @@ def test_ranking_and_export_follow_it(cfg, seeded_db):
         assert {s.id for s in result.ranked()} == want and result.min_sources == minimum
         html = digest_html(seeded_db.conn, cfg)
         assert html.count("<h2>") == len(want) and f"reported by {minimum} or more independent outlets" in html
+
+
+def test_different_feeds_of_the_same_publisher_count_once(seeded_db):
+    sid = FX.case["figures_story"]
+    before = snapshot(seeded_db.conn).result.stories[sid]
+    assert before.indep > 1
+    with seeded_db.tx() as c:
+        for fid in before.feeds:
+            f = repo.get_feed(c, fid)
+            repo.upsert_feed(c, f.model_copy(update={"domain": "www.Publisher.test." if fid == before.feeds[0]
+                                                    else "publisher.test"}))
+    after = snapshot(seeded_db.conn).result.stories[sid]
+    assert after.indep == 1 and after.copy_of == before.copy_of
+    assert len(pick_articles(after, {f.id: f for f in repo.list_feeds(seeded_db.conn)}, set())[0]) == 1
 

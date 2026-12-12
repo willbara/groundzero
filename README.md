@@ -64,7 +64,7 @@ It runs light on modest hardware and makes use of stronger machines. The accurac
 - **One story, not a pile of links.** Articles are grouped into stories inside each folder, so a roundup or a shopping post never joins a news story.
 - **Overview and Daily digest.** The Overview shows top stories per category; the Daily digest lists the day's biggest stories with folders that collapse.
 - **Coverage and Blindspots.** See who covered a story, who didn't, and which stories other outlets covered while your sources missed them.
-- **Independent counts.** A story's rank is driven by the number of independent outlets reporting it. Syndicated copies count once.
+- **Independent counts.** A story's rank is driven by the number of independent outlets reporting it. Syndicated copies count once, and so do several feeds from one publisher.
 
 ### Facts with receipts
 

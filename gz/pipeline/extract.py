@@ -62,13 +62,14 @@ def coverage_only(f: Feed, paywall_hint: set[str]) -> bool:
     return f.video or f.cfg.paywall == "yes" or (f.cfg.paywall == "auto" and f.id in paywall_hint)
 
 
-def _one_development(arts: Sequence[Article]) -> list[Article]:
+def _one_development(arts: Sequence[Article], publishers: Mapping[str, str] | None = None) -> list[Article]:
     """The articles of the 24 hours in which the most outlets published; the latest such stretch on a tie."""
+    publishers = publishers or {}
     best: list[Article] = []
     most = 0
     for end in sorted({a.at for a in arts}):
         inside = [a for a in arts if end - SPAN <= a.at <= end]
-        n = len({a.feed for a in inside})
+        n = len({publishers.get(a.feed, a.feed) for a in inside})
         if n >= most:
             best, most = inside, n
     return best
@@ -77,14 +78,14 @@ def _one_development(arts: Sequence[Article]) -> list[Article]:
 MIN_FOLLOW = 2  # independent outlets a later development needs before a followed story is read from it
 
 
-def _latest_development(arts: Sequence[Article]) -> list[Article] | None:
+def _latest_development(arts: Sequence[Article], publishers: Mapping[str, str]) -> list[Article] | None:
     """The articles of the 24 hours up to the newest one, if 2+ outlets published in them (so their facts can be
     matched); else None. A story the user asked to follow is read from here: what it is about now."""
     if not arts:
         return None
     end = max(a.at for a in arts)
     inside = [a for a in arts if end - SPAN <= a.at <= end]
-    return inside if len({a.feed for a in inside}) >= MIN_FOLLOW else None
+    return inside if len({publishers[a.feed] for a in inside}) >= MIN_FOLLOW else None
 
 
 def is_roundup(title: str) -> bool:
@@ -110,6 +111,7 @@ def pick_articles(d: Derived, feeds: dict[str, Feed], paywall_hint: set[str],
     no vector comes after those with one. The stretch is the day most outlets published in, or with `latest` (a
     story the user follows) its newest day when 2+ outlets are in it. Returns (picks, coverage-only feed ids)."""
     readable, skipped = [], []
+    publishers = {fid: feeds[fid].publisher for fid in d.feeds if fid in feeds}
     for fid in d.feeds:
         if d.copy_of.get(fid):
             continue
@@ -121,14 +123,14 @@ def pick_articles(d: Derived, feeds: dict[str, Feed], paywall_hint: set[str],
             continue
         readable += [a for a in d.arts if a.feed == fid and not is_roundup(a.title)]
     best: dict[str, Article] = {}
-    stretch = (_latest_development(readable) if latest else None) or _one_development(readable)
+    stretch = (_latest_development(readable, publishers) if latest else None) or _one_development(readable, publishers)
     near = _closeness(stretch, vecs or {})
 
     def order(a: Article) -> tuple[int, float, float]:
         return QUALITY_RANK.get(a.quality, 3), -near.get(a.id, -2.0), -a.at.timestamp()
 
     for a in sorted(stretch, key=order):
-        best.setdefault(a.feed, a)
+        best.setdefault(publishers[a.feed], a)
     return list(best.values())[:MAX_ARTICLES], skipped
 
 

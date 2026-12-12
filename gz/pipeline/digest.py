@@ -123,6 +123,7 @@ def derive(stories: Sequence[Story], articles: Iterable[Article], feeds: Sequenc
            check_facts: bool = True) -> DigestResult:
     """`stories` in creation order. Facts are deep-copied before the gate runs, so inputs are untouched."""
     feed_type = {f.id: f.type for f in feeds}
+    publishers = {f.id: f.publisher for f in feeds}
     by_story: dict[str, list[Article]] = {}
     for a in placement_order(articles):
         if a.story:
@@ -135,8 +136,9 @@ def derive(stories: Sequence[Story], articles: Iterable[Article], feeds: Sequenc
         if not arts:
             continue
         src = sources_of(arts, feed_type)
+        independent = {publishers.get(fid, f"feed:{fid}") for fid in src.order if fid not in src.copy_of}
         order = lead_order([a.title for a in arts])
-        d = Derived(id=s.id, folder=s.folder, arts=arts, indep=src.indep, copy_of=src.copy_of, feeds=src.order,
+        d = Derived(id=s.id, folder=s.folder, arts=arts, indep=len(independent), copy_of=src.copy_of, feeds=src.order,
                     first=arts[0].at, last=max(a.at for a in arts), lead=arts[order[0]],
                     facts=(s.checked or s.facts) or None,
                     extracted=s.id in extracted, order=tuple(order))

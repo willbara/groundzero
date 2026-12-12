@@ -7,6 +7,7 @@ import respx
 from gz.ingest import clean, fulltext, opml, quality
 from gz.ingest.fetch import backoff_minutes, parse_feed
 from gz.ingest.ssrf import Guard, UnsafeURL
+from gz.models import Feed
 
 
 async def resolve_to(ip):
@@ -170,3 +171,13 @@ def test_parse_feed_takes_a_loosely_formed_feed_and_refuses_what_is_not_one():
     for body in (b"", b'{"error": 1}', b"<html><title>Maintenance</title></html>"):
         with pytest.raises(ValueError, match="not a readable RSS or Atom feed"):
             parse_feed(body)
+
+
+def test_feeds_of_one_site_are_one_publisher_except_on_a_shared_host():
+    def publisher(fid, domain):
+        return Feed(id=fid, folder="f", name=fid, domain=domain).publisher
+
+    assert publisher("a", "www.Paper.test") == publisher("b", "paper.test")
+    assert publisher("a", "youtube.com") != publisher("b", "youtube.com")
+    assert publisher("a", "old.reddit.com") != publisher("b", "old.reddit.com")
+    assert publisher("a", "") != publisher("b", "")

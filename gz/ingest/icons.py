@@ -24,6 +24,7 @@ import httpx
 from lxml import html as lhtml
 from PIL import Image
 
+from ..models import shared_host
 from . import clean, files
 from .fulltext import HostRateLimit
 
@@ -39,7 +40,6 @@ AT_ONCE = 6                    # sources looked up at once
 RETRY_HOURS = 24               # before looking again for a source where nothing was found
 REFRESH_DAYS = 30              # before looking again where something was: sites change icons, some only for a while
 NAME = files.name_pattern("png")
-SHARED = ("feedburner.com", "feedproxy.google.com", "news.google.com", "youtube.com", "youtu.be", "reddit.com")
 
 
 @dataclass
@@ -68,10 +68,6 @@ def bundled(web_dir: Path, domain: str) -> str | None:
     return f"icons/{domain}.png" if ok else None
 
 
-def shared(host: str) -> bool:
-    return any(host == s or host.endswith("." + s) for s in SHARED)
-
-
 def sites(src: Source) -> list[str]:
     """Hosts to ask, best first."""
     hosts = collections.Counter(h for u in src.article_urls if (h := urlsplit(u).hostname))
@@ -80,7 +76,7 @@ def sites(src: Source) -> list[str]:
     out: list[str] = []
     for h in [*main, src.domain, urlsplit(src.feed_url).hostname or ""]:
         bare = h.removeprefix("www.")
-        if h and not shared(h) and bare not in (o.removeprefix("www.") for o in out):
+        if h and not shared_host(h) and bare not in (o.removeprefix("www.") for o in out):
             out.append(h)
     return out
 
@@ -174,7 +170,7 @@ class Finder:
         if not (got := await self._read(src.feed_url, src.user_agent, MAX_FEED_BYTES)):
             return
         home, pictures = feed_details(got[0], got[1])
-        if home and (host := urlsplit(home).hostname) and not shared(host):
+        if home and (host := urlsplit(home).hostname) and not shared_host(host):
             if host.removeprefix("www.") not in (a.removeprefix("www.") for a in asked):
                 async for url in self._on_site(f"https://{host}/", src.user_agent):
                     yield url
@@ -185,7 +181,7 @@ class Finder:
         manifest, base = None, root
         if got := await self._read(root, ua, MAX_PAGE_BYTES, accept="text/html,*/*;q=0.5", cut=True):
             base = got[1]
-            if shared(urlsplit(base).hostname or ""):  # the site sends visitors to a platform
+            if shared_host(urlsplit(base).hostname or ""):  # the site sends visitors to a platform
                 return
             icons, manifest = declared(got[0].decode("utf-8", "replace"), base)
             for url in icons:
