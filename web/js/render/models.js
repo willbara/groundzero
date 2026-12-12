@@ -151,7 +151,8 @@ export function filesHTML(role) {
 function getHTML(role) {
   const h = st.hf?.[role], dl = (st.models?.downloads || []).filter(d => d.role === role), going = new Map(dl.map(d => [d.name, d]));
   const have = st.models?.roles[role].files || [];
-  const list = !h ? "" : h.loading ? `<p class="note">Reading ${esc(h.repo)}…</p>`
+  const shut = !h ? "" : `<div class="mf-hf-head"><small>${esc(h.repo)}</small><button type="button" class="icon-btn ghost sm" data-act="hfclose" data-r="${role}" aria-label="Close the file list">${I("x")}</button></div>`;
+  const list = !h ? "" : shut + (h.loading ? `<p class="note">Reading ${esc(h.repo)}…</p>`
     : h.err ? `<p class="note mf-err">${esc(h.err)}</p>`
     : !h.files.length ? `<p class="note">No GGUF files in ${esc(h.repo)}.</p>`
     : `<ul class="mf-list mf-hf-list">${h.files.map(f => {
@@ -159,7 +160,7 @@ function getHTML(role) {
       const act = here ? `<span class="mf-inuse">In ${esc(st.models.roles[role].folder)}/</span>` : d && RUNNING.includes(d.state) ? `<span class="mf-inuse">Downloading</span>`
         : `<button type="button" class="btn sm ghost" data-act="hfget" data-r="${role}" data-n="${esc(f.path)}">${I("download")}Download</button>`;
       return `<li class="mf-row"><div class="mf-main"><div class="mf-head"><b class="mf-name">${esc(f.path)}</b></div><small class="mf-sub">${size(f.size)}</small></div><div class="mf-acts">${act}</div></li>`;
-    }).join("")}</ul>`;
+    }).join("")}</ul>`);
   const bars = dl.map(d => {
     const pct = d.total ? Math.floor(d.done / d.total * 100) : 0, live = RUNNING.includes(d.state);
     const say = d.state === "done" ? "Done, checksum checked" : d.state === "failed" ? `Failed: ${esc(d.error)}` : d.state === "verifying" ? "Checking the checksum…"
@@ -189,8 +190,15 @@ export async function listRepo(role) {
   st.hfRepo = { ...st.hfRepo, [role]: repo };
   st.hf = { ...st.hf, [role]: { repo, loading: true } };
   paintModels();
-  try { st.hf = { ...st.hf, [role]: { repo, files: (await api.get(`/api/models/hf?repo=${encodeURIComponent(repo)}&role=${role}`)).files } }; }
-  catch (e) { st.hf = { ...st.hf, [role]: { repo, err: why(e) } }; }
+  const shown = () => st.hf?.[role]?.loading && st.hf[role].repo === repo;   // closed, or listed again, while it was loading
+  try {
+    const files = (await api.get(`/api/models/hf?repo=${encodeURIComponent(repo)}&role=${role}`)).files;
+    if (shown()) st.hf = { ...st.hf, [role]: { repo, files } };
+  } catch (e) { if (shown()) st.hf = { ...st.hf, [role]: { repo, err: why(e) } }; }
+  paintModels();
+}
+export function closeRepo(role) {
+  st.hf = { ...st.hf, [role]: undefined };
   paintModels();
 }
 export async function download(role, path) {

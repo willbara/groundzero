@@ -13,7 +13,7 @@ import { drawList, readerHTML, shownStories } from "./render/digest.js";
 import { dragFolder, nudgeFolder, paintPick } from "./render/folders.js";
 import { headlineResults, headlinesOneSource, moreHeadlines, openHeadlineGroup, saveHeadlinePrefs } from "./render/headlines.js";
 import { paintDetail, refreshLLM, startRun } from "./render/pipeline.js";
-import { cancelDownload, deleteFile, download, listRepo, useModel } from "./render/models.js";
+import { cancelDownload, closeRepo, deleteFile, download, listRepo, useModel } from "./render/models.js";
 import { loadServers, serverAction, serverProfile, serverReasoning, setTrial, startNewOnly, toggleLog } from "./render/servers.js";
 import { SHOW, filterSettings, isSettingSub, settingsScrolled, applySettings, backupNow, estimate, fromZoneInput, loadBackups, loadGroupHealth, range, rangeFill, revertAppearance, select, toggle, updateAppearance, updateSample, zoneField } from "./render/settings.js";
 import { flushSettings } from "./state.js";
@@ -362,6 +362,7 @@ export function bindActions() {
       case "mfusego": useModel(el.dataset.r, el.dataset.n, true); break;
       case "mfdel": deleteFile(el.dataset.r, el.dataset.n); break;
       case "mfdelgo": deleteFile(el.dataset.r, el.dataset.n, true); break;
+      case "hfclose": closeRepo(el.dataset.r); break;
       case "hfget": download(el.dataset.r, el.dataset.n); break;
       case "dlcancel": cancelDownload(el.dataset.r, el.dataset.n); break;
       case "testconn": st.conn = "…"; renderView(true); refreshLLM().then(l => { const c = l.chat || {}, e = l.embed || {}; st.conn = c.ok ? `OK · ${c.model || "model"} loaded · n_ctx ${c.n_ctx ?? "?"} · ${Math.round(c.latency_ms ?? 0)} ms${e.ok ? ` · embed ${e.model || "ok"}` : ` · embed server ${e.state || "down"}`}` : `Chat server ${c.state || "down"}${c.error ? ` · ${c.error}` : ""}`; st.connOk = !!c.ok; if (st.view === "settings") renderView(true); }); break;

@@ -226,6 +226,24 @@ def gguf(arch: str) -> bytes:
 
 
 @pytest.mark.ui
+def test_the_file_list_from_hugging_face_can_be_closed(pipeline_server):
+    listing = '{"files": [{"name": "Tiny-Q4.gguf", "path": "Tiny-Q4.gguf", "size": 1000, "have": false}]}'
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, pipeline_server)
+        page.route("**/api/models/hf?*", lambda route: route.fulfill(content_type="application/json", body=listing))
+        page.goto(pipeline_server + "#settings/models")
+        page.fill("#hfRepo-chat", "someone/Tiny-GGUF")
+        page.click("#hfForm-chat [type=submit]")
+        sync_api.expect(page.locator("#mdlGet-chat .mf-hf-list")).to_contain_text("Tiny-Q4.gguf")
+        page.get_by_role("button", name="Close the file list").click()
+        sync_api.expect(page.locator("#mdlGet-chat .mf-hf-list")).to_have_count(0)
+        sync_api.expect(page.locator("#mdlGet-chat .mf-hf-head")).to_have_count(0)
+        assert page.input_value("#hfRepo-chat") == "someone/Tiny-GGUF"   # the address stays, to list again
+        assert not errors
+        browser.close()
+
+
+@pytest.mark.ui
 def test_model_files_switch_each_model_and_back(pipeline_server, cfg):
     """Settings → Model → Model files, on the test's own models/ folder: two panels, one per kind of model. Another
     chat file is used and the tested one's row uses it again; an embedding file is switched the same way, and a file

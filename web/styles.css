@@ -1365,6 +1365,8 @@ button.field.drill:hover > .ctl .i { color: var(--accent); }
 .mf-hf-row .btn { height: 36px; }
 .mf-hf .note { margin: 6px 0 10px; }
 .mf-hf-list { max-height: 300px; overflow-y: auto; }
+.mf-hf-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 4px 2px; }
+.mf-hf-head small { font: 11px var(--mono); color: var(--faint); overflow-wrap: anywhere; }
 .mf-err { color: var(--err); }
 .mf-dl { display: grid; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--line); }
 .mf-dl:first-child { border-top: 0; }
