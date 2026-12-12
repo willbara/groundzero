@@ -49,7 +49,7 @@ class Result:
 
 
 def directory(db_path: Path) -> Path:
-    """Beside the database, and named for it: data/inbox.db keeps its pictures in data/inbox-images/."""
+    """Beside the database, and named for it: data/gz.db keeps its pictures in data/gz-images/."""
     return db_path.with_name(f"{db_path.stem}-images")
 
 
