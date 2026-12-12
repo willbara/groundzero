@@ -12,6 +12,7 @@ import logging
 import time
 import traceback
 from collections.abc import Awaitable, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
@@ -520,11 +521,18 @@ class Runner:
     def guard(self) -> Guard:
         return Guard(self.cfg.ingest.allow_private_cidrs, self.resolver)
 
+    @asynccontextmanager
+    async def reserve_idle(self):
+        if self.active is not None or self._lock.locked() or (self.queued and not self.queued.done()):
+            raise Busy("A run or model change is in progress.")
+        async with self._lock:
+            yield
+
     async def start(self, trigger: str = "manual", stages: list[str] | None = None, force: bool = False,
                     *, resume_id: int | None = None, from_queue: bool = False) -> int:
         """Create the run row and launch it in the background. Raises Busy if one is active."""
         if self._lock.locked():
-            raise Busy(f"run #{self.active} is active")
+            raise Busy(f"run #{self.active} is active" if self.active is not None else "a model change is in progress")
         if self.queued and not self.queued.done() and self.queued is not asyncio.current_task():
             raise Busy("a manual run is queued")
         await self._lock.acquire()

@@ -178,3 +178,75 @@ def test_switching_the_embedding_model_through_the_api_renames_what_the_embedder
     assert client.app.state.llm.embedder.model == "second-F16"                  # the embedder follows at once
     d = client.get("/api/models").json()["roles"]["embed"]
     assert d["active"] == "second-F16.gguf" and [f["active"] for f in d["files"]] == [False, True]
+
+
+def test_model_download_can_be_started_and_cancelled_through_the_api(client):
+    import asyncio
+
+    import httpx
+
+    async def downloading(_request):
+        await asyncio.sleep(30)
+        return httpx.Response(200)
+
+    client.app.state.models.transport = httpx.MockTransport(downloading)
+    body = {"repo": "someone/New-GGUF", "path": "New-Q4.gguf"}
+    for _ in range(2):
+        res = client.post("/api/models/download", json=body)
+        assert res.status_code == 200 and res.json()["state"] == "starting"
+        assert client.get("/api/models").json()["downloads"][0]["name"] == body["path"]
+        assert client.delete(f"/api/models/download/chat/{body['path']}").status_code == 200
+        assert client.get("/api/models").json()["downloads"] == []
+
+
+def test_an_unmanaged_running_embed_server_blocks_activation(client):
+    from gz.llm.client import Status
+
+    app = client.app
+    model = app.state.models
+    folder = model.dirs["embed"]
+    folder.mkdir(parents=True)
+    for name in ("first.gguf", "second.gguf"):
+        (folder / name).write_bytes(b"GGUF")
+    model.activate("embed", "first.gguf")
+
+    async def status():
+        return Status(url="http://localhost:1", state="ok", ok=True, model="first")
+
+    app.state.llm.embed_client.status = status
+    res = client.post("/api/models/activate", json={"role": "embed", "name": "second.gguf"})
+    assert res.status_code == 409
+    assert model.active()["embed"] == "first.gguf" and app.state.llm.embedder.model == "first"
+
+
+def test_managed_embed_switch_waits_for_the_expected_model_and_rolls_back(client):
+    from types import SimpleNamespace
+
+    from gz.llm.client import Status
+
+    state = client.app.state
+    files, srv = state.models, state.servers
+    folder = files.dirs["embed"]
+    folder.mkdir(parents=True)
+    for name in ("first.gguf", "second.gguf"):
+        (folder / name).write_bytes(b"GGUF")
+    files.activate("embed", "first.gguf")
+    running, refuse_new = "first", True
+    srv.unit = lambda _: SimpleNamespace(loaded=True, active="active" if running else "inactive")
+
+    async def control(role, action, run_active):
+        nonlocal running
+        selected = files.active()[role].removesuffix(".gguf")
+        running = None if action == "stop" else ("wrong" if refuse_new and selected == "second" else selected)
+
+    async def status():
+        return Status(url="http://localhost:1", ok=bool(running), state="ok" if running else "down", model=running)
+
+    srv.control = control
+    state.llm.embed_client.status = status
+    body = {"role": "embed", "name": "second.gguf"}
+    assert client.post("/api/models/activate", json=body).status_code == 409
+    assert running == "first" and files.active()["embed"] == "first.gguf" and state.llm.embedder.model == "first"
+    refuse_new = False
+    assert client.post("/api/models/activate", json=body).json()["restarted"] is True
+    assert running == "second" and state.llm.embedder.expected_file == "second.gguf"

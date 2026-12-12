@@ -87,7 +87,9 @@ async def control(request: Request, service: str, action: str):
     if service not in SERVICES or action not in ACTIONS:
         raise HTTPException(404, f"no such server action: {service} {action}")
     try:
-        did = await request.app.state.servers.control(service, action, request.app.state.runner.active is not None)
+        srv = request.app.state.servers
+        async with srv.model_lock:
+            did = await srv.control(service, action, request.app.state.runner.active is not None)
     except Refused as e:
         raise HTTPException(409, str(e)) from e
     return {"service": service, "action": action, "result": did}

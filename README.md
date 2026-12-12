@@ -112,7 +112,7 @@ Add feeds in **Sources** (or import OPML), or load the example list:
 uv run python scripts/add_feeds.py
 ```
 
-Then press **Run now**. To start the chat and embed servers too, use `scripts/dev.sh --with-llm`. For background collection with the chat model off, use `scripts/inbox.sh start`. For a production-style run, use `uv run python -m gz`.
+Then press **Run now**. To start the chat and embedding servers as user services, use `scripts/dev.sh --with-llm`. For background collection with the chat model off, use `scripts/inbox.sh start`. For a production-style run, use `uv run python -m gz`.
 
 <a id="how-a-run-works"></a>
 

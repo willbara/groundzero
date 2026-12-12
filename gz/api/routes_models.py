@@ -4,6 +4,8 @@ something isn't allowed now."""
 from __future__ import annotations
 
 import asyncio
+import logging
+import subprocess
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
@@ -11,10 +13,12 @@ from pydantic import BaseModel
 from .. import perf, repo
 from ..modelfiles import Refused as FileRefused
 from ..pipeline import trial
+from ..pipeline.runner import Busy
 from ..servers import Refused as ServerRefused
 from ..time import parse_iso, to_iso, utc_now
 
 router = APIRouter(prefix="/api")
+log = logging.getLogger("gz.models")
 
 
 def refused(e: Exception) -> HTTPException:
@@ -27,11 +31,14 @@ def run_active(request: Request) -> bool:
 
 # ── model files ──
 @router.get("/models")
-def models(request: Request):
+async def models(request: Request):
     """The files of each folder, with what each has measured on this machine's runs (gz/perf.py)."""
     app = request.app
-    with app.state.db.tx(write=False) as c:
-        measured = perf.stats(c, app.state.cfg)
+    def measured_stats():
+        with app.state.db.tx(write=False) as c:
+            return perf.stats(c, app.state.cfg)
+
+    measured = await asyncio.to_thread(measured_stats)
     return app.state.models.listing(measured)
 
 
@@ -50,7 +57,7 @@ class DownloadIn(BaseModel):
 
 
 @router.post("/models/download")
-def download(request: Request, body: DownloadIn):
+async def download(request: Request, body: DownloadIn):
     try:
         return request.app.state.models.download(body.repo, body.path, body.role).as_dict()
     except FileRefused as e:
@@ -58,9 +65,9 @@ def download(request: Request, body: DownloadIn):
 
 
 @router.delete("/models/download/{role}/{name}")
-def cancel(request: Request, role: str, name: str):
+async def cancel(request: Request, role: str, name: str):
     try:
-        request.app.state.models.cancel(role, name)
+        await request.app.state.models.cancel(role, name)
     except FileRefused as e:
         raise refused(e) from e
     return {"cancelled": name}
@@ -76,29 +83,73 @@ async def activate(request: Request, body: ActivateIn):
     """Point the role's link at another file, and start that server again on it if it's running.
 
     Stop then start: a transient unit (scripts/inbox.sh) is gone once stopped, and its start reads the link afresh."""
-    app = request.app
-    if run_active(request):
-        raise HTTPException(409, "A run is in progress. Wait for it to finish.")
     try:
-        before = app.state.models.activate(body.role, body.name)
-    except FileRefused as e:
+        async with request.app.state.servers.model_lock, request.app.state.runner.reserve_idle():
+            before, restarted = await _activate(request.app, body.role, body.name)
+    except (Busy, FileRefused, ServerRefused, OSError, subprocess.TimeoutExpired) as e:
         raise refused(e) from e
-    srv, restarted = app.state.servers, False
-    u = await asyncio.to_thread(srv.unit, body.role) if srv.managed and srv.unit_name(body.role) else None
-    if u and u.loaded and u.active in ("active", "activating"):
-        try:
-            await srv.control(body.role, "stop", False)
-            await srv.control(body.role, "start", False)
-            restarted = True
-        except ServerRefused as e:
-            raise refused(e) from e
     return {"role": body.role, "name": body.name, "before": before, "restarted": restarted}
 
 
-@router.delete("/models/{role}/{name}")
-def delete(request: Request, role: str, name: str):
+async def _activate(app, role: str, name: str) -> tuple[str, bool]:
+    files, srv, llm = app.state.models, app.state.servers, app.state.llm
+    files.check_selection(role, name)
+    link = files.links[role]
+    target = link.readlink() if link.is_symlink() else None
+    before = files.active()[role] or ""
+    client = llm.embed_client if role == "embed" else llm.chat
+    unit = await asyncio.to_thread(srv.unit, role)
+    running = bool(unit and unit.loaded and unit.active in ("active", "activating", "reloading"))
+    if not running and (await client.status()).state != "down":
+        raise ServerRefused("Stop the server running outside Groundzero before choosing another model.")
+    stopped = switched = False
     try:
-        request.app.state.models.delete(role, name)
+        if running:
+            await srv.control(role, "stop", False)
+            stopped = True
+            if (await client.status()).state != "down":
+                raise ServerRefused("Another server is still answering at the configured address.")
+        files.activate(role, name, configure=False)
+        switched = True
+        if running:
+            await srv.control(role, "start", False)
+            await _wait_for_model(client, name)
+    except (Exception, asyncio.CancelledError):
+        if switched:
+            files.set_link(role, target)
+        if stopped and target is not None:
+            try:
+                if switched:
+                    await srv.control(role, "stop", False)
+                await srv.control(role, "start", False)
+            except (ServerRefused, OSError, subprocess.TimeoutExpired):
+                log.exception("could not restart the previous %s model", role)
+        raise
+    if role == "embed":
+        app.state.cfg.use_embed_file(name)
+        llm.embedder.expected_file = name
+    return before, running
+
+
+async def _wait_for_model(client, name: str) -> None:
+    try:
+        async with asyncio.timeout(90):
+            while True:
+                status = await client.status()
+                if status.ok:
+                    if status.model != name.removesuffix(".gguf"):
+                        raise ServerRefused(f"The server reports {status.model or 'no model'} instead of {name}.")
+                    return
+                await asyncio.sleep(0.5)
+    except TimeoutError as e:
+        raise ServerRefused(f"The server did not finish loading {name}.") from e
+
+
+@router.delete("/models/{role}/{name}")
+async def delete(request: Request, role: str, name: str):
+    try:
+        async with request.app.state.servers.model_lock:
+            request.app.state.models.delete(role, name)
     except FileRefused as e:
         raise refused(e) from e
     return {"deleted": name, "role": role}
@@ -140,7 +191,9 @@ class ReasoningIn(BaseModel):
 @router.put("/servers/chat/reasoning")
 async def set_reasoning(request: Request, body: ReasoningIn):
     try:
-        did = await request.app.state.servers.set_reasoning(body.on, run_active(request))
+        srv = request.app.state.servers
+        async with srv.model_lock:
+            did = await srv.set_reasoning(body.on, run_active(request))
     except ServerRefused as e:
         raise refused(e) from e
     return {"on": body.on, "result": did}
@@ -149,7 +202,9 @@ async def set_reasoning(request: Request, body: ReasoningIn):
 @router.put("/servers/{service}/profile")
 async def set_profile(request: Request, service: str, body: ProfileIn):
     try:
-        did = await request.app.state.servers.set_profile(service, body.profile, run_active(request))
+        srv = request.app.state.servers
+        async with srv.model_lock:
+            did = await srv.set_profile(service, body.profile, run_active(request))
     except ValueError as e:
         raise HTTPException(404, str(e)) from e
     except ServerRefused as e:

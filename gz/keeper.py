@@ -44,15 +44,20 @@ class ChatKeeper:
     async def tick(self) -> str | None:
         settings = user_settings.load(self.app.state.db.conn)
         srv = self.app.state.servers
-        if not srv.managed or not srv.unit_name("chat"):
+        if not srv.managed or not srv.unit_name("chat") or srv.model_lock.locked():
             return None
+        async with srv.model_lock:
+            return await self._manage(settings, srv)
+
+    async def _manage(self, settings, srv) -> str | None:
         off = settings.get("provider") == "off"
         runs_only = settings.get("chatServer") == "runs"
         # "Always on" with the model on is left as it is; the keeper acts when the model is off, or to start it again
         if not (runs_only or off or self.off_stopped):
             return None
-        now, run_active = utc_now(), self.app.state.runner.active is not None
+        now = utc_now()
         u = await asyncio.to_thread(srv.unit, "chat")
+        run_active = self.app.state.runner.active is not None
         up = bool(u and u.loaded and u.active in ("active", "activating", "reloading"))
         try:
             if off:

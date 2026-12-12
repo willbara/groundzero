@@ -23,7 +23,7 @@ health() { curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$1" || true; }
 wait_for() { for _ in $(seq 1 90); do [[ "$(health "$1")" == 200 ]] && return 0; sleep 1; done; echo "not healthy: $1"; return 1; }
 unit() { local name=$1 mem=$2; shift 2; systemctl --user is-active --quiet "$name" && { echo "$name already running"; return; }
          systemd-run --user --quiet --unit="$name" --collect -p Restart=on-failure -p RestartSec=10 -p MemoryMax="$mem" \
-           -p WorkingDirectory="$ROOT" "$@"; echo "started $name"; }
+           -p WorkingDirectory="$ROOT" "$@" || return; echo "started $name"; }
 
 # Whether the database limits runs to new articles. Without that limit the app is never given a chat server.
 trial_on() { .venv/bin/python - "$DB" <<'PY'
@@ -74,11 +74,15 @@ case "${1:-status}" in
     # trial limit's business, as before.
     case "${2:-}" in
       chat) url="${GZ_SERVE_URL:-http://127.0.0.1:$CHAT_PORT}"
-            unit gz-inbox-chat 10G -E GZ_PROFILE="${GZ_INBOX_CHAT:-gpu}" -E GZ_CHAT_URL="$url" \
+            profile="${GZ_INBOX_CHAT:-gpu}"
+            GZ_PROFILE="$profile" scripts/llama.sh available chat || { echo "Chat model or llama-server build is missing."; exit 1; }
+            unit gz-inbox-chat 10G -E GZ_PROFILE="$profile" -E GZ_CHAT_URL="$url" \
               "$ROOT/scripts/llama.sh" run chat
             wait_for "$url/health" ;;
-      embed) unit gz-inbox-embed 1G "$ROOT/scripts/llama.sh" run embed
-             wait_for http://127.0.0.1:8082/health ;;
+      embed) url="${GZ_SERVE_URL:-http://127.0.0.1:8082}"
+             scripts/llama.sh available embed || { echo "Embedding model or llama-server build is missing."; exit 1; }
+             unit gz-inbox-embed 1G -E GZ_EMBED_URL="$url" "$ROOT/scripts/llama.sh" run embed
+             wait_for "$url/health" ;;
       *) echo "usage: $0 serve chat|embed"; exit 2 ;;
     esac ;;
   stop)

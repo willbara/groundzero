@@ -52,6 +52,9 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
         app.state.llm = llm or build_llm(cfg)
         app.state.servers = Servers(cfg)
         app.state.models = ModelFiles(cfg)
+        if embed_file := app.state.models.active()["embed"]:
+            cfg.use_embed_file(embed_file)
+            app.state.llm.embedder.expected_file = embed_file
         app.state.bus = Bus()
         app.state.bus.loop = asyncio.get_running_loop()
 

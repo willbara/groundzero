@@ -224,7 +224,7 @@ async def test_quality_and_embedding_discard_results_for_a_superseded_snapshot(c
     assert repo.run_get(empty_db.conn, rid)["stats"]["fulltext_ok"] == 0
 
     class Model:
-        async def embed(self, texts, model):
+        async def embed(self, texts, model, *, expected_file=None):
             with empty_db.tx() as c:
                 if repo.get_article(c, aid).text == "Downloaded by Refresh":
                     repo.update_article(c, aid, text="Newly edited article")

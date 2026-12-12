@@ -206,9 +206,17 @@ class LlamaClient:
                           model=data.get("model", ""), finish_reason=finish, salvaged=salvaged, raw=data)
 
     # ── embeddings ──
-    async def embed(self, texts: list[str], model: str | None = None) -> tuple[list[list[float]], Timings]:
+    async def embed(self, texts: list[str], model: str | None = None, *, expected_file: str | None = None
+                    ) -> tuple[list[list[float]], Timings]:
         t0 = time.perf_counter()
-        data = await self._post("/v1/embeddings", {"input": texts, **({"model": model} if model else {})})
+        # llama-server echoes a requested model name. Leave it out when checking which file actually served the request.
+        body = {"input": texts, **({"model": model} if model and not expected_file else {})}
+        data = await self._post("/v1/embeddings", body)
+        if expected_file:
+            actual = PurePath(str(data.get("model") or "")).name.removesuffix(".gguf")
+            if actual != expected_file.removesuffix(".gguf"):
+                raise LLMError(f"the embedding server is running {actual or 'an unnamed model'}, not {expected_file}: "
+                               "restart it (Settings → Model)")
         wall = (time.perf_counter() - t0) * 1000
         rows = sorted(data.get("data", []), key=lambda d: d.get("index", 0))
         if len(rows) != len(texts):

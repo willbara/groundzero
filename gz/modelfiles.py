@@ -133,10 +133,16 @@ class ModelFiles:
         return moved
 
     def _point(self, role: str, name: str) -> None:
+        self.set_link(role, Path(FOLDERS[role]) / name)
+
+    def set_link(self, role: str, target: Path | None) -> None:
         link = self.links[role]
+        if target is None:
+            link.unlink(missing_ok=True)
+            return
         tmp = link.with_name(f".{link.name}.new")
         tmp.unlink(missing_ok=True)
-        tmp.symlink_to(f"{FOLDERS[role]}/{name}")   # relative, like the links scripts/ made
+        tmp.symlink_to(target)
         os.replace(tmp, link)                       # one step: the link always names a file
 
     # ── reading ──
@@ -186,14 +192,19 @@ class ModelFiles:
         return p
 
     # ── changing ──
-    def activate(self, role: str, name: str) -> str:
-        """Point the role's link at `name`. Returns the file it pointed at before."""
+    def check_selection(self, role: str, name: str) -> None:
         p = self.file(role, name)
         if role == "chat" and EMBEDDERS.search(architecture(p)):
             raise Refused(f"{name} is an embedding model: it can't answer as the chat model.")
+        if self.links[role].exists() and not self.links[role].is_symlink():
+            raise Refused(f"{self.links[role].name} must be a symlink before it can be switched.")
+
+    def activate(self, role: str, name: str, *, configure: bool = True) -> str:
+        """Point the role's link at `name`. Returns the file it pointed at before."""
+        self.check_selection(role, name)
         before = self.active()[role]
         self._point(role, name)
-        if role == "embed":
+        if role == "embed" and configure:
             self.cfg.use_embed_file(name)   # the embedder reads this: its name, prefixes and batch size
         return before or ""
 
@@ -243,18 +254,20 @@ class ModelFiles:
         if key in self.downloads and self.downloads[key].state in RUNNING:
             raise Refused(f"{name} is already downloading")
         d = Download(role, name, repo, path)
-        self.downloads[key] = d
         d.task = asyncio.create_task(self._fetch(d))
+        self.downloads[key] = d
         return d
 
-    def cancel(self, role: str, name: str) -> None:
-        d = self.downloads.get(self._key(role, name))
+    async def cancel(self, role: str, name: str) -> None:
+        key = self._key(role, name)
+        d = self.downloads.get(key)
         if not d:
             raise Refused(f"No download of {name}")
         if d.task and not d.task.done():
             d.task.cancel()
-        else:
-            self.downloads.pop(self._key(role, name), None)   # a finished or failed one: forget it
+            await asyncio.gather(d.task, return_exceptions=True)
+        if self.downloads.get(key) is d:
+            self.downloads.pop(key)
 
     async def _fetch(self, d: Download) -> None:
         folder = self._role(d.role)
@@ -292,11 +305,12 @@ class ModelFiles:
             part.unlink(missing_ok=True)
             self.downloads.pop(self._key(d.role, d.name), None)
             raise
-        except (Refused, httpx.HTTPError, OSError) as e:
+        except (Refused, httpx.HTTPError, OSError, ValueError) as e:
             d.state, d.error = "failed", str(e) or type(e).__name__
             part.unlink(missing_ok=True)
 
     async def close(self) -> None:
-        for d in self.downloads.values():
-            if d.task and not d.task.done():
-                d.task.cancel()
+        tasks = [d.task for d in self.downloads.values() if d.task and not d.task.done()]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)

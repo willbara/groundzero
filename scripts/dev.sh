@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 # Run the Groundzero app on 127.0.0.1:8000 with auto-reload.
 #   scripts/dev.sh              # data/gz.db (created empty on first start)
-#   scripts/dev.sh --with-llm   # also start the llama-server processes (scripts/llama.sh)
+#   scripts/dev.sh --with-llm   # also start the model servers as user services (scripts/inbox.sh serve)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 UV="${UV:-$(command -v uv || echo "$HOME/.local/bin/uv")}"
 mkdir -p data/logs
+export GZ_INBOX_CHAT="${GZ_INBOX_CHAT:-${GZ_PROFILE:-cpu}}"
 for arg in "$@"; do
   case "$arg" in
-    --with-llm) scripts/llama.sh start all ;;
+    --with-llm)
+      urls=$("$UV" run python -c 'from gz.config import get_config; c = get_config(); print(c.chat.url, c.embed.url)')
+      read -r chat_url embed_url <<< "$urls"
+      GZ_SERVE_URL="$chat_url" scripts/inbox.sh serve chat
+      GZ_SERVE_URL="$embed_url" scripts/inbox.sh serve embed
+      ;;
     *) echo "unknown option $arg"; exit 2 ;;
   esac
 done

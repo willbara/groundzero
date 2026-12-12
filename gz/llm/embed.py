@@ -68,6 +68,7 @@ class EmbedStats:
 class Embedder:
     def __init__(self, client: LlamaClient, cfg: EmbedCfg):
         self.client, self.cfg = client, cfg
+        self.expected_file: str | None = None
         self.serving: Callable[[], dict] = dict   # the file and CPU/GPU recorded with each call (gz/perf.py)
         self.memory: Callable[[], dict | None] = lambda: None   # the server's memory, read when a batch is done
 
@@ -77,23 +78,24 @@ class Embedder:
 
     async def embed_texts(self, texts: list[str], kind: str = "passage") -> np.ndarray:
         prefix = self.cfg.passage_prefix if kind == "passage" else self.cfg.query_prefix
-        vecs, _ = await self.client.embed([prefix + t for t in texts], self.model)
+        vecs, _ = await self.client.embed([prefix + t for t in texts], self.model, expected_file=self.expected_file)
         return normalize(np.array(vecs, dtype=np.float32))
 
     async def ensure(self, db, article_ids: Sequence[int], run_id: int | None = None, on_batch=None) -> EmbedStats:
         """Embed every article in `article_ids` that has no vector for this model yet."""
         st = EmbedStats()
-        todo = missing(db.conn, self.model, list(article_ids))
+        cfg, expected = self.cfg.model_copy(), self.expected_file
+        todo = missing(db.conn, cfg.name, list(article_ids))
         if not todo:
             return st
         rows = {r["id"]: r for r in db.conn.execute(
             f"SELECT id, title, text FROM articles WHERE id IN ({','.join('?' * len(todo))})", todo)}
-        b = max(1, self.cfg.batch)
+        b = max(1, cfg.batch)
         served = self.serving()
         for i in range(0, len(todo), b):
             batch = [rows[a] for a in todo[i:i + b] if a in rows]
-            texts = [article_input(r["title"], r["text"], self.cfg.passage_prefix) for r in batch]
-            vecs, t = await self.client.embed(texts, self.model)
+            texts = [article_input(r["title"], r["text"], cfg.passage_prefix) for r in batch]
+            vecs, t = await self.client.embed(texts, cfg.name, expected_file=expected)
             m = normalize(np.array(vecs, dtype=np.float32))
             st.calls += 1
             st.ms += t.wall_ms
@@ -101,9 +103,9 @@ class Embedder:
                 # An article may have been revised or removed while the model was working.
                 wrote = c.executemany("INSERT OR IGNORE INTO embeddings(article_id, model, dim, vec) "
                                       "SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM articles WHERE id=? AND title=? AND text=?)",
-                                      [(r["id"], self.model, m.shape[1], to_blob(v), r["id"], r["title"], r["text"])
+                                      [(r["id"], cfg.name, m.shape[1], to_blob(v), r["id"], r["title"], r["text"])
                                        for r, v in zip(batch, m, strict=True)]).rowcount
-                repo.llm_call(c, run_id=run_id, kind="embed", model=self.model, prompt_tokens=t.prompt_tokens,
+                repo.llm_call(c, run_id=run_id, kind="embed", model=cfg.name, prompt_tokens=t.prompt_tokens,
                               prompt_ms=t.wall_ms, ok=1, items=len(batch),
                               file=served.get("file"), profile=served.get("profile"), ctx=served.get("ctx"))
             st.embedded += wrote

@@ -68,6 +68,7 @@ class Unit:
 class Servers:
     def __init__(self, cfg: Config, run: Runner = _run):
         self.cfg, self.run = cfg, run
+        self.model_lock = asyncio.Lock()
         self.managed = shutil.which("systemctl") is not None and bool(cfg.server.units)
         self.run_dir = ROOT / "data" / "run"   # where the CPU/GPU choice is kept (scripts/llama.sh reads it)
         self.log_file = ROOT / "data" / "logs" / "gz.log"

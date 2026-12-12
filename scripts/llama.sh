@@ -41,6 +41,9 @@ chat_model="${GZ_CHAT_MODEL:-$chat_model}"
 # the file the link names now: the server then reports its real name, and a restart follows the link
 resolved="$(readlink -f "$chat_model" 2>/dev/null || true)"; chat_model="${resolved:-$chat_model}"
 chat_url="${GZ_CHAT_URL:-$chat_url}"
+embed_model="${GZ_EMBED_MODEL:-$embed_model}"
+resolved="$(readlink -f "$embed_model" 2>/dev/null || true)"; embed_model="${resolved:-$embed_model}"
+embed_url="${GZ_EMBED_URL:-$embed_url}"
 emulate_enabled="${GZ_EMULATE:-$emulate_enabled}"                         # 1 = pin and cap as the target (off by default)
 emulate_cpus="${GZ_EMULATE_CPUS:-$emulate_cpus}"                          # parallel benches: one core set each
 emulate_memory_max_gb="${GZ_EMULATE_MEMORY_MAX_GB:-$emulate_memory_max_gb}"  # the cap is on a shared slice: raise it for several
@@ -63,7 +66,7 @@ build_cmd() {  # $1 = chat|embed  -> prints the llama-server argv
       ${chat_cache_ram_mb:+--cache-ram "$chat_cache_ram_mb"} --reasoning "$reasoning" ${GZ_CHAT_EXTRA_ARGS:-}
   else
     echo "$BIN" -m "$embed_model" --host 127.0.0.1 --port "$(port_of "$embed_url")" \
-      --embeddings --pooling "$embed_pooling" -c "$embed_ctx" -ngl "$ngl" -t "$embed_threads"
+      --alias "$(basename "$embed_model")" --embeddings --pooling "$embed_pooling" -c "$embed_ctx" -ngl "$ngl" -t "$embed_threads"
   fi
 }
 
@@ -121,6 +124,12 @@ flags() {
 }
 
 cmd="${1:-status}"; what="${2:-all}"
+# Apply the same profile lookup to service preflight and the service itself.
+if [[ "$cmd" == run || "$cmd" == available ]]; then
+  if [[ -f "$RUN/$what.profile" ]]; then
+    p="$(tr -dc a-z <"$RUN/$what.profile")"; [[ $p == cpu || $p == gpu ]] && { PROFILE="$p"; pick_bin; }
+  fi
+fi
 case "$cmd" in
   start) if [[ $what == all || $what == chat ]]; then start_one chat; fi
          if [[ $what == all || $what == embed ]]; then start_one embed; fi ;;
@@ -129,12 +138,13 @@ case "$cmd" in
   status) status ;;
   flags) flags ;;
   print) build_cmd chat; build_cmd embed; wrap ;;
+  available) case "$what" in
+    chat) [[ -x "$BIN" && -f "$chat_model" ]] ;;
+    embed) [[ -x "$BIN" && -f "$embed_model" ]] ;;
+    *) exit 2 ;;
+  esac ;;
   run) [[ $what == chat || $what == embed ]] || { echo "run needs chat or embed"; exit 2; }
-       # foreground, for systemd units (systemd applies CPUAffinity/MemoryMax). Settings → Model's CPU/GPU choice
-       # (gz/servers.py) is a file here; it applies to units only, never to `start` (tests, benchmarks, evaluations).
-       if [[ -f "$RUN/$what.profile" ]]; then
-         p="$(tr -dc a-z <"$RUN/$what.profile")"; [[ $p == cpu || $p == gpu ]] && { PROFILE="$p"; pick_bin; }
-       fi
+       # Foreground for systemd units, which apply CPUAffinity and MemoryMax.
        # Settings → Model's reasoning choice is a file too (GZ_REASONING overrides it).
        if [[ $what == chat && -z "${GZ_REASONING:-}" && -f "$RUN/chat.reasoning" ]]; then
          r="$(tr -dc a-z <"$RUN/chat.reasoning")"; [[ $r == on || $r == off ]] && reasoning="$r"
