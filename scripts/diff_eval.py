@@ -28,6 +28,7 @@ import argparse
 import asyncio
 import json
 import re
+import sqlite3
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -38,6 +39,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import diff_probe  # noqa: E402
 from coverage import fold  # noqa: E402
+from golden_text import span_text  # noqa: E402
 
 from gz.config import get_config  # noqa: E402
 from gz.llm import services  # noqa: E402
@@ -232,9 +234,21 @@ def audit(gold: dict, runs: dict[str, dict]) -> None:
             print(f"  {','.join(sorted(matches(s, text))) or '-':28} | {outlet[:8]:8} {kind[:5]:5} | {text[:150]}")
 
 
+def corpus_text() -> dict[int, tuple[str, str]]:
+    """Article id -> (headline, folded headline and text) from the local frozen corpus. Empty without it: the
+    labels hold fingerprints and offsets, never the words."""
+    path = ROOT / "data" / "corpus.db"
+    if not path.exists():
+        return {}
+    db = sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True)
+    return {i: (title or "", fold(f"{title}\n{text}")) for i, title, text in db.execute("select id, title, text from articles")}
+
+
 def write_review(gold: dict, runs: dict[str, dict]) -> None:
-    """The labels as a sheet to read and mark up, beside what the saved runs extracted."""
+    """The labels as a sheet to read and mark up, beside what the saved runs extracted. The article words come
+    from the local corpus (the sheet is not tracked)."""
     spec = {s["id"]: s for s in json.loads((DIFF / "stories.json").read_text())["stories"]}
+    docs = corpus_text()
     found = sentences(runs)
     n_facts = sum(len(s["facts"]) for s in gold["stories"])
     out = ["# Diff labels: review", "",
@@ -251,13 +265,16 @@ def write_review(gold: dict, runs: dict[str, dict]) -> None:
            f"extracted in {len(runs)} runs, or its patterns are too strict."]
     for s in gold["stories"]:
         st = spec[s["id"]]
-        out += ["", f"## {s['id']}: {st['event']}", "", "Outlets: " + ", ".join(a["feed"] for a in st["articles"])]
+        head = docs.get(st["articles"][0]["id"], ("(the local corpus is not here)",))[0]
+        ids = {a["feed"]: a["id"] for a in st["articles"]}
+        out += ["", f"## {s['id']}: {head}", "", "Outlets: " + ", ".join(a["feed"] for a in st["articles"])]
         used = set()
         for f in s["facts"]:
             tags = ("**core** " if f.get("core") else "") + ("*claim* " if f.get("claim") else "")
             also = f" (also accepted: {', '.join(f['also'])})" if f.get("also") else ""
             out += ["", f"- [ ] {tags}`{f['key']}` {f['says']}  ", f"  stated by: {', '.join(f['in'])}{also}"]
-            out += [f"  - article, {o}: “{q.strip('“”')}”" for o, q in f["evidence"].items()]
+            out += [f"  - article, {o}: “{span_text(docs[ids[o]][1], ref) if ids[o] in docs else '(corpus not here)'}”"
+                    for o, ref in f["evidence"].items()]
             hits = [(o, k, t, n) for (o, k, t), n in sorted(found.get(s["id"], {}).items()) if states(f, t)]
             used |= {(o, k, t) for o, k, t, _ in hits}
             best: dict = {}

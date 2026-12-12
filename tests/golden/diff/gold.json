@@ -21,10 +21,14 @@
      ],
      "evidence": {
       "techcrunch": {
-       "sha": "6eada103a82cdca0"
+       "at": 67,
+       "len": 71,
+       "sha": "568f52098a8e549b"
       },
       "epoch": {
-       "sha": "d010a7686efd6374"
+       "at": 63,
+       "len": 77,
+       "sha": "e596cff3d92566fe"
       }
      }
     },
@@ -41,10 +45,14 @@
      ],
      "evidence": {
       "techcrunch": {
+       "at": 1322,
+       "len": 47,
        "sha": "9828834b251c79e3"
       },
       "epoch": {
-       "sha": "3a30a584465f0e90"
+       "at": 2514,
+       "len": 75,
+       "sha": "b38e809b2818c298"
       }
      }
     },
@@ -60,10 +68,14 @@
      ],
      "evidence": {
       "techcrunch": {
-       "sha": "e07ee013ae13a1d3"
+       "at": 1271,
+       "len": 49,
+       "sha": "98953033640214e1"
       },
       "epoch": {
-       "sha": "1cd6ab5040ef4545"
+       "at": 2591,
+       "len": 62,
+       "sha": "415d453c9fd9817b"
       }
      }
     },
@@ -81,10 +93,14 @@
      ],
      "evidence": {
       "techcrunch": {
+       "at": 422,
+       "len": 73,
        "sha": "0a51a11d1e0e6ff2"
       },
       "epoch": {
-       "sha": "4a9bb176935f51ab"
+       "at": 1989,
+       "len": 95,
+       "sha": "5801db59ea7f7523"
       }
      }
     },
@@ -107,9 +123,13 @@
      ],
      "evidence": {
       "techcrunch": {
-       "sha": "a4975136a79cd7b1"
+       "at": 916,
+       "len": 111,
+       "sha": "45f3a0790448bc07"
       },
       "epoch": {
+       "at": 840,
+       "len": 77,
        "sha": "97300bc2e42dac4a"
       }
      }
@@ -129,10 +149,14 @@
      ],
      "evidence": {
       "techcrunch": {
-       "sha": "1746737af5f2b072"
+       "at": 1218,
+       "len": 51,
+       "sha": "6edf0c117ae0eb05"
       },
       "epoch": {
-       "sha": "2a3ad22d4f2f6dc0"
+       "at": 1463,
+       "len": 161,
+       "sha": "2f293d6199011d2a"
       }
      }
     },
@@ -149,10 +173,14 @@
      ],
      "evidence": {
       "techcrunch": {
-       "sha": "6eada103a82cdca0"
+       "at": 67,
+       "len": 71,
+       "sha": "568f52098a8e549b"
       },
       "epoch": {
-       "sha": "d010a7686efd6374"
+       "at": 63,
+       "len": 77,
+       "sha": "e596cff3d92566fe"
       }
      }
     },
@@ -169,10 +197,14 @@
      ],
      "evidence": {
       "techcrunch": {
-       "sha": "6eada103a82cdca0"
+       "at": 67,
+       "len": 71,
+       "sha": "568f52098a8e549b"
       },
       "epoch": {
-       "sha": "d010a7686efd6374"
+       "at": 63,
+       "len": 77,
+       "sha": "e596cff3d92566fe"
       }
      }
     }
@@ -197,10 +229,14 @@
      ],
      "evidence": {
       "ars": {
-       "sha": "be4b8d2d8d0ac8f7"
+       "at": 883,
+       "len": 131,
+       "sha": "b0ae0e2c3fb578eb"
       },
       "techcrunch": {
-       "sha": "bf3d1c7d2e71441b"
+       "at": 246,
+       "len": 133,
+       "sha": "621c0f565826523a"
       }
      },
      "claim": true
@@ -219,10 +255,14 @@
      ],
      "evidence": {
       "ars": {
-       "sha": "daaca9a16f83a937"
+       "at": 805,
+       "len": 74,
+       "sha": "4e906870db14f0d6"
       },
       "techcrunch": {
-       "sha": "aee2cbdebea5e0be"
+       "at": 2651,
+       "len": 74,
+       "sha": "4e906870db14f0d6"
       }
      }
     },
@@ -244,9 +284,13 @@
      ],
      "evidence": {
       "ars": {
+       "at": 245,
+       "len": 77,
        "sha": "8ef902d69005cf52"
       },
       "techcrunch": {
+       "at": 1943,
+       "len": 70,
        "sha": "0ca698383ae6339c"
       }
      }
@@ -265,10 +309,14 @@
      ],
      "evidence": {
       "ars": {
-       "sha": "5ddaf3e35a302d1c"
+       "at": 1677,
+       "len": 72,
+       "sha": "5165072e820b9c89"
       },
       "techcrunch": {
-       "sha": "a91d162b317ed41f"
+       "at": 1599,
+       "len": 70,
+       "sha": "df8c1b0f3e5d9f89"
       }
      },
      "not": [
@@ -289,10 +337,14 @@
      ],
      "evidence": {
       "ars": {
-       "sha": "bb4a286e530e59b5"
+       "at": 457,
+       "len": 39,
+       "sha": "066bfbfe0e72b44f"
       },
       "techcrunch": {
-       "sha": "bf04251f2fc785a2"
+       "at": 1150,
+       "len": 31,
+       "sha": "331fcc098b957927"
       }
      }
     }
@@ -321,10 +373,14 @@
      ],
      "evidence": {
       "thn": {
-       "sha": "0f562180d040e049"
+       "at": 156,
+       "len": 96,
+       "sha": "fc18439d1ae4fc02"
       },
       "techspot": {
-       "sha": "52260194403da49d"
+       "at": 314,
+       "len": 82,
+       "sha": "4397279af343a90d"
       }
      }
     },
@@ -341,10 +397,14 @@
      ],
      "evidence": {
       "thn": {
-       "sha": "85c2b46fe3daf12d"
+       "at": 532,
+       "len": 34,
+       "sha": "f4d83093f6709d1a"
       },
       "techspot": {
-       "sha": "a9785eaf3d16aab9"
+       "at": 398,
+       "len": 50,
+       "sha": "cac758387c27b244"
       }
      }
     },
@@ -361,10 +421,14 @@
      ],
      "evidence": {
       "thn": {
-       "sha": "e9110bc63beef2ba"
+       "at": 675,
+       "len": 43,
+       "sha": "ae0cf318f94e7650"
       },
       "techspot": {
-       "sha": "37a014778c581ec7"
+       "at": 1364,
+       "len": 58,
+       "sha": "79144f177296a1af"
       }
      }
     },
@@ -381,10 +445,14 @@
      ],
      "evidence": {
       "thn": {
-       "sha": "9874afd4a055696b"
+       "at": 723,
+       "len": 73,
+       "sha": "fe0210e78195bff4"
       },
       "techspot": {
-       "sha": "7cc79a69967bb26d"
+       "at": 2567,
+       "len": 58,
+       "sha": "75ec59cce3049b3e"
       }
      }
     },
@@ -405,10 +473,14 @@
      ],
      "evidence": {
       "thn": {
-       "sha": "9df872d93b375325"
+       "at": 341,
+       "len": 47,
+       "sha": "c9ae64eb59f8d88b"
       },
       "techspot": {
-       "sha": "a01518e583f62fa1"
+       "at": 250,
+       "len": 63,
+       "sha": "a8a89bd366db56b6"
       }
      }
     },
@@ -425,10 +497,14 @@
      ],
      "evidence": {
       "thn": {
-       "sha": "bf1883ead0423d1e"
+       "at": 802,
+       "len": 49,
+       "sha": "e736225371f24705"
       },
       "techspot": {
-       "sha": "3f1cd9f03acad0b0"
+       "at": 314,
+       "len": 23,
+       "sha": "b7daa9810649a8e9"
       }
      }
     },
@@ -445,10 +521,14 @@
      ],
      "evidence": {
       "thn": {
-       "sha": "2722e8ef86074e38"
+       "at": 975,
+       "len": 60,
+       "sha": "4b7506dfce66ae8c"
       },
       "techspot": {
-       "sha": "bff23462fd7c5529"
+       "at": 1084,
+       "len": 65,
+       "sha": "e92eda0805ab1f0d"
       }
      }
     },
@@ -465,10 +545,14 @@
      ],
      "evidence": {
       "thn": {
-       "sha": "616a7e12d0a07435"
+       "at": 1692,
+       "len": 60,
+       "sha": "15ddc9702436ee93"
       },
       "techspot": {
-       "sha": "45464a91b9677aca"
+       "at": 4430,
+       "len": 47,
+       "sha": "50f486c669556a7f"
       }
      }
     },
@@ -485,10 +569,14 @@
      ],
      "evidence": {
       "thn": {
-       "sha": "111236b4af927114"
+       "at": 2519,
+       "len": 30,
+       "sha": "ce99f9a701af10b7"
       },
       "techspot": {
-       "sha": "c260c420f2f23bce"
+       "at": 2892,
+       "len": 43,
+       "sha": "f8b7f87a3fe22642"
       }
      }
     }
@@ -519,9 +607,13 @@
      ],
      "evidence": {
       "malwarebytes": {
-       "sha": "e6306cf9e4975197"
+       "at": 372,
+       "len": 146,
+       "sha": "26f5d77394eb85f6"
       },
       "techspot": {
+       "at": 161,
+       "len": 109,
        "sha": "6fc99c38bae37420"
       }
      }
@@ -543,9 +635,13 @@
      ],
      "evidence": {
       "malwarebytes": {
-       "sha": "361acd86227e0eaf"
+       "at": 1663,
+       "len": 64,
+       "sha": "ac0896d1c97adaba"
       },
       "techspot": {
+       "at": 384,
+       "len": 68,
        "sha": "ccd78a03e6051b56"
       }
      }
@@ -563,9 +659,13 @@
      ],
      "evidence": {
       "malwarebytes": {
+       "at": 2252,
+       "len": 76,
        "sha": "618b4d36c3f72566"
       },
       "techspot": {
+       "at": 741,
+       "len": 69,
        "sha": "26100748c764b4a1"
       }
      },
@@ -585,9 +685,13 @@
      ],
      "evidence": {
       "malwarebytes": {
+       "at": 809,
+       "len": 51,
        "sha": "c991885ca54e3d8d"
       },
       "techspot": {
+       "at": 240,
+       "len": 67,
        "sha": "6b6f649411143fad"
       }
      }
@@ -605,9 +709,13 @@
      ],
      "evidence": {
       "malwarebytes": {
+       "at": 4261,
+       "len": 41,
        "sha": "6c95767beb48bd8d"
       },
       "techspot": {
+       "at": 1054,
+       "len": 56,
        "sha": "64d1298d5b4410f1"
       }
      },
@@ -627,9 +735,13 @@
      ],
      "evidence": {
       "malwarebytes": {
-       "sha": "7155ccb03e43e9ee"
+       "at": 2754,
+       "len": 39,
+       "sha": "da4169ebea9ee98d"
       },
       "techspot": {
+       "at": 529,
+       "len": 36,
        "sha": "73ab61d4250c0430"
       }
      }
@@ -648,9 +760,13 @@
      ],
      "evidence": {
       "malwarebytes": {
-       "sha": "15763f52ef4c10dc"
+       "at": 2344,
+       "len": 78,
+       "sha": "d62555ba9011d198"
       },
       "techspot": {
+       "at": 1373,
+       "len": 72,
        "sha": "49effbf6df79c9e7"
       }
      },
@@ -670,9 +786,13 @@
      ],
      "evidence": {
       "malwarebytes": {
-       "sha": "bf495ce7208e3ad8"
+       "at": 2208,
+       "len": 39,
+       "sha": "3522bdfecab69b05"
       },
       "techspot": {
+       "at": 1715,
+       "len": 84,
        "sha": "5b845f3b765ba144"
       }
      },
@@ -693,10 +813,14 @@
      ],
      "evidence": {
       "malwarebytes": {
-       "sha": "32d4598bed7b48a1"
+       "at": 3172,
+       "len": 55,
+       "sha": "8245e3f633dba506"
       },
       "techspot": {
-       "sha": "4568d33141da441f"
+       "at": 2146,
+       "len": 82,
+       "sha": "af52939d79613cd0"
       }
      }
     },
@@ -713,9 +837,13 @@
      ],
      "evidence": {
       "malwarebytes": {
+       "at": 2857,
+       "len": 38,
        "sha": "b5d7d32ebf2936fa"
       },
       "techspot": {
+       "at": 566,
+       "len": 22,
        "sha": "d2c938ee2dec693c"
       }
      }
@@ -733,10 +861,14 @@
      ],
      "evidence": {
       "malwarebytes": {
+       "at": 2795,
+       "len": 18,
        "sha": "60cf63ae386d13a4"
       },
       "techspot": {
-       "sha": "c5e63fc2b3d4d9e4"
+       "at": 590,
+       "len": 20,
+       "sha": "538628f017be2a9a"
       }
      }
     }
@@ -762,10 +894,14 @@
      ],
      "evidence": {
       "bleeping": {
+       "at": 93,
+       "len": 99,
        "sha": "68381711cc13246f"
       },
       "thn": {
-       "sha": "7e2d148c866f395b"
+       "at": 83,
+       "len": 101,
+       "sha": "c99cf79ee30c260b"
       }
      }
     },
@@ -782,10 +918,14 @@
      ],
      "evidence": {
       "bleeping": {
-       "sha": "dec32236d3fade60"
+       "at": 910,
+       "len": 77,
+       "sha": "357b127ee54d0db5"
       },
       "thn": {
-       "sha": "1c441eb21fde83e8"
+       "at": 339,
+       "len": 39,
+       "sha": "a151925096f87849"
       }
      },
      "claim": true
@@ -803,10 +943,14 @@
      ],
      "evidence": {
       "bleeping": {
-       "sha": "7b5e2bd75f20a0a1"
+       "at": 1075,
+       "len": 76,
+       "sha": "800bbf85c3cf7715"
       },
       "thn": {
-       "sha": "b0ad02557724652b"
+       "at": 478,
+       "len": 82,
+       "sha": "37201681e359d78a"
       }
      }
     },
@@ -824,10 +968,14 @@
      ],
      "evidence": {
       "bleeping": {
+       "at": 1162,
+       "len": 98,
        "sha": "76ffbdce9cf85ad8"
       },
       "thn": {
-       "sha": "5dfcaba8bcec5745"
+       "at": 839,
+       "len": 46,
+       "sha": "45cdd253b9871f3b"
       }
      }
     },
@@ -845,10 +993,14 @@
      ],
      "evidence": {
       "bleeping": {
-       "sha": "ee8fc317758cbc0e"
+       "at": 1342,
+       "len": 82,
+       "sha": "a9588e4c81b4bf0b"
       },
       "thn": {
-       "sha": "629e8812e8784087"
+       "at": 760,
+       "len": 77,
+       "sha": "9c76e64511de4047"
       }
      }
     },
@@ -866,9 +1018,13 @@
      ],
      "evidence": {
       "bleeping": {
+       "at": 1507,
+       "len": 36,
        "sha": "4b806cd71729574d"
       },
       "thn": {
+       "at": 611,
+       "len": 42,
        "sha": "8d3da01a3ac8228c"
       }
      }
@@ -887,10 +1043,14 @@
      ],
      "evidence": {
       "bleeping": {
+       "at": 4704,
+       "len": 43,
        "sha": "63171ae380956d47"
       },
       "thn": {
-       "sha": "f6b30e85703d556b"
+       "at": 1351,
+       "len": 71,
+       "sha": "ef2afb7415c0fd51"
       }
      }
     },
@@ -908,9 +1068,13 @@
      ],
      "evidence": {
       "bleeping": {
+       "at": 4749,
+       "len": 36,
        "sha": "0f57a18d6f3509f1"
       },
       "thn": {
+       "at": 3518,
+       "len": 49,
        "sha": "bbf1cc7bc1b2d963"
       }
      }
@@ -929,9 +1093,13 @@
      ],
      "evidence": {
       "bleeping": {
+       "at": 1434,
+       "len": 68,
        "sha": "0b94ad6f1c3bca0b"
       },
       "thn": {
+       "at": 565,
+       "len": 41,
        "sha": "9518ee2a5f19a788"
       }
      }
@@ -970,10 +1138,14 @@
      ],
      "evidence": {
       "thn": {
-       "sha": "3e7ceacb15994485"
+       "at": 115,
+       "len": 107,
+       "sha": "395f8b91a5111d6b"
       },
       "bleeping": {
-       "sha": "a0172d41eec32bae"
+       "at": 90,
+       "len": 103,
+       "sha": "0aea0baf60c35bc5"
       }
      }
     },
@@ -991,10 +1163,14 @@
      ],
      "evidence": {
       "thn": {
-       "sha": "48b0f60de330aaae"
+       "at": 536,
+       "len": 99,
+       "sha": "b74fef639823a0f6"
       },
       "bleeping": {
-       "sha": "3eb564ae79b37db6"
+       "at": 463,
+       "len": 82,
+       "sha": "4afb4a40468a9ca3"
       }
      }
     },
@@ -1012,10 +1188,14 @@
      ],
      "evidence": {
       "thn": {
-       "sha": "baf78cf84c6a9d29"
+       "at": 1895,
+       "len": 29,
+       "sha": "f7484a3360d7f718"
       },
       "bleeping": {
-       "sha": "0e7afffc23b03e2e"
+       "at": 1279,
+       "len": 64,
+       "sha": "7c115a9094834ca5"
       }
      }
     },
@@ -1033,10 +1213,14 @@
      ],
      "evidence": {
       "thn": {
-       "sha": "d5d578ab3e7178ff"
+       "at": 701,
+       "len": 34,
+       "sha": "a8fe08b6402dba8c"
       },
       "bleeping": {
-       "sha": "f96f0fd42af03d48"
+       "at": 1374,
+       "len": 34,
+       "sha": "bfa08d902efa5074"
       }
      }
     },
@@ -1054,10 +1238,14 @@
      ],
      "evidence": {
       "thn": {
-       "sha": "d01c310da23ad697"
+       "at": 2672,
+       "len": 59,
+       "sha": "cdad03268a0aec01"
       },
       "bleeping": {
-       "sha": "8039af78fffeb1d7"
+       "at": 2051,
+       "len": 55,
+       "sha": "7221fa590b2b4b52"
       }
      }
     },
@@ -1079,9 +1267,13 @@
      ],
      "evidence": {
       "thn": {
-       "sha": "ba2a070fea8f78df"
+       "at": 917,
+       "len": 63,
+       "sha": "0accae5e7c2c74d5"
       },
       "bleeping": {
+       "at": 894,
+       "len": 58,
        "sha": "8a83ba4b419cbeff"
       }
      }
@@ -1099,10 +1291,14 @@
      ],
      "evidence": {
       "thn": {
-       "sha": "3fef5901ced6e5ec"
+       "at": 1639,
+       "len": 33,
+       "sha": "6de4f7e6d15a4a23"
       },
       "bleeping": {
-       "sha": "55e5d7c55324ad1c"
+       "at": 2361,
+       "len": 29,
+       "sha": "63f9c4eccd84f877"
       }
      }
     }
@@ -1128,9 +1324,13 @@
      ],
      "evidence": {
       "techspot": {
+       "at": 385,
+       "len": 63,
        "sha": "00ea2ea3e7edf17a"
       },
       "ars": {
+       "at": 84,
+       "len": 75,
        "sha": "2fe9e4945de67c49"
       }
      }
@@ -1149,10 +1349,14 @@
      ],
      "evidence": {
       "techspot": {
-       "sha": "c63cba0b006bfe60"
+       "at": 773,
+       "len": 68,
+       "sha": "7ba04dcd17b7a78b"
       },
       "ars": {
-       "sha": "40615f49ccfbd0b5"
+       "at": 388,
+       "len": 73,
+       "sha": "a2c403596d5cbbd5"
       }
      }
     },
@@ -1170,10 +1374,14 @@
      ],
      "evidence": {
       "techspot": {
+       "at": 1640,
+       "len": 30,
        "sha": "ce1fccf252fce2bf"
       },
       "ars": {
-       "sha": "245e175df4ae7d6d"
+       "at": 814,
+       "len": 76,
+       "sha": "53547d191c17fc5e"
       }
      }
     },
@@ -1191,9 +1399,13 @@
      ],
      "evidence": {
       "techspot": {
+       "at": 272,
+       "len": 70,
        "sha": "46a1822946125fa0"
       },
       "ars": {
+       "at": 1221,
+       "len": 20,
        "sha": "aa1432993ca8b44a"
       }
      }
@@ -1214,10 +1426,14 @@
      ],
      "evidence": {
       "techspot": {
-       "sha": "02bec8d4ce8107bd"
+       "at": 2163,
+       "len": 64,
+       "sha": "4fabe760e1505ab7"
       },
       "ars": {
-       "sha": "f926fe27cc866121"
+       "at": 1439,
+       "len": 53,
+       "sha": "1dcffe343ef5fb15"
       }
      }
     },
@@ -1235,9 +1451,13 @@
      ],
      "evidence": {
       "techspot": {
-       "sha": "eae51643c99d2291"
+       "at": 2281,
+       "len": 35,
+       "sha": "47a5f6469e623eca"
       },
       "ars": {
+       "at": 1752,
+       "len": 25,
        "sha": "84004fe0887ee321"
       }
      }
@@ -1257,9 +1477,13 @@
      ],
      "evidence": {
       "techspot": {
+       "at": 1827,
+       "len": 122,
        "sha": "b3aece6e87c63a8e"
       },
       "ars": {
+       "at": 1596,
+       "len": 61,
        "sha": "31c940d64697e96c"
       }
      }
@@ -1278,10 +1502,14 @@
      ],
      "evidence": {
       "techspot": {
-       "sha": "d9a347470c353e5f"
+       "at": 698,
+       "len": 70,
+       "sha": "ecf6340affec8c3f"
       },
       "ars": {
-       "sha": "cdac83479168c84a"
+       "at": 291,
+       "len": 41,
+       "sha": "6d38f97fa12cf794"
       }
      },
      "claim": true
@@ -1308,16 +1536,24 @@
      ],
      "evidence": {
       "pbs": {
-       "sha": "21784576d8333970"
+       "at": 818,
+       "len": 57,
+       "sha": "ec6436e8b1fab303"
       },
       "guardianworld": {
-       "sha": "6231847775012343"
+       "at": 83,
+       "len": 37,
+       "sha": "75fa967b2574e225"
       },
       "epoch": {
+       "at": 107,
+       "len": 43,
        "sha": "cf517d8f7ca2bd25"
       },
       "npr": {
-       "sha": "9bd06dc86ae86648"
+       "at": 119,
+       "len": 36,
+       "sha": "9872bddbefc70573"
       }
      }
     },
@@ -1343,16 +1579,24 @@
      ],
      "evidence": {
       "pbs": {
+       "at": 253,
+       "len": 64,
        "sha": "bb30c2e1554d02d7"
       },
       "guardianworld": {
-       "sha": "7adc69c1b56ff61d"
+       "at": 168,
+       "len": 92,
+       "sha": "5d8ea8fa17f3c595"
       },
       "epoch": {
+       "at": 232,
+       "len": 62,
        "sha": "0f247635ab4fe2f1"
       },
       "npr": {
-       "sha": "d49f7c914b8f64fa"
+       "at": 184,
+       "len": 46,
+       "sha": "51d51be5be88c861"
       }
      },
      "claim": true
@@ -1372,13 +1616,19 @@
      ],
      "evidence": {
       "pbs": {
-       "sha": "6703954132cb25ce"
+       "at": 851,
+       "len": 34,
+       "sha": "71fa4d24d87b01f6"
       },
       "guardianworld": {
-       "sha": "5e2fd2bdd4a6b722"
+       "at": 874,
+       "len": 29,
+       "sha": "1cb1998e573c0981"
       },
       "epoch": {
-       "sha": "70e991d466f316d5"
+       "at": 387,
+       "len": 37,
+       "sha": "eb322f0814bc6ca6"
       }
      }
     },
@@ -1397,12 +1647,18 @@
      ],
      "evidence": {
       "pbs": {
+       "at": 1043,
+       "len": 46,
        "sha": "997cd7cf4320592d"
       },
       "guardianworld": {
+       "at": 680,
+       "len": 43,
        "sha": "5ffd6d37e1b3fc8c"
       },
       "epoch": {
+       "at": 482,
+       "len": 31,
        "sha": "d19fff4583917dd8"
       }
      }
@@ -1422,10 +1678,14 @@
      ],
      "evidence": {
       "pbs": {
-       "sha": "7b5c6f7dfaf4d086"
+       "at": 907,
+       "len": 48,
+       "sha": "720d97b097e9067d"
       },
       "guardianworld": {
-       "sha": "80a6e754f4814a1d"
+       "at": 938,
+       "len": 49,
+       "sha": "3d0561a4f3b77b2c"
       }
      }
     },
@@ -1444,9 +1704,13 @@
      ],
      "evidence": {
       "pbs": {
+       "at": 1236,
+       "len": 25,
        "sha": "d2da498c9ff42c78"
       },
       "guardianworld": {
+       "at": 1013,
+       "len": 32,
        "sha": "c86c8102287dcaa2"
       }
      }
@@ -1466,10 +1730,14 @@
      ],
      "evidence": {
       "pbs": {
+       "at": 1339,
+       "len": 36,
        "sha": "379d24f7b91c3916"
       },
       "guardianworld": {
-       "sha": "7109d60fb43ca92f"
+       "at": 1110,
+       "len": 47,
+       "sha": "bd7240d1819cca99"
       }
      }
     },
@@ -1488,9 +1756,13 @@
      ],
      "evidence": {
       "pbs": {
+       "at": 2111,
+       "len": 51,
        "sha": "97c32ac410321d3c"
       },
       "epoch": {
+       "at": 1109,
+       "len": 31,
        "sha": "1382c1f1044ec742"
       }
      },
@@ -1511,9 +1783,13 @@
      ],
      "evidence": {
       "pbs": {
+       "at": 564,
+       "len": 42,
        "sha": "7f3e4d524246e15f"
       },
       "guardianworld": {
+       "at": 1925,
+       "len": 42,
        "sha": "7f3e4d524246e15f"
       }
      }
@@ -1531,9 +1807,13 @@
      ],
      "evidence": {
       "pbs": {
+       "at": 1718,
+       "len": 41,
        "sha": "4aea3cb21a6328e9"
       },
       "guardianworld": {
+       "at": 3578,
+       "len": 41,
        "sha": "4914338d6cde10a1"
       }
      }
@@ -1551,9 +1831,13 @@
      ],
      "evidence": {
       "guardianworld": {
+       "at": 476,
+       "len": 16,
        "sha": "a3ccaae0cd916a05"
       },
       "epoch": {
+       "at": 890,
+       "len": 27,
        "sha": "db9986281ee24a26"
       }
      },
@@ -1573,10 +1857,14 @@
      ],
      "evidence": {
       "pbs": {
-       "sha": "81aea56760524050"
+       "at": 1913,
+       "len": 58,
+       "sha": "b3f732c978112336"
       },
       "guardianworld": {
-       "sha": "9c04424d6f70e288"
+       "at": 3718,
+       "len": 58,
+       "sha": "b3f732c978112336"
       }
      }
     }
@@ -1605,10 +1893,14 @@
      ],
      "evidence": {
       "epoch": {
-       "sha": "3bea2b73ff6e84f9"
+       "at": 143,
+       "len": 36,
+       "sha": "f387556399e546dc"
       },
       "guardianworld": {
-       "sha": "4c4c2f3d0e23d4e9"
+       "at": 76,
+       "len": 125,
+       "sha": "2abf26e97732e1ce"
       }
      }
     },
@@ -1634,13 +1926,19 @@
      ],
      "evidence": {
       "ars": {
-       "sha": "a38047b38a905984"
+       "at": 152,
+       "len": 56,
+       "sha": "3e9c8c862c03ea8f"
       },
       "pbs": {
-       "sha": "1933c701a426e8d9"
+       "at": 1121,
+       "len": 80,
+       "sha": "9f2ee07e29eb8cd4"
       },
       "guardianworld": {
-       "sha": "61ffdaf3ddedb070"
+       "at": 865,
+       "len": 86,
+       "sha": "6b54631ca4a5e626"
       }
      },
      "claim": true
@@ -1661,13 +1959,19 @@
      ],
      "evidence": {
       "ars": {
+       "at": 29,
+       "len": 51,
        "sha": "3acd628b083d5552"
       },
       "pbs": {
+       "at": 1512,
+       "len": 47,
        "sha": "8c1ace481e8559b2"
       },
       "guardianworld": {
-       "sha": "ac45b51dece72942"
+       "at": 1113,
+       "len": 48,
+       "sha": "beea2ca53f7f65cc"
       }
      },
      "not": [
@@ -1690,15 +1994,23 @@
      ],
      "evidence": {
       "ars": {
+       "at": 209,
+       "len": 38,
        "sha": "f78d0be76853e1b3"
       },
       "pbs": {
+       "at": 324,
+       "len": 24,
        "sha": "28d2645a51c82870"
       },
       "epoch": {
+       "at": 1235,
+       "len": 21,
        "sha": "985c9775048407ef"
       },
       "guardianworld": {
+       "at": 413,
+       "len": 50,
        "sha": "4bfcdea9654162de"
       }
      }
@@ -1717,9 +2029,13 @@
      ],
      "evidence": {
       "ars": {
+       "at": 1853,
+       "len": 44,
        "sha": "8446899c0eb4c1d7"
       },
       "epoch": {
+       "at": 1258,
+       "len": 37,
        "sha": "99e0b587542f1493"
       }
      }
@@ -1738,12 +2054,18 @@
      ],
      "evidence": {
       "ars": {
+       "at": 727,
+       "len": 32,
        "sha": "a92c1c5cdcc98fc6"
       },
       "epoch": {
+       "at": 1617,
+       "len": 41,
        "sha": "49f650436ba4ef89"
       },
       "guardianworld": {
+       "at": 1941,
+       "len": 35,
        "sha": "d7098d54c0d26fde"
       }
      }
@@ -1763,13 +2085,19 @@
      ],
      "evidence": {
       "ars": {
-       "sha": "fe0d176edbd14cb8"
+       "at": 499,
+       "len": 50,
+       "sha": "7973baf2da860ce6"
       },
       "pbs": {
-       "sha": "9718121e3061ebf5"
+       "at": 349,
+       "len": 32,
+       "sha": "dd05f88d045d3cf3"
       },
       "guardianworld": {
-       "sha": "024311464ae4b342"
+       "at": 4557,
+       "len": 50,
+       "sha": "bc21f9e253f8b9f8"
       }
      }
     },
@@ -1787,9 +2115,13 @@
      ],
      "evidence": {
       "pbs": {
+       "at": 406,
+       "len": 28,
        "sha": "cbec7fc3af61f3e5"
       },
       "guardianworld": {
+       "at": 521,
+       "len": 28,
        "sha": "cbec7fc3af61f3e5"
       }
      }
@@ -1812,12 +2144,18 @@
      ],
      "evidence": {
       "ars": {
-       "sha": "222a01fae795a60c"
+       "at": 1151,
+       "len": 65,
+       "sha": "5c32650fc882b56b"
       },
       "pbs": {
+       "at": 779,
+       "len": 37,
        "sha": "9fcae0d7b83fb38a"
       },
       "guardianworld": {
+       "at": 4800,
+       "len": 37,
        "sha": "9fcae0d7b83fb38a"
       }
      }
@@ -1841,12 +2179,18 @@
      ],
      "evidence": {
       "pbs": {
+       "at": 1057,
+       "len": 43,
        "sha": "f4f79f3a1e1cf7f5"
       },
       "epoch": {
+       "at": 1760,
+       "len": 45,
        "sha": "de20886c5600a46f"
       },
       "guardianworld": {
+       "at": 804,
+       "len": 43,
        "sha": "f4f79f3a1e1cf7f5"
       }
      }
@@ -1865,9 +2209,13 @@
      ],
      "evidence": {
       "epoch": {
-       "sha": "29374fc3049ff6a6"
+       "at": 771,
+       "len": 75,
+       "sha": "1586b34bba581351"
       },
       "guardianworld": {
+       "at": 1317,
+       "len": 56,
        "sha": "3c2ba24cf310a8b2"
       }
      }
@@ -1887,10 +2235,14 @@
      ],
      "evidence": {
       "epoch": {
+       "at": 2347,
+       "len": 84,
        "sha": "a5bab257ff802c87"
       },
       "guardianworld": {
-       "sha": "aebef166a2f47077"
+       "at": 2372,
+       "len": 41,
+       "sha": "7346aaffa63926de"
       }
      }
     },
@@ -1907,9 +2259,13 @@
      ],
      "evidence": {
       "pbs": {
+       "at": 4290,
+       "len": 79,
        "sha": "f0a2d72346918973"
       },
       "guardianworld": {
+       "at": 3497,
+       "len": 59,
        "sha": "77db93c3c0e77b11"
       }
      }
@@ -1928,12 +2284,18 @@
      ],
      "evidence": {
       "pbs": {
+       "at": 2730,
+       "len": 36,
        "sha": "93a1e7a9698873b5"
       },
       "guardianworld": {
+       "at": 3805,
+       "len": 36,
        "sha": "93a1e7a9698873b5"
       },
       "epoch": {
+       "at": 1466,
+       "len": 17,
        "sha": "61ee3ae45e9bafa6"
       }
      }
@@ -1952,10 +2314,14 @@
      ],
      "evidence": {
       "ars": {
-       "sha": "d91faafb81504352"
+       "at": 1593,
+       "len": 65,
+       "sha": "52f128c6a6335b3b"
       },
       "pbs": {
-       "sha": "6ed33f8aa2d116ae"
+       "at": 3369,
+       "len": 100,
+       "sha": "aa43c99ef23bb27a"
       }
      }
     },
@@ -1974,12 +2340,18 @@
      ],
      "evidence": {
       "ars": {
+       "at": 1009,
+       "len": 38,
        "sha": "0d301efaca01c4be"
       },
       "pbs": {
+       "at": 4024,
+       "len": 44,
        "sha": "a90e05ae37cfd234"
       },
       "epoch": {
+       "at": 1670,
+       "len": 58,
        "sha": "3579e7c3ce268967"
       }
      }
@@ -1998,9 +2370,13 @@
      ],
      "evidence": {
       "epoch": {
-       "sha": "21f58e58408c4314"
+       "at": 2590,
+       "len": 87,
+       "sha": "447ad68630c7840c"
       },
       "guardianworld": {
+       "at": 2106,
+       "len": 47,
        "sha": "7a58c1b54ee36cbe"
       }
      }
@@ -2018,10 +2394,14 @@
      ],
      "evidence": {
       "pbs": {
-       "sha": "a33d1b715121bdf3"
+       "at": 527,
+       "len": 46,
+       "sha": "4750502d19b53695"
       },
       "epoch": {
-       "sha": "9046fd31605e6d42"
+       "at": 869,
+       "len": 64,
+       "sha": "77279b312fd6766e"
       }
      }
     }
@@ -2061,16 +2441,24 @@
      ],
      "evidence": {
       "ars": {
-       "sha": "36b9c18f1b863ba6"
+       "at": 83,
+       "len": 38,
+       "sha": "8a83786be759bfe3"
       },
       "techspot": {
-       "sha": "ce86f5468d7dd37b"
+       "at": 90,
+       "len": 46,
+       "sha": "5ed676a820ec8461"
       },
       "wired": {
+       "at": 51,
+       "len": 46,
        "sha": "c8fa2989d0eb1c95"
       },
       "guardianworld": {
-       "sha": "996adaf149a5d284"
+       "at": 61,
+       "len": 53,
+       "sha": "d39b7e16284e2276"
       }
      }
     },
@@ -2088,13 +2476,19 @@
      ],
      "evidence": {
       "ars": {
+       "at": 149,
+       "len": 30,
        "sha": "6eadd88b0e8ca4b4"
       },
       "techspot": {
-       "sha": "d5db3db2d0da6609"
+       "at": 214,
+       "len": 28,
+       "sha": "2db08a285719ab6a"
       },
       "wired": {
-       "sha": "d5db3db2d0da6609"
+       "at": 159,
+       "len": 28,
+       "sha": "2db08a285719ab6a"
       }
      }
     },
@@ -2115,16 +2509,24 @@
      ],
      "evidence": {
       "ars": {
-       "sha": "70aa9a115d3e0821"
+       "at": 538,
+       "len": 61,
+       "sha": "18e9d74e66b0dfaf"
       },
       "techspot": {
-       "sha": "18c098fea548ba81"
+       "at": 355,
+       "len": 47,
+       "sha": "0304a20ad9a866ef"
       },
       "wired": {
-       "sha": "6952882ca0fc70f6"
+       "at": 3606,
+       "len": 57,
+       "sha": "2abd580fbc1222f6"
       },
       "guardianworld": {
-       "sha": "7d84f3f8da599ee2"
+       "at": 551,
+       "len": 37,
+       "sha": "a93a8662d088311e"
       }
      },
      "claim": true
@@ -2145,16 +2547,24 @@
      ],
      "evidence": {
       "ars": {
-       "sha": "54526759d37b4142"
+       "at": 312,
+       "len": 56,
+       "sha": "93f69b65619960ee"
       },
       "techspot": {
-       "sha": "eb1d97ca19283060"
+       "at": 749,
+       "len": 39,
+       "sha": "e3f8e09ba096699e"
       },
       "wired": {
-       "sha": "fde864c7b5e97e05"
+       "at": 784,
+       "len": 65,
+       "sha": "6e7c6bb7ed32b052"
       },
       "guardianworld": {
-       "sha": "3ed03f9edc269c5a"
+       "at": 3440,
+       "len": 56,
+       "sha": "ba9d2cd7af06a9da"
       }
      }
     },
@@ -2178,16 +2588,24 @@
      ],
      "evidence": {
       "ars": {
-       "sha": "38410b6c815d859c"
+       "at": 1374,
+       "len": 50,
+       "sha": "45a3278f89c64ea3"
       },
       "techspot": {
-       "sha": "2781f29e9a912744"
+       "at": 1503,
+       "len": 53,
+       "sha": "35e425a531003c9e"
       },
       "wired": {
-       "sha": "aa787b193fadda60"
+       "at": 2922,
+       "len": 48,
+       "sha": "3f478fb80d1cb4d6"
       },
       "guardianworld": {
-       "sha": "c4bb287e95d234f9"
+       "at": 115,
+       "len": 38,
+       "sha": "caef3c67c32b20ee"
       }
      }
     },
@@ -2206,13 +2624,19 @@
      ],
      "evidence": {
       "ars": {
+       "at": 1613,
+       "len": 31,
        "sha": "7620fde0c3574340"
       },
       "wired": {
+       "at": 951,
+       "len": 40,
        "sha": "9b4e47dbb3b3269c"
       },
       "guardianworld": {
-       "sha": "5e13f9472ad5054c"
+       "at": 5046,
+       "len": 73,
+       "sha": "2dbc03feeb2bdea2"
       }
      }
     },
@@ -2231,10 +2655,14 @@
      ],
      "evidence": {
       "ars": {
-       "sha": "b1f00b300bda5584"
+       "at": 1839,
+       "len": 59,
+       "sha": "0098a63568d56b31"
       },
       "guardianworld": {
-       "sha": "da1df91e3d7fab17"
+       "at": 410,
+       "len": 48,
+       "sha": "002897fe6d067a56"
       }
      }
     },
@@ -2257,12 +2685,18 @@
      ],
      "evidence": {
       "techspot": {
+       "at": 961,
+       "len": 44,
        "sha": "6fcd23e1f2866057"
       },
       "wired": {
+       "at": 477,
+       "len": 41,
        "sha": "51990cb3389169da"
       },
       "guardianworld": {
+       "at": 4539,
+       "len": 41,
        "sha": "51990cb3389169da"
       }
      }
@@ -2286,13 +2720,19 @@
      ],
      "evidence": {
       "techspot": {
-       "sha": "2b90a44fb27099ca"
+       "at": 1769,
+       "len": 45,
+       "sha": "2b8cfa97faf1f4d4"
       },
       "wired": {
-       "sha": "19355d46dca4a5c3"
+       "at": 1040,
+       "len": 33,
+       "sha": "4003f0342c73e195"
       },
       "guardianworld": {
-       "sha": "b58f7728293a6ad9"
+       "at": 712,
+       "len": 47,
+       "sha": "fbdecc321b84f07e"
       }
      }
     },
@@ -2311,12 +2751,18 @@
      ],
      "evidence": {
       "techspot": {
-       "sha": "dd1afdcbbc2980bf"
+       "at": 472,
+       "len": 63,
+       "sha": "74c4dbb451631c27"
       },
       "wired": {
+       "at": 306,
+       "len": 35,
        "sha": "c1d1d5257df3c591"
       },
       "guardianworld": {
+       "at": 1267,
+       "len": 44,
        "sha": "604dc70262a88f40"
       }
      }
@@ -2335,10 +2781,14 @@
      ],
      "evidence": {
       "wired": {
-       "sha": "fa0e03edba9b248b"
+       "at": 1304,
+       "len": 45,
+       "sha": "3b5f012f43114e75"
       },
       "guardianworld": {
-       "sha": "f3b3b005ef720b7a"
+       "at": 2694,
+       "len": 35,
+       "sha": "0505389148bde677"
       }
      }
     },
@@ -2356,9 +2806,13 @@
      ],
      "evidence": {
       "techspot": {
-       "sha": "cd0f6c0c1a6089e6"
+       "at": 2089,
+       "len": 43,
+       "sha": "d5752491ad75cfb7"
       },
       "guardianworld": {
+       "at": 978,
+       "len": 11,
        "sha": "336f923ca66398d8"
       }
      }
@@ -2377,10 +2831,14 @@
      ],
      "evidence": {
       "techspot": {
+       "at": 1104,
+       "len": 45,
        "sha": "7055d469f00dd94c"
       },
       "guardianworld": {
-       "sha": "e18ce8e96c9f403e"
+       "at": 4218,
+       "len": 99,
+       "sha": "ae60de4f277e5543"
       }
      }
     },
@@ -2400,16 +2858,24 @@
      ],
      "evidence": {
       "ars": {
+       "at": 171,
+       "len": 41,
        "sha": "b14cca20057ccbdf"
       },
       "techspot": {
+       "at": 234,
+       "len": 63,
        "sha": "b205f6b3f82bf4a1"
       },
       "wired": {
+       "at": 3146,
+       "len": 74,
        "sha": "bdbcbe91b4a47add"
       },
       "guardianworld": {
-       "sha": "8191a8e45027e2a5"
+       "at": 493,
+       "len": 56,
+       "sha": "fa964084c38d1eb6"
       }
      }
     },
@@ -2428,12 +2894,18 @@
      ],
      "evidence": {
       "ars": {
-       "sha": "ebc9583c894d282b"
+       "at": 604,
+       "len": 53,
+       "sha": "71eae6cd9a09d0be"
       },
       "wired": {
-       "sha": "09af7c4cdec5b66e"
+       "at": 4160,
+       "len": 47,
+       "sha": "cbc1f72ad4f8aa47"
       },
       "guardianworld": {
+       "at": 1611,
+       "len": 66,
        "sha": "d9ac1c9c308f6b66"
       }
      },
@@ -2454,12 +2926,18 @@
      ],
      "evidence": {
       "ars": {
-       "sha": "0a08c9666d7002a0"
+       "at": 1239,
+       "len": 58,
+       "sha": "42607bc9e08f9739"
       },
       "techspot": {
-       "sha": "efc863ac7c10e22a"
+       "at": 572,
+       "len": 71,
+       "sha": "5219a6769d1b7cd0"
       },
       "wired": {
+       "at": 1467,
+       "len": 56,
        "sha": "85f6d9e2f2d51568"
       }
      }
@@ -2479,10 +2957,14 @@
      ],
      "evidence": {
       "ars": {
-       "sha": "845c74e5a808ca53"
+       "at": 1937,
+       "len": 26,
+       "sha": "afae5bac77370be3"
       },
       "guardianworld": {
-       "sha": "9055100005850bd0"
+       "at": 2094,
+       "len": 69,
+       "sha": "17f174ebdc5a3033"
       }
      }
     }

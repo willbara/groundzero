@@ -44,3 +44,8 @@ Thumbs.db
 # Claude Code local settings
 .claude/settings.local.json
 .claude/*.lock
+# real article text kept local (see tests/golden/README.md)
+/tests/golden/diff/rows-*.json
+/tests/golden/reviews/*-REVIEW.md
+/tests/golden/cluster/*-text.json
+/tests/golden/cluster/*-REVIEW.md

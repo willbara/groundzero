@@ -5,9 +5,10 @@
     uv run python scripts/refused_joins.py score tests/golden/cluster/refused-joins.json
 
 `sample` reads a copy of the inbox (never the live file; opened read-only) and draws refused joins stratified by
-gap band, with the article and the story as it stood when the join was refused, stored in the JSON so the labels
-do not depend on the inbox keeping those articles. `sheet` prints them without the gap or the score, for blind
-labelling. `score` reads the `label` of each item ("same", "different" or "unsure") and scores join rules by gap
+gap band, with the article and the story as it stood when the join was refused. The tracked JSON keeps outlets and
+title fingerprints only; the headlines and leads go to a local, untracked file beside it (<name>-text.json), so the
+labels do not depend on the inbox keeping those articles and the repo holds no outlet's words. `sheet` reads that
+local file and prints the items without the gap or the score, for blind labelling. `score` reads the `label` of each item ("same", "different" or "unsure") and scores join rules by gap
 band and score bar, on the tuning half (A) and the held-out half (B).
 """
 from __future__ import annotations
@@ -18,6 +19,11 @@ import random
 import sqlite3
 import sys
 from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from golden_text import fingerprint  # noqa: E402
 
 CUTOFF = "2026-12-02T06:00:00Z"  # Never read articles first seen at or after this before the final test
 BANDS = [(36, 48), (48, 60), (60, 72)]
@@ -70,8 +76,22 @@ def sample(db: str, n: int, seed: int) -> dict:
                   for k, m in enumerate(near)],
             "label": None, "reason": "",
         })
-    return {"seed": seed, "source": db, "population": len(ev), "bands": {b: len(v) for b, v in by.items()},
+    return {"seed": seed, "source": Path(db).name, "population": len(ev), "bands": {b: len(v) for b, v in by.items()},
             "cutoff": CUTOFF, "items": items}
+
+
+def split_text(doc: dict) -> tuple[dict, dict]:
+    """The document to track (outlets and title fingerprints) and the text to keep local, keyed by item number."""
+    text, items = {}, []
+    for it in doc["items"]:
+        text[str(it["n"])] = {"a": it["a"], "s": it["s"]}
+        items.append({**it, "a": {"outlet": it["a"]["outlet"], "title_hash": fingerprint(it["a"]["title"])},
+                      "s": [{"outlet": m["outlet"], "title_hash": fingerprint(m["title"])} for m in it["s"]]})
+    return {**doc, "items": items}, text
+
+
+def text_path(file: str) -> Path:
+    return Path(file).with_name(Path(file).stem + "-text.json")
 
 
 def _ts(iso: str) -> float:
@@ -125,11 +145,19 @@ def main() -> int:
     a = ap.parse_args()
     if a.cmd == "sample":
         doc = sample(a.db, a.n, a.seed)
+        doc, text = split_text(doc)
         with open(a.out, "w") as f:
             json.dump(doc, f, indent=1, ensure_ascii=False)
+        with open(text_path(a.out), "w") as f:
+            json.dump(text, f, indent=1, ensure_ascii=False)
         print(f"{len(doc['items'])} items from {doc['population']} gap refusals {doc['bands']} → {a.out}")
         return 0
     doc = json.load(open(a.file))
+    if a.cmd == "sheet":
+        if not text_path(a.file).exists():
+            raise SystemExit(f"{text_path(a.file)} is local-only text and is not here; run `sample` to make one")
+        text = json.load(open(text_path(a.file)))
+        doc = {**doc, "items": [{**it, **text[str(it["n"])]} for it in doc["items"]]}
     print(sheet(doc) if a.cmd == "sheet" else score(doc))
     return 0
 

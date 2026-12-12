@@ -1,5 +1,5 @@
 {
- "about": "Hand-picked correct same-event stories for testing the cross-outlet diff (scripts/diff_probe.py). Article ids refer to data/corpus.db, the frozen local snapshot; titles let you re-map them if the corpus is rebuilt. 'event' is the one-line headline each outlet should agree on. Expected shared facts and real differences are NOT labelled yet.",
+ "about": "Hand-picked correct same-event stories for testing the cross-outlet diff (scripts/diff_probe.py). Article ids refer to data/corpus.db, the frozen local snapshot. `title_hash` is a fingerprint of each article's headline (scripts/golden_text.py): it checks that a corpus is the one the ids belong to; the words are not kept here. Expected shared facts and real differences are in gold.json.",
  "stories": [
   {
    "id": "t01",

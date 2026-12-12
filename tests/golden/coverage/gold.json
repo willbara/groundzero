@@ -18,7 +18,6 @@
   {
    "id": 347,
    "feed": "ars",
-   "title_hash": "404fd348ff9dcc07",
    "type": "breaking news",
    "must": [
     {
@@ -62,12 +61,12 @@
       "hold|stay|suspend|block|pause"
      ]
     }
-   ]
+   ],
+   "title_hash": "404fd348ff9dcc07"
   },
   {
    "id": 443,
    "feed": "bleeping",
-   "title_hash": "760531dc57fb2d20",
    "type": "security incident",
    "must": [
     {
@@ -118,12 +117,12 @@
       "november 20|nov. 20|20 november|nov 20"
      ]
     }
-   ]
+   ],
+   "title_hash": "760531dc57fb2d20"
   },
   {
    "id": 378,
    "feed": "cnet",
-   "title_hash": "76836207186f49a4",
    "type": "review (thin: photo gallery)",
    "must": [
     {
@@ -136,12 +135,12 @@
       "favorit|favourit|impress|prefer|love|film look|filmic"
      ]
     }
-   ]
+   ],
+   "title_hash": "76836207186f49a4"
   },
   {
    "id": 408,
    "feed": "engadget",
-   "title_hash": "3b9f3f813f5168b9",
    "type": "product news",
    "must": [
     {
@@ -197,12 +196,12 @@
       "safety report|insurance claim"
      ]
     }
-   ]
+   ],
+   "title_hash": "3b9f3f813f5168b9"
   },
   {
    "id": 252,
    "feed": "epoch",
-   "title_hash": "c1e7f4a43709f5f9",
    "type": "politics / breaking",
    "must": [
     {
@@ -246,12 +245,12 @@
       "execution|death sentence"
      ]
     }
-   ]
+   ],
+   "title_hash": "c1e7f4a43709f5f9"
   },
   {
    "id": 659,
    "feed": "guardianprivacy",
-   "title_hash": "6aa7cb7164149a9e",
    "type": "regulation",
    "must": [
     {
@@ -305,12 +304,12 @@
       "805m|805 million|887m|887 million|805,000,000|887,000,000"
      ]
     }
-   ]
+   ],
+   "title_hash": "6aa7cb7164149a9e"
   },
   {
    "id": 311,
    "feed": "guardianworld",
-   "title_hash": "e181c8a08d79835d",
    "type": "crime / breaking",
    "must": [
     {
@@ -351,12 +350,12 @@
       "operation|raid|sinaloa|defence ministry|defense ministry"
      ]
     }
-   ]
+   ],
+   "title_hash": "e181c8a08d79835d"
   },
   {
    "id": 457,
    "feed": "malwarebytes",
-   "title_hash": "78e0fc3f9ea196b4",
    "type": "tech report",
    "must": [
     {
@@ -407,12 +406,12 @@
       "hallucinat|made up|making things up"
      ]
     }
-   ]
+   ],
+   "title_hash": "78e0fc3f9ea196b4"
   },
   {
    "id": 195,
    "feed": "pbs",
-   "title_hash": "2d32bf68e2f6e609",
    "type": "feature / outlook",
    "must": [
     {
@@ -456,12 +455,12 @@
       "ground|wind|may not fly|prevent|could not fly"
      ]
     }
-   ]
+   ],
+   "title_hash": "2d32bf68e2f6e609"
   },
   {
    "id": 205,
    "feed": "tac",
-   "title_hash": "1af1a44c131d9584",
    "type": "breaking news (has subscribe boilerplate)",
    "must": [
     {
@@ -505,12 +504,12 @@
       "input|consult|guidance"
      ]
     }
-   ]
+   ],
+   "title_hash": "1af1a44c131d9584"
   },
   {
    "id": 412,
    "feed": "techcrunch",
-   "title_hash": "fa2e95f266d26926",
    "type": "lawsuit",
    "must": [
     {
@@ -554,12 +553,12 @@
       "harass|complaint"
      ]
     }
-   ]
+   ],
+   "title_hash": "fa2e95f266d26926"
   },
   {
    "id": 600,
    "feed": "techspot",
-   "title_hash": "d7b3bf74fb0a6974",
    "type": "science",
    "must": [
     {
@@ -600,12 +599,12 @@
       "stack|print|rochester|cornell|build"
      ]
     }
-   ]
+   ],
+   "title_hash": "d7b3bf74fb0a6974"
   },
   {
    "id": 525,
    "feed": "thn",
-   "title_hash": "e28e56ea0d88121d",
    "type": "security report",
    "must": [
     {
@@ -628,12 +627,12 @@
       "harvest|stolen|leverag|reus"
      ]
     }
-   ]
+   ],
+   "title_hash": "e28e56ea0d88121d"
   },
   {
    "id": 645,
    "feed": "wired",
-   "title_hash": "b625f5d145641d34",
    "type": "science feature",
    "must": [
     {
@@ -666,12 +665,12 @@
       "fontaine|soil|dirt"
      ]
     }
-   ]
+   ],
+   "title_hash": "b625f5d145641d34"
   },
   {
    "id": 284,
    "feed": "epoch",
-   "title_hash": "fcbcff8f51fc9001",
    "type": "security report",
    "must": [
     {
@@ -695,12 +694,12 @@
       "attack|attempt|intrusion"
      ]
     }
-   ]
+   ],
+   "title_hash": "fcbcff8f51fc9001"
   },
   {
    "id": 306,
    "feed": "guardianworld",
-   "title_hash": "cd33068fbf4229a8",
    "type": "report / statistics",
    "must": [
     {
@@ -733,12 +732,12 @@
       "chang|reform|criminalis|criminaliz"
      ]
     }
-   ]
+   ],
+   "title_hash": "cd33068fbf4229a8"
   },
   {
    "id": 470,
    "feed": "malwarebytes",
-   "title_hash": "8b6ec26db0dfae7f",
    "type": "lawsuit",
    "must": [
     {
@@ -793,12 +792,12 @@
       "penalt|safeguard|injunction"
      ]
     }
-   ]
+   ],
+   "title_hash": "8b6ec26db0dfae7f"
   },
   {
    "id": 376,
    "feed": "cnet",
-   "title_hash": "00f8f673970cf918",
    "type": "product news",
    "must": [
     {
@@ -830,12 +829,12 @@
       "replac|switch|screen"
      ]
     }
-   ]
+   ],
+   "title_hash": "00f8f673970cf918"
   },
   {
    "id": 657,
    "feed": "guardianprivacy",
-   "title_hash": "fa753b496a000ebc",
    "type": "investigation",
    "must": [
     {
@@ -869,12 +868,12 @@
       "amazon|aws|tel aviv"
      ]
     }
-   ]
+   ],
+   "title_hash": "fa753b496a000ebc"
   },
   {
    "id": 658,
    "feed": "guardianprivacy",
-   "title_hash": "3e9a6db9e09c975e",
    "type": "data report",
    "must": [
     {
@@ -918,12 +917,12 @@
       "ethnic minorit|non-white|nonwhite"
      ]
     }
-   ]
+   ],
+   "title_hash": "3e9a6db9e09c975e"
   },
   {
    "id": 661,
    "feed": "guardianprivacy",
-   "title_hash": "848734585b6d10bc",
    "type": "investigation",
    "must": [
     {
@@ -975,12 +974,12 @@
       "contract|deal|platform"
      ]
     }
-   ]
+   ],
+   "title_hash": "848734585b6d10bc"
   },
   {
    "id": 287,
    "feed": "epoch",
-   "title_hash": "0bbe944b46b4dd52",
    "type": "political news",
    "must": [
     {
@@ -1024,12 +1023,12 @@
       "cap|limit|maximum|both night"
      ]
     }
-   ]
+   ],
+   "title_hash": "0bbe944b46b4dd52"
   },
   {
    "id": 288,
    "feed": "epoch",
-   "title_hash": "4e9e459dfa3a3ab8",
    "type": "political news",
    "must": [
     {
@@ -1052,12 +1051,12 @@
       "patch|updat|vaccine"
      ]
     }
-   ]
+   ],
+   "title_hash": "4e9e459dfa3a3ab8"
   },
   {
    "id": 291,
    "feed": "epoch",
-   "title_hash": "3e7bdc810f20eb07",
    "type": "political news",
    "must": [
     {
@@ -1090,12 +1089,12 @@
       "bill|propos|democrat"
      ]
     }
-   ]
+   ],
+   "title_hash": "3e7bdc810f20eb07"
   },
   {
    "id": 292,
    "feed": "epoch",
-   "title_hash": "ce4186de1a6c823b",
    "type": "breaking news",
    "must": [
     {
@@ -1137,12 +1136,12 @@
       "defend|aggression|violat"
      ]
     }
-   ]
+   ],
+   "title_hash": "ce4186de1a6c823b"
   },
   {
    "id": 294,
    "feed": "epoch",
-   "title_hash": "04045355c5a8e303",
    "type": "tech news",
    "must": [
     {
@@ -1176,12 +1175,12 @@
       "latent defect|lock contention|software defect|not a cyberattack|cyberattack did not"
      ]
     }
-   ]
+   ],
+   "title_hash": "04045355c5a8e303"
   },
   {
    "id": 304,
    "feed": "guardianworld",
-   "title_hash": "fcfc489a6b44b025",
    "type": "weather",
    "must": [
     {
@@ -1214,12 +1213,12 @@
       "luis obispo|santa barbara|california"
      ]
     }
-   ]
+   ],
+   "title_hash": "fcfc489a6b44b025"
   },
   {
    "id": 305,
    "feed": "guardianworld",
-   "title_hash": "5cf28ff6c8972986",
    "type": "general news",
    "must": [
     {
@@ -1273,12 +1272,12 @@
       "replant|quick|soon"
      ]
     }
-   ]
+   ],
+   "title_hash": "5cf28ff6c8972986"
   },
   {
    "id": 436,
    "feed": "bleeping",
-   "title_hash": "328fb5c67ca7c217",
    "type": "security incident",
    "must": [
     {
@@ -1341,12 +1340,12 @@
       "platform|server|globetopper"
      ]
     }
-   ]
+   ],
+   "title_hash": "328fb5c67ca7c217"
   },
   {
    "id": 182,
    "feed": "pbs",
-   "title_hash": "9f39d7fc7bb738ab",
    "type": "broadcast interview",
    "must": [
     {
@@ -1391,12 +1390,12 @@
       "board|nvidia"
      ]
     }
-   ]
+   ],
+   "title_hash": "9f39d7fc7bb738ab"
   },
   {
    "id": 445,
    "feed": "bleeping",
-   "title_hash": "1f50f44290e214ad",
    "type": "security incident",
    "must": [
     {
@@ -1440,12 +1439,12 @@
       "token|credential|secret"
      ]
     }
-   ]
+   ],
+   "title_hash": "1f50f44290e214ad"
   },
   {
    "id": 465,
    "feed": "malwarebytes",
-   "title_hash": "6a07b914704b7b44",
    "type": "security incident",
    "must": [
     {
@@ -1488,7 +1487,8 @@
       "wire fraud|identity theft"
      ]
     }
-   ]
+   ],
+   "title_hash": "6a07b914704b7b44"
   }
  ],
  "note": "Core identifies the principal development or the central attributed thesis of an opinion article. A figure may be scored separately."

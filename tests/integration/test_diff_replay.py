@@ -1,6 +1,7 @@
 """The figure cards on saved real model output (tests/golden/diff/rows-*.json), with the real embed server.
 
-Needs data/corpus.db, the local-only frozen snapshot the saved rows came from. No chat model.
+Needs data/corpus.db, the local-only frozen snapshot the saved rows came from, and the rows files, which quote its
+articles and are not tracked either. No chat model.
     uv run pytest -m llm -k replay
 """
 from __future__ import annotations
@@ -30,8 +31,8 @@ AGREEMENTS = [("t01", "8,000", {"techcrunch", "epoch"}), ("t04", "16,000", {"mal
 
 @pytest.fixture
 async def llm():
-    if not CORPUS.exists():
-        pytest.skip("data/corpus.db is local-only and not present")
+    if not CORPUS.exists() or not list(DIFF.glob("rows-v4-s*.json")):
+        pytest.skip("data/corpus.db and the saved rows are local-only and not present")
     built = services.build(get_config())
     st = await built.embed_client.status()
     if not st.ok:

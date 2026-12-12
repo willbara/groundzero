@@ -10,13 +10,15 @@ in git history (see the git history of this file).
 
 ## Setup
 
-- **Corpus:** `data/corpus.db`, `--per-feed 5`, 57 real full-text articles, the same for every run.
+- **Corpus:** `data/corpus.db`, `--per-feed 5`, 57 real full-text articles, the same for every run. The articles belong to
+  their outlets and are not in the repo; to repeat these runs, build your own corpus
+  (see [tests/golden/README.md](../../tests/golden/README.md)). Your numbers will differ: compare models on your own corpus.
 - **Settings:** temperature 0.1, `max_tokens` 1024, context 4096, thinking off, prompt v14 unless noted.
 - **Quality:** GPU build `b12680` (same llama.cpp commit as the CPU build), 3 seeds (5 for Qwen3.5-4B and Nemotron),
   mean and range.
 - **Timing:** one solo CPU run per model at seed 42, 12 threads on all 24 cores, with the 10 GB RAM cap. Timings from the
   earlier 6-core pin are not comparable.
-- **Coverage:** share of the 32-article draft label set's must-haves (117 items) found in the kept facts, by keyword
+- **Coverage:** share of the 32-article draft label set's must-haves (117 items, the labels before the 2026-12-10 audit; the set now has 121 and these figures are not re-run) found in the kept facts, by keyword
   check. It shows the key elements are present, not that each fact is right.
 - **Shape rule** (from [EXTRACTION.md](../EXTRACTION.md)): at most 1 pronoun-led fact, 2 dates used as figures, 3 claims
   with no named speaker, per run. "3 of 3" means every seed met it.

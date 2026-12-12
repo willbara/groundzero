@@ -73,7 +73,7 @@ def load(name: str) -> Dataset:
     with closing(frozen(path)) as c:
         (model,) = c.execute("SELECT DISTINCT model FROM embeddings").fetchone()
         vectors = embed.load(c, model)
-        ids = set(map(int, labels["titles"]))
+        ids = set(map(int, labels["title_hashes"]))
         subset = None if labels.get("sample") else set(labels.get("articles") or ids)
         rows = c.execute(
             "SELECT a.id, f.folder_id, a.title, a.text, a.summary, a.published_at, a.url "

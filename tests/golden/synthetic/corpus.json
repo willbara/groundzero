@@ -1,0 +1,454 @@
+{
+ "about": "Invented articles for tests and demos: every outlet, person, place and event is made up. They stand in for real feeds where the real corpus cannot be published (see tests/golden/README.md). Built into data/synthetic.db by scripts/build_synthetic.py.",
+ "folders": [
+  {
+   "id": "news",
+   "name": "News"
+  },
+  {
+   "id": "tech",
+   "name": "Tech"
+  }
+ ],
+ "feeds": [
+  {
+   "id": "copperfield",
+   "folder": "news",
+   "name": "Copperfield Times"
+  },
+  {
+   "id": "rivermouth",
+   "folder": "news",
+   "name": "Rivermouth Daily"
+  },
+  {
+   "id": "saltmarsh",
+   "folder": "news",
+   "name": "Saltmarsh Herald"
+  },
+  {
+   "id": "plainswire",
+   "folder": "news",
+   "name": "Plains Wire"
+  },
+  {
+   "id": "northfield",
+   "folder": "news",
+   "name": "Northfield Post"
+  },
+  {
+   "id": "greywater",
+   "folder": "news",
+   "name": "Greywater Radio"
+  },
+  {
+   "id": "gridlock",
+   "folder": "tech",
+   "name": "Gridlock"
+  },
+  {
+   "id": "bitfern",
+   "folder": "tech",
+   "name": "Bitfern"
+  },
+  {
+   "id": "lumen",
+   "folder": "tech",
+   "name": "Lumen Daily"
+  }
+ ],
+ "articles": [
+  {
+   "id": 1,
+   "feed": "copperfield",
+   "published_at": "2026-03-09T06:05:00Z",
+   "title": "Marlow Bridge closed after inspectors find cracked support",
+   "text": "The Marlow Bridge was closed to all traffic on Monday after inspectors found a crack in a steel support beam. County engineer Rosa Delacroix said the crack was spotted during a routine check on Sunday evening. Drivers are being sent to the Elm Street crossing, about four miles upstream. No date has been set for reopening.",
+   "url": "https://copperfield.example.test/2026-03-09/1"
+  },
+  {
+   "id": 2,
+   "feed": "rivermouth",
+   "published_at": "2026-03-09T06:40:00Z",
+   "title": "Cracked beam shuts Marlow Bridge, commuters told to use Elm Street",
+   "text": "Commuters faced long delays after the Marlow Bridge was shut when a cracked beam was found. Engineer Rosa Delacroix told reporters that repairs could take weeks, depending on how deep the damage runs. The Elm Street crossing is carrying double its usual traffic, and the sheriff has added two deputies to direct cars.",
+   "url": "https://rivermouth.example.test/2026-03-09/2"
+  },
+  {
+   "id": 3,
+   "feed": "saltmarsh",
+   "published_at": "2026-03-09T07:15:00Z",
+   "title": "Marlow Bridge shut indefinitely over structural crack",
+   "text": "The Marlow Bridge will stay closed indefinitely, county officials said, after a structural crack was found in one of its supports. The span carries about 18,000 vehicles a day. School buses on the east side were rerouted, and two morning routes ran late. The bridge was last inspected in full two years ago.",
+   "url": "https://saltmarsh.example.test/2026-03-09/3"
+  },
+  {
+   "id": 4,
+   "feed": "greywater",
+   "published_at": "2026-03-09T08:00:00Z",
+   "title": "Audio: what the Marlow Bridge closure means for your commute",
+   "text": "On the morning show, reporters walked through the Marlow Bridge closure and the detour over Elm Street. Listeners called in about late buses and blocked side streets. The county engineer has promised an update by Wednesday on how long repairs will last.",
+   "url": "https://greywater.example.test/2026-03-09/4"
+  },
+  {
+   "id": 5,
+   "feed": "gridlock",
+   "published_at": "2026-03-09T09:00:00Z",
+   "title": "Orvane unveils Lark 4 chip with 16 cores",
+   "text": "Orvane unveiled its Lark 4 processor on Monday, a chip with 16 cores built for thin laptops. Chief designer Mara Quint said it uses 25 percent less power than the Lark 3. Laptops with the chip will ship in June. Orvane did not give prices.",
+   "url": "https://gridlock.example.test/2026-03-09/5"
+  },
+  {
+   "id": 6,
+   "feed": "copperfield",
+   "published_at": "2026-03-09T09:10:00Z",
+   "title": "Dunmore Harvest Festival cancelled as rain floods fairground",
+   "text": "Organizers cancelled the Dunmore Harvest Festival on Monday after two days of rain left the fairground under water. The festival, now in its 41st year, was due to open on Friday. Ticket holders will get refunds by mail. Festival director Imogen Pratt said she hopes to hold a smaller market in the spring.",
+   "url": "https://copperfield.example.test/2026-03-09/6"
+  },
+  {
+   "id": 7,
+   "feed": "bitfern",
+   "published_at": "2026-03-09T09:40:00Z",
+   "title": "Lark 4: Orvane's new laptop chip, the details",
+   "text": "Orvane's new Lark 4 chip has 16 cores and promises longer battery life in thin laptops, according to the company. Mara Quint, Orvane's chief designer, claimed a 25 percent drop in power use. Independent tests have not been published. Shipping starts in June.",
+   "url": "https://bitfern.example.test/2026-03-09/7"
+  },
+  {
+   "id": 8,
+   "feed": "northfield",
+   "published_at": "2026-03-09T09:50:00Z",
+   "title": "Rain washes out Dunmore Harvest Festival",
+   "text": "The Dunmore Harvest Festival will not go ahead this week because the fairground is flooded. Director Imogen Pratt said the decision was made with the county after an inspection of the parking fields. Vendors who paid booth fees will be refunded. Local farms said they would sell pumpkins and cider from their own stands instead.",
+   "url": "https://northfield.example.test/2026-03-09/8"
+  },
+  {
+   "id": 9,
+   "feed": "saltmarsh",
+   "published_at": "2026-03-09T10:30:00Z",
+   "title": "Flooded fairground ends Dunmore Harvest Festival for this year",
+   "text": "After heavy rain, the Dunmore Harvest Festival has been called off for this year. The fairground has stood in a foot of water since Sunday. Refunds are promised for tickets, and Imogen Pratt, the festival's director, said volunteers will help clean up on Saturday.",
+   "url": "https://saltmarsh.example.test/2026-03-09/9"
+  },
+  {
+   "id": 10,
+   "feed": "lumen",
+   "published_at": "2026-03-09T10:30:00Z",
+   "title": "Orvane Lark 4 arrives with more cores, less power",
+   "text": "The Lark 4 from Orvane brings 16 cores and lower power draw, with laptops expected in June. Quint said reviewers will get units next month. Pricing was left for a later announcement.",
+   "url": "https://lumen.example.test/2026-03-09/10"
+  },
+  {
+   "id": 11,
+   "feed": "rivermouth",
+   "published_at": "2026-03-09T11:00:00Z",
+   "title": "Lakeshore bus drivers vote to strike from Thursday",
+   "text": "Bus drivers in Lakeshore voted 212 to 31 on Monday to strike from Thursday unless the transit authority improves its pay offer. The drivers' union says the current offer does not keep up with rising costs. Union leader Tomas Weir said drivers want a raise of at least five percent. The authority said it remains open to talks.",
+   "url": "https://rivermouth.example.test/2026-03-09/11"
+  },
+  {
+   "id": 12,
+   "feed": "northfield",
+   "published_at": "2026-03-09T11:40:00Z",
+   "title": "Transit authority responds as Lakeshore drivers set strike date",
+   "text": "Lakeshore's transit authority said it was disappointed that drivers had voted to strike from Thursday. Spokesperson Nia Okafor said a new offer would go to the union this week. About 40,000 riders use the buses each weekday. Taxi firms said they were adding cars, and the college is considering remote classes.",
+   "url": "https://northfield.example.test/2026-03-09/12"
+  },
+  {
+   "id": 13,
+   "feed": "plainswire",
+   "published_at": "2026-03-09T12:20:00Z",
+   "title": "Lakeshore drivers authorize walkout over wages",
+   "text": "Drivers for the Lakeshore transit system voted overwhelmingly to authorize a walkout beginning Thursday over wages. Union leader Tomas Weir said talks stalled over the size of a raise. The transit authority said service would be limited if the strike goes ahead.",
+   "url": "https://plainswire.example.test/2026-03-09/13"
+  },
+  {
+   "id": 14,
+   "feed": "saltmarsh",
+   "published_at": "2026-03-09T13:05:00Z",
+   "title": "Pinecrest school board approves budget with teacher raises",
+   "text": "The Pinecrest school board approved a budget of 212 million dollars on Monday night, including a three percent raise for teachers. The vote was 5 to 2. Board member Alan Whitcomb, who opposed it, said the plan relies on one-time funds. Classes in art and music will keep their current staffing.",
+   "url": "https://saltmarsh.example.test/2026-03-09/14"
+  },
+  {
+   "id": 15,
+   "feed": "copperfield",
+   "published_at": "2026-03-09T14:00:00Z",
+   "title": "Pinecrest board passes 212 million dollar budget, 5-2",
+   "text": "A divided Pinecrest school board passed its 212 million dollar budget by a 5 to 2 vote. Teachers will receive a three percent raise, the first in three years. Superintendent Helen Marsh said no school will close. Whitcomb and another member voted no, citing reliance on one-time funds.",
+   "url": "https://copperfield.example.test/2026-03-09/15"
+  },
+  {
+   "id": 16,
+   "feed": "greywater",
+   "published_at": "2026-03-09T15:30:00Z",
+   "title": "Audio: Pinecrest budget vote, teacher raise",
+   "text": "Teachers cheered after the Pinecrest school board approved a three percent raise as part of its budget. The board voted 5 to 2. Superintendent Helen Marsh said the budget protects arts and music classes.",
+   "url": "https://greywater.example.test/2026-03-09/16"
+  },
+  {
+   "id": 17,
+   "feed": "copperfield",
+   "published_at": "2026-03-09T16:00:00Z",
+   "title": "Local baker wins state prize for rye loaf",
+   "text": "A Copperfield baker has won a state prize for her seeded rye loaf. Judges praised its crust and sour tang. The bakery plans to sell a limited run of the winning loaf on Saturday.",
+   "url": "https://copperfield.example.test/2026-03-09/17"
+  },
+  {
+   "id": 18,
+   "feed": "northfield",
+   "published_at": "2026-03-09T17:20:00Z",
+   "title": "Library to open on Sundays through spring",
+   "text": "The Northfield library will open on Sundays from now until June, the board announced. Volunteers will staff the desk. Children's story hour moves to 2 pm.",
+   "url": "https://northfield.example.test/2026-03-09/18"
+  },
+  {
+   "id": 19,
+   "feed": "plainswire",
+   "published_at": "2026-03-10T05:30:00Z",
+   "title": "Coldwater Ridge wildfire forces 2,000 to evacuate",
+   "text": "A wildfire on Coldwater Ridge forced about 2,000 people to evacuate overnight as winds pushed flames toward the town of Sable Creek. Fire officials said the blaze had burned 6,000 acres and was 5 percent contained by dawn. Two firefighters were treated for smoke inhalation. A shelter opened at the Sable Creek recreation center.",
+   "url": "https://plainswire.example.test/2026-03-10/19"
+  },
+  {
+   "id": 20,
+   "feed": "copperfield",
+   "published_at": "2026-03-10T06:00:00Z",
+   "title": "Morning briefing: bridge closure, festival cancelled, strike vote",
+   "text": "Your Tuesday briefing: the Marlow Bridge is closed, the Dunmore Harvest Festival is off, and Lakeshore bus drivers have voted to strike. Also, a look at the week's weather and where to find the best pumpkin bread.",
+   "url": "https://copperfield.example.test/2026-03-10/20"
+  },
+  {
+   "id": 21,
+   "feed": "copperfield",
+   "published_at": "2026-03-10T06:20:00Z",
+   "title": "Sable Creek evacuated as Coldwater Ridge fire grows",
+   "text": "Residents of Sable Creek left their homes overnight as the Coldwater Ridge fire grew to 6,000 acres. Fire chief Dale Okonkwo said crews were fighting the fire from the south and expected the wind to ease by afternoon. Roughly 2,000 people were told to leave. A recreation center is serving as a shelter.",
+   "url": "https://copperfield.example.test/2026-03-10/21"
+  },
+  {
+   "id": 22,
+   "feed": "rivermouth",
+   "published_at": "2026-03-10T07:10:00Z",
+   "title": "Evacuation orders as wildfire races toward Sable Creek",
+   "text": "Evacuation orders were issued for Sable Creek as a wildfire raced across Coldwater Ridge. Chief Dale Okonkwo said containment was at 5 percent. Highway 9 is closed in both directions between the ridge and the river. Air tankers began dropping retardant at first light.",
+   "url": "https://rivermouth.example.test/2026-03-10/22"
+  },
+  {
+   "id": 23,
+   "feed": "saltmarsh",
+   "published_at": "2026-03-10T07:30:00Z",
+   "title": "Opinion: our bridges are crumbling, and the county knows it",
+   "text": "The closure of the Marlow Bridge is a symptom of years of deferred maintenance. The county has promised repairs before and failed. It is time for voters to ask harder questions about how infrastructure money is spent.",
+   "url": "https://saltmarsh.example.test/2026-03-10/23"
+  },
+  {
+   "id": 24,
+   "feed": "lumen",
+   "published_at": "2026-03-10T08:00:00Z",
+   "title": "Best budget headphones: deals this week",
+   "text": "Looking for cheap headphones? Here are this week's best deals, from earbuds under 30 dollars to over-ear sets at half price. Prices change quickly, so check before you buy.",
+   "url": "https://lumen.example.test/2026-03-10/24"
+  },
+  {
+   "id": 25,
+   "feed": "northfield",
+   "published_at": "2026-03-10T08:15:00Z",
+   "title": "Coldwater Ridge fire: what we know",
+   "text": "What we know about the Coldwater Ridge fire: it began Sunday night, has burned about 6,000 acres and is 5 percent contained. About 2,000 residents of Sable Creek were evacuated. Highway 9 is closed. The cause is under investigation.",
+   "url": "https://northfield.example.test/2026-03-10/25"
+  },
+  {
+   "id": 26,
+   "feed": "copperfield",
+   "published_at": "2026-03-10T09:00:00Z",
+   "title": "Brightwater mayor Kit Alder resigns amid ethics probe",
+   "text": "Brightwater Mayor Kit Alder announced her resignation on Tuesday, days after the state ethics board opened an inquiry into travel spending. Alder said she was stepping down to spare the city a distraction. The council president will serve as acting mayor until a special election.",
+   "url": "https://copperfield.example.test/2026-03-10/26"
+  },
+  {
+   "id": 27,
+   "feed": "northfield",
+   "published_at": "2026-03-10T09:35:00Z",
+   "title": "Mayor Alder steps down; council president takes over",
+   "text": "Kit Alder resigned as mayor of Brightwater on Tuesday. The council president, Joel Brandt, becomes acting mayor immediately. The ethics board has not said whether its inquiry into the mayor's travel spending will continue now that she has left office.",
+   "url": "https://northfield.example.test/2026-03-10/27"
+  },
+  {
+   "id": 28,
+   "feed": "greywater",
+   "published_at": "2026-03-10T10:10:00Z",
+   "title": "Audio: Brightwater's mayor resigns",
+   "text": "Brightwater's mayor, Kit Alder, resigned on Tuesday while under an ethics inquiry. Acting mayor Joel Brandt asked residents to stay calm and said city services would continue as normal.",
+   "url": "https://greywater.example.test/2026-03-10/28"
+  },
+  {
+   "id": 29,
+   "feed": "gridlock",
+   "published_at": "2026-03-10T11:00:00Z",
+   "title": "Kestrel Labs confirms customer data breach",
+   "text": "Kestrel Labs confirmed on Tuesday that attackers stole customer records, including email addresses and hashed passwords, from one of its servers. The company said about 1.2 million accounts were affected and urged users to change their passwords. Kestrel said payment details were stored separately and were not taken.",
+   "url": "https://gridlock.example.test/2026-03-10/29"
+  },
+  {
+   "id": 30,
+   "feed": "bitfern",
+   "published_at": "2026-03-10T11:50:00Z",
+   "title": "Kestrel breach exposes 1.2 million accounts",
+   "text": "A breach at Kestrel Labs exposed the email addresses and hashed passwords of 1.2 million accounts. The company said payment data was not involved and has forced a password reset. Security researchers said the attack began three weeks ago.",
+   "url": "https://bitfern.example.test/2026-03-10/30"
+  },
+  {
+   "id": 31,
+   "feed": "greywater",
+   "published_at": "2026-03-10T12:00:00Z",
+   "title": "Audio: how to prune an apple tree in March",
+   "text": "Gardening expert Sunniva Hale explains when and how to prune apple trees, and why late winter is the best time for the job. She answers listener questions about fungus and pests.",
+   "url": "https://greywater.example.test/2026-03-10/31"
+  },
+  {
+   "id": 32,
+   "feed": "lumen",
+   "published_at": "2026-03-10T12:30:00Z",
+   "title": "What to do if you have a Kestrel Labs account",
+   "text": "If you use Kestrel Labs, change your password now. The company confirmed that 1.2 million accounts were hit by a breach and that hashed passwords were taken. Kestrel says payment information is safe.",
+   "url": "https://lumen.example.test/2026-03-10/32"
+  },
+  {
+   "id": 33,
+   "feed": "rivermouth",
+   "published_at": "2026-03-10T14:00:00Z",
+   "title": "Brightwater mayoral hopefuls clash in first debate",
+   "text": "Four candidates for Brightwater mayor met for their first debate on Tuesday evening, clashing over housing costs and the city's bus service. Candidate Ines Vargas said she would freeze fees on new homes, while rival Owen Tully argued for a tax cut. The election is in six weeks.",
+   "url": "https://rivermouth.example.test/2026-03-10/33"
+  },
+  {
+   "id": 34,
+   "feed": "saltmarsh",
+   "published_at": "2026-03-10T15:00:00Z",
+   "title": "Housing and buses dominate Brightwater mayor debate",
+   "text": "Housing costs and the bus service dominated the first debate among candidates for Brightwater mayor. Ines Vargas and Owen Tully traded barbs over fees and taxes. Two other candidates, who have raised little money, also took part. The election is six weeks away.",
+   "url": "https://saltmarsh.example.test/2026-03-10/34"
+  },
+  {
+   "id": 35,
+   "feed": "gridlock",
+   "published_at": "2026-03-10T15:30:00Z",
+   "title": "A tiny open-source clock that runs for ten years on one battery",
+   "text": "A hobbyist has published plans for a small desk clock that runs for ten years on a single coin cell. The design uses a low-power chip and an e-ink screen, and the files are free to download.",
+   "url": "https://gridlock.example.test/2026-03-10/35"
+  },
+  {
+   "id": 36,
+   "feed": "northfield",
+   "published_at": "2026-03-11T06:00:00Z",
+   "title": "Wednesday rundown: fire aid, rates, and your forecast",
+   "text": "In today's rundown: wildfire aid, the Fed's rate decision, a new bakery on Main Street and what to expect from the weather. Plus the crossword and tonight's school board agenda.",
+   "url": "https://northfield.example.test/2026-03-11/36"
+  },
+  {
+   "id": 37,
+   "feed": "bitfern",
+   "published_at": "2026-03-11T07:00:00Z",
+   "title": "This week in tech: chips, phones, breaches and one very long game delay",
+   "text": "A weekly roundup of the stories we covered: Orvane's new chip, the Kestrel breach, Vantor's phone and a game delay. Plus our favorite apps of the month.",
+   "url": "https://bitfern.example.test/2026-03-11/37"
+  },
+  {
+   "id": 38,
+   "feed": "bitfern",
+   "published_at": "2026-03-11T09:00:00Z",
+   "title": "Vantor announces Pico X, a phone with a week-long battery",
+   "text": "Vantor announced the Pico X phone on Wednesday, promising up to a week of battery life per charge. The phone has a 6.1-inch screen and goes on sale next month for 499 dollars. Vantor's chief executive, Priya Lund, called it the company's most important launch in years.",
+   "url": "https://bitfern.example.test/2026-03-11/38"
+  },
+  {
+   "id": 39,
+   "feed": "gridlock",
+   "published_at": "2026-03-11T09:30:00Z",
+   "title": "Vantor's Pico X costs 499 dollars and lasts a week",
+   "text": "The Pico X, Vantor's new phone, costs 499 dollars and is said to last a week on a charge. It will go on sale next month. Chief executive Priya Lund said the phone is aimed at people tired of nightly charging.",
+   "url": "https://gridlock.example.test/2026-03-11/39"
+  },
+  {
+   "id": 40,
+   "feed": "plainswire",
+   "published_at": "2026-03-11T10:00:00Z",
+   "title": "Governor announces aid for wildfire-hit counties",
+   "text": "The governor announced 30 million dollars in emergency aid on Tuesday for counties hit by this season's wildfires. Governor Beatrix Kwan said the money will go to housing, debris removal and small businesses. Local officials welcomed the announcement but said more would be needed.",
+   "url": "https://plainswire.example.test/2026-03-11/40"
+  },
+  {
+   "id": 41,
+   "feed": "lumen",
+   "published_at": "2026-03-11T10:15:00Z",
+   "title": "Hands-on with Vantor's Pico X",
+   "text": "We spent an hour with the Vantor Pico X. The 6.1-inch phone feels light, and Vantor promises a week of battery life, which we could not test. It costs 499 dollars and ships next month.",
+   "url": "https://lumen.example.test/2026-03-11/41"
+  },
+  {
+   "id": 42,
+   "feed": "saltmarsh",
+   "published_at": "2026-03-11T10:45:00Z",
+   "title": "Kwan promises 30 million dollars for fire recovery",
+   "text": "Governor Beatrix Kwan promised 30 million dollars to help counties recover from wildfires, with the first payments due next month. The aid covers temporary housing and cleanup. Critics in the legislature said the sum was small compared with the damage.",
+   "url": "https://saltmarsh.example.test/2026-03-11/42"
+  },
+  {
+   "id": 43,
+   "feed": "rivermouth",
+   "published_at": "2026-03-11T11:20:00Z",
+   "title": "State aid for burned counties: who gets what",
+   "text": "A look at how the governor's 30 million dollar wildfire aid package will be shared. Housing gets the largest share, followed by debris removal. Sable Creek's mayor said the town expects to apply this week.",
+   "url": "https://rivermouth.example.test/2026-03-11/43"
+  },
+  {
+   "id": 44,
+   "feed": "plainswire",
+   "published_at": "2026-03-11T13:00:00Z",
+   "title": "Reserve holds rates, signals cuts possible",
+   "text": "The Federal Reserve held interest rates steady on Wednesday and signaled that cuts remain possible later this year if inflation keeps easing. Chair Marguerite Ellison said the economy is growing at a solid pace and the job market is cooling slowly. Markets rose modestly after the announcement.",
+   "url": "https://plainswire.example.test/2026-03-11/44"
+  },
+  {
+   "id": 45,
+   "feed": "copperfield",
+   "published_at": "2026-03-11T13:20:00Z",
+   "title": "Fed holds rates steady; cuts still possible",
+   "text": "The Federal Reserve held interest rates steady on Wednesday and signaled that cuts remain possible later this year if inflation keeps easing. Chair Marguerite Ellison said the economy is growing at a solid pace and the job market is cooling slowly. Markets rose modestly after the announcement. (Plains Wire)",
+   "url": "https://copperfield.example.test/2026-03-11/45"
+  },
+  {
+   "id": 46,
+   "feed": "northfield",
+   "published_at": "2026-03-11T13:45:00Z",
+   "title": "Rates unchanged as Reserve eyes inflation",
+   "text": "The Federal Reserve held interest rates steady on Wednesday and signaled that cuts remain possible later this year if inflation keeps easing. Chair Marguerite Ellison said the economy is growing at a solid pace and the job market is cooling slowly. Markets rose modestly after the announcement. (Plains Wire)",
+   "url": "https://northfield.example.test/2026-03-11/46"
+  },
+  {
+   "id": 47,
+   "feed": "gridlock",
+   "published_at": "2026-03-11T14:00:00Z",
+   "title": "Mossgate Games delays Hollow Tide to autumn",
+   "text": "Mossgate Games delayed its adventure game Hollow Tide from May to October, the studio said on Wednesday. Studio head Ravi Soto said the extra time would be used to fix performance problems on older consoles.",
+   "url": "https://gridlock.example.test/2026-03-11/47"
+  },
+  {
+   "id": 48,
+   "feed": "bitfern",
+   "published_at": "2026-03-11T14:40:00Z",
+   "title": "Hollow Tide pushed back to October",
+   "text": "Hollow Tide, the new game from Mossgate Games, will now launch in October rather than May. Ravi Soto, the studio's head, blamed performance issues on older consoles. Pre-orders remain open.",
+   "url": "https://bitfern.example.test/2026-03-11/48"
+  },
+  {
+   "id": 49,
+   "feed": "lumen",
+   "published_at": "2026-03-11T16:00:00Z",
+   "title": "Why your laptop fan spins up for no reason",
+   "text": "A short guide to the common reasons a laptop fan runs loudly while the machine is idle, from background updates to dust in the vents, and what to do about each.",
+   "url": "https://lumen.example.test/2026-03-11/49"
+  }
+ ]
+}

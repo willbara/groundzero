@@ -16,6 +16,8 @@ _spec = importlib.util.spec_from_file_location("diff_eval", ROOT / "scripts" / "
 ev = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ev)
 
+from golden_text import span_holds  # noqa: E402
+
 STORY = {"id": "s", "differences": [{"says": "toll", "values": {"a": 12, "b": 15}}], "facts": [
     {"key": "resign", "core": True, "says": "", "in": ["a", "b", "c"], "needs": ["resign"]},
     {"key": "term", "says": "", "in": ["a", "b"], "needs": ["fifth term"]},
@@ -72,14 +74,16 @@ def test_labels_are_well_formed():
         for f in s["facts"]:
             assert len(f["in"]) >= 2 and set(f["in"]) | set(f.get("also", [])) <= stories[s["id"]], (s["id"], f["key"])
             assert list(f["evidence"]) == f["in"], (s["id"], f["key"], "one article quote per listed outlet")
+            assert all(set(r) == {"at", "len", "sha"} for r in f["evidence"].values()), (s["id"], f["key"], "refs, not words")
             for rx in [*f["needs"], *f.get("not", [])]:
                 re.compile(rx)
         for d in s["differences"]:
             assert set(d["values"]) <= stories[s["id"]] and len(set(d["values"].values())) >= 2
 
 
-def test_every_label_quote_is_in_that_outlets_article():
-    """Needs the local-only frozen corpus. (That each quote is within the 1000 tokens the model sees was
+def test_every_label_quote_is_where_the_label_says_in_that_outlets_article():
+    """Needs the local-only frozen corpus. Each label keeps the offset, length and fingerprint of its quote in the
+    folded headline and text, never the words. (That each quote is within the 1000 tokens the model sees was
     checked when labelling; that needs the chat server's tokenizer.)"""
     corpus = ROOT / "data" / "corpus.db"
     if not corpus.exists():
@@ -90,6 +94,6 @@ def test_every_label_quote_is_in_that_outlets_article():
            for a in s["articles"]}
     for s in json.loads((diff / "gold.json").read_text())["stories"]:
         for f in s["facts"]:
-            for outlet, quote in f["evidence"].items():
+            for outlet, ref in f["evidence"].items():
                 title, text = db.execute("select title, text from articles where id=?", (ids[s["id"], outlet],)).fetchone()
-                assert ev.fold(quote) in ev.fold(f"{title}\n{text}"), (s["id"], f["key"], outlet, quote)
+                assert span_holds(ev.fold(f"{title}\n{text}"), ref), (s["id"], f["key"], outlet)

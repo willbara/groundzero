@@ -36,6 +36,9 @@ ROOT = Path(__file__).resolve().parent.parent
 REVIEWS = ROOT / "tests" / "golden" / "reviews"
 OLD_SIM = 0.88
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from golden_text import fingerprint  # noqa: E402
 
 from gz import repo  # noqa: E402
 from gz.config import get_config  # noqa: E402
@@ -120,7 +123,7 @@ def copy_of(labels: dict, out: Path) -> Database:
     """A throwaway copy of the labelled database with no stories. Refuses a database the labels don't fit."""
     src = sqlite3.connect(f"file:{(ROOT / labels['db']).resolve()}?mode=ro", uri=True)
     titles = dict(src.execute("SELECT id, title FROM articles"))
-    wrong = [i for i, t in labels["titles"].items() if titles.get(int(i)) != t]
+    wrong = [i for i, h in labels["title_hashes"].items() if fingerprint(titles.get(int(i))) != h]
     if wrong:
         raise SystemExit(f"{labels['db']} is not the database these labels were made on (articles {wrong[:5]}...)")
     dst = sqlite3.connect(out)
@@ -211,8 +214,11 @@ def detail(gold: Gold, s: dict, db: Database) -> None:
 
 
 def write_review(labels: dict, path: Path) -> None:
-    """The labels with their headlines, to check by eye: cluster-<labels>-REVIEW.md in tests/golden/reviews/."""
-    t = {int(i): v for i, v in labels["titles"].items()}
+    """The labels with their headlines, to check by eye: cluster-<labels>-REVIEW.md in tests/golden/reviews/.
+    The headlines come from the labelled database, which is local-only; the sheet is not tracked."""
+    src = sqlite3.connect(f"file:{(ROOT / labels['db']).resolve()}?mode=ro", uri=True)
+    t = {i: title for i, title in src.execute("SELECT id, title FROM articles")}
+    src.close()
     under = {k: u for u, ks in labels["umbrellas"].items() for k in ks}
     out = [f"# Grouping labels: {path.stem}", "", labels["about"], "",
            "**What to check:** does every headline in a story belong to it (its main subject reports, reacts to or "

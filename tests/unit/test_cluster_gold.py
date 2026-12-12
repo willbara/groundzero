@@ -47,7 +47,7 @@ def test_grouping_labels_are_well_formed(name):
     g = json.loads((ROOT / "tests" / "golden" / "cluster" / f"{name}.json").read_text())
     listed = [i for v in g["stories"].values() for i in v] + g["roundups"] + g["unsure"]
     assert len(listed) == len(set(listed)), "an article is labelled twice"
-    assert {int(i) for i in g["titles"]} == set(listed)
+    assert {int(i) for i in g["title_hashes"]} == set(listed)
     assert {k for ks in g["umbrellas"].values() for k in ks} <= set(g["stories"])
     if "articles" in g:
         assert set(listed) <= set(g["articles"])

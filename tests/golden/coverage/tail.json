@@ -6,7 +6,6 @@
   {
    "id": 645,
    "feed": "wired",
-   "title_hash": "b625f5d145641d34",
    "tokens": 2145,
    "must": [
     {
@@ -44,12 +43,12 @@
       "enzyme"
      ]
     }
-   ]
+   ],
+   "title_hash": "b625f5d145641d34"
   },
   {
    "id": 657,
    "feed": "guardianprivacy",
-   "title_hash": "fa753b496a000ebc",
    "tokens": 1911,
    "must": [
     {
@@ -78,12 +77,12 @@
       "blue wolf"
      ]
     }
-   ]
+   ],
+   "title_hash": "fa753b496a000ebc"
   },
   {
    "id": 412,
    "feed": "techcrunch",
-   "title_hash": "fa2e95f266d26926",
    "tokens": 1525,
    "must": [
     {
@@ -120,12 +119,12 @@
       "legal action|lawsuit|sue"
      ]
     }
-   ]
+   ],
+   "title_hash": "fa2e95f266d26926"
   },
   {
    "id": 182,
    "feed": "pbs",
-   "title_hash": "9f39d7fc7bb738ab",
    "tokens": 1334,
    "must": [
     {
@@ -153,12 +152,12 @@
       "banking committee"
      ]
     }
-   ]
+   ],
+   "title_hash": "9f39d7fc7bb738ab"
   },
   {
    "id": 661,
    "feed": "guardianprivacy",
-   "title_hash": "848734585b6d10bc",
    "tokens": 1244,
    "must": [
     {
@@ -178,12 +177,12 @@
       "declined|comment"
      ]
     }
-   ]
+   ],
+   "title_hash": "848734585b6d10bc"
   },
   {
    "id": 658,
    "feed": "guardianprivacy",
-   "title_hash": "3e9a6db9e09c975e",
    "tokens": 1195,
    "must": [
     {
@@ -194,12 +193,12 @@
       "infancy|relatively small"
      ]
     }
-   ]
+   ],
+   "title_hash": "3e9a6db9e09c975e"
   },
   {
    "id": 342,
    "feed": "guardianworld",
-   "title_hash": "21831944b3e0178d",
    "tokens": 4524,
    "must": [
     {
@@ -226,12 +225,12 @@
       "gomez"
      ]
     }
-   ]
+   ],
+   "title_hash": "21831944b3e0178d"
   },
   {
    "id": 451,
    "feed": "verge",
-   "title_hash": "8dbb2c48ec53e4ca",
    "tokens": 3290,
    "must": [
     {
@@ -274,12 +273,12 @@
       "misled"
      ]
     }
-   ]
+   ],
+   "title_hash": "8dbb2c48ec53e4ca"
   },
   {
    "id": 486,
    "feed": "thn",
-   "title_hash": "4757bc6492dddad9",
    "tokens": 3177,
    "must": [
     {
@@ -315,12 +314,12 @@
       "exploit_agent|mandiant|gtig"
      ]
     }
-   ]
+   ],
+   "title_hash": "4757bc6492dddad9"
   },
   {
    "id": 326,
    "feed": "guardianworld",
-   "title_hash": "f35390548a6c52aa",
    "tokens": 3000,
    "must": [
     {
@@ -350,12 +349,12 @@
       "ship|vessel|tanker"
      ]
     }
-   ]
+   ],
+   "title_hash": "f35390548a6c52aa"
   },
   {
    "id": 459,
    "feed": "malwarebytes",
-   "title_hash": "a537197d83e629af",
    "tokens": 2617,
    "must": [
     {
@@ -382,12 +381,12 @@
       "donut"
      ]
     }
-   ]
+   ],
+   "title_hash": "a537197d83e629af"
   },
   {
    "id": 646,
    "feed": "wired",
-   "title_hash": "355da193df0d0495",
    "tokens": 2494,
    "must": [
     {
@@ -433,12 +432,12 @@
       "83"
      ]
     }
-   ]
+   ],
+   "title_hash": "355da193df0d0495"
   },
   {
    "id": 183,
    "feed": "pbs",
-   "title_hash": "77c0f51dd67a87b7",
    "tokens": 2345,
    "must": [
     {
@@ -457,12 +456,12 @@
       "tens of billions"
      ]
     }
-   ]
+   ],
+   "title_hash": "77c0f51dd67a87b7"
   },
   {
    "id": 186,
    "feed": "pbs",
-   "title_hash": "efea8dbca05a6b19",
    "tokens": 2264,
    "must": [
     {
@@ -490,12 +489,12 @@
       "3.7 million"
      ]
     }
-   ]
+   ],
+   "title_hash": "efea8dbca05a6b19"
   },
   {
    "id": 633,
    "feed": "wired",
-   "title_hash": "7b9b31da0e142558",
    "tokens": 2056,
    "must": [
     {
@@ -523,12 +522,12 @@
       "cathedral"
      ]
     }
-   ]
+   ],
+   "title_hash": "7b9b31da0e142558"
   },
   {
    "id": 550,
    "feed": "register",
-   "title_hash": "488898550c0b48c7",
    "tokens": 1913,
    "must": [
     {
@@ -555,12 +554,12 @@
       "18,035|18035"
      ]
     }
-   ]
+   ],
+   "title_hash": "488898550c0b48c7"
   },
   {
    "id": 193,
    "feed": "pbs",
-   "title_hash": "618677ad280cca96",
    "tokens": 1894,
    "must": [
     {
@@ -598,12 +597,12 @@
       "notif"
      ]
     }
-   ]
+   ],
+   "title_hash": "618677ad280cca96"
   },
   {
    "id": 200,
    "feed": "pbs",
-   "title_hash": "0c414bb37009daec",
    "tokens": 1615,
    "must": [
     {
@@ -638,7 +637,8 @@
       "winnebago|teacher"
      ]
     }
-   ]
+   ],
+   "title_hash": "0c414bb37009daec"
   }
  ]
 }

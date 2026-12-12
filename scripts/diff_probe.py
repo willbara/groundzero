@@ -28,6 +28,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from golden_text import fingerprint  # noqa: E402
 
 from gz import repo  # noqa: E402
 from gz.config import get_config  # noqa: E402
@@ -48,14 +51,14 @@ def check_ids(db: sqlite3.Connection, spec: dict, corpus: Path) -> None:
     for st in spec["stories"]:
         for a in st["articles"]:
             row = db.execute("select title from articles where id=?", (a["id"],)).fetchone()
-            if not row or row[0] != a["title"]:
+            if not row or fingerprint(row[0]) != a["title_hash"]:
                 raise SystemExit(f"{corpus} is not the corpus these stories were picked from: article {a['id']} "
-                                 f"is {row[0] if row else 'missing'!r}, expected {a['title']!r}")
+                                 f"is {'missing' if not row else 'a different article'}")
 
 
 def build_probe_db(corpus: Path, spec: dict, out: Path, cutoff: int = 2, window_h: int = 240) -> None:
     """Copy `corpus` to `out` and make the stories in `spec` the only stories. Refuses a corpus whose article
-    ids no longer match the titles in the spec (the ids belong to one frozen snapshot)."""
+    ids no longer match the title fingerprints in the spec (the ids belong to one frozen snapshot)."""
     for suffix in ("", "-wal", "-shm"):
         Path(f"{out}{suffix}").unlink(missing_ok=True)
     src = read_only(corpus)

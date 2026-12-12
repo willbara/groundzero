@@ -170,15 +170,15 @@ Export and restore are under **Settings → Data**. Restore shows what it would 
 
 The app makes its own copies. **Settings → Data → Backups** chooses the schedule (off, every day or Mondays), the time, how many copies to keep, and the folder. The default folder is `data/backups/` in the app's folder; a relative path starts there. Each copy is checked before it is kept and has a `.sha256` file beside it. A copy missed while the app was off is made when it starts. Copies hold the articles, settings and sources, not pictures. Run one by hand with the **Back up now** button, or with `uv run python scripts/backup_db.py`. A copy on the same disk does not survive that disk, so copy the newest one somewhere else too.
 
-To put a downloaded database in place, stop the app, move the old database and its `-wal` and `-shm` files aside together, copy the download to `data/inbox.db`, and start again.
+To put a downloaded database in place, stop the app, move the old database and its `-wal` and `-shm` files aside together, copy the download to `data/gz.db`, and start again.
 
 <details>
 <summary><strong>Commands</strong></summary>
 
 ```sh
 scripts/inbox.sh stop
-mkdir -p data/replaced && mv data/inbox.db* data/replaced/
-cp ~/Downloads/groundzero-….db data/inbox.db
+mkdir -p data/replaced && mv data/gz.db* data/replaced/
+cp ~/Downloads/groundzero-….db data/gz.db
 scripts/inbox.sh start
 ```
 
@@ -247,6 +247,11 @@ uv run pytest -m live            # three real feeds
 
 CI runs `ruff` and the unit tests on every push and pull request.
 
+The grouping, coverage and link scores in the docs were measured on real articles, which belong to their outlets and are
+not in this repo. The tracked labels carry fingerprints instead of text, and `scripts/build_synthetic.py` builds a set of
+invented articles anyone can run the scripts on. To reproduce a score, build your own corpus and labels; see
+[tests/golden/README.md](tests/golden/README.md).
+
 <a id="documentation"></a>
 
 ## 📚 Documentation
@@ -260,7 +265,7 @@ CI runs `ruff` and the unit tests on every push and pull request.
 | [docs/research/SUMMARY.md](docs/research/SUMMARY.md) | The story summary: shipped, frozen test failed, parked |
 | [docs/research/GROUPING.md](docs/research/GROUPING.md) | Story-grouping research: parked |
 | [docs/research/MODEL_BENCHMARKS.md](docs/research/MODEL_BENCHMARKS.md) | Model measurements |
-| [tests/golden/README.md](tests/golden/README.md) | Golden test data and review sheets |
+| [tests/golden/README.md](tests/golden/README.md) | Golden test data, the invented sample set, and how to rebuild the real-article scores locally |
 
 <a id="status"></a>
 
