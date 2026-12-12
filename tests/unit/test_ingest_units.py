@@ -161,3 +161,12 @@ def test_feed_content_loses_the_publisher_footer():
     entry = parse_feed(xml)[0]
     assert entry.content.endswith("Paragraph 4 of the article, long enough to count as text.")
     assert "appeared first on" not in entry.content
+
+
+def test_parse_feed_takes_a_loosely_formed_feed_and_refuses_what_is_not_one():
+    item = "<item><title>T</title><link>https://a.test/1</link></item>"
+    assert len(parse_feed(f"<channel><title>x</title>{item}</channel>".encode())) == 1   # no <rss> around it
+    assert parse_feed(b'<rss version="2.0"><channel><title>Empty</title></channel></rss>') == []
+    for body in (b"", b'{"error": 1}', b"<html><title>Maintenance</title></html>"):
+        with pytest.raises(ValueError, match="not a readable RSS or Atom feed"):
+            parse_feed(body)

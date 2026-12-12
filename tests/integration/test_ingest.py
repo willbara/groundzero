@@ -91,6 +91,60 @@ def test_second_run_is_mostly_304(ingest_client):
     assert any("3 of 3 feeds answered 304" in line["html"] for line in run["log"])
 
 
+def test_non_feed_http_200_counts_as_failure_and_preserves_validators(ingest_client):
+    client, srv, db = ingest_client
+    run_ingest(client)
+    old = repo.feed_row(db.conn, NEWS)
+    srv.set(NEWS, "<html><title>Maintenance</title></html>")
+    assert run_ingest(client)["stats"]["errors"] == 1
+    latest = repo.feed_row(db.conn, NEWS)
+    assert latest["fail_count"] == 1
+    assert latest["etag"] == old["etag"] and latest["last_ok_at"] == old["last_ok_at"]
+    srv.set(NEWS, '<rss version="2.0"><channel><title>Empty feed</title></channel></rss>')
+    assert run_ingest(client)["stats"]["errors"] == 0
+    assert repo.feed_row(db.conn, NEWS)["fail_count"] == 0
+
+
+def test_global_feed_only_reads_existing_full_feed_content_and_invalidates_vectors(ingest_client):
+    client, srv, db = ingest_client
+    art = next(a for a in FX.articles if a.feed == NEWS)
+    long_text = ("The library opened a new reading room next to the park. " * 40).strip()
+    srv.set(NEWS, f'''<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+        <channel><title>News</title><item><title>Library report</title><link>{art.url}</link>
+        <description>Short feed summary.</description><content:encoded><![CDATA[<p>{long_text}</p>]]></content:encoded>
+        </item></channel></rss>''')
+    assert client.patch(f"/api/feeds/{NEWS}", json={"cfg": {"ft": "reader"}}).status_code == 200
+    run_ingest(client)
+    old = repo.article_row_by_url(db.conn, art.url)
+    assert old["text"] == "Short feed summary."
+    db.conn.execute("INSERT INTO embeddings(article_id, model, dim, vec) VALUES (?, 'old', 1, ?)",
+                    (old["id"], bytes(4)))
+    assert client.put("/api/settings", json={"fulltext": "feed"}).status_code == 200
+    run_ingest(client)
+    latest = repo.article_row_by_url(db.conn, art.url)
+    assert latest["text"] == long_text and latest["text_quality"] == "F"
+    assert not db.conn.execute("SELECT 1 FROM embeddings WHERE article_id=?", (old["id"],)).fetchone()
+    assert client.post(f"/api/feeds/{NEWS}/test").json()["fulltext"]["method"] == "feed content"
+
+
+async def test_feed_body_limit_stops_reading_the_stream_early(empty_db, monkeypatch):
+    from gz.ingest import fetch
+    from gz.ingest.ssrf import Guard
+
+    class FeedBody(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b"x" * 65536
+            yield b"y" * 65536
+            pytest.fail("reader consumed the tail after crossing the byte limit")
+
+    monkeypatch.setattr(fetch, "MAX_BODY", 66000)
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, stream=FeedBody()))
+    fetcher = fetch.Fetcher(Guard(resolver=fake_resolver), "test")
+    async with httpx.AsyncClient(transport=transport) as client:
+        result = await fetcher.fetch(client, seed_feeds(empty_db)[0], None, None)
+    assert result.error == "feed too large" and not result.entries
+
+
 def test_not_due_feeds_are_skipped_without_force(ingest_client):
     client, srv, _ = ingest_client
     run_ingest(client)

@@ -143,9 +143,12 @@ async def stage_ingest(ctx: RunContext) -> None:
     stored = []
     deleted: set[int] = set()
     with ctx.db.tx() as t:
+        feed_only = user_settings.load(t)["fulltext"] == "feed"
+        same_mode = feed_only == (ctx.settings.get("fulltext") == "feed")
         for res in results:
             f = by_id[res.feed_id]
-            st = ingest_fetch.store_result(t, f, res, ctx.now, int(ctx.settings.get("staleAfter") or ingest_fetch.STALE_HOURS))
+            st = ingest_fetch.store_result(t, f, res, ctx.now, int(ctx.settings.get("staleAfter") or ingest_fetch.STALE_HOURS),
+                                          feed_only=feed_only, use_validators=same_mode or not res.not_modified)
             if not st.stored:
                 continue
             stored.append(res)

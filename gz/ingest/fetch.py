@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import re
 import sqlite3
 import time
@@ -14,6 +15,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
+from xml.sax import SAXException
 
 import feedparser
 import httpx
@@ -95,6 +97,9 @@ def _image(e) -> str | None:
 
 def parse_feed(body: bytes | str, base_url: str = "") -> list[Entry]:
     d = feedparser.parse(body, response_headers={"content-location": base_url} if base_url else None)
+    # A loosely formed feed can have entries and no recognised version; only a response without entries is in doubt.
+    if not d.entries and (not d.get("version") or isinstance(d.get("bozo_exception"), SAXException)):
+        raise ValueError("response is not a readable RSS or Atom feed")
     out = []
     for e in d.entries:
         url = clean.safe_url(e.get("link"))
@@ -170,7 +175,22 @@ class Fetcher:
         t0 = time.perf_counter()
         async with self.total, self._host_sem(feed.url):
             try:
-                r = await client.get(feed.url, headers=headers, timeout=self.timeout, follow_redirects=True)
+                async with client.stream("GET", feed.url, headers=headers, timeout=self.timeout, follow_redirects=True) as r:
+                    res.status = r.status_code
+                    if r.status_code == 304:
+                        res.not_modified = True
+                        res.etag = r.headers.get("etag") or etag
+                        res.last_modified = r.headers.get("last-modified") or last_modified
+                        return res
+                    if not r.is_success:
+                        res.error = f"HTTP {r.status_code}"
+                        return res
+                    body = bytearray()
+                    async for chunk in r.aiter_bytes(65536):
+                        if len(body) + len(chunk) > MAX_BODY:
+                            res.error = "feed too large"
+                            return res
+                        body.extend(chunk)
             except UnsafeURL as e:
                 res.error = f"refused: {e}"
                 return res
@@ -182,23 +202,13 @@ class Fetcher:
                 return res
             finally:
                 res.ms = (time.perf_counter() - t0) * 1000
-        res.status = r.status_code
-        if r.status_code == 304:
-            res.not_modified = True
-            res.etag, res.last_modified = etag, last_modified
-            return res
-        if r.status_code >= 400:
-            res.error = f"HTTP {r.status_code}"
-            return res
-        if len(r.content) > MAX_BODY:
-            res.error = "feed too large"
-            return res
-        res.etag = r.headers.get("etag")
-        res.last_modified = r.headers.get("last-modified")
         try:
-            res.entries = parse_feed(r.content, str(r.url))
+            res.entries = parse_feed(bytes(body), str(r.url))
         except Exception as e:  # feedparser is lenient; anything else is a broken feed
             res.error = f"parse error: {e}"[:200]
+        else:
+            res.etag = r.headers.get("etag")
+            res.last_modified = r.headers.get("last-modified")
         return res
 
     async def fetch_all(self, client: httpx.AsyncClient, jobs: Iterable[tuple[Feed, str | None, str | None]]) -> list[FetchResult]:
@@ -225,8 +235,14 @@ def content_hash(title: str, summary: str) -> str:
     return hashlib.sha1(f"{title}\n{summary}".encode()).hexdigest()[:16]
 
 
+def entry_text(e: Entry, feed_only: bool) -> tuple[str, bool]:
+    if feed_only and len(e.content) > len(e.summary):
+        return e.content, True
+    return e.summary, False
+
+
 def store_result(c: sqlite3.Connection, feed: Feed, res: FetchResult, now: datetime,
-                 stale_hours: int = STALE_HOURS) -> StoreStats:
+                 stale_hours: int = STALE_HOURS, *, feed_only: bool = False, use_validators: bool = True) -> StoreStats:
     """Write one fetch result: feed state and health, new articles, revisions of known ones."""
     stats = StoreStats()
     row = repo.feed_row(c, feed.id)
@@ -242,29 +258,33 @@ def store_result(c: sqlite3.Connection, feed: Feed, res: FetchResult, now: datet
                                      next_try_at=to_iso(now + timedelta(minutes=backoff_minutes(fails))),
                                      health="err", health_note=res.error)
         return stats
+    method = json.loads(row["cfg"]).get("ft", "reader")
+    feed_only = feed_only or method == "feed"
+    use_validators = use_validators and (method == feed.cfg.ft or not res.not_modified)
     for e in res.entries:
         published = min(e.published or now, now)
+        text, full = entry_text(e, feed_only)
         existing = repo.article_row_by_url(c, e.url) or repo.article_row_by_guid(c, feed.id, e.guid)
         if existing:
             stats.seen += 1
-            if existing["feed_id"] == feed.id and revisions.record(c, existing, e.title, e.summary, now):
+            if existing["feed_id"] == feed.id and revisions.record(
+                c, existing, e.title, e.summary, now, feed_content=text if full else None,
+            ):
                 stats.revised.append(existing["id"])
             continue
         if repo.was_deleted(c, feed.id, e.url, e.guid):
             continue
-        text = e.summary
-        full = False
-        if feed.cfg.ft == "feed" and len(e.content) > len(e.summary):
-            text, full = e.content, True
         art = Article(id=0, feed=feed.id, title=e.title, text=text, url=e.url, guid=e.guid, img=e.img,
                       quality=quality.classify(text, full), at=published, first_seen_at=now)
         aid = repo.insert_article(c, art, summary=e.summary, content_hash=content_hash(e.title, e.summary))
+        if full:
+            repo.update_article(c, aid, fulltext_note="feed content")
         stats.new.append(aid)
     newest = c.execute("SELECT MAX(published_at) FROM articles WHERE feed_id=?", (feed.id,)).fetchone()[0]
     stale = newest is None or parse_iso(newest) < now - timedelta(hours=stale_hours)
     repo.update_feed_fetch_state(
         c, feed.id, last_fetch_at=to_iso(now), last_ok_at=to_iso(now), fail_count=0, next_try_at=None,
-        etag=res.etag, last_modified=res.last_modified,
+        etag=res.etag if use_validators else None, last_modified=res.last_modified if use_validators else None,
         health="warn" if stale else "ok",
         health_note=(f"No new items in {_age(stale_hours)}" if newest else "Feed has no items") if stale else "")
     c.execute("UPDATE feed_fetch_log SET new_items=? WHERE id=?", (len(stats.new), log_id))

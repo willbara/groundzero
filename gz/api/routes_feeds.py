@@ -88,6 +88,7 @@ async def edit_feed(feed_id: str, request: Request, body: dict = Body(...)):
                 except ValueError as e:
                     raise HTTPException(422, str(e)) from e
         moved = upd.get("folder", f.folder) != f.folder
+        now_feed_only = "cfg" in upd and upd["cfg"].ft == "feed" and f.cfg.ft != "feed"
         readdressed = url is not None and url != f.url
         new_site = False
         if readdressed:
@@ -101,6 +102,8 @@ async def edit_feed(feed_id: str, request: Request, body: dict = Body(...)):
         repo.upsert_feed(c, f)
         if readdressed:
             repo.forget_feed_address(c, feed_id, new_site)
+        elif now_feed_only:
+            repo.update_feed_fetch_state(c, feed_id, etag=None, last_modified=None)
         if moved:
             repo.refile_feed_stories(c, f.id)
         return feed_out(c, f, request.app.state.cfg)
@@ -180,7 +183,8 @@ async def test_feed(feed_id: str, request: Request):
         raise HTTPException(404, "no such feed")
     runner = request.app.state.runner
     guard = runner.guard()
-    ic = settings.ingest_cfg(cfg.ingest, settings.load(c))
+    values = settings.load(c)
+    ic = settings.ingest_cfg(cfg.ingest, values)
     fetcher = ingest_fetch.Fetcher(guard, ic.user_agent, ic.timeout_s)
     async with guard.client() as client:
         res = await fetcher.fetch(client, f.model_copy(update={"cfg": f.cfg.model_copy(update={"cond": False})}), None, None)
@@ -188,12 +192,13 @@ async def test_feed(feed_id: str, request: Request):
         if res.error or not res.entries:
             return out
         latest = max(res.entries, key=lambda e: e.published.timestamp() if e.published else 0)
-        feed_text = latest.content if f.cfg.ft == "feed" and len(latest.content) > len(latest.summary) else latest.summary
+        feed_only = f.cfg.ft == "feed" or values["fulltext"] == "feed"
+        feed_text, full = ingest_fetch.entry_text(latest, feed_only)
         out["latest"] = {"title": latest.title, "url": latest.url, "chars": len(latest.summary),
                          "quality": ingest_fetch.quality.classify(latest.summary, False), "preview": latest.summary[:240]}
-        if f.cfg.ft == "feed":
+        if feed_only:
             out["fulltext"] = {"method": "feed content", "chars": len(feed_text),
-                               "quality": ingest_fetch.quality.classify(feed_text, feed_text is latest.content),
+                               "quality": ingest_fetch.quality.classify(feed_text, full),
                                "paywall": False, "note": ""}
             return out
         method = "selector" if f.cfg.ft == "selector" else "reader"

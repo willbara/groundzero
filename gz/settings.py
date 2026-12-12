@@ -188,5 +188,8 @@ def load(c: sqlite3.Connection) -> dict[str, Any]:
 
 
 def save(c: sqlite3.Connection, values: dict[str, Any]) -> dict[str, Any]:
-    repo.settings_put(c, validate(values))
+    checked = validate(values)
+    if checked.get("fulltext") == "feed" and repo.settings_get(c).get("fulltext") != "feed":
+        c.execute("UPDATE feeds SET etag=NULL, last_modified=NULL")
+    repo.settings_put(c, checked)
     return load(c)
