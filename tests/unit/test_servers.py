@@ -139,3 +139,53 @@ def test_without_systemd_the_reasoning_choice_is_refused(tmp_path):
     with pytest.raises(servers.Refused, match="not run by systemd"):
         asyncio.run(s.set_reasoning(True, False))
     assert not (tmp_path / "chat.reasoning").exists()
+
+
+def test_the_apps_log_comes_from_its_own_file_without_the_page_requests(tmp_path):
+    import json
+    s, _ = make()
+    s.log_file = tmp_path / "gz.log"
+    rows = [{"ts": "2026-12-11T22:50:00.1Z", "level": "info", "logger": "uvicorn.access", "msg": "GET /health 404"},
+            {"ts": "2026-12-11T22:50:01.1Z", "level": "info", "logger": "gz.runner", "msg": "run 399 started"},
+            {"ts": "2026-12-11T22:50:02.1Z", "level": "warning", "logger": "gz.fetch", "msg": "Associated Press: HTTP 503"}]
+    s.log_file.write_text("\n".join(json.dumps(r) for r in rows) + "\nnot json\n")
+    out = s.log("app", 10)
+    assert len(out) == 2 and "run 399 started" in out[0] and "WARNING  Associated Press: HTTP 503" in out[1]
+    assert not any("/health" in line for line in out)
+    assert s.log("app", 1) == out[-1:]
+
+
+def test_the_apps_log_falls_back_to_the_journal_when_it_has_no_file(tmp_path):
+    s, calls = make()
+    s.log_file = tmp_path / "missing.log"
+    s.log("app", 5)
+    assert calls[-1][:4] == ["journalctl", "--user", "-u", "gz-inbox"]
+
+
+def test_a_server_started_by_uvicorn_gets_the_log_file(tmp_path):
+    import json
+    import logging
+
+    from gz import logs
+    root, uv = logging.getLogger(), logging.getLogger("uvicorn")
+    err = logging.getLogger("uvicorn.error")   # a test server in the suite may have set its level
+    before, level, prop, err_level = list(root.handlers), root.level, uv.propagate, err.level
+    uv.propagate, err.level = False, logging.NOTSET
+    f = tmp_path / "gz.log"
+    try:
+        logs.attach_file(f)
+        logs.attach_file(f)   # once only
+        logging.getLogger("gz.test").info("hello")
+        logging.getLogger("uvicorn.error").info("started")
+        for h in root.handlers:
+            h.flush()
+        rows = [json.loads(x) for x in f.read_text().splitlines()]
+        assert [r["msg"] for r in rows] == ["hello", "started"]
+    finally:
+        for h in list(root.handlers):
+            if h not in before:
+                root.removeHandler(h)
+                uv.removeHandler(h)
+                h.close()
+        root.setLevel(level)
+        uv.propagate, err.level = prop, err_level

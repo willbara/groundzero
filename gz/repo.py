@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 from collections.abc import Collection, Iterable, Sequence
 from datetime import datetime
+from html import unescape
 from typing import Any
 
 from .ingest.quality import WALL_NOTES
@@ -875,7 +877,19 @@ def run_get(c: sqlite3.Connection, run_id: int) -> dict | None:
     out = _run(r)
     out["log"] = [{"ts": x["ts"], "level": x["level"], "stage": x["stage"], "html": x["html_safe_text"]}
                   for x in c.execute("SELECT * FROM run_log WHERE run_id=? ORDER BY id", (run_id,))]
+    out["warnings"] = run_warnings(x["html"] for x in out["log"] if x["level"] == "warn")
     return out
+
+
+def run_warnings(lines, limit: int = 20) -> list[str]:
+    """What a run warned about, as plain text: the log lines' markup removed, repeats dropped."""
+    seen: dict[str, None] = {}
+    for html in lines:
+        html = html.replace('<span class="e">error</span> ', "", 1)   # the label before a feed's name
+        text = " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
+        if text:
+            seen.setdefault(text)
+    return list(seen)[:limit]
 
 
 # What stays however old it is: the app shows the last 10 runs and each source's last 8 fetches, and estimates

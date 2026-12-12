@@ -27,7 +27,7 @@ least 1 s per site. The user agent and `allow_private_cidrs` can only be set her
 | `server.auth_token` | unset | Shared token. Browsers: open `/?token=…` once (sets an HttpOnly cookie). Scripts: `Authorization: Bearer …`. Set it via env, not in the file. |
 | `server.scheduler` | `true` | Periodic runs. Always off for a fixture DB (frozen clock). |
 | `server.log_level` | `info` | |
-| `server.log_json` | `true` | JSON lines to `data/logs/gz.log` (5 × 5 MB rotation) when started with `python -m gz`. |
+| `server.log_json` | `true` | JSON lines to `data/logs/gz.log` (5 × 5 MB rotation) when started with `python -m gz`, or with `GZ_LOG_FILE=data/logs/gz.log` set (`scripts/dev.sh` does). The Log button on the app's tile in Settings → Model shows its last lines. |
 | `time.display_tz` | `America/Chicago` | Display only; everything is stored in UTC. The default for every time on the page; Settings → Appearance → Interface behaviour → Time zone overrides it. |
 | `ingest.user_agent` | `Groundzero/0.1 (…)` | Honest default UA. Feeds can use a reader or browser profile instead. |
 | `ingest.timeout_s` | `20` | Per request. |

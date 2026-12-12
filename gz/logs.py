@@ -29,7 +29,23 @@ def setup(level: str = "info", json_file: Path | None = None) -> None:
     console.setFormatter(logging.Formatter("%(asctime)s %(levelname)-5s %(name)s: %(message)s", "%H:%M:%S"))
     root.addHandler(console)
     if json_file:
-        json_file.parent.mkdir(parents=True, exist_ok=True)
-        fh = logging.handlers.RotatingFileHandler(json_file, maxBytes=5_000_000, backupCount=5, encoding="utf-8")
-        fh.setFormatter(JsonFormatter())
-        root.addHandler(fh)
+        attach_file(json_file)
+
+
+def attach_file(path: Path, level: str = "info") -> None:
+    """Add the JSON file to a server that uvicorn started itself (scripts/dev.sh), where `setup` never ran: the app's
+    own messages and uvicorn's, not each request. Once only."""
+    root = logging.getLogger()
+    if any(getattr(h, "baseFilename", None) == str(path) for h in root.handlers):
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fh = logging.handlers.RotatingFileHandler(path, maxBytes=5_000_000, backupCount=5, encoding="utf-8")
+    fh.setFormatter(JsonFormatter())
+    root.addHandler(fh)
+    for noisy in ("httpx", "httpcore"):   # one line per health check and model call would bury everything else
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+    if root.level == logging.NOTSET or root.level > logging.getLevelName(level.upper()):
+        root.setLevel(level.upper())
+    uv = logging.getLogger("uvicorn")
+    if not uv.propagate:   # uvicorn's own configuration keeps its messages out of the root logger (access lines have their own)
+        uv.addHandler(fh)

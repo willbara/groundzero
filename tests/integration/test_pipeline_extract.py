@@ -110,6 +110,9 @@ def test_truncation_and_context_warnings(ex):
     r = run(client)
     text = " ".join(lines(r))
     assert "truncated" in text and "did not fit" in text and r["status"] == "warn"
+    # what the page shows beside "finished with warnings": the same lines as plain text, no markup
+    assert r["warnings"] and all("<" not in w for w in r["warnings"])
+    assert any("truncated" in w for w in r["warnings"])
 
 
 def test_chat_server_killed_mid_run_then_recovers(ex):

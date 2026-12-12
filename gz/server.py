@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -22,12 +23,13 @@ from .api import (
     sse,
 )
 from .api.sse import Bus
-from .config import Config, get_config
+from .config import ROOT, Config, get_config
 from .db import Database
 from .ingest.fetch import next_fetch_at
 from .keeper import ChatKeeper
 from .llm.services import LLM
 from .llm.services import build as build_llm
+from .logs import attach_file
 from .modelfiles import ModelFiles
 from .pipeline.runner import Runner
 from .pipeline.scheduler import Scheduler
@@ -45,6 +47,8 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
             app.state.db = Database(cfg.db_path)
         with app.state.db.tx() as c:
             repo.mark_stale_runs(c)
+        if os.environ.get("GZ_LOG_FILE"):   # set by scripts/dev.sh; `python -m gz` sets this up itself
+            attach_file(ROOT / os.environ["GZ_LOG_FILE"], cfg.server.log_level)
         app.state.llm = llm or build_llm(cfg)
         app.state.servers = Servers(cfg)
         app.state.models = ModelFiles(cfg)

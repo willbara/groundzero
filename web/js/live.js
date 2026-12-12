@@ -30,7 +30,9 @@ export function connect() {
     await refresh();
     const tone = d.status === "ok" ? "green" : d.status === "warn" ? "amber" : "rose";
     // a scheduled fetch speaks up only when it brought something or went wrong; a run always does
-    const icon = d.status === "ok" ? "check" : "alert", added = d.stats?.new != null ? plural(d.stats.new, "new article") : "";
+    const w = d.status === "warn" ? d.warnings || [] : [];
+    const added = [d.stats?.new != null ? plural(d.stats.new, "new article") : "", w[0] ? `${w[0]}${w.length > 1 ? ` (and ${w.length - 1} more)` : ""}` : ""].filter(Boolean).join(" · ");
+    const icon = d.status === "ok" ? "check" : "alert";
     const result = d.status === "ok" ? "finished" : d.status === "warn" ? "finished with warnings" : "failed";
     if (d.trigger === "fetch") { if (d.status !== "ok" || d.stats?.new) notify({ kind: "run", tone, icon: d.status === "ok" ? "rss" : "alert", title: d.status === "ok" ? "Feeds fetched" : `Fetch ${result}`, body: added }); }
     else notify({ kind: "run", tone, icon, title: `${S.developerTools ? `Run #${d.run_id}` : "Digest update"} ${result}`, body: added });

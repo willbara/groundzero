@@ -70,6 +70,12 @@ function schedule() {
     r ? ["Last run", `${S.developerTools ? `#${r.id} · ` : ""}${fmt(isoMin(r.finished_at || r.started_at))} · <span class="${ok ? "ok" : r.status === "warn" ? "warn" : "err"}">${ok ? "Finished" : r.status === "warn" ? "Finished with warnings" : "Failed"}</span>`] : null,
   ];
 }
+// why the last run says "with warnings": what it logged at warning level, a few lines of it
+function warnings() {
+  const w = D.lastRun?.status === "warn" ? D.lastRun.warnings || [] : [];
+  if (!w.length) return "";
+  return `<ul class="srv-warns" aria-label="Warnings from the last run">${w.slice(0, 4).map(x => `<li>${esc(x)}</li>`).join("")}${w.length > 4 ? `<li class="more">and ${w.length - 4} more, in the run log on the Pipeline page</li>` : ""}</ul>`;
+}
 // what it means for the app, said once under the server it concerns
 function effect(s, dot) {
   if (dot === "ok" || dot === "run") return "";
@@ -114,7 +120,7 @@ function tile(s) {
     <header><span class="srv-ico">${I(ICON[s.id])}</span><div class="srv-name"><b>${esc(s.name)}</b><small>${esc(s.role)}</small></div>
       <span class="srv-state ${dot}"${S.developerTools && u ? ` title="systemd unit ${esc(u.name)}"` : ""}><span class="dot ${dot}"></span>${word}</span></header>
     ${metaRows}
-    ${s.id === "app" ? `<dl class="srv-sched">${schedule().filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
+    ${s.id === "app" ? `<dl class="srv-sched">${schedule().filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>${warnings()}` : ""}
     ${why || err ? `<p class="srv-why">${esc(why)}${err ? ` <span class="err">${esc(err)}</span>` : ""}</p>` : ""}
     ${prof || think || logBtn || acts ? `<footer>${prof}${think}${logBtn}${acts ? `<div class="srv-acts">${acts}</div>` : ""}</footer>` : ""}
   </article>`;
@@ -131,7 +137,7 @@ function logHTML(s) {
   const lines = st.srvLogs?.[s.id];
   return `<section class="srv-logwrap t-${TONE[s.id]}"><header><span class="srv-ico">${I(ICON[s.id])}</span><b>${esc(s.name)}</b><small>Log · last ${lines?.length || 0} lines</small>
       <button type="button" class="icon-btn sm" data-act="srvlog" data-s="${s.id}" aria-label="Close the ${esc(s.name)} log">${I("x")}</button></header>
-    <pre class="srv-log" id="srvLog-${s.id}" data-s="${s.id}" tabindex="0" aria-label="${esc(s.name)} log">${lines ? esc(lines.join("\n")) || "(nothing in the journal yet)" : "Reading the journal…"}</pre></section>`;
+    <pre class="srv-log" id="srvLog-${s.id}" data-s="${s.id}" tabindex="0" aria-label="${esc(s.name)} log">${lines ? esc(lines.join("\n")) || "(nothing logged yet)" : "Reading the journal…"}</pre></section>`;
 }
 export function boardHTML() {
   const d = st.servers;

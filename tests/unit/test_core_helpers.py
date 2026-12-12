@@ -497,3 +497,10 @@ def test_gate_judges_attribution_on_the_whole_sentence_once_a_quote_is_widened_t
     assert f["shared"] == [] and f["moved"] == 1 and f["claims"][0]["q"]["t"] == src
     # and the same row, checked again on the widened quote, gets the same answer
     assert verify.check_row({"t": "The 2026 intruder used a staff directory.", "q": {"o": "x", "t": src}}, "unique", arts)[0] == "moved"
+
+
+def test_run_warnings_are_plain_text_without_repeats():
+    from gz import repo
+    got = repo.run_warnings(['<span class="e">error</span> Associated Press: HTTP 503', "<b>2</b> failed &amp; skipped",
+                             '<span class="e">error</span> Associated Press: HTTP 503', "  "])
+    assert got == ["Associated Press: HTTP 503", "2 failed & skipped"]

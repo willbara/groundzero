@@ -69,8 +69,10 @@ class RunContext:
     def log(self, html: str, level: str = "info") -> None:
         with self.db.tx() as c:
             line = repo.run_log(c, self.run_id, self.stage, html, level)
-        if level == "warn" and self.status == "ok":
-            self.status = "warn"
+        if level == "warn":
+            self.warnings.extend(repo.run_warnings([html]))
+            if self.status == "ok":
+                self.status = "warn"
         if self.emit:
             self.emit("run.log", line)
 
@@ -666,4 +668,4 @@ class Runner:
             memory.trim()  # a run frees a lot (page text, vectors); give it back rather than hold it until the next
             if self.emit and ctx is not None:
                 self.emit("run.done", {"run_id": run_id, "status": ctx.status, "stats": repo.public_run_stats(ctx.stats),
-                                       "trigger": trigger})
+                                       "trigger": trigger, "warnings": list(dict.fromkeys(ctx.warnings))[:20]})

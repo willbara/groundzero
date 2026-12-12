@@ -1225,6 +1225,8 @@ button.field.drill:hover > .ctl .i { color: var(--accent); }
 .srv-sched { margin: 2px 0 0; padding-top: 8px; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 4px 14px; }
 .srv-sched dt { font-size: 12px; color: var(--faint); }
 .srv-sched dd { margin: 1px 0 0; font: 12px var(--mono); color: var(--text); }
+.srv-warns { margin: 0; padding: 8px 0 0; border-top: 1px solid var(--line); list-style: none; display: grid; gap: 3px; font-size: 12px; color: var(--warn); }
+.srv-warns .more { color: var(--faint); }
 .srv-sched .ok { color: var(--ok); } .srv-sched .warn { color: var(--warn); } .srv-sched .err { color: var(--err); }
 .srv > footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-top: auto; }
 .srv-why { flex: none; margin: 0; font-size: 12px; color: var(--muted); }

@@ -17,12 +17,14 @@ a short-lived unit of its own, so it outlives this process.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import shutil
 import subprocess
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from .config import ROOT, Config
@@ -68,6 +70,7 @@ class Servers:
         self.cfg, self.run = cfg, run
         self.managed = shutil.which("systemctl") is not None and bool(cfg.server.units)
         self.run_dir = ROOT / "data" / "run"   # where the CPU/GPU choice is kept (scripts/llama.sh reads it)
+        self.log_file = ROOT / "data" / "logs" / "gz.log"
 
     def unit_name(self, service: str) -> str | None:
         return self.cfg.server.units.get(service)
@@ -152,8 +155,38 @@ class Servers:
             return "restarting"
         return "saved"
 
+    def app_log(self, lines: int) -> list[str]:
+        """The app's own log file (data/logs/gz.log), last lines, oldest first, as plain text. The journal only
+        has them when systemd runs the app; scripts/dev.sh doesn't. Each request the page makes and each health check is left out."""
+        f = self.log_file
+        try:
+            with f.open("rb") as fh:
+                fh.seek(0, os.SEEK_END)
+                fh.seek(max(0, fh.tell() - 400_000))
+                tail = fh.read().decode("utf-8", "replace").splitlines()
+        except OSError:
+            return []
+        out: list[str] = []
+        for raw in tail:
+            try:
+                d = json.loads(raw)
+            except ValueError:
+                continue
+            if not isinstance(d, dict) or d.get("logger") in ("uvicorn.access", "httpx"):
+                continue
+            ts = str(d.get("ts", ""))
+            try:
+                ts = datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().strftime("%I:%M:%S %p").lstrip("0")
+            except ValueError:
+                pass
+            lvl = str(d.get("level", "info"))
+            out.append(f"{ts}  {'' if lvl == 'info' else lvl.upper() + '  '}{d.get('msg', '')}" + (f"\n{d['exc']}" if d.get("exc") else ""))
+        return "\n".join(out).splitlines()[-lines:]
+
     def log(self, service: str, lines: int = 40) -> list[str]:
-        """The unit's last lines in the journal, oldest first."""
+        """The unit's last lines in the journal, oldest first. The app's come from its own log file when it has one."""
+        if service == "app" and (own := self.app_log(lines)):
+            return own
         name = self.unit_name(service)
         if not self.managed or not name:
             raise Refused("This server is not run by systemd here.")
