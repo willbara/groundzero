@@ -306,6 +306,7 @@ function backupsBody() {
   const nextLine = !b.next ? `<b>Off</b><span class="bk-meta">Copies are made by hand.</span>`
     : b.feeds === false ? `<b>Waiting</b><span class="bk-meta">Copies start once the database has feeds.</span>`
     : `<b>${esc(bkWhen(b.next))}</b>`;
+  const over = (b.count ?? 0) - (+S.backupKeep || 0);   // copies beyond the limit: the next backup deletes them
   const warn = b.error ? `<p class="bk-warn" role="alert">This folder can't be written to: ${esc(b.error)}</p>` : "";
   const item = (label, hint, ctl, cls = "") => `<div class="bk-item${cls ? ` ${cls}` : ""}"><div class="bk-lab"><span>${label}</span><small>${hint}</small></div><div class="bk-ctl">${ctl}</div></div>`;
   const copies = !b.copies?.length ? `<p class="note">No copies in this folder yet.</p>`
@@ -321,7 +322,7 @@ function backupsBody() {
     <div class="bk-grid">
       ${item("Schedule", "Copies are checked before they are kept. A copy missed while the app was off is made when it starts.", segSet("backupEvery", [["Off", "Off"], ["Daily", "Every day"], ["Weekly", "Mondays"]]))}
       ${item("Time", "Local time, in the time zone above.", `<input class="bk-input bk-time" type="time" data-setting="backupAt" value="${esc(S.backupAt)}" aria-label="Time of the copy">`)}
-      ${item("Copies kept", "The oldest copy is deleted when a new one is made.", segSet("backupKeep", [[7, "7"], [14, "14"], [30, "30"], [90, "90"]]) + `<input class="bk-input bk-keep" type="number" min="1" max="365" step="1" inputmode="numeric" data-setting="backupKeep" value="${[7, 14, 30, 90].includes(+S.backupKeep) ? "" : esc(S.backupKeep)}" placeholder="Other" aria-label="Number of copies to keep, if not one of these"${[7, 14, 30, 90].includes(+S.backupKeep) ? "" : ` aria-pressed="true"`}>`)}
+      ${item("Copies kept", `The oldest copy is deleted when a new one is made.${over > 0 ? ` <b class="bk-prune">${b.count} copies are in the folder: the next backup deletes ${over === 1 ? "the oldest one" : `the ${over} oldest`}.</b>` : ""}`, segSet("backupKeep", [[7, "7"], [14, "14"], [30, "30"], [90, "90"]]) + `<input class="bk-input bk-keep" type="number" min="1" max="365" step="1" inputmode="numeric" data-setting="backupKeep" value="${[7, 14, 30, 90].includes(+S.backupKeep) ? "" : esc(S.backupKeep)}" placeholder="Other" aria-label="Number of copies to keep, if not one of these"${[7, 14, 30, 90].includes(+S.backupKeep) ? "" : ` aria-pressed="true"`}>`)}
       ${item("Folder", "Empty uses data/backups in the app's folder. A relative path starts from the app's folder. The folder is made if it is missing.", `<input class="bk-input" type="text" data-setting="backupDir" value="${esc(S.backupDir)}" placeholder="${esc(b.default)}" spellcheck="false" aria-label="Folder for copies">`, "bk-wide")}
     </div>
     <h4 class="bk-sub">Copies in this folder</h4>

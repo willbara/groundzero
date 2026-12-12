@@ -2119,7 +2119,8 @@ a.h:hover { color: var(--tone-ink); }
 .bk-input:focus { border-color: var(--tone-line); box-shadow: 0 0 0 3px var(--tone-soft); }
 .bk-time { width: auto; min-width: 150px; }
 .bk-ctl:has(.bk-keep) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 0; }
-.bk-keep { width: 92px; margin-left: 10px; text-align: center; }
+.bk-keep { width: 62px; height: 30px; padding: 0 6px; margin-left: 10px; text-align: center; }
+.bk-prune { display: block; margin-top: 6px; color: var(--c-amber); font-weight: 600; }
 .bk-keep[aria-pressed="true"] { border-color: var(--tone-line); background: var(--tone-soft); color: var(--text-strong); font-weight: 700; }
 .bk-sub { margin: 8px 0 0; font: 500 12px var(--font); color: var(--faint); }
 .bk-list { list-style: none; margin: 0; padding: 0; border-radius: 12px; border: 1px solid var(--line-2); overflow: hidden; font-size: 13px; font-variant-numeric: tabular-nums; }

@@ -434,10 +434,11 @@ def test_refresh_all_shows_the_count_before_posting(pipeline_server):
 
 
 @pytest.mark.ui
-def test_copies_kept_takes_any_whole_number_from_1_to_365(pipeline_server):
+def test_copies_kept_takes_any_whole_number_from_1_to_365(pipeline_server, tmp_path):
     """Settings → Data → Backups: the presets, and a box of the user's own for any other count."""
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
+        page.request.put(pipeline_server + "api/settings", data={"backupDir": str(tmp_path / "copies")})   # not the real data/backups
         page.goto(pipeline_server + "#settings/data")
         box = page.locator(".bk-keep")
         sync_api.expect(box).to_be_visible()
@@ -455,5 +456,14 @@ def test_copies_kept_takes_any_whole_number_from_1_to_365(pipeline_server):
         sync_api.expect(page.locator(".bk-keep")).to_have_value("21")
         page.locator('[data-k="backupKeep"][data-val="30"]').click()      # a preset again
         sync_api.expect(page.locator(".bk-keep")).to_have_value("")
+        assert page.locator(".bk-prune").count() == 0                     # no copies yet: nothing to delete
+        for _ in range(3):
+            page.request.post(pipeline_server + "api/backups")
+        page.locator(".bk-keep").fill("1")                                # fewer than are in the folder
+        page.locator(".bk-keep").press("Enter")
+        sync_api.expect(page.locator(".bk-prune")).to_contain_text("3 copies are in the folder: the next backup deletes the 2 oldest")
+        page.locator(".bk-keep").fill("3")                                # as many as there are: nothing to delete
+        page.locator(".bk-keep").press("Enter")
+        sync_api.expect(page.locator(".bk-prune")).to_have_count(0)
         browser.close()
     assert not errors, errors
