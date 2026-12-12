@@ -75,8 +75,7 @@ class ActivateIn(BaseModel):
 async def activate(request: Request, body: ActivateIn):
     """Point the role's link at another file, and start that server again on it if it's running.
 
-    Stop then start, not restart: the inbox's transient unit fixes the model path it was started with
-    (scripts/inbox.sh), so only a fresh start reads the link again."""
+    Stop then start: a transient unit (scripts/inbox.sh) is gone once stopped, and its start reads the link afresh."""
     app = request.app
     if run_active(request):
         raise HTTPException(409, "A run is in progress. Wait for it to finish.")

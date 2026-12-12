@@ -50,7 +50,7 @@ case "${1:-status}" in
     if trial_on; then
       chat_url="http://127.0.0.1:$CHAT_PORT"
       unit gz-inbox-chat 10G -E GZ_PROFILE="${GZ_INBOX_CHAT:-gpu}" -E GZ_CHAT_URL="$chat_url" \
-        -E GZ_CHAT_MODEL="$(readlink -f models/chat.gguf)" "$ROOT/scripts/llama.sh" run chat
+        "$ROOT/scripts/llama.sh" run chat
       wait_for "$chat_url/health"
       unit gz-inbox-trial 256M "$ROOT/.venv/bin/python" "$ROOT/scripts/trial.py" sample
     fi
@@ -75,7 +75,7 @@ case "${1:-status}" in
     case "${2:-}" in
       chat) url="${GZ_SERVE_URL:-http://127.0.0.1:$CHAT_PORT}"
             unit gz-inbox-chat 10G -E GZ_PROFILE="${GZ_INBOX_CHAT:-gpu}" -E GZ_CHAT_URL="$url" \
-              -E GZ_CHAT_MODEL="$(readlink -f models/chat.gguf)" "$ROOT/scripts/llama.sh" run chat
+              "$ROOT/scripts/llama.sh" run chat
             wait_for "$url/health" ;;
       embed) unit gz-inbox-embed 1G "$ROOT/scripts/llama.sh" run embed
              wait_for http://127.0.0.1:8082/health ;;

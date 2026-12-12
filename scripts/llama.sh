@@ -38,6 +38,8 @@ PY
 
 # Overrides (used by scripts/bench.py to run a candidate beside the normal servers)
 chat_model="${GZ_CHAT_MODEL:-$chat_model}"
+# the file the link names now: the server then reports its real name, and a restart follows the link
+resolved="$(readlink -f "$chat_model" 2>/dev/null || true)"; chat_model="${resolved:-$chat_model}"
 chat_url="${GZ_CHAT_URL:-$chat_url}"
 emulate_enabled="${GZ_EMULATE:-$emulate_enabled}"                         # 1 = pin and cap as the target (off by default)
 emulate_cpus="${GZ_EMULATE_CPUS:-$emulate_cpus}"                          # parallel benches: one core set each
