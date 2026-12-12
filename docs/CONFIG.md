@@ -24,7 +24,7 @@ least 1 s per site. The user agent and `allow_private_cidrs` can only be set her
 | `server.port` | `8000` | |
 | `server.db_path` | `data/gz.db` | SQLite file (WAL). Relative paths are from the repo root. |
 | `server.web_dir` | `web` | Frontend served at `/`. |
-| `server.auth_token` | unset | Shared token. Browsers: open `/?token=…` once (sets an HttpOnly cookie). Scripts: `Authorization: Bearer …`. Set it via env, not in the file. |
+| `server.auth_token` | unset | Shared token. Enter it in the browser's sign-in form to set an HttpOnly cookie. Scripts use `Authorization: Bearer …`. Set it via the environment. |
 | `server.scheduler` | `true` | Periodic runs. Always off for a fixture DB (frozen clock). |
 | `server.log_level` | `info` | |
 | `server.log_json` | `true` | JSON lines to `data/logs/gz.log` (5 × 5 MB rotation) when started with `python -m gz`, or with `GZ_LOG_FILE=data/logs/gz.log` set (`scripts/dev.sh` does). The Log button on the app's tile in Settings → Model shows its last lines. |

@@ -52,7 +52,9 @@ def test_token_auth(cfg, any_db):
         assert c.get("/").status_code == 401 and "access token" in c.get("/").text
         assert c.get("/api/state", headers={"Authorization": "Bearer wrong"}).status_code == 401
         assert c.get("/api/state", headers={"Authorization": "Bearer s3cret-token"}).status_code == 200
-        r = c.get("/?token=s3cret-token", follow_redirects=False)
+        assert c.get("/?token=s3cret-token", follow_redirects=False).status_code == 401
+        assert c.post("/login", data={"token": "s3cret-token"}, headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+        r = c.post("/login", data={"token": "s3cret-token"}, follow_redirects=False)
         assert r.status_code == 303 and "httponly" in r.headers["set-cookie"].lower()
         assert c.get("/api/state").status_code == 200   # the cookie now rides along
         assert c.get("/").status_code == 200
@@ -90,7 +92,7 @@ def test_own_page_and_scripts_can_change(any_client, headers):
 def test_a_token_does_not_let_other_websites_in(cfg, any_db):
     cfg.server.auth_token = SecretStr("s3cret-token")
     with TestClient(create_app(cfg, any_db, resolver=offline_resolver)) as c:
-        c.get("/?token=s3cret-token")
+        c.post("/login", data={"token": "s3cret-token"})
         assert c.post("/api/folders", json={"name": "A"}, headers={"Origin": "http://localhost:9999"}).status_code == 403
         assert c.post("/api/folders", json={"name": "B"}, headers={"Origin": "http://localhost"}).status_code == 200
 

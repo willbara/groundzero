@@ -19,4 +19,4 @@ export GZ_SERVER__UNITS='{"app": "gz-dev", "chat": "gz-inbox-chat", "embed": "gz
 export GZ_SERVER__START_SCRIPT=scripts/inbox.sh
 # the app's own log file, which Settings → Model → Log reads (`python -m gz` writes the same file itself)
 export GZ_LOG_FILE=data/logs/gz.log
-exec "$UV" run uvicorn gz.server:app --host 127.0.0.1 --port "${GZ_SERVER__PORT:-8000}" --reload --reload-dir gz --timeout-graceful-shutdown 3
+exec "$UV" run uvicorn gz.server:app --host 127.0.0.1 --port "${GZ_SERVER__PORT:-8000}" --reload --reload-dir gz --timeout-graceful-shutdown 3 --no-access-log

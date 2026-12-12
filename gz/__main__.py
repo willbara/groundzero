@@ -25,7 +25,7 @@ def main() -> None:
     check_bind(args.host, token)
     setup(cfg.server.log_level, ROOT / "data" / "logs" / "gz.log" if cfg.server.log_json else None)
     uvicorn.run("gz.server:app", host=args.host, port=args.port, log_config=None, proxy_headers=False,
-                timeout_graceful_shutdown=SHUTDOWN_WAIT_S)
+                timeout_graceful_shutdown=SHUTDOWN_WAIT_S, access_log=False)
 
 
 if __name__ == "__main__":
