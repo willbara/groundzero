@@ -253,7 +253,7 @@ uv run pytest -m llm             # needs running model servers
 uv run pytest -m live            # three real feeds
 ```
 
-CI runs `ruff` and the unit tests on every push and pull request.
+CI runs `ruff` and the offline unit, API and Chromium tests on every push and pull request.
 
 The grouping, coverage and link scores in the docs were measured on real articles, which belong to their outlets and are
 not in this repo. The tracked labels carry fingerprints instead of text, and `scripts/build_synthetic.py` builds a set of

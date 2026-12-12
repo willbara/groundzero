@@ -224,7 +224,7 @@ def test_appearance_settings_can_be_reverted_individually(pipeline_server):
         page.click('.ap-controls [data-k="readFont"][data-val="sans"]')
         page.get_by_role("button", name="Ice", exact=True).click()
         page.click('.ap-controls [data-k="readLeading"][data-val="airy"]')
-        assert page.locator('.ap-revert:visible').count() == 4
+        sync_api.expect(page.locator('.ap-revert:visible')).to_have_count(4)
 
         def revert(label):
             button = page.get_by_role("button", name=f"Revert {label} to default")
