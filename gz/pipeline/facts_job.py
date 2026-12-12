@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .. import repo, servers
+from .. import perf, repo, servers
 from ..config import Config
 from ..db import Database
 from ..llm import embed, prompts
@@ -57,7 +57,7 @@ async def options(llm: LLM, cfg: Config, settings: dict) -> ExtractOptions:
     return ExtractOptions(model=st.model or cfg.chat.name, trunc=int(settings.get("trunc", 1500)),
                           max_tokens=cfg.chat.max_tokens, temperature=cfg.chat.temperature, seed=cfg.chat.seed,
                           no_think=not servers.reasoning_on(), slot_ctx=st.n_ctx or cfg.chat.ctx // max(1, parallel),
-                          parallel=parallel, embed_model=cfg.embed.name)
+                          parallel=parallel, embed_model=cfg.embed.name, served=perf.serving(cfg, "chat"))
 
 
 def chosen_articles(c: sqlite3.Connection, d: Derived, feeds: dict[str, Feed], hint: set[str],
@@ -104,7 +104,7 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
             for ar in ars:
                 if ar.reused:
                     continue
-                record_call(c, run_id, d.id, ar, opt.model)
+                record_call(c, run_id, d.id, ar, opt.model, opt.served)
                 if ar.data is not None and not ar.error:
                     repo.save_model_output(c, ar.key, ar.article.id, ar.data, ar.cut_off)
         sr = StoryResult(story=d, picks=picks, skipped=skipped, articles=ars)
@@ -160,6 +160,7 @@ def do_verify(db: Database, jobs: list[Job], run_id: int | None, log: Log) -> di
                 continue
             diff.verify_rows(j.rows, j.story.arts)
             repo.save_pipeline_rows(c, j.story.id, j.rows, run_id)
+            repo.record_verdicts(c, run_id, j.rows)
             for r in j.rows:
                 counts[r["status"]] += 1
                 if r["status"] == "dropped":

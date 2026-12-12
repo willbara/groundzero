@@ -139,9 +139,9 @@ Runs happen hourly or on **Run now**, one at a time.
 
 ## 🧠 Model servers
 
-Models run under llama.cpp, pinned to commit `12d47ba`. Everything lives in the repo under `.local/` and `models/`, both gitignored.
+Models run under llama.cpp, pinned to commit `12d47ba`. Everything lives in the repo under `.local/` and `models/`, both gitignored. Chat models go in `models/chat/` and embedding models in `models/embedding/`; `models/chat.gguf` and `models/embed.gguf` are links to the one each server loads, and **Settings → Model** switches them (and downloads from Hugging Face into the right folder).
 
-The recommended chat model is NVIDIA Nemotron 3.5 Bolt E4B, quantised by Unsloth (UD-Q3_K_XL). Download `NVIDIA-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf` from [unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF](https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF) into `models/`, then link it as `models/chat.gguf`. Keep that file name: the server's reasoning flag is set per file name. The embed model is [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small), which you build yourself from the official weights because the prebuilt conversions are unusable. Start both with `scripts/llama.sh start` (also `status`, `stop` and `flags`). See [docs/research/MODEL_BENCHMARKS.md](docs/research/MODEL_BENCHMARKS.md) for model comparisons.
+The recommended chat model is NVIDIA Nemotron 3.5 Bolt E4B, quantised by Unsloth (UD-Q3_K_XL). Download `NVIDIA-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf` from [unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF](https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF) into `models/chat/`, then link it as `models/chat.gguf` (`ln -s chat/<file> models/chat.gguf`), or pick it under **Settings → Model**. The embed model is [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small), which you build yourself from the official weights because the prebuilt conversions are unusable. Start both with `scripts/llama.sh start` (also `status`, `stop` and `flags`). See [docs/research/MODEL_BENCHMARKS.md](docs/research/MODEL_BENCHMARKS.md) for model comparisons.
 
 Without the model servers, a run still ingests and tallies coverage; it skips clustering and extraction.
 
@@ -158,7 +158,7 @@ PATH=$PWD/.local/tools/bin:$PATH cmake -S .local/llama.cpp -B .local/llama.cpp/b
 PATH=$PWD/.local/tools/bin:$PATH cmake --build .local/llama.cpp/build-cpu -j --target llama-server llama-bench
 ```
 
-Build the embed file with `scripts/convert_embed.py` (the commands are at the top of that script). A wrong tokenizer still loads, but makes every text look alike.
+Build the embed file with `scripts/convert_embed.py` (the commands are at the top of that script) into `models/embedding/`, and link it as `models/embed.gguf`. A wrong tokenizer still loads, but makes every text look alike.
 
 </details>
 

@@ -16,7 +16,7 @@ through the converter's own XLM-RoBERTa path and leaves the BERT weights and pos
     uv pip install --python .local/convert-venv/bin/python 'numpy~=2.2.6' sentencepiece==0.2.0 transformers==4.57.6 \
         'protobuf<5' pyyaml safetensors requests
     .local/convert-venv/bin/python -I scripts/convert_embed.py $D --outtype q8_0 \
-        --outfile models/multilingual-e5-small-spm-Q8_0.gguf
+        --outfile models/embedding/multilingual-e5-small-spm-Q8_0.gguf
 
 torch is needed only here, never by the app. Check the result with `uv run pytest -m llm`, which compares
 the server's tokens and vectors with tests/golden/embed_reference.json. To regenerate that file from the

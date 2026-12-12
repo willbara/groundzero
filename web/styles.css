@@ -1288,6 +1288,17 @@ button.field.drill:hover > .ctl .i { color: var(--accent); }
 .mf-disk .meter { grid-column: 1 / -1; }
 /* the files as a table: name and tags, the benchmark's columns, then what can be done */
 .mf-card { container-type: inline-size; }
+/* one panel per kind of model, each in its own colour (chat: orange, embedding: indigo, as on the servers board) */
+.mf-role { margin: 0 0 18px; padding: 14px 14px 4px; border: 1px solid var(--tone-line); border-left-width: 3px; border-radius: 14px;
+  background: color-mix(in oklab, var(--tone-soft) 28%, transparent); }
+.mf-role:last-child { margin-bottom: 0; }
+.mf-role-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
+.mf-role-ico { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 9px; color: var(--tone); background: var(--tone-soft); box-shadow: inset 0 0 0 1px var(--tone-line); }
+.mf-role-head h4 { margin: 0; font-size: 15px; color: var(--text-strong); }
+.mf-role-head small { display: block; color: var(--muted); font-size: 12px; }
+.mf-role-meta { margin-left: auto; font: 11.5px var(--mono); color: var(--faint); }
+.mf-role-meta code { font: inherit; color: var(--tone); }
+.mf-role .mf-hf { margin-bottom: 10px; }
 .mf-scroll { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: 6px; }
 .mf-table { width: 100%; border-collapse: collapse; }
 .mf-table thead th { padding: 8px 14px; text-align: left; font: 600 12px var(--font); color: var(--faint); border-bottom: 1px solid var(--line); background: color-mix(in oklab, var(--hover) 60%, transparent); white-space: nowrap; }

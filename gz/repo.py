@@ -888,8 +888,10 @@ def trim_history(c: sqlite3.Connection, cutoff: datetime) -> dict[str, int]:
     stay and only forget which run made them. Grouping records (story_events) are not touched. Returns rows removed."""
     at = to_iso(cutoff)
     sql = {
-        "llm_calls": ("DELETE FROM llm_calls WHERE at < ? AND id NOT IN (SELECT id FROM llm_calls "
-                      "WHERE kind='extract' AND ok=1 ORDER BY id DESC LIMIT ?)", (at, KEEP_TIMINGS)),
+        # the newest KEEP_TIMINGS good calls of each model file stay, however old: they are what Settings → Model measures
+        "llm_calls": ("DELETE FROM llm_calls WHERE at < ? AND id NOT IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER "
+                      "(PARTITION BY kind, COALESCE(file, model, '') ORDER BY id DESC) AS n FROM llm_calls WHERE ok=1 AND "
+                      "(kind='extract' OR (kind='embed' AND file IS NOT NULL))) WHERE n <= ?)", (at, KEEP_TIMINGS)),
         # old, and its source has at least KEEP_FETCHES newer records (counted through the index, no further)
         "feed_fetch_log": ("DELETE FROM feed_fetch_log AS o WHERE o.at < ? AND (SELECT COUNT(*) FROM (SELECT 1 FROM "
                            "feed_fetch_log n WHERE n.feed_id=o.feed_id AND n.id > o.id LIMIT ?)) = ?",
@@ -917,6 +919,18 @@ def run_to_resume(c: sqlite3.Connection) -> tuple[int, str, list[str]] | None:
         "AND json_array_length(stats, '$._pending') > 0 ORDER BY id DESC LIMIT 1"
     ).fetchone()
     return (row["id"], row["trigger"], _j(row["stages"])) if row else None
+
+
+def record_verdicts(c: sqlite3.Connection, run_id: int | None, rows: list[dict]) -> None:
+    """Add to each article's extract call how many facts the model gave and how many had their quote found."""
+    per: dict[int, list[int]] = {}
+    for r in rows:
+        if r.get("article") is not None:
+            n = per.setdefault(r["article"], [0, 0])
+            n[0] += 1
+            n[1] += r.get("status") == "verified"
+    c.executemany("UPDATE llm_calls SET proposed=?, verified=? WHERE kind='extract' AND article_id=? AND run_id IS ?",
+                  [(n[0], n[1], a, run_id) for a, n in per.items()])
 
 
 def llm_call(c: sqlite3.Connection, **cols: Any) -> None:

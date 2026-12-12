@@ -202,30 +202,36 @@ def gguf(arch: str) -> bytes:
 
 
 @pytest.mark.ui
-def test_model_files_switch_the_chat_model_and_back(pipeline_server, cfg):
-    """Settings → Model → Model files, on the test's own models/ folder: another file is used for chat, the tested
-    one's row uses it again, and a file nothing uses is deleted."""
+def test_model_files_switch_each_model_and_back(pipeline_server, cfg):
+    """Settings → Model → Model files, on the test's own models/ folder: two panels, one per kind of model. Another
+    chat file is used and the tested one's row uses it again; an embedding file is switched the same way, and a file
+    nothing uses is deleted."""
     from pathlib import Path
 
     from gz.modelfiles import TESTED
     link = Path(cfg.chat.model)
     models = link.parent
-    models.mkdir(exist_ok=True)
-    for name, arch in ((TESTED["chat"], "qwen35"), ("Other-3B-Q8_0.gguf", "llama"), (TESTED["embed"], "bert"), ("bge-small-Q8_0.gguf", "bert")):
-        (models / name).write_bytes(gguf(arch))
-    link.symlink_to(TESTED["chat"])
-    Path(cfg.embed.model).symlink_to(TESTED["embed"])
+    for folder, name, arch in (("chat", TESTED["chat"], "qwen35"), ("chat", "Other-3B-Q8_0.gguf", "llama"),
+                               ("embedding", TESTED["embed"], "bert"), ("embedding", "bge-small-Q8_0.gguf", "bert")):
+        (models / folder).mkdir(parents=True, exist_ok=True)
+        (models / folder / name).write_bytes(gguf(arch))
+    link.symlink_to(f"chat/{TESTED['chat']}")
+    Path(cfg.embed.model).symlink_to(f"embedding/{TESTED['embed']}")
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
         page.goto(pipeline_server + "#settings/models")
-        rows = page.locator("#mdlFiles .mf-file")
-        sync_api.expect(rows).to_have_count(4)
-        row = lambda n: page.locator("#mdlFiles .mf-file", has_text=n)  # noqa: E731
+        chat_rows, embed_rows = page.locator("#mdlFiles-chat .mf-file"), page.locator("#mdlFiles-embed .mf-file")
+        sync_api.expect(chat_rows).to_have_count(2)
+        sync_api.expect(embed_rows).to_have_count(2)
+        # the two kinds are separate panels, each in its own colour
+        assert page.locator("section.mf-role.t-orange #mdlFiles-chat").count() == 1
+        assert page.locator("section.mf-role.t-indigo #mdlFiles-embed").count() == 1
+        row = lambda n: page.locator("#mdlFiles-chat .mf-file", has_text=n)  # noqa: E731
+        erow = lambda n: page.locator("#mdlFiles-embed .mf-file", has_text=n)  # noqa: E731
         assert row(TESTED["chat"]).locator('[aria-label="In use for chat"]').count() == 1
-        assert row(TESTED["embed"]).locator('[aria-label="In use for grouping"]').count() == 1
-        assert row("bge-small").locator('[data-act="mfuse"]').count() == 0      # an embedding model isn't offered
+        assert erow(TESTED["embed"]).locator('[aria-label="In use for grouping"]').count() == 1
         row("Other-3B").locator('[data-act="mfuse"]').click()
-        sync_api.expect(page.locator("#modal")).to_contain_text("Use Other-3B-Q8_0.gguf for chat?")
+        sync_api.expect(page.locator("#modal")).to_contain_text("Use for chat with Other-3B-Q8_0.gguf?")
         assert "Untested" not in page.locator("#modal").inner_text()  # no warning is shown any more
         with page.expect_response("**/api/models/activate"):
             page.click('[data-act="mfusego"]')
@@ -233,16 +239,25 @@ def test_model_files_switch_the_chat_model_and_back(pipeline_server, cfg):
         sync_api.expect(row("Other-3B").locator('[aria-label="In use for chat"]')).to_have_count(1)
         # the tested file's row offers its use button again
         row(TESTED["chat"]).locator('[data-act="mfuse"]').click()
-        sync_api.expect(page.locator("#modal")).to_contain_text(f"Use {TESTED['chat']} for chat?")
+        sync_api.expect(page.locator("#modal")).to_contain_text(f"Use for chat with {TESTED['chat']}?")
         with page.expect_response("**/api/models/activate"):
             page.click('[data-act="mfusego"]')
         assert link.resolve().name == TESTED["chat"]
         sync_api.expect(row(TESTED["chat"]).locator('[aria-label="In use for chat"]')).to_have_count(1)
+        # an embedding file: the confirmation says its articles are embedded again
+        erow("bge-small").locator('[data-act="mfuse"]').click()
+        sync_api.expect(page.locator("#modal")).to_contain_text("embedded again")
+        with page.expect_response("**/api/models/activate"):
+            page.click('[data-act="mfusego"]')
+        assert Path(cfg.embed.model).resolve().name == "bge-small-Q8_0.gguf"
+        sync_api.expect(erow("bge-small").locator('[aria-label="In use for grouping"]')).to_have_count(1)
+        # deleting leaves the other folder alone
         row("Other-3B").locator('[data-act="mfdel"]').click()
         with page.expect_response(lambda r: r.request.method == "DELETE"):
             page.click('[data-act="mfdelgo"]')
-        sync_api.expect(rows).to_have_count(3)
-        assert not (models / "Other-3B-Q8_0.gguf").exists()
+        sync_api.expect(chat_rows).to_have_count(1)
+        sync_api.expect(embed_rows).to_have_count(2)
+        assert not (models / "chat" / "Other-3B-Q8_0.gguf").exists()
         browser.close()
     assert not errors, errors
 
@@ -333,40 +348,42 @@ def test_starting_the_chat_model_asks_which_articles_runs_read(pipeline_server):
 
 
 @pytest.mark.ui
-def test_model_files_compare_the_benchmark_of_the_prompt_in_use(pipeline_server, cfg, tmp_path, monkeypatch):
-    """One row per file, a column per measure with the best marked; a benchmark of another prompt isn't shown,
-    and the Pipeline page no longer has its own benchmark chart."""
-    import json
+def test_model_files_show_what_each_file_measured_on_this_machine(pipeline_server, pipeline_db, cfg):
+    """One row per file, a column per measure with the best marked, taken from the runs' own calls (no benchmark file);
+    a file that has not run yet has dashes. The numbers are for developer tools."""
     from pathlib import Path
 
+    from gz import repo
     from gz.modelfiles import TESTED
     link = Path(cfg.chat.model)
-    link.parent.mkdir(exist_ok=True)
-    for name, arch in ((TESTED["chat"], "qwen35"), ("Other-3B-Q8_0.gguf", "llama")):
-        (link.parent / name).write_bytes(gguf(arch))
-    link.symlink_to(TESTED["chat"])
-    bench = tmp_path / "bench.json"
-    rows = [{"file": TESTED["chat"], "profile": "cpu", "verified_pct": 86.3, "sec_per_article": 23.7, "facts_per_article": 4.1, "peak_rss_gb": 4.6},
-            {"file": "Other-3B-Q8_0.gguf", "profile": "cpu", "verified_pct": 82.0, "sec_per_article": 19.7, "facts_per_article": 3.8, "peak_rss_gb": 2.2}]
-    bench.write_text(json.dumps({"prompt_version": cfg.chat.prompt, "when": "20261201-2300", "rows": rows}))
-    monkeypatch.setenv("GZ_BENCH_FILE", str(bench))
+    for name, arch in ((TESTED["chat"], "qwen35"), ("Other-3B-Q8_0.gguf", "llama"), ("Unused-1B-Q8_0.gguf", "llama")):
+        (link.parent / "chat").mkdir(parents=True, exist_ok=True)
+        (link.parent / "chat" / name).write_bytes(gguf(arch))
+    link.symlink_to(f"chat/{TESTED['chat']}")
+    with pipeline_db.tx() as c:
+        for file, prompt_ms, gen_ms, tokens, proposed, verified in ((TESTED["chat"], 20000, 3700, 150, 5, 4),
+                                                                   ("Other-3B-Q8_0.gguf", 12000, 7700, 400, 5, 4)):
+            for _ in range(2):
+                repo.llm_call(c, run_id=None, kind="extract", model="m", file=file, profile="cpu", reasoning=0, items=1,
+                              prompt_ms=prompt_ms, gen_ms=gen_ms, completion_tokens=tokens, ok=1, proposed=proposed,
+                              verified=verified)
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
         page.goto(pipeline_server + "#settings/models")
-        sync_api.expect(page.locator("#mdlFiles .mf-table thead th")).to_have_text(["Model", "Actions"])
+        sync_api.expect(page.locator("#mdlFiles-chat .mf-table thead th")).to_have_text(["Model", "Actions"])
         assert page.locator(".mf-line, .mf-bench-note").count() == 0
         page.request.put(pipeline_server + "api/settings", data={"developerTools": True})
         page.reload()
-        sync_api.expect(page.locator(".mf-table thead th")).to_have_text(["Model", "Verified", "Time", "Facts", "Memory", "Actions"])
-        row = lambda n: page.locator(".mf-file", has_text=n).locator(".mf-num")  # noqa: E731
-        assert row("Qwen").all_inner_texts() == ["86%", "23.7 s", "4.1", "4.6 GB"]
+        sync_api.expect(page.locator("#mdlFiles-chat .mf-table thead th")).to_have_text(["Model", "Verified", "Time", "Facts", "Speed", "Actions"])
+        row = lambda n: page.locator("#mdlFiles-chat .mf-file", has_text=n).locator(".mf-num")  # noqa: E731
+        assert row("Qwen").all_inner_texts() == ["80%", "23.7 s", "4.0", "41 /s"]
+        assert row("Other-3B").all_inner_texts() == ["80%", "19.7 s", "4.0", "52 /s"]
+        assert row("Unused").all_inner_texts() == ["–", "–", "–", "–"]
         best = lambda n: [c.get_attribute("class").endswith("best") for c in row(n).all()]  # noqa: E731
-        assert best("Qwen") == [True, False, True, False] and best("Other-3B") == [False, True, False, True]
-        assert "Benchmark of Dec 1" in page.locator(".mf-bench-note").inner_text()
-        bench.write_text(json.dumps({"prompt_version": "v1-older", "when": "20261124-1413", "rows": rows}))
-        page.reload()
-        sync_api.expect(page.locator(".mf-bench-note")).to_contain_text("No benchmark for the current prompt")
-        assert page.locator(".mf-table .mf-num").count() == 0
+        assert best("Qwen") == [True, False, True, False] and best("Other-3B") == [True, True, True, True]
+        assert "CPU" in page.locator("#mdlFiles-chat .mf-file", has_text="Other-3B").inner_text()
+        assert "Measured on this computer" in page.locator("#mdlFiles-chat .mf-bench-note").inner_text()
+        assert "No embedding model files yet" in page.locator("#mdlFiles-embed").inner_text()
         open_view(page, "pipeline")
         assert page.locator("#view").inner_text().count("Model benchmark") == 0
         browser.close()

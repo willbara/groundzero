@@ -21,26 +21,45 @@ def gguf(arch: str) -> bytes:
     return b"GGUF" + struct.pack("<IQQ", 3, 0, 1) + struct.pack("<Q", len(key)) + key + struct.pack("<IQ", 8, len(val)) + val
 
 
-def make(tmp_path, handler=None):
+def make(tmp_path, handler=None, loose=False):
+    """models/ with the layout the app keeps: a folder per role and a link to each active file. `loose` is the layout
+    before the folders: every file beside the links."""
     models = tmp_path / "models"
-    models.mkdir()
-    for name, arch in ((TESTED["chat"], "qwen35"), ("Other-3B-Q8_0.gguf", "llama"), (TESTED["embed"], "bert"), ("bge-small-Q8_0.gguf", "bert")):
-        (models / name).write_bytes(gguf(arch))
-    (models / "chat.gguf").symlink_to(TESTED["chat"])
-    (models / "embed.gguf").symlink_to(TESTED["embed"])
+    chat, embedding = (models, models) if loose else (models / "chat", models / "embedding")
+    for d in {chat, embedding}:
+        d.mkdir(parents=True, exist_ok=True)
+    for d, name, arch in ((chat, TESTED["chat"], "qwen35"), (chat, "Other-3B-Q8_0.gguf", "llama"),
+                          (embedding, TESTED["embed"], "bert"), (embedding, "bge-small-Q8_0.gguf", "bert")):
+        (d / name).write_bytes(gguf(arch))
+    prefix = lambda d: "" if loose else f"{d.name}/"  # noqa: E731
+    (models / "chat.gguf").symlink_to(prefix(chat) + TESTED["chat"])
+    (models / "embed.gguf").symlink_to(prefix(embedding) + TESTED["embed"])
     transport = httpx.MockTransport(handler) if handler else None
     return ModelFiles(Config(), transport=transport, root=tmp_path), models
 
 
-def test_lists_files_with_their_roles_and_leaves_links_out(tmp_path):
+def test_lists_each_folders_files_with_what_is_active_and_leaves_links_out(tmp_path):
     m, _ = make(tmp_path)
     d = m.listing()
-    by = {f["name"]: f for f in d["files"]}
-    assert set(by) == {TESTED["chat"], "Other-3B-Q8_0.gguf", TESTED["embed"], "bge-small-Q8_0.gguf"}
-    assert by[TESTED["chat"]]["arch"] == "qwen35" and not by[TESTED["chat"]]["embedder"] and by["bge-small-Q8_0.gguf"]["embedder"]
-    assert by[TESTED["chat"]]["roles"] == ["chat"] and by[TESTED["chat"]]["tested"] == ["chat"]
-    assert by["Other-3B-Q8_0.gguf"]["roles"] == [] and by["Other-3B-Q8_0.gguf"]["quant"] == "Q8_0"
-    assert d["active"] == {"chat": TESTED["chat"], "embed": TESTED["embed"]} and d["disk"]["free"] > 0
+    chat, embed = d["roles"]["chat"], d["roles"]["embed"]
+    assert chat["folder"] == "models/chat" and embed["folder"] == "models/embedding"
+    by = {f["name"]: f for f in chat["files"]}
+    assert set(by) == {TESTED["chat"], "Other-3B-Q8_0.gguf"}
+    assert {f["name"] for f in embed["files"]} == {TESTED["embed"], "bge-small-Q8_0.gguf"}
+    assert by[TESTED["chat"]]["arch"] == "qwen35" and by[TESTED["chat"]]["active"] and by[TESTED["chat"]]["tested"]
+    assert not by["Other-3B-Q8_0.gguf"]["active"] and by["Other-3B-Q8_0.gguf"]["quant"] == "Q8_0"
+    assert chat["active"] == TESTED["chat"] and embed["active"] == TESTED["embed"] and d["disk"]["free"] > 0
+
+
+def test_files_loose_in_models_are_filed_into_their_folders(tmp_path):
+    m, models = make(tmp_path, loose=True)
+    assert sorted(x.name for x in (models / "chat").iterdir()) == sorted([TESTED["chat"], "Other-3B-Q8_0.gguf"])
+    assert sorted(x.name for x in (models / "embedding").iterdir()) == sorted([TESTED["embed"], "bge-small-Q8_0.gguf"])
+    assert not [x for x in models.iterdir() if x.suffix == ".gguf" and not x.is_symlink()]
+    assert (models / "chat.gguf").resolve() == (models / "chat" / TESTED["chat"]).resolve()
+    assert (models / "embed.gguf").resolve() == (models / "embedding" / TESTED["embed"]).resolve()
+    assert m.active() == {"chat": TESTED["chat"], "embed": TESTED["embed"]}
+    assert m.tidy() == []                                            # nothing left to move the second time
 
 
 def test_quant_is_read_from_the_name():
@@ -49,26 +68,47 @@ def test_quant_is_read_from_the_name():
     assert quant("model-bf16.gguf") == "BF16" and quant("plain.gguf") == ""
 
 
-def test_switching_the_chat_model_repoints_its_link_only(tmp_path):
+def test_switching_a_model_repoints_its_link_only(tmp_path):
     m, models = make(tmp_path)
     assert m.activate("chat", "Other-3B-Q8_0.gguf") == TESTED["chat"]
     assert (models / "chat.gguf").is_symlink() and (models / "chat.gguf").resolve().name == "Other-3B-Q8_0.gguf"
     assert m.active()["embed"] == TESTED["embed"]
-    with pytest.raises(Refused, match="embedding"):
-        m.activate("embed", "Other-3B-Q8_0.gguf")
     for bad in ("../secrets.gguf", "chat.gguf", "missing.gguf", "x.bin", "bge-small-Q8_0.gguf"):
         with pytest.raises(Refused):
-            m.activate("chat", bad)
+            m.activate("chat", bad)                                  # not in the chat folder
+    with pytest.raises(Refused, match="role"):
+        m.activate("images", "Other-3B-Q8_0.gguf")
+
+
+def test_switching_the_embedding_model_gives_the_embedder_its_own_name(tmp_path):
+    m, models = make(tmp_path)
+    m.cfg.use_embed_file(TESTED["embed"])
+    assert (m.cfg.embed.name, m.cfg.embed.query_prefix) == ("multilingual-e5-small-spm", "query: ")   # its entry
+    assert m.activate("embed", "bge-small-Q8_0.gguf") == TESTED["embed"]
+    assert (models / "embed.gguf").resolve().name == "bge-small-Q8_0.gguf"
+    assert m.cfg.embed.name == "bge-small-Q8_0" and m.cfg.embed.pooling == "mean" and m.cfg.embed.query_prefix == ""
+    with pytest.raises(Refused):
+        m.activate("embed", "Other-3B-Q8_0.gguf")                    # a chat file is not in the embedding folder
+
+
+def test_an_embedding_file_cannot_be_the_chat_model(tmp_path):
+    m, models = make(tmp_path)
+    (models / "chat" / "Misfiled-bert.gguf").write_bytes(gguf("bert"))
+    with pytest.raises(Refused, match="embedding model"):
+        m.activate("chat", "Misfiled-bert.gguf")
 
 
 def test_a_model_in_use_isnt_deleted(tmp_path):
     m, models = make(tmp_path)
     with pytest.raises(Refused, match="chat"):
-        m.delete(TESTED["chat"])
-    m.delete("Other-3B-Q8_0.gguf")
-    assert not (models / "Other-3B-Q8_0.gguf").exists()
+        m.delete("chat", TESTED["chat"])
+    with pytest.raises(Refused, match="embed"):
+        m.delete("embed", TESTED["embed"])
+    m.delete("chat", "Other-3B-Q8_0.gguf")
+    m.delete("embed", "bge-small-Q8_0.gguf")
+    assert not (models / "chat" / "Other-3B-Q8_0.gguf").exists() and not (models / "embedding" / "bge-small-Q8_0.gguf").exists()
     with pytest.raises(Refused):
-        m.delete("../models/chat.gguf")
+        m.delete("chat", "../models/chat.gguf")
 
 
 def hub(body: bytes, sha: str | None = None, status: int = 200):
@@ -85,15 +125,15 @@ def hub(body: bytes, sha: str | None = None, status: int = 200):
 
 def test_hugging_face_lists_only_model_files(tmp_path):
     m, _ = make(tmp_path, hub(GGUF))
-    files = asyncio.run(m.hf_files("someone/New-GGUF"))
+    files = asyncio.run(m.hf_files("someone/New-GGUF", "embed"))
     assert [f["name"] for f in files] == ["New-1B-Q4_K_M.gguf"] and files[0]["size"] == len(GGUF)
     with pytest.raises(Refused):
         asyncio.run(m.hf_files("not a repo"))
 
 
-def fetch(m, path="New-1B-Q4_K_M.gguf"):
+def fetch(m, path="New-1B-Q4_K_M.gguf", role="chat"):
     async def go():
-        d = m.download("someone/New-GGUF", path)
+        d = m.download("someone/New-GGUF", path, role)
         await d.task
         return d
     return asyncio.run(go())
@@ -102,10 +142,12 @@ def fetch(m, path="New-1B-Q4_K_M.gguf"):
 def test_a_download_is_checked_before_it_lands(tmp_path):
     m, models = make(tmp_path, hub(GGUF))
     d = fetch(m)
-    assert d.state == "done" and d.done == len(GGUF) and (models / "New-1B-Q4_K_M.gguf").read_bytes() == GGUF
-    assert not list(models.glob(".*.part"))
+    assert d.state == "done" and d.done == len(GGUF) and (models / "chat" / "New-1B-Q4_K_M.gguf").read_bytes() == GGUF
+    assert not list(models.rglob(".*.part"))
     with pytest.raises(Refused, match="already"):
         m.download("someone/New-GGUF", "New-1B-Q4_K_M.gguf")
+    e = fetch(m, role="embed")                                       # the same name may be in the other folder
+    assert e.state == "done" and (models / "embedding" / "New-1B-Q4_K_M.gguf").exists()
 
 
 @pytest.mark.parametrize("body,sha,why", [(GGUF, "0" * 64, "checksum"), (b"<html>nope</html>", None, "GGUF")])
@@ -113,7 +155,7 @@ def test_a_bad_download_is_thrown_away(tmp_path, body, sha, why):
     m, models = make(tmp_path, hub(body, sha))
     d = fetch(m)
     assert d.state == "failed" and why in d.error
-    assert not (models / "New-1B-Q4_K_M.gguf").exists() and not list(models.glob(".*.part"))
+    assert not (models / "chat" / "New-1B-Q4_K_M.gguf").exists() and not list(models.rglob(".*.part"))
 
 
 def test_names_outside_models_are_refused(tmp_path):
@@ -124,17 +166,8 @@ def test_names_outside_models_are_refused(tmp_path):
     json.dumps(m.listing())  # what the page reads stays plain data
 
 
-def test_a_benchmark_is_shown_only_for_the_prompt_in_use(tmp_path, monkeypatch):
+def test_the_listing_carries_what_each_file_measured(tmp_path):
     m, _ = make(tmp_path)
-    f = tmp_path / "bench.json"
-    monkeypatch.setenv("GZ_BENCH_FILE", str(f))
-    row = {"file": TESTED["chat"], "profile": "cpu", "sec_per_article": 20.0, "verified_pct": 90.0, "facts_per_article": 4.0, "peak_rss_gb": 4.5}
-    gpu = {**row, "file": "Other-3B-Q8_0.gguf", "profile": "gpu"}
-    f.write_text(json.dumps({"prompt_version": "v1-old", "when": "20261124-1413", "rows": [row]}))
-    d = m.listing()
-    assert d["benchmark"] is None and all(x["bench"] is None for x in d["files"])
-    f.write_text(json.dumps({"prompt_version": m.cfg.chat.prompt, "when": "20261201-2300", "rows": [row, gpu]}))
-    d = m.listing()
-    by = {x["name"]: x["bench"] for x in d["files"]}
-    assert d["benchmark"] == {"when": "20261201-2300"} and by[TESTED["chat"]]["facts_per_article"] == 4.0
-    assert by["Other-3B-Q8_0.gguf"] is None                       # GPU timings aren't shown as the CPU's
+    d = m.listing({("chat", TESTED["chat"]): {"articles": 12, "sec_per_article": 4.2}})
+    by = {f["name"]: f["perf"] for f in d["roles"]["chat"]["files"]}
+    assert by[TESTED["chat"]]["articles"] == 12 and by["Other-3B-Q8_0.gguf"] is None

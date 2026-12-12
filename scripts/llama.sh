@@ -28,6 +28,11 @@ def out(k, v):
 for sec in ("runtime", "budget", "emulate", "chat", "embed", "gpu"):
     for k, v in c.get(sec, {}).items():
         out(f"{sec}_{k}", v)
+# The embedding model file's own pooling and context (its [embed_models] entry; mean and 512 without one).
+embed_file = os.path.basename(os.path.realpath(os.path.join(os.environ["ROOT"], os.path.expanduser(os.environ.get("GZ_EMBED_MODEL") or c["embed"]["model"]))))
+prof = {"pooling": "mean", "ctx": 512, **c.get("embed_models", {}).get(embed_file, {})}
+out("embed_pooling", prof["pooling"])
+out("embed_ctx", prof["ctx"])
 PY
 )"
 

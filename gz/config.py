@@ -107,6 +107,17 @@ class EmbedCfg(BaseModel):
     timeout_s: float = 60
 
 
+class EmbedModel(BaseModel):
+    """What one embedding model file needs (config/models.toml `[embed_models."<file>"]`). `name` keys the vector
+    cache, so it must differ between models; a file with no entry gets its file name and these defaults."""
+    name: str = ""
+    pooling: str = "mean"         # per model: e5 = mean, bge = cls, Qwen3-Embedding = last
+    ctx: int = 512
+    batch: int = 16               # articles per /v1/embeddings call
+    query_prefix: str = ""        # e5 needs query:/passage:, bge-m3 none
+    passage_prefix: str = ""
+
+
 class GpuCfg(BaseModel):
     ngl: int = 99
     chat_ctx: int = 8192
@@ -133,6 +144,7 @@ class Config(BaseSettings):
     embed: EmbedCfg = Field(default_factory=EmbedCfg)
     gpu: GpuCfg = Field(default_factory=GpuCfg)
     candidates: list[Candidate] = Field(default_factory=list)
+    embed_models: dict[str, EmbedModel] = Field(default_factory=dict)
 
     @classmethod
     def settings_customise_sources(cls, settings_cls: type[BaseSettings], init_settings, env_settings,
@@ -140,6 +152,14 @@ class Config(BaseSettings):
         tomls = [CONFIG_DIR / n for n in ("gz.toml", "models.toml")]
         return (init_settings, env_settings, dotenv_settings,
                 *(TomlConfigSettingsSource(settings_cls, toml_file=p) for p in tomls if p.exists()))
+
+    def use_embed_file(self, file: str) -> None:
+        """Make `[embed]` describe the embedding model file now loaded: its entry in `[embed_models]`, or defaults
+        and the file's own name. The embedder holds this same object, so it follows at once."""
+        m = self.embed_models.get(file) or EmbedModel()
+        for k in ("pooling", "ctx", "batch", "query_prefix", "passage_prefix"):
+            setattr(self.embed, k, getattr(m, k))
+        self.embed.name = m.name or Path(file).stem
 
     @property
     def db_path(self) -> Path:
@@ -152,4 +172,8 @@ class Config(BaseSettings):
 
 @lru_cache(maxsize=1)
 def get_config() -> Config:
-    return Config()
+    cfg = Config()
+    link = _p(cfg.embed.model)
+    if link.is_symlink() and link.exists():
+        cfg.use_embed_file(link.resolve().name)
+    return cfg

@@ -8,7 +8,7 @@ import asyncio
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from .. import repo
+from .. import perf, repo
 from ..modelfiles import Refused as FileRefused
 from ..pipeline import trial
 from ..servers import Refused as ServerRefused
@@ -28,13 +28,17 @@ def run_active(request: Request) -> bool:
 # ── model files ──
 @router.get("/models")
 def models(request: Request):
-    return request.app.state.models.listing()
+    """The files of each folder, with what each has measured on this machine's runs (gz/perf.py)."""
+    app = request.app
+    with app.state.db.tx(write=False) as c:
+        measured = perf.stats(c, app.state.cfg)
+    return app.state.models.listing(measured)
 
 
 @router.get("/models/hf")
-async def hf_files(request: Request, repo: str):
+async def hf_files(request: Request, repo: str, role: str = "chat"):
     try:
-        return {"repo": repo, "files": await request.app.state.models.hf_files(repo)}
+        return {"repo": repo, "role": role, "files": await request.app.state.models.hf_files(repo, role)}
     except FileRefused as e:
         raise refused(e) from e
 
@@ -42,20 +46,21 @@ async def hf_files(request: Request, repo: str):
 class DownloadIn(BaseModel):
     repo: str
     path: str
+    role: str = "chat"
 
 
 @router.post("/models/download")
 def download(request: Request, body: DownloadIn):
     try:
-        return request.app.state.models.download(body.repo, body.path).as_dict()
+        return request.app.state.models.download(body.repo, body.path, body.role).as_dict()
     except FileRefused as e:
         raise refused(e) from e
 
 
-@router.delete("/models/download/{name}")
-def cancel(request: Request, name: str):
+@router.delete("/models/download/{role}/{name}")
+def cancel(request: Request, role: str, name: str):
     try:
-        request.app.state.models.cancel(name)
+        request.app.state.models.cancel(role, name)
     except FileRefused as e:
         raise refused(e) from e
     return {"cancelled": name}
@@ -68,7 +73,7 @@ class ActivateIn(BaseModel):
 
 @router.post("/models/activate")
 async def activate(request: Request, body: ActivateIn):
-    """Point the chat model's link at another file, and start the chat server again on it if it's running.
+    """Point the role's link at another file, and start that server again on it if it's running.
 
     Stop then start, not restart: the inbox's transient unit fixes the model path it was started with
     (scripts/inbox.sh), so only a fresh start reads the link again."""
@@ -80,24 +85,24 @@ async def activate(request: Request, body: ActivateIn):
     except FileRefused as e:
         raise refused(e) from e
     srv, restarted = app.state.servers, False
-    u = await asyncio.to_thread(srv.unit, "chat") if srv.managed and srv.unit_name("chat") else None
+    u = await asyncio.to_thread(srv.unit, body.role) if srv.managed and srv.unit_name(body.role) else None
     if u and u.loaded and u.active in ("active", "activating"):
         try:
-            await srv.control("chat", "stop", False)
-            await srv.control("chat", "start", False)
+            await srv.control(body.role, "stop", False)
+            await srv.control(body.role, "start", False)
             restarted = True
         except ServerRefused as e:
             raise refused(e) from e
     return {"role": body.role, "name": body.name, "before": before, "restarted": restarted}
 
 
-@router.delete("/models/{name}")
-def delete(request: Request, name: str):
+@router.delete("/models/{role}/{name}")
+def delete(request: Request, role: str, name: str):
     try:
-        request.app.state.models.delete(name)
+        request.app.state.models.delete(role, name)
     except FileRefused as e:
         raise refused(e) from e
-    return {"deleted": name}
+    return {"deleted": name, "role": role}
 
 
 # ── which articles runs may extract from ──

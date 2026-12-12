@@ -64,9 +64,13 @@ def test_cpu_or_gpu_and_logs_need_systemd(client):
 
 def test_model_files_are_listed_from_the_apps_own_folder(client):
     d = client.get("/api/models").json()
-    assert d["files"] == [] and d["active"] == {"chat": None, "embed": None} and d["tested"]["chat"]
-    assert client.post("/api/models/activate", json={"role": "chat", "name": "../x.gguf"}).status_code == 409
-    assert client.delete("/api/models/nothing.gguf").status_code == 409
+    chat, embed = d["roles"]["chat"], d["roles"]["embed"]
+    assert chat["files"] == [] and embed["files"] == [] and chat["active"] is None and embed["active"] is None
+    assert chat["folder"] == "models/chat" and embed["folder"] == "models/embedding" and chat["tested"] and embed["tested"]
+    for role in ("chat", "embed"):
+        assert client.post("/api/models/activate", json={"role": role, "name": "../x.gguf"}).status_code == 409
+        assert client.delete(f"/api/models/{role}/nothing.gguf").status_code == 409
+    assert client.post("/api/models/activate", json={"role": "images", "name": "x.gguf"}).status_code == 409
 
 
 def test_the_keeper_starts_the_chat_server_before_a_run_and_stops_it_after(client):

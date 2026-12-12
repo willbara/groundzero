@@ -6,7 +6,7 @@ Vectors are L2-normalized float32 blobs, so cosine similarity is a dot product.
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -68,6 +68,7 @@ class EmbedStats:
 class Embedder:
     def __init__(self, client: LlamaClient, cfg: EmbedCfg):
         self.client, self.cfg = client, cfg
+        self.serving: Callable[[], dict] = dict   # the file and CPU/GPU recorded with each call (gz/perf.py)
 
     @property
     def model(self) -> str:
@@ -87,6 +88,7 @@ class Embedder:
         rows = {r["id"]: r for r in db.conn.execute(
             f"SELECT id, title, text FROM articles WHERE id IN ({','.join('?' * len(todo))})", todo)}
         b = max(1, self.cfg.batch)
+        served = self.serving()
         for i in range(0, len(todo), b):
             batch = [rows[a] for a in todo[i:i + b] if a in rows]
             texts = [article_input(r["title"], r["text"], self.cfg.passage_prefix) for r in batch]
@@ -101,7 +103,8 @@ class Embedder:
                                       [(r["id"], self.model, m.shape[1], to_blob(v), r["id"], r["title"], r["text"])
                                        for r, v in zip(batch, m, strict=True)]).rowcount
                 repo.llm_call(c, run_id=run_id, kind="embed", model=self.model, prompt_tokens=t.prompt_tokens,
-                              prompt_ms=t.wall_ms, ok=1)
+                              prompt_ms=t.wall_ms, ok=1, items=len(batch),
+                              file=served.get("file"), profile=served.get("profile"))
             st.embedded += wrote
             if on_batch:
                 on_batch(min(i + b, len(todo)), len(todo))

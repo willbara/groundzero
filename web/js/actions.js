@@ -13,7 +13,7 @@ import { drawList, readerHTML, shownStories } from "./render/digest.js";
 import { dragFolder, nudgeFolder, paintPick } from "./render/folders.js";
 import { headlineResults, headlinesOneSource, moreHeadlines, openHeadlineGroup, saveHeadlinePrefs } from "./render/headlines.js";
 import { paintDetail, refreshLLM, startRun } from "./render/pipeline.js";
-import { cancelDownload, deleteFile, download, listRepo, useForChat } from "./render/models.js";
+import { cancelDownload, deleteFile, download, listRepo, useModel } from "./render/models.js";
 import { loadServers, serverAction, serverProfile, serverReasoning, setTrial, startNewOnly, toggleLog } from "./render/servers.js";
 import { SHOW, filterSettings, isSettingSub, settingsScrolled, applySettings, backupNow, estimate, fromZoneInput, loadBackups, loadGroupHealth, range, rangeFill, revertAppearance, select, toggle, updateAppearance, updateSample, zoneField } from "./render/settings.js";
 import { flushSettings } from "./state.js";
@@ -358,12 +358,12 @@ export function bindActions() {
       case "srvthinkgo": serverReasoning(el.dataset.on === "true", true); break;
       case "srvlog": toggleLog(el.dataset.s); break;
       case "trial": setTrial(val === "now" ? "now" : null); break;
-      case "mfuse": useForChat(el.dataset.n); break;
-      case "mfusego": useForChat(el.dataset.n, true); break;
-      case "mfdel": deleteFile(el.dataset.n); break;
-      case "mfdelgo": deleteFile(el.dataset.n, true); break;
-      case "hfget": download(el.dataset.n); break;
-      case "dlcancel": cancelDownload(el.dataset.n); break;
+      case "mfuse": useModel(el.dataset.r, el.dataset.n); break;
+      case "mfusego": useModel(el.dataset.r, el.dataset.n, true); break;
+      case "mfdel": deleteFile(el.dataset.r, el.dataset.n); break;
+      case "mfdelgo": deleteFile(el.dataset.r, el.dataset.n, true); break;
+      case "hfget": download(el.dataset.r, el.dataset.n); break;
+      case "dlcancel": cancelDownload(el.dataset.r, el.dataset.n); break;
       case "testconn": st.conn = "…"; renderView(true); refreshLLM().then(l => { const c = l.chat || {}, e = l.embed || {}; st.conn = c.ok ? `OK · ${c.model || "model"} loaded · n_ctx ${c.n_ctx ?? "?"} · ${Math.round(c.latency_ms ?? 0)} ms${e.ok ? ` · embed ${e.model || "ok"}` : ` · embed server ${e.state || "down"}`}` : `Chat server ${c.state || "down"}${c.error ? ` · ${c.error}` : ""}`; st.connOk = !!c.ok; if (st.view === "settings") renderView(true); }); break;
       case "reset": {
         Object.assign(S, structuredClone(DEFAULTS)); save({ reset: true }); applySettings(); renderAll(true);
@@ -400,7 +400,7 @@ export function bindActions() {
     if (el.id === "setSearch") { filterSettings(el.value); return; }
     if (el.id === "hlSearch") { st.hlQ = el.value; $("#hlResults").innerHTML = headlineResults(); observePreviews(); return; }
     if (el.id === "palIn") { palSearch(el.value); return; }
-    if (el.id === "hfRepo") { st.hfRepo = el.value; return; }
+    if (el.id.startsWith("hfRepo-")) { st.hfRepo = { ...st.hfRepo, [el.id.slice(7)]: el.value }; return; }
     if (el.id === "furlIn") {
       const changed = el.value.trim() !== el.dataset.was;
       st.urlDraft = changed ? { fid: el.form.dataset.f, url: el.value } : null;
@@ -460,7 +460,7 @@ export function bindActions() {
   document.addEventListener("submit", e => {
     if (e.target.id === "folderForm") { e.preventDefault(); saveFolder(); }
     else if (e.target.id === "furlForm") { e.preventDefault(); saveFeedURL(e.target); }
-    else if (e.target.id === "hfForm") { e.preventDefault(); listRepo(); }
+    else if (e.target.id.startsWith("hfForm-")) { e.preventDefault(); listRepo(e.target.dataset.r); }
   });
   modal.addEventListener("close", () => { if (!modal.open) modal.className = "modal"; });   // a modal reopened before this event fires keeps its classes
   matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (S.theme === "system") { applySettings(); renderRail(); } });
