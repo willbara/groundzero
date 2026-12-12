@@ -127,8 +127,8 @@ def test_link_headlines_are_never_shown():
 
 
 @pytest.mark.parametrize("text, left", [
-    ("1Password disclosed it", []), ("3DMark and 8BitDo and 23andMe and 7-Eleven", []),
-    ("1Password lost 2 tokens on November 19", ["2", "19"]),
+    ("Keyvault disclosed it", []), ("3DMark and 8BitDo and 23andMe and 7-Eleven", []),
+    ("Keyvault lost 2 tokens on November 19", ["2", "19"]),
     # quantities written into letters stay numbers
     ("a 16GB drive at 10Gbps on 5kWh for 65-Inch screens in the 100th year of the 1980s", ["16", "10", "5", "65", "100", "1980"]),
     ("3M said so; 5GHz, 120Hz, 40GBytes", ["3", "5", "120", "40"]),

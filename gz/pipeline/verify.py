@@ -761,7 +761,7 @@ _VERBS = ("said|says|told|tells|wrote|writes|added|adds|announced|announces|conf
           "accuses|called|calls|characterized|admitted|acknowledged|expressed|disclosed|responded|replied|concluded|"
           "stressed|cautioned|testified")
 _VERBS_BEFORE = "said|says|wrote|writes|added|adds|explained|explains|noted|argued|stated"  # "told X": X is the listener
-# A name right after one of these is usually part of someone else's description: "Netanyahu of Israel said".
+# A name right after one of these is usually part of someone else's description: "Voss of Norland said".
 _NOT_THE_SUBJECT = frozenset("of with to for from about on at against by than like in or not".split())
 _HONORIFICS = frozenset("Mr. Mrs. Ms. Dr. Sen. Rep. Gov. Cmdr. Col. Gen. Judge President Senator Governor Cardinal Pope".split())
 _ASIDE = r"(?:\s*\([^)]{1,30}\))?(?:\s*,[^;\"“”]{1,90}?,)?"  # "(D-Mich.)", ", the county engineer,"

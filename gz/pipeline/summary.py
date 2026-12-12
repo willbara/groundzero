@@ -197,7 +197,7 @@ _HEDGE = re.compile(r"\b(?:could|may|might|reportedly|allegedly|alleged|believed
 _SOURCED = re.compile(r"\b(?:according to|said|says|told|reported|reports|reportedly)\b", re.I)
 _QUOTED = re.compile(r"[“\"]([^“”\"]{3,})[”\"]")
 # A written sentence that opens with a person as its subject ("He hopes…") and follows a claim by a named speaker
-# reads as that speaker ("Trump said … He hopes …"). Shortened prose must not guess who "he" is, so such a sentence
+# reads as that speaker ("Kwan said … He hopes …"). Shortened prose must not guess who "he" is, so such a sentence
 # is left out. A source line shown whole (the picked form) is exact and keeps the pronoun. A claim by the same
 # speaker, or a sentence after a plain line, is not refused: the pronoun then has only one person it can mean.
 # Possessives ("His publicist said…") and "it" are left alone.
@@ -357,7 +357,7 @@ def _repeats(a: str, b: str) -> bool:
 
 
 def _speaker_key(who: str) -> str:
-    """A claims speaker's surname, for comparing "President Trump" with "Donald Trump"."""
+    """A claims speaker's surname, for comparing "President Kwan" with "Daniel Kwan"."""
     parts = [w for w in _words(who or "") if w[0].isupper()]
     return parts[-1].lower() if len(parts) >= 2 else ""
 
@@ -411,7 +411,7 @@ def build(data, lines: Sequence[dict], version: str = VERSION) -> dict:
                                                  or (version != CANDIDATE and body_point(xu, x) and _same_point(u, t)))), None)) is not None:
             tried[i] = (t, x, f"repeats sentence {k + 1}")
     # A sentence that opens with a person pronoun and follows a claim by a named speaker reads as that speaker
-    # ("Trump said … He hopes …"), so a voice sentence written that way is left out. A claim by the same speaker,
+    # ("Kwan said … He hopes …"), so a voice sentence written that way is left out. A claim by the same speaker,
     # or a sentence after a plain line, is not refused: the pronoun then has only one person it can mean.
     prev: dict | None = None
     for i, (t, x, why) in enumerate(tried):

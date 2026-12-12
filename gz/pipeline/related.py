@@ -1,6 +1,6 @@
 """Whether two outlets' sentences are about a specific shared thing, not just the same story. Rules only.
 
-Words that run all through a story ("Nvidia", "Huang") say nothing about whether two sentences make the same
+Words that run all through a story ("Orvane", "Quint") say nothing about whether two sentences make the same
 point; words that few of its sentences use ("pardon", "refresh") do. The score is the cosine of the two sentences'
 words, each weighted by how rare it is among all the sentences of the story's articles.
 
