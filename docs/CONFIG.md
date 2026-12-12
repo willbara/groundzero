@@ -54,10 +54,15 @@ through a proxy or tunnel that keeps its own `Host`, set `server.auth_token`.
 | `emulate` | `enabled`, `cpus`, `memory_max_gb`, `speed_pct` | Imitates the target: `taskset` + a RAM-capped user slice (set to the hard limit), read by `scripts/llama.sh`. Off by default; `GZ_EMULATE=1` turns it on for one start, and `scripts/bench.py` always turns it on. Installed units do not use it. |
 | `units` | `chat_memory_max_gb`, `embed_memory_max_gb`, `cpus` | Limits for the installed systemd model servers, written as drop-ins by `scripts/install_units.sh`. `MemoryMax` per server (a ceiling; start at 5 and 2 GB, measure on the target). `cpus` pins them when set, e.g. `"0-5"`; empty means no pin. |
 | `chat` | `url`, `model`, `name`, `ctx`, `parallel`, `threads`, `max_tokens`, `temperature`, `seed`, `timeout_s`, `cache_ram_mb`, `prompt` | `ctx` is total context split across `parallel` slots. `cache_ram_mb` caps llama-server's in-RAM prompt cache (`--cache-ram`; its default of 8192 MB fills up during a run and can add several GB). `name` is only a fallback label; the UI shows what `/props` reports. `prompt` picks the extraction prompt, a module in `gz/llm/prompts/` (`v14` now; chosen against `docs/EXTRACTION.md`). |
-| `chat_server_args` | one key per chat model file | Extra llama-server flags for that model, keyed by the file name `models/chat.gguf` links to. Nemotron 3.5 needs `--reasoning-budget 0`, or its reasoning fills the reply and no JSON comes back. With developer tools on, Settings → Model shows a Reasoning off/on switch for such a model: "on" is saved in `data/run/chat.reasoning` and `scripts/llama.sh run` then leaves the flag out (units only, as for CPU/GPU). |
 | `embed` | `url`, `model`, `name`, `pooling`, `ctx`, `threads`, `batch`, `query_prefix`, `passage_prefix`, `timeout_s` | `name` keys the embedding cache: changing it re-embeds everything. e5 needs `query: `/`passage: ` prefixes, bge-m3 none. |
 | `gpu` | `ngl`, `chat_ctx`, `chat_parallel` | Only for `profile = "gpu"`. |
 | `[[candidates]]` | `name`, `path`, `no_think` | Models `scripts/bench.py` compares. Names are unverified suggestions: check Hugging Face before downloading. |
 
 `scripts/llama.sh` reads this file (the single source of truth). Overrides used by the benchmark:
-`GZ_CHAT_MODEL`, `GZ_CHAT_URL`, `GZ_RUN_TAG`, `GZ_PROFILE`.
+`GZ_CHAT_MODEL`, `GZ_CHAT_URL`, `GZ_RUN_TAG`, `GZ_PROFILE`, `GZ_REASONING` (`on` or `off`).
+
+**Reasoning.** Every chat model starts with `--reasoning off`, so none spends its output on thinking. Settings → Model
+(developer tools on) has a Reasoning off/on switch for any chat model. The choice is the file `data/run/chat.reasoning`:
+`scripts/llama.sh run` (the installed units) starts the server with it, and fact extraction then stops sending
+`enable_thinking=false`. Group checks and summaries always ask for no thinking. Hand-started servers (`start`: tests,
+benchmarks) ignore the file; use `GZ_REASONING`.

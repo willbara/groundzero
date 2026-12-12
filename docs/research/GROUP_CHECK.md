@@ -24,8 +24,8 @@ Settings, frozen with the prompt: temperature 0, seed 42, thinking off, up to 20
 only with a new test on new stories.
 
 **Model.** The check runs on whatever model is loaded as `[chat]`. The live check was tested with Qwen3.5-4B (Q4_K_M).
-Since the switch to Nemotron 3.5 Bolt E4B, the check runs on Nemotron, which needs `--reasoning-budget 0` (set per model
-in `[chat_server_args]`). Without it, Nemotron spends the 200-token cap on its reasoning, and every check returns no
+Since the switch to Nemotron 3.5 Bolt E4B, the check runs on Nemotron, which needed `--reasoning-budget 0`; every chat model now
+starts with `--reasoning off` (see [CONFIG.md](../CONFIG.md)). Without it, Nemotron spends the 200-token cap on its reasoning, and every check returns no
 JSON (126 of 175 groups failed this way in the 2026-12-06 test). The Nemotron check has only the diagnostic below as a
 test; see "Open".
 

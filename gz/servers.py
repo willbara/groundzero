@@ -8,6 +8,7 @@ Without systemd (a container, tests) the servers are only shown, never controlle
 
 Each model server runs on the CPU or the GPU build of llama-server. The page's choice is a file, data/run/<name>.profile,
 which scripts/llama.sh reads when a unit starts it (`run`); hand-started servers (`start`: tests, benchmarks) ignore it.
+So is the chat model's reasoning choice (data/run/chat.reasoning).
 
 Limits, so a click can't break a run or strand the page: nothing is stopped or restarted while a run is active, and
 the app itself can only be restarted (a stopped app could not be started again from here). The restart is handed to
@@ -17,7 +18,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-import re
 import shutil
 import subprocess
 import time
@@ -33,6 +33,15 @@ ACTIONS = ("start", "stop", "restart")
 PROPS = ("LoadState", "ActiveState", "SubState", "MainPID", "MemoryCurrent", "NRestarts", "ActiveEnterTimestampMonotonic")
 
 Runner = Callable[[list[str]], "subprocess.CompletedProcess[str]"]
+REASONING_FILE = "chat.reasoning"   # "on" or "off"; scripts/llama.sh run turns it into --reasoning on|off
+
+
+def reasoning_on(run_dir: Path = ROOT / "data" / "run") -> bool:
+    """The page's reasoning choice for the chat model. Off unless the file says on."""
+    try:
+        return (run_dir / REASONING_FILE).read_text().strip() == "on"
+    except OSError:
+        return False
 
 
 def _run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
@@ -123,33 +132,19 @@ class Servers:
             return "restarting"
         return "saved"
 
-    def reasoning_file(self) -> Path:
-        return self.run_dir / "chat.reasoning"
-
-    def reasoning(self) -> dict | None:
-        """Whether the chat model thinks before it answers. Only a model with a `--reasoning-budget` flag in
-        [chat_server_args] has a choice (it needs the flag to answer in JSON at all); for any other, None."""
-        model = Path(os.path.expanduser(self.cfg.chat.model))
-        model = (model if model.is_absolute() else ROOT / model).resolve()
-        if not re.search(r"--reasoning-budget\s+\S+", self.cfg.chat_server_args.get(model.name, "")):
-            return None
-        try:
-            on = self.reasoning_file().read_text().strip() == "on"
-        except OSError:
-            on = False
-        return {"on": on}
+    def reasoning(self) -> dict:
+        """Whether the chat model thinks before it answers: the page's choice, off until it says otherwise."""
+        return {"on": reasoning_on(self.run_dir)}
 
     async def set_reasoning(self, on: bool, run_active: bool) -> str:
         """Save the choice and restart the chat server on it if it's running."""
-        if self.reasoning() is None:
-            raise Refused("This model has no reasoning setting.")
         if not self.managed or not self.unit_name("chat"):
             raise Refused("This server is not run by systemd here, so it can't be controlled from the page.")
         u = await asyncio.to_thread(self.unit, "chat")
         running = bool(u and u.loaded and u.active in ("active", "activating"))
         if running and run_active:
             raise Refused("A run is in progress. Wait for it to finish.")
-        f = self.reasoning_file()
+        f = self.run_dir / REASONING_FILE
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text("on\n" if on else "off\n")
         if running:

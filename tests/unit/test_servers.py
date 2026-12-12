@@ -117,21 +117,25 @@ def test_cpu_or_gpu_is_the_pages_choice_then_the_units_then_config(tmp_path, mon
         asyncio.run(s.set_profile("chat", "cpu", True))   # running, and a run is going
 
 
-def test_reasoning_is_a_choice_only_for_a_model_with_a_reasoning_flag(tmp_path):
+def test_reasoning_is_off_until_the_page_turns_it_on_for_any_model(tmp_path):
     s, calls = make()
     s.run_dir = tmp_path
-    s.cfg.chat.model = str(tmp_path / "plain.gguf")
-    assert s.reasoning() is None
-    with pytest.raises(servers.Refused, match="no reasoning setting"):
-        asyncio.run(s.set_reasoning(True, False))
-
-    s.cfg.chat.model = str(tmp_path / "thinker.gguf")
-    s.cfg.chat_server_args = {"thinker.gguf": "--reasoning-budget 0"}
-    assert s.reasoning() == {"on": False}                       # off until the page says otherwise
+    assert s.reasoning() == {"on": False} and servers.reasoning_on(tmp_path) is False
     s.cfg.server.units = {"chat": "gz-inbox-chat"}
     assert asyncio.run(s.set_reasoning(True, False)) == "restarting"
-    assert (tmp_path / "chat.reasoning").read_text().strip() == "on" and s.reasoning() == {"on": True}
+    assert (tmp_path / "chat.reasoning").read_text().strip() == "on"
+    assert s.reasoning() == {"on": True} and servers.reasoning_on(tmp_path) is True
     assert ["systemctl", "--user", "restart", "gz-inbox-chat"] in [c[-4:] for c in calls]
     with pytest.raises(servers.Refused, match="run is in progress"):
         asyncio.run(s.set_reasoning(False, True))
     assert s.reasoning() == {"on": True}                        # a refused change leaves the file alone
+    asyncio.run(s.set_reasoning(False, False))
+    assert servers.reasoning_on(tmp_path) is False
+
+
+def test_without_systemd_the_reasoning_choice_is_refused(tmp_path):
+    s, _ = make(units={})
+    s.run_dir = tmp_path
+    with pytest.raises(servers.Refused, match="not run by systemd"):
+        asyncio.run(s.set_reasoning(True, False))
+    assert not (tmp_path / "chat.reasoning").exists()

@@ -28,9 +28,6 @@ def out(k, v):
 for sec in ("runtime", "budget", "emulate", "chat", "embed", "gpu"):
     for k, v in c.get(sec, {}).items():
         out(f"{sec}_{k}", v)
-# Per-model server flags for the chat model: the file it resolves to (GZ_CHAT_MODEL overrides, as for bench runs).
-chat_file = os.path.realpath(os.path.join(os.environ["ROOT"], os.path.expanduser(os.environ.get("GZ_CHAT_MODEL") or c["chat"]["model"])))
-out("chat_server_args", c.get("chat_server_args", {}).get(os.path.basename(chat_file), ""))
 PY
 )"
 
@@ -41,6 +38,7 @@ emulate_enabled="${GZ_EMULATE:-$emulate_enabled}"                         # 1 = 
 emulate_cpus="${GZ_EMULATE_CPUS:-$emulate_cpus}"                          # parallel benches: one core set each
 emulate_memory_max_gb="${GZ_EMULATE_MEMORY_MAX_GB:-$emulate_memory_max_gb}"  # the cap is on a shared slice: raise it for several
 emulate_speed_pct="${GZ_EMULATE_SPEED_PCT:-${emulate_speed_pct:-100}}"     # per-core speed; below 100 sets CPUQuota
+reasoning="${GZ_REASONING:-off}"                                           # on | off: does the chat model think before it answers
 TAG="${GZ_RUN_TAG:-}"
 PROFILE="${GZ_PROFILE:-$runtime_profile}"
 pick_bin() { if [[ "$PROFILE" == gpu ]]; then BIN="$runtime_llama_server_gpu"; else BIN="$runtime_llama_server_cpu"; fi; }
@@ -55,7 +53,7 @@ build_cmd() {  # $1 = chat|embed  -> prints the llama-server argv
     [[ "$PROFILE" == gpu ]] && { ctx="$gpu_chat_ctx"; np="$gpu_chat_parallel"; }
     echo "$BIN" -m "$chat_model" --host 127.0.0.1 --port "$(port_of "$chat_url")" \
       -c "$ctx" -np "$np" -ngl "$ngl" -t "$chat_threads" --jinja \
-      ${chat_cache_ram_mb:+--cache-ram "$chat_cache_ram_mb"} ${chat_server_args:-} ${GZ_CHAT_EXTRA_ARGS:-}
+      ${chat_cache_ram_mb:+--cache-ram "$chat_cache_ram_mb"} --reasoning "$reasoning" ${GZ_CHAT_EXTRA_ARGS:-}
   else
     echo "$BIN" -m "$embed_model" --host 127.0.0.1 --port "$(port_of "$embed_url")" \
       --embeddings --pooling "$embed_pooling" -c "$embed_ctx" -ngl "$ngl" -t "$embed_threads"
@@ -109,7 +107,7 @@ status() {
 
 flags() {
   local help; help="$("$BIN" --help 2>&1)" || true
-  for f in --jinja --embeddings --pooling -np -ngl -c -t --host --port; do
+  for f in --jinja --reasoning --embeddings --pooling -np -ngl -c -t --host --port; do
     grep -q -- "$f" <<<"$help" && echo "ok   $f" || echo "MISSING $f"
   done
   "$BIN" --version 2>&1 | head -2
@@ -130,9 +128,9 @@ case "$cmd" in
        if [[ -f "$RUN/$what.profile" ]]; then
          p="$(tr -dc a-z <"$RUN/$what.profile")"; [[ $p == cpu || $p == gpu ]] && { PROFILE="$p"; pick_bin; }
        fi
-       # Reasoning on (Settings → Model) drops the model's --reasoning-budget flag from [chat_server_args].
-       if [[ $what == chat && -f "$RUN/chat.reasoning" && "$(tr -dc a-z <"$RUN/chat.reasoning")" == on ]]; then
-         chat_server_args="$(sed -E 's/--reasoning-budget +[^ ]+//' <<<"${chat_server_args:-}")"
+       # Settings → Model's reasoning choice is a file too (GZ_REASONING overrides it).
+       if [[ $what == chat && -z "${GZ_REASONING:-}" && -f "$RUN/chat.reasoning" ]]; then
+         r="$(tr -dc a-z <"$RUN/chat.reasoning")"; [[ $r == on || $r == off ]] && reasoning="$r"
        fi
        # shellcheck disable=SC2046
        exec $(build_cmd "$what") ;;

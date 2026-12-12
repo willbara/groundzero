@@ -58,6 +58,7 @@ async def servers(request: Request):
         return ["restart", "stop"] if up else ["start"]
 
     c, e = cfg.chat, cfg.embed
+    reasoning = srv.reasoning()
     return {
         "managed": srv.managed, "runActive": run_active, "provider": provider, "extractSince": since, "extractUntil": until,
         "gpu": srv.gpu_available(), "chatServer": chat_server,
@@ -67,9 +68,9 @@ async def servers(request: Request):
              "unit": u("app"), "process": srv.app_process(), "actions": actions("app", True)},
             {"id": "chat", "name": chat.model or c.name or "Chat model", "role": "Extracts facts and checks matched groups",
              "url": c.url, "health": chat.as_dict(), "unit": u("chat"), "actions": actions("chat", chat.state != "down"),
-             "profile": profiles["chat"], "model_bytes": _model_bytes(c.model), "reasoning": srv.reasoning(),
+             "profile": profiles["chat"], "model_bytes": _model_bytes(c.model), "reasoning": reasoning,
              "config": {"Context": c.ctx, "Parallel slots": c.parallel, "Threads": c.threads, "Max output": c.max_tokens,
-                        "Temperature": c.temperature, "Seed": c.seed, "Thinking": "off" if c.no_think else "on",
+                        "Temperature": c.temperature, "Seed": c.seed, "Thinking": "on" if reasoning["on"] else "off",
                         "Prompt": c.prompt}},
             {"id": "embed", "name": (llm.embedder.model or e.name).removesuffix("-spm"),
              "role": "Groups similar articles and facts", "url": e.url, "health": emb.as_dict(), "unit": u("embed"),

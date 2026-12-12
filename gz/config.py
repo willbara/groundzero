@@ -90,7 +90,6 @@ class ChatCfg(BaseModel):
     temperature: float = 0.1
     seed: int = 42
     timeout_s: float = 180
-    no_think: bool = True
     cache_ram_mb: int = 256       # llama-server's in-RAM prompt cache (its own default is 8192)
     prompt: str = "v14"           # extraction prompt version: a module in gz/llm/prompts/ (see docs/EXTRACTION.md)
 
@@ -117,7 +116,7 @@ class GpuCfg(BaseModel):
 class Candidate(BaseModel):
     name: str
     path: str
-    no_think: bool = False
+    no_think: bool = True   # False: start the server with reasoning on
 
 
 class Config(BaseSettings):
@@ -134,7 +133,6 @@ class Config(BaseSettings):
     embed: EmbedCfg = Field(default_factory=EmbedCfg)
     gpu: GpuCfg = Field(default_factory=GpuCfg)
     candidates: list[Candidate] = Field(default_factory=list)
-    chat_server_args: dict[str, str] = Field(default_factory=dict)  # extra llama-server flags per chat model file
 
     @classmethod
     def settings_customise_sources(cls, settings_cls: type[BaseSettings], init_settings, env_settings,

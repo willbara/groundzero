@@ -228,7 +228,7 @@ async def bench_one(cand, profile: str, cap: int, corpus: Path | None = None, pe
     cfg = get_config()
     tag = "-bench" if port == BENCH_PORT else f"-bench{port}"  # own pid and log files per parallel run
     env = {**os.environ, "GZ_CHAT_MODEL": str(model_path(cand.path)), "GZ_CHAT_URL": f"http://127.0.0.1:{port}",
-           "GZ_RUN_TAG": tag, "GZ_PROFILE": profile,
+           "GZ_RUN_TAG": tag, "GZ_PROFILE": profile, "GZ_REASONING": "off" if cand.no_think else "on",
            "GZ_EMULATE": "1", "GZ_EMULATE_CPUS": cfg.emulate.cpus, "GZ_EMULATE_MEMORY_MAX_GB": str(cfg.emulate.memory_max_gb),
            "GZ_EMULATE_SPEED_PCT": os.environ.get("GZ_EMULATE_SPEED_PCT", str(cfg.emulate.speed_pct))}
     subprocess.run([str(ROOT / "scripts" / "llama.sh"), "start", "chat"], env=env, check=True)
@@ -259,7 +259,7 @@ def main():
     ap.add_argument("--mem-gb", type=float, help="memory cap for this run (default [emulate] memory_max_gb); the cap is shared by runs in parallel")
     ap.add_argument("--no-reasoning-format", action="store_true",
                     help="omit reasoning_format: none on schema calls; needed for LFM2.5 (grammar sampler fails with it). "
-                         "Pair with GZ_CHAT_EXTRA_ARGS='--reasoning-budget 0' so the forced thinking block closes at once")
+                         "The server already starts with --reasoning off, so the thinking block closes at once")
     args = ap.parse_args()
     cfg = get_config()
     if args.prompt:

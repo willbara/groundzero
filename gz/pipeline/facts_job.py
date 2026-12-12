@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .. import repo
+from .. import repo, servers
 from ..config import Config
 from ..db import Database
 from ..llm import embed, prompts
@@ -56,7 +56,7 @@ async def options(llm: LLM, cfg: Config, settings: dict) -> ExtractOptions:
     parallel = st.slots or cfg.chat.parallel
     return ExtractOptions(model=st.model or cfg.chat.name, trunc=int(settings.get("trunc", 1500)),
                           max_tokens=cfg.chat.max_tokens, temperature=cfg.chat.temperature, seed=cfg.chat.seed,
-                          no_think=cfg.chat.no_think, slot_ctx=st.n_ctx or cfg.chat.ctx // max(1, parallel),
+                          no_think=not servers.reasoning_on(), slot_ctx=st.n_ctx or cfg.chat.ctx // max(1, parallel),
                           parallel=parallel, embed_model=cfg.embed.name)
 
 

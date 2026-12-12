@@ -105,7 +105,7 @@ function tile(s) {
   // CPU or GPU: only where there's a GPU build to choose and systemd to restart the server on it
   const prof = S.developerTools && s.profile && d.managed && d.gpu ? `<div class="seg srv-prof" role="group" aria-label="${esc(s.name)} runs on">${["cpu", "gpu"].map(p =>
     `<button type="button" data-act="srvprof" data-s="${s.id}" data-p="${p}" aria-pressed="${s.profile === p}"${busy ? " disabled" : ""}>${p.toUpperCase()}</button>`).join("")}</div>` : "";
-  // reasoning: only for a chat model that needs its thinking switched off to answer in JSON (gz/servers.py)
+  // reasoning: whether the chat model thinks before it answers, for any model (gz/servers.py)
   const think = S.developerTools && s.reasoning && d.managed ? `<div class="seg srv-prof" role="group" aria-label="${esc(s.name)} reasoning">${[[false, "Reasoning off"], [true, "Reasoning on"]].map(([on, label]) =>
     `<button type="button" data-act="srvthink" data-on="${on}" aria-pressed="${s.reasoning.on === on}"${busy ? " disabled" : ""}>${label}</button>`).join("")}</div>` : "";
   const logBtn = S.developerTools && d.managed && u ? `<button type="button" class="btn sm ghost srv-logbtn" data-act="srvlog" data-s="${s.id}" aria-expanded="${logOpen}" aria-controls="srvLog-${s.id}">${I("terminal")}Log</button>` : "";
@@ -248,7 +248,7 @@ export function serverReasoning(on, sure = false) {
   const running = ["ok", "warn", "run"].includes(stateOf(s)[0]);
   if ((running || on) && !sure) {
     openModal(`<div class="m-head"><h3>Turn reasoning ${on ? "on" : "off"}?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
-      <div class="m-body"><p style="margin:0">${on ? "The model thinks out loud before it answers. Extraction is slower, and this model then fills its reply with thinking, so the group check gets no answer. " : ""}${running ? "The chat model restarts, so runs skip fact extraction for the minute it takes to load." : "It takes effect the next time the chat model starts."}</p></div>
+      <div class="m-body"><p style="margin:0">${on ? "The model thinks before it answers when it extracts facts. That is slower, and the thinking counts against the reply's token limit, so a long answer can be cut short. Group checks and summaries stay without it. " : ""}${running ? "The chat model restarts, so runs skip fact extraction for the minute it takes to load." : "It takes effect the next time the chat model starts."}</p></div>
       <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-${TONE.chat}" data-act="srvthinkgo" data-on="${on}">${I("refresh")}${running ? "Restart with" : "Save,"} reasoning ${on ? "on" : "off"}</button></div>`);
     return;
   }

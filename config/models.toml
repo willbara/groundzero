@@ -54,11 +54,6 @@ timeout_s = 180
 # own cache still reuses the system prompt, so prompt speed is unchanged. 0 disables it.
 cache_ram_mb = 256
 
-# Extra llama-server flags for one chat model, keyed by its file name (models/chat.gguf links to one of these).
-# Nemotron 3.5 writes its reasoning into the reply unless its reasoning budget is 0; the JSON then never arrives.
-[chat_server_args]
-"NVIDIA-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf" = "--reasoning-budget 0"
-
 [embed]
 url = "http://127.0.0.1:8082"
 model = "models/embed.gguf"
@@ -78,65 +73,55 @@ chat_ctx = 8192
 chat_parallel = 2
 
 # Benchmark candidates. bench.py iterates these; each `path` must exist locally (missing files are skipped).
-# no_think: send enable_thinking=false (hybrid-reasoning models); harmless for others.
+# Every candidate runs with reasoning off (`--reasoning off`, scripts/llama.sh). no_think = false turns it on.
 # Re-run 2026-12-04: the five newest models added; entries whose files were deleted removed.
 [[candidates]]
 name = "qwen3.5-4b-q4_k_m"
 path = "models/Qwen3.5-4B-Q4_K_M.gguf"
-no_think = true
 
 [[candidates]]
 name = "gemma-4-e4b-it-q4_k_m"
 path = "models/gemma-4-E4B-it-Q4_K_M.gguf"
-no_think = true
 
 [[candidates]]
 name = "lfm3-1.7b-q8_0"
 path = "models/LFM3-1.7B-Q8_0.gguf"
-no_think = true
 
 [[candidates]]
 name = "unsloth-nemotron-3.5-bolt-e4b-ud-q3_k_xl"
 path = "models/NVIDIA-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf"
-no_think = true
 
 [[candidates]]
 name = "unsloth-qwen3.5-9b-ud-q4_k_xl"
 path = "models/Unsloth-Qwen3.5-9B-UD-Q4_K_XL.gguf"
-no_think = true
 
 [[candidates]]
 name = "granite-4.2-3b-q8_0"
 path = "models/granite-4.2-3b-Q8_0.gguf"
-no_think = true
 
 [[candidates]]
 name = "qwen3.5-2b-ud-q8_k_xl"
 path = "models/Qwen3.5-2B-UD-Q8_K_XL.gguf"
-no_think = true
 
 [[candidates]]
 name = "llama-3.2-3b-instruct-ud-q8_k_xl"
 path = "models/Llama-3.2-3B-Instruct-UD-Q8_K_XL.gguf"
-no_think = true
 
 [[candidates]]
 name = "ministral-3-3b-instruct-2512-ud-q8_k_xl"
 path = "models/Ministral-3-3B-Instruct-2512-UD-Q8_K_XL.gguf"
-no_think = true
 
 [[candidates]]
 name = "phi-4-mini-instruct-q8_0"
 path = "models/Phi-4-mini-instruct.Q8_0.gguf"
-no_think = true
 
 [[candidates]]
 name = "qwen2.5-coder-3b-instruct-q8_0"
 path = "models/Qwen2.5-Coder-3B-Instruct-Q8_0.gguf"
-no_think = true
 
 # The 4B with thinking on (2026-11-27 benchmark only; the app runs with thinking off). The thinking budget is a
 # server flag: run these (think512, think1k, think4k) with GZ_CHAT_EXTRA_ARGS="--reasoning-budget N" and room for it in --max-tokens.
+# bench.py starts a no_think = false candidate with reasoning on.
 [[candidates]]
 name = "qwen3.5-4b-q4_k_m-think512"
 path = "models/Qwen3.5-4B-Q4_K_M.gguf"
