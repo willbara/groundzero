@@ -94,10 +94,31 @@ start_one() {
   [[ -x "$BIN" ]] || { echo "llama-server not found at $BIN"; exit 1; }
   local model; [[ "$which" == chat ]] && model="$chat_model" || model="$embed_model"
   [[ -f "$model" ]] || { echo "model file missing: $model"; exit 1; }
+  build_check
   # shellcheck disable=SC2046
   nohup $(wrap) $(build_cmd "$which") >"$LOG/llama-$which$TAG.log" 2>&1 &
-  echo $! >"$pidf"
-  echo "started $which (pid $!, profile $PROFILE) → log data/logs/llama-$which$TAG.log"
+  local pid=$!
+  echo "$pid" >"$pidf"
+  # A model this build cannot load (e.g. an architecture added in a later release) exits within a second.
+  # Say so now, rather than leaving the caller to wait out its ready timeout.
+  local i
+  for ((i = 0; i < 10; i++)); do
+    if grep -q "error loading model" "$LOG/llama-$which$TAG.log" 2>/dev/null || ! kill -0 "$pid" 2>/dev/null; then
+      kill "$pid" 2>/dev/null || true; rm -f "$pidf"
+      echo "$which failed to load $model:" >&2
+      grep -m2 "error loading model" "$LOG/llama-$which$TAG.log" >&2 || tail -n 3 "$LOG/llama-$which$TAG.log" >&2
+      exit 1
+    fi
+    sleep 0.5
+  done
+  echo "started $which (pid $pid, profile $PROFILE) → log data/logs/llama-$which$TAG.log"
+}
+
+build_check() {  # warn when the binary is not the commit the config names (llama_commit)
+  local v; v="$("$BIN" --version 2>&1 | head -1)" || true
+  if [[ -n "${runtime_llama_commit:-}" && "$v" != *"commit ${runtime_llama_commit}"* ]]; then
+    echo "warning: $BIN reports '$v'; config llama_commit is ${runtime_llama_commit} (llama_build ${runtime_llama_build:-?})" >&2
+  fi
 }
 
 stop_one() {
@@ -121,6 +142,8 @@ flags() {
     grep -q -- "$f" <<<"$help" && echo "ok   $f" || echo "MISSING $f"
   done
   "$BIN" --version 2>&1 | head -2
+  build_check
+  [[ -n "${runtime_llama_commit:-}" ]] && echo "config build: ${runtime_llama_build:-?} (commit ${runtime_llama_commit})"
 }
 
 cmd="${1:-status}"; what="${2:-all}"
