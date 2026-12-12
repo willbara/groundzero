@@ -94,14 +94,13 @@ function bests(role, files) {
 const setup = p => p ? [p.profile && p.profile.toUpperCase(), p.reasoning && "reasoning on"].filter(Boolean).join(" · ") : "";
 function row(role, f, d) {
   const R = ROLES[role];
-  const tested = f.tested ? "Tested with Groundzero" : "Untested with Groundzero";
   // two icons in every row, so they line up: what the file is for (or the button to use it), then delete. Each says
   // what it is on hover (the app's tooltip) and to a screen reader (aria-label)
-  const hint = (title, meta) => `aria-label="${title}" data-tip="${esc(`<b>${title}</b><span class='m'>${meta}</span>`)}"`;
-  const state = (title, meta) => `<span class="mf-state t-${R.tone} on" role="img" ${hint(title, meta)}>${I(R.icon)}</span>`;
+  const hint = (title, meta = "") => `aria-label="${title}" data-tip="${esc(`<b>${title}</b>${meta ? `<span class='m'>${meta}</span>` : ""}`)}"`;
+  const state = title => `<span class="mf-state t-${R.tone} on" role="img" ${hint(title)}>${I(R.icon)}</span>`;
   const del = `<button type="button" class="icon-btn sm mf-del" data-act="mfdel" data-r="${role}" data-n="${esc(f.name)}" ${hint("Delete", `Frees ${size(f.size)}`)}>${I("trash")}</button>`;
-  const meta = role === "chat" ? tested : `${tested}. Its articles are embedded again on the next run`;
-  const [what, end] = f.active ? [state(R.inUse, tested), ""]
+  const meta = role === "chat" ? "" : "Its articles are embedded again on the next run";
+  const [what, end] = f.active ? [state(R.inUse), ""]
     : [`<button type="button" class="icon-btn sm mf-use" data-act="mfuse" data-r="${role}" data-n="${esc(f.name)}"${d.runActive ? " disabled" : ""} ${hint(R.use, d.runActive ? "Wait for the run to finish" : meta)}>${I(R.icon)}</button>`, del];
   const acts = `<span class="mf-slot">${what}</span><span class="mf-slot">${end}</span>`;
   const b = f.perf, cols = COLS[role];
