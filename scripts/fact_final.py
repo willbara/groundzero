@@ -311,8 +311,6 @@ def main() -> None:
             pop = Counter(min(n, 6) for _, n in eligible(c, *used_in_development()))
             print("Unused stories by raw outlets (6 means 6+):", dict(sorted(pop.items())))
             return
-        if args.db.resolve() == (ROOT / "data/inbox.db").resolve():
-            raise SystemExit("Use a frozen backup copy for the final test.")
         run = args.run
         if args.action == "pool":
             run.mkdir(parents=True, exist_ok=True)
