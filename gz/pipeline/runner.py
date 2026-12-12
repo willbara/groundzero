@@ -429,13 +429,18 @@ async def stage_extract(ctx: RunContext) -> None:
         return
     llm = _llm(ctx)
     # Planning reads and derives over the window (sync): in a worker thread, not on the event loop.
-    dset, chosen, need, waiting, feeds, follow = await _in_thread(_extract_plan, ctx)
+    dset, eligible, unchanged, skipped, need, waiting, feeds, follow = await _in_thread(_extract_plan, ctx)
+    selection = (f"Extraction this run: {len(need)} of up to {dset.cap} · {eligible} stories meet the cutoff, "
+                 f"{unchanged} unchanged" + (f", {skipped} with no readable articles" if skipped else "")
+                 + (f", {waiting} new or changed left for the next run" if waiting else ""))
+    if not need:
+        ctx.log(selection)
+        ctx.stats.update(tier_b=0, extracted=0, extract_failed=0, extract_articles=0, extract_s=0)
+        return
     opt = await facts_job.options(llm, ctx.cfg, s)
     with ctx.db.tx() as t:
         repo.run_set_model(t, ctx.run_id, opt.model, prompts.active().VERSION)
-    ctx.log(f"Extraction this run: {len(need)} of up to {dset.cap} · {len(chosen)} stories meet the cutoff, "
-            f"{len(chosen) - len(need) - waiting} unchanged"
-            + (f", {waiting} new or changed left for the next run" if waiting else "") + " · "
+    ctx.log(selection + " · "
             f"{esc(opt.model)} · prompt {prompts.active().VERSION} · trunc {opt.trunc} tokens · ctx {opt.slot_ctx} · "
             f"{opt.parallel} {'slot' if opt.parallel == 1 else 'slots'}")
     jobs = await facts_job.do_extract(ctx.db, llm, opt, need, feeds, ctx.run_id, ctx.log, ctx.progress, follow=follow)
@@ -476,12 +481,18 @@ def _extract_plan(ctx: RunContext):
     hint = facts_job.paywall_hint(ctx.db)
     follow = repo.followed(c)  # stories the user asked about ("has it moved?"): read from their newest development
     # the cap is per run: the best-ranked stories whose article set is new or changed; the rest wait for a later run
-    changed = [d for d in chosen
-               if extract.signature(facts_job.chosen_articles(ctx.db.conn, d, feeds, hint, ctx.cfg.embed.name,
-                                                              d.id in follow)[0]) !=
-               (meta[d.id]["sig"] if d.id in meta else None)]
+    changed, skipped = [], 0
+    for d in chosen:
+        picks, _ = facts_job.chosen_articles(c, d, feeds, hint, ctx.cfg.embed.name, d.id in follow)
+        if not picks:
+            skipped += 1
+        elif d.id not in meta or extract.signature(picks) != meta[d.id]["sig"]:
+            changed.append(d)
+    # A story whose last reading partly failed has no signature. It waits behind the others, so an article that
+    # fails every time can't hold a slot they need.
+    changed.sort(key=lambda d: d.id in meta and meta[d.id]["sig"] is None)
     need = changed[:dset.cap]
-    return dset, chosen, need, len(changed) - len(need), feeds, follow
+    return dset, len(chosen), len(chosen) - len(changed) - skipped, skipped, need, len(changed) - len(need), feeds, follow
 
 
 @stage("verify")

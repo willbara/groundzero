@@ -30,7 +30,7 @@ Log = Callable[..., None]
 class Job:
     result: StoryResult
     rows: list[dict]
-    sig: str
+    sig: str | None
 
     @property
     def story(self) -> Derived:
@@ -125,7 +125,9 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
                 + (f" · {reused} unchanged, not read again" if reused else "")
                 + (f" · {len(skipped)} coverage-only skipped" if skipped else "")
                 + (f' · <span class="w">{len(errs)} failed</span>' if errs else ""), "warn" if errs else "info")
-            jobs.append(Job(sr, sr.rows(), signature(picks)))
+            # Keep checked partial results visible. Without a completed signature the next run
+            # retries failed requests, reusing the successful replies already saved above.
+            jobs.append(Job(sr, sr.rows(), None if errs else signature(picks)))
         progress((i + 1) / max(1, len(stories)))
     if opt.memory and made_calls:
         with db.tx() as c:   # the server's memory now, after it has done the run's work

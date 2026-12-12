@@ -9,6 +9,7 @@ from fakellama import FakeLlama
 from fastapi.testclient import TestClient
 from llmfix import FX, router
 
+from gz import repo
 from gz.llm.services import build
 from gz.pipeline import groupcheck, summary
 from gz.server import create_app
@@ -80,6 +81,43 @@ def test_second_run_extracts_nothing_new(ex):
     r = run(client)
     assert chat.count("chat") == n and r["stats"]["extracted"] == 0
     assert any("Extraction this run: 0 of up to" in line for line in lines(r))
+
+
+def test_partial_story_retries_only_the_failed_article(ex):
+    client, chat, db = ex
+    chat.chat_replies = [{"status": 422, "message": "temporary failure"}]
+    assert run(client)["status"] == "warn"
+    failed = db.conn.execute("SELECT story_id, article_id FROM llm_calls WHERE kind='extract' AND ok=0").fetchone()
+    assert db.conn.execute("SELECT sig FROM story_facts WHERE story_id=?", (failed["story_id"],)).fetchone()[0] is None
+    before = db.conn.execute("SELECT COUNT(*) FROM llm_calls WHERE kind='extract'").fetchone()[0]
+    assert run(client)["stats"]["extracted"] == 1
+    assert db.conn.execute("SELECT COUNT(*) FROM llm_calls WHERE kind='extract'").fetchone()[0] == before + 1
+    assert db.conn.execute("SELECT sig FROM story_facts WHERE story_id=?", (failed["story_id"],)).fetchone()[0]
+
+
+def test_a_story_that_keeps_failing_does_not_hold_the_only_slot(ex):
+    client, chat, db = ex
+    assert client.put("/api/settings", json={"cap": 1}).status_code == 200
+    chat.chat_replies = [{"status": 422, "message": "this article always fails"}]
+    run(client)
+    failed = db.conn.execute("SELECT story_id FROM story_facts WHERE sig IS NULL").fetchone()[0]
+    run(client)
+    read = {r["story_id"]: r["sig"] for r in db.conn.execute("SELECT story_id, sig FROM story_facts")}
+    assert len(read) == 2 and read[failed] is None, "the next run reads another story before it tries this one again"
+
+
+def test_coverage_only_story_does_not_use_an_extraction_slot(ex):
+    client, _, db = ex
+    assert client.put("/api/settings", json={"cap": 1}).status_code == 200
+    story = FX.case["figures_story"]
+    with db.tx() as c:
+        for fid in {a.feed for a in FX.articles if a.story == story}:
+            f = repo.get_feed(c, fid)
+            repo.upsert_feed(c, f.model_copy(update={"cfg": f.cfg.model_copy(update={"paywall": "yes"})}))
+    r = run(client)
+    assert r["stats"]["extracted"] == 1
+    assert any("with no readable articles" in line for line in lines(r))
+    assert not db.conn.execute("SELECT 1 FROM llm_calls WHERE story_id=?", (story,)).fetchone()
 
 
 def test_gate_rejects_each_failure_class(cfg, pipeline_db):
