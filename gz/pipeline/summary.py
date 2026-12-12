@@ -27,12 +27,12 @@ import numpy as np
 
 from ..llm.embed import Embedder
 from ..time import DEFAULT_TZ
+from . import related
+from .verify import _fold, _lacking, check_lines, other_speaker, says
 
 # The dates the summary model reads. Fixed on purpose: Settings → Time zone does not change them, so the frozen summary
 # design and its saved cards stay as tested.
 MODEL_TZ = DEFAULT_TZ
-from . import related
-from .verify import _fold, _lacking, check_lines, other_speaker, says
 
 VERSION = "sum1"
 CANDIDATE = "sum2"

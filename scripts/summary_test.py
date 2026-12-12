@@ -1,9 +1,9 @@
 """The story summary's test on new stories (docs/research/SUMMARY.md): today's extraction, support check, group
 check and summary, run on a copy of a database, for stories no earlier step used; then what is needed to judge it.
 
-    uv run python scripts/summary_test.py data/inbox.db --inventory [--window HOURS]
+    uv run python scripts/summary_test.py data/gz.db --inventory [--window HOURS]
     scripts/llama.sh start chat     # GZ_PROFILE=gpu for speed
-    uv run python scripts/summary_test.py data/inbox.db OUT_DIR [--n 70] [--min-sources 3]
+    uv run python scripts/summary_test.py data/gz.db OUT_DIR [--n 70] [--min-sources 3]
 
 Stories: 3+ independent sources (by default) in the window ending at the cut-off, with no previously
 tested articles or facts. The whole story is excluded when any article was first seen at or after the cut-off.

@@ -1,6 +1,6 @@
 """Show how the app's memory grows with the threads that have built page data.
 
-    cp data/inbox.db /tmp/x.db   # a copy: Database() migrates what it opens
+    cp data/gz.db /tmp/x.db   # a copy: Database() migrates what it opens
     uv run python scripts/thread_memory.py /tmp/x.db --threads 1 8 32
     MALLOC_ARENA_MAX=2 uv run python scripts/thread_memory.py /tmp/x.db --threads 32
 

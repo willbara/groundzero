@@ -3,7 +3,7 @@ group check, on copies of a database, for stories no earlier step used. Only the
 cap is [chat] max_tokens. scripts/limit_test.py is the same test for the item limit.
 
     scripts/llama.sh start chat     # GZ_PROFILE=gpu
-    uv run python scripts/prompt_test.py data/inbox.db OUT_DIR --prompts v4l8 v13 [--n 40] [--seeds 42 43 44]
+    uv run python scripts/prompt_test.py data/gz.db OUT_DIR --prompts v4l8 v13 [--n 40] [--seeds 42 43 44]
                                      [--skip-dir DIR ...]
 
 Stories: 3+ independent sources in the page's window, no saved facts, none in a --skip-dir's run.json or

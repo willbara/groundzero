@@ -1,9 +1,9 @@
 """Run the story summary (gz/pipeline/summary.py) over stories with saved facts, on a copy of a database, and write
 what the model wrote, what the code check said, and the input lines, for judging.
 
-    uv run python scripts/summary_eval.py data/inbox.db OUT.json [--stories ID ...] [--limit N] [--skip N]
+    uv run python scripts/summary_eval.py data/gz.db OUT.json [--stories ID ...] [--limit N] [--skip N]
                                          [--extracted] [--candidate | --write]
-    uv run python scripts/summary_eval.py data/inbox.db --inventory
+    uv run python scripts/summary_eval.py data/gz.db --inventory
 
 Only stories with saved facts and no articles at or after the locked cut-off are used. The inventory counts them
 without loading article text or contacting a model. The copy is thrown away; --write saves each summary back into

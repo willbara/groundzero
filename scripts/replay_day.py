@@ -45,7 +45,7 @@ async def main() -> int:
     ap.add_argument("--start", required=True)
     ap.add_argument("--hours", type=float, default=24)
     ap.add_argument("--record", default=str(ROOT / "data" / "inbox-trial" / "extractions.jsonl"))
-    ap.add_argument("--db", default=str(ROOT / "data" / "inbox.db"))
+    ap.add_argument("--db", default=str(ROOT / "data" / "gz.db"))
     ap.add_argument("--out")
     a = ap.parse_args()
     start = parse_iso(a.start)

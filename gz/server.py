@@ -10,7 +10,17 @@ from fastapi.staticfiles import StaticFiles
 
 from . import auth, backups, memory, repo
 from . import settings as user_settings
-from .api import routes_data, routes_feeds, routes_groups, routes_llm, routes_models, routes_runs, routes_state, routes_user, sse
+from .api import (
+    routes_data,
+    routes_feeds,
+    routes_groups,
+    routes_llm,
+    routes_models,
+    routes_runs,
+    routes_state,
+    routes_user,
+    sse,
+)
 from .api.sse import Bus
 from .config import Config, get_config
 from .db import Database

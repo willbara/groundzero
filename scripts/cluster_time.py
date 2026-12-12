@@ -39,7 +39,7 @@ def peak_rss_mb() -> float:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--db", type=Path, default=ROOT / "data" / "inbox.db", help="database to copy (never written to)")
+    ap.add_argument("--db", type=Path, default=ROOT / "data" / "gz.db", help="database to copy (never written to)")
     ap.add_argument("--n", type=int, nargs="+", default=[100, 1000, 5000],
                     help="article counts, each the newest N in play")
     ap.add_argument("--rounds", type=int, default=3, help="timed rounds per size (the first is cold)")

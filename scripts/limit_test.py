@@ -3,7 +3,7 @@ group check, on copies of a database, for stories no earlier step used. Only the
 (640 vs 1024 tokens, as the first test, docs/research/TRIAL.md item 10).
 
     scripts/llama.sh start chat     # GZ_PROFILE=gpu
-    uv run python scripts/limit_test.py data/inbox.db OUT_DIR [--n 40] [--seeds 42 43 44] [--skip-dir DIR ...]
+    uv run python scripts/limit_test.py data/gz.db OUT_DIR [--n 40] [--seeds 42 43 44] [--skip-dir DIR ...]
 
 Stories: 3+ independent sources in the page's window, no saved facts, none in a --skip-dir's run.json, every
 article first seen before the final-test cut-off, most sources first. Writes OUT_DIR/{limit}-{seed}.json:

@@ -33,7 +33,7 @@ from gz.db import Database  # noqa: E402
 from gz.pipeline import trial  # noqa: E402
 from gz.time import parse_iso, to_iso, utc_now  # noqa: E402
 
-DB = ROOT / "data" / "inbox.db"
+DB = ROOT / "data" / "gz.db"
 FINAL_TEST_CUTOFF = "2026-12-02T06:00:00Z"  # Articles from here on are for the final test
 UNITS = ["gz-inbox", "gz-inbox-embed", "gz-inbox-chat"]
 CPU_SEC_PER_ARTICLE = 26.8  # measured on the emulated CPU target

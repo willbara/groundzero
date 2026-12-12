@@ -1,8 +1,8 @@
 """Join stories that split: list the candidates, apply the approved ones, undo any of them.
 
-    uv run python scripts/merge_stories.py report [--db data/inbox.db] [--out report.md]
-    uv run python scripts/merge_stories.py apply --db data/inbox.db --approved report.md
-    uv run python scripts/merge_stories.py undo --db data/inbox.db --event 1234
+    uv run python scripts/merge_stories.py report [--db data/gz.db] [--out report.md]
+    uv run python scripts/merge_stories.py apply --db data/gz.db --approved report.md
+    uv run python scripts/merge_stories.py undo --db data/gz.db --event 1234
 
 `report` works on a throwaway copy of the database (never the file itself) with the stored article vectors, and
 writes each proposed merge as a checklist item: both stories' headlines, the score, the shared rare names and the
@@ -92,7 +92,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("report")
-    r.add_argument("--db", default=str(ROOT / "data" / "inbox.db"))
+    r.add_argument("--db", default=str(ROOT / "data" / "gz.db"))
     r.add_argument("--out")
     a = sub.add_parser("apply")
     a.add_argument("--db", required=True)

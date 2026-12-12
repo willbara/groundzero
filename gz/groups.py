@@ -10,8 +10,8 @@ import sqlite3
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 
-from .pipeline import groupcheck
 from . import settings as user_settings
+from .pipeline import groupcheck
 from .pipeline.cluster import Params
 from .time import to_iso
 
