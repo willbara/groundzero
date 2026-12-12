@@ -51,7 +51,7 @@ The bench scores whether a quote is real (the support check in `gz/pipeline/veri
 memory. That does not say whether the facts chosen are the right ones. Two further measures:
 
 - **Coverage.** A hand-labelled set of articles lists the must-have items for each (the event, the main figure, the main
-  claim). A prompt or model is scored on how many it covers. The current set is 32 articles with 117 must-haves.
+  claim). A prompt or model is scored on how many it covers. The current set is 32 articles with 121 must-haves.
 - **Shape rules**, cheap enough to run on every bench: at most 1 fact led by a pronoun or a bare "the incident", at most
   2 dates used as figures, and at most 3 claims with no named speaker, per run.
 
@@ -71,6 +71,9 @@ only candidate that met the shape rule on every screen run (4 of 4), and it foun
 (19.5% against 13.9% for v4l8, ranges apart).
 
 **Prompt screen, limit 8** (corpus of 57 articles, the 32-article label set, GPU, seeds 42, 1, 2, 3; mean [range]):
+
+The coverage columns in this table were scored on the 117-item labels from before the 2026-12-10 audit and have not been
+re-run; the model table in [MODEL_BENCHMARKS.md](research/MODEL_BENCHMARKS.md) uses the 121-item labels.
 
 | Prompt | Change | All must-haves | Core events | Shape met | Shared facts found |
 |---|---|---|---|---|---|

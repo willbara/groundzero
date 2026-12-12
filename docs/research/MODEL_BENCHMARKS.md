@@ -18,8 +18,10 @@ in git history (see the git history of this file).
   mean and range.
 - **Timing:** one solo CPU run per model at seed 42, 12 threads on all 24 cores, with the 10 GB RAM cap. Timings from the
   earlier 6-core pin are not comparable.
-- **Coverage:** share of the 32-article draft label set's must-haves (117 items, the labels before the 2026-12-10 audit; the set now has 121 and these figures are not re-run) found in the kept facts, by keyword
-  check. It shows the key elements are present, not that each fact is right.
+- **Coverage:** share of the 32-article draft label set's must-haves (121 items, after the 2026-12-10 audit) found in the kept facts, by keyword
+  check. Scored from the saved GPU v14 runs (3–5 seeds each) with today's quote gate; core events and all must-haves are
+  the mean over seeds. The audit made labels stricter (scoped figures, required actor and predicate), so these are lower
+  than the figures published before it. Rescoring the old 117-item labels reproduced the old table to within 0.1 point. It shows the key elements are present, not that each fact is right.
 - **Shape rule** (from [EXTRACTION.md](../EXTRACTION.md)): at most 1 pronoun-led fact, 2 dates used as figures, 3 claims
   with no named speaker, per run. "3 of 3" means every seed met it.
 - **Verified:** share of proposed facts that pass the quote gate. **Dropped:** share the gate rejected.
@@ -30,17 +32,17 @@ Quality is the mean of GPU seeds, with the range in brackets. CPU time is one so
 
 | Model | File | Verified (range) | Core events | All must-haves | Shape rule | Dropped | CPU s/article | CPU peak RAM | Note |
 |---|---|---|---|---|---|---|---|---|---|
-| Unsloth Qwen3.5-9B UD-Q4_K_XL | 5.6 GB | 91.1% (90.1–91.6) | 100.0% | 85.5% | 2 of 3 | 4.0% | 71.3 | 6.82 | Best extractor measured. Breaks the shape rule on seed 42. About twice the default's CPU time. Strong-profile candidate only. |
-| **Unsloth Nemotron 3.5 Bolt E4B UD-Q3_K_XL** (default) | 4.0 GB | 89.2% (88.6–89.8) | 93.1% | 84.7% | 5 of 5 | 2.1% | 34.0 | 3.33 | Ties the previous default on verified facts (0.3 lower) and meets the shape rule on every seed. Drops fewer facts, finds more core events, uses less RAM. Larger file and slightly slower on CPU. CPU time predates the parsing fix, which changes parsing only. |
-| Qwen3.5-4B Q4_K_M | 2.6 GB | 89.5% (88.8–90.5) | 89.7% | 81.1% | 5 of 5 | 3.2% | 32.9 | 4.60 | Previous default. Smallest file that meets the shape rule on every seed, and the faster of the two tied models. |
-| Gemma-4 E4B Q4_K_M | 4.7 GB | 87.2% (87.1–87.4) | 93.1% | 88.0% | 0 of 3 | 3.1% | 42.0 | 7.28 | Highest must-have coverage, fails the shape rule (pronoun and date limits). Highest peak RAM. |
-| LFM3-1.7B Q8_0 | 1.8 GB | 87.1% (86.3–87.6) | 88.5% | 77.4% | 0 of 3 | 9.9% | 25.4 | 2.22 | Fastest and smallest, but drops 9.9% of facts and fails the shape rule. Speed fallback only. |
-| Unsloth Qwen3.5-2B UD-Q8_K_XL | 2.7 GB | 82.1% (81.0–83.5) | 90.8% | 67.0% | 0 of 3 | 9.8% | 33.8 | 3.22 | 25–38 claims per run with no named speaker. Not a candidate. |
-| Granite 4.2 3B Q8_0 | 3.7 GB | 77.1% (76.3–78.0) | 87.4% | 76.7% | 0 of 3 | 15.0% | 43.5 | 4.18 | Drops 15%. Not a candidate. |
-| Llama 3.2 3B Instruct UD-Q8_K_XL | 4.0 GB | 77.0% (75.3–79.6) | 72.4% | 53.8% | 0 of 3 | 17.7% | 35.0 | 4.77 | Lowest must-have coverage. Not a candidate. |
-| Ministral 3 3B Instruct UD-Q8_K_XL | 4.2 GB | 72.2% (70.1–73.9) | 85.1% | 72.0% | 3 of 3 | 22.5% | 55.2 | 5.00 | Meets the shape rule, but verifies only 72%. Not a candidate. |
-| Qwen2.5-Coder 3B Instruct Q8_0 | 3.1 GB | 58.0% (56.4–59.5) | 69.0% | 42.7% | 0 of 3 | 38.3% | 35.9 | 3.62 | Drops 38%. Not a candidate. |
-| Phi-4-mini Instruct Q8_0 | 3.9 GB | 56.9% (55.8–57.4) | 64.4% | 51.3% | 0 of 3 | 35.5% | 45.6 | 4.70 | Drops 36%. Not a candidate. |
+| Unsloth Qwen3.5-9B UD-Q4_K_XL | 5.6 GB | 91.1% (90.1–91.6) | 89.7% | 76.9% | 2 of 3 | 4.0% | 71.3 | 6.82 | Best extractor measured. Breaks the shape rule on seed 42. About twice the default's CPU time. Strong-profile candidate only. |
+| **Unsloth Nemotron 3.5 Bolt E4B UD-Q3_K_XL** (default) | 4.0 GB | 89.2% (88.6–89.8) | 79.3% | 72.8% | 5 of 5 | 2.1% | 34.0 | 3.33 | Ties the previous default on verified facts (0.3 lower) and meets the shape rule on every seed. Drops fewer facts, finds more core events, uses less RAM. Larger file and slightly slower on CPU. CPU time predates the parsing fix, which changes parsing only. |
+| Qwen3.5-4B Q4_K_M | 2.6 GB | 89.5% (88.8–90.5) | 71.0% | 65.6% | 5 of 5 | 3.2% | 32.9 | 4.60 | Previous default. Smallest file that meets the shape rule on every seed, and the faster of the two tied models. |
+| Gemma-4 E4B Q4_K_M | 4.7 GB | 87.2% (87.1–87.4) | 78.2% | 77.2% | 0 of 3 | 3.1% | 42.0 | 7.28 | Highest coverage of all must-haves (77.2%, 0.3 above Qwen3.5-9B), fails the shape rule (pronoun and date limits). Highest peak RAM. |
+| LFM3-1.7B Q8_0 | 1.8 GB | 87.1% (86.3–87.6) | 85.1% | 73.8% | 0 of 3 | 9.9% | 25.4 | 2.22 | Fastest and smallest, but drops 9.9% of facts and fails the shape rule. Speed fallback only. |
+| Unsloth Qwen3.5-2B UD-Q8_K_XL | 2.7 GB | 82.1% (81.0–83.5) | 74.7% | 56.5% | 0 of 3 | 9.8% | 33.8 | 3.22 | 25–38 claims per run with no named speaker. Not a candidate. |
+| Granite 4.2 3B Q8_0 | 3.7 GB | 77.1% (76.3–78.0) | 85.1% | 75.0% | 0 of 3 | 15.0% | 43.5 | 4.18 | Drops 15%. Not a candidate. |
+| Llama 3.2 3B Instruct UD-Q8_K_XL | 4.0 GB | 77.0% (75.3–79.6) | 66.7% | 52.2% | 0 of 3 | 17.7% | 35.0 | 4.77 | Lowest must-have coverage. Not a candidate. |
+| Ministral 3 3B Instruct UD-Q8_K_XL | 4.2 GB | 72.2% (70.1–73.9) | 79.3% | 64.8% | 3 of 3 | 22.5% | 55.2 | 5.00 | Meets the shape rule, but verifies only 72%. Not a candidate. |
+| Qwen2.5-Coder 3B Instruct Q8_0 | 3.1 GB | 58.0% (56.4–59.5) | 62.1% | 35.2% | 0 of 3 | 38.3% | 35.9 | 3.62 | Drops 38%. Not a candidate. |
+| Phi-4-mini Instruct Q8_0 | 3.9 GB | 56.9% (55.8–57.4) | 60.9% | 45.7% | 0 of 3 | 35.5% | 45.6 | 4.70 | Drops 36%. Not a candidate. |
 
 <p align="center">
   <img src="img/model-benchmarks-2026-12.svg" alt="Verified facts against CPU time, 11 chat models">
@@ -59,9 +61,10 @@ the Qwen3.5-9B is above 90%, and only the two 4B-class models meet the shape rul
   200-token output cap, and with reasoning on, the reasoning used up the cap, so no JSON came back. The fix is
   `--reasoning-budget 0`, set per model in `[chat_server_args]` in `config/models.toml`. With it, the 2026-12-06 check
   replayed cleanly (zero errors, see [GROUP_CHECK.md](GROUP_CHECK.md)).
-- **Qwen3.5-9B is the best extractor measured** (91.1%, every core event on every seed). It breaks the shape rule on seed
-  42 and is about twice as slow on CPU. It is a strong-profile candidate only.
-- **Gemma-4 and LFM3 fail the shape rule** on every seed. Gemma gets the most must-haves; LFM3 is the fastest.
+- **Qwen3.5-9B is the best extractor measured** (91.1% verified, 89.7% of core events on every seed). It breaks the shape
+  rule on seed 42 and is about twice as slow on CPU. It is a strong-profile candidate only.
+- **Gemma-4 and LFM3 fail the shape rule** on every seed. Gemma and Qwen3.5-9B get the most must-haves; LFM3 and
+  Granite find more core events than the default. LFM3 is the fastest.
 - **The other five new models do not beat the default**: Qwen3.5-2B, Llama 3.2 3B, Ministral 3 3B, Phi-4-mini and
   Qwen2.5-Coder 3B verify 56.9–82.1% of facts.
 - **Prompt effects are small.** Across the prompt variants tried, the spread was about as large as the seed-to-seed spread
