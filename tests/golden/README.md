@@ -93,7 +93,8 @@ Dropped 2026-12-06 to cut the repo's size, as the sheets are regenerable or kept
 sheets (regenerate with `scripts/cluster_gold.py`), `reviews/diff-REVIEW.md` (`scripts/diff_eval.py --review`),
 `reviews/diff-HOLDOUT-REVIEW.md` and `reviews/diff-CLAIMS-CHECK.md`, which held article excerpts and reader comments.
 The `*-METHOD.md` files stay. `reviews/diff-FRESH-REVIEW.md` and `diff/rows-v4-s*.json` were untracked on 2026-12-11 (they quote
-articles) and are kept locally; the history was rewritten the same day so no article text remains in it.
+articles) and are kept locally. The history was rewritten the same day to strip headlines, leads and quotes from every
+commit of these files and to drop the older review sheets and fixtures that held article text.
 
 The `diff/rows-9b-*.json` files moved to the archive drive (`golden-rows-9b/`, with checksums). The six screenshots
 that `docs/img/` held were identical to `screens_live/`, so the README now points there.
