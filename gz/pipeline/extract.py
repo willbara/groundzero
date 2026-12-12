@@ -211,6 +211,7 @@ class ExtractOptions:
     parallel: int = 1
     embed_model: str = ""        # whose saved article vectors choose what is read; "" reads newest first
     served: dict = field(default_factory=dict)  # the file, CPU or GPU and reasoning, as recorded with each call (gz/perf.py)
+    memory: Callable[[], dict | None] | None = None  # the chat server's memory, read when the work is done
 
 
 def request_key(opt: ExtractOptions, messages: list[dict], facts_schema: dict) -> str:
@@ -267,6 +268,6 @@ def record_call(c: sqlite3.Connection, run_id: int | None, story_id: str, ar: Ar
     served = served or {}
     repo.llm_call(c, run_id=run_id, story_id=story_id, article_id=ar.article.id, kind="extract", model=model,
                   file=served.get("file"), profile=served.get("profile"),
-                  reasoning=None if "reasoning" not in served else int(served["reasoning"]), items=1,
+                  reasoning=None if "reasoning" not in served else int(served["reasoning"]), items=1, ctx=served.get("ctx"),
                   prompt_tokens=ar.prompt_tokens, completion_tokens=ar.completion_tokens, prompt_ms=round(ar.prompt_ms, 1),
                   gen_ms=round(ar.gen_ms, 1), ok=0 if ar.error else 1, error=ar.error)

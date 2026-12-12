@@ -160,3 +160,21 @@ def test_turning_the_model_off_stops_a_running_server_during_a_run_only_after_th
         app.state.runner.active = None
         with app.state.db.tx() as c:
             user_settings.save(c, {**user_settings.load(c), "provider": "local", "chatServer": "always"})
+
+
+def test_switching_the_embedding_model_through_the_api_renames_what_the_embedder_stores_under(client, tmp_path):
+    from pathlib import Path
+
+    cfg = client.app.state.cfg
+    models = Path(cfg.chat.model).parent
+    for name in ("first-Q8_0.gguf", "second-F16.gguf"):
+        (models / "embedding").mkdir(parents=True, exist_ok=True)
+        (models / "embedding" / name).write_bytes(b"GGUF" + b"\0" * 64)
+    Path(cfg.embed.model).symlink_to("embedding/first-Q8_0.gguf")
+    r = client.post("/api/models/activate", json={"role": "embed", "name": "second-F16.gguf"})
+    assert r.status_code == 200 and r.json()["before"] == "first-Q8_0.gguf" and r.json()["restarted"] is False
+    assert Path(cfg.embed.model).resolve().name == "second-F16.gguf"
+    assert cfg.embed.name == "second-F16" and cfg.embed.pooling == "mean"      # no entry: the file's own name, defaults
+    assert client.app.state.llm.embedder.model == "second-F16"                  # the embedder follows at once
+    d = client.get("/api/models").json()["roles"]["embed"]
+    assert d["active"] == "second-F16.gguf" and [f["active"] for f in d["files"]] == [False, True]

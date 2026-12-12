@@ -69,6 +69,7 @@ class Embedder:
     def __init__(self, client: LlamaClient, cfg: EmbedCfg):
         self.client, self.cfg = client, cfg
         self.serving: Callable[[], dict] = dict   # the file and CPU/GPU recorded with each call (gz/perf.py)
+        self.memory: Callable[[], dict | None] = lambda: None   # the server's memory, read when a batch is done
 
     @property
     def model(self) -> str:
@@ -104,8 +105,11 @@ class Embedder:
                                        for r, v in zip(batch, m, strict=True)]).rowcount
                 repo.llm_call(c, run_id=run_id, kind="embed", model=self.model, prompt_tokens=t.prompt_tokens,
                               prompt_ms=t.wall_ms, ok=1, items=len(batch),
-                              file=served.get("file"), profile=served.get("profile"))
+                              file=served.get("file"), profile=served.get("profile"), ctx=served.get("ctx"))
             st.embedded += wrote
             if on_batch:
                 on_batch(min(i + b, len(todo)), len(todo))
+        if st.calls:
+            with db.tx() as c:
+                repo.record_memory(c, run_id, "embed", served.get("file"), self.memory())
         return st

@@ -145,6 +145,14 @@ The recommended chat model is NVIDIA Nemotron 3.5 Bolt E4B, quantised by Unsloth
 
 Without the model servers, a run still ingests and tallies coverage; it skips clustering and extraction.
 
+### Switching and comparing models
+
+**Settings → Model** has a panel for chat models and one for embedding models, each in its own colour. Either server can be pointed at another file there (it restarts on it), files can be downloaded from Hugging Face into the right folder, and files nothing uses can be deleted. A chat model starts with reasoning off; with developer tools on, a switch beside the CPU/GPU one turns it on for any model.
+
+Next to each file the page shows how it has performed **on your own runs**, not a benchmark: for chat models the share of facts whose quote was found in the article, the middle time per article, facts kept, tokens written per second and the server's peak memory; for embedding models articles per second and peak memory. The numbers come from the newest calls of each file and the setup it last ran in (CPU or GPU, reasoning, context size), so a file shows dashes until it has done a run. Memory is read from the server process when a run ends, so it appears for servers on this computer.
+
+Switching the embedding model makes the next run embed the articles in the window again, and grouping was tuned on the default one, so another model can group worse until the similarity setting is tuned for it. A model that needs its own pooling or prefixes gets an entry in `[embed_models]` in `config/models.toml` ([docs/CONFIG.md](docs/CONFIG.md)).
+
 <details>
 <summary><strong>Build llama.cpp and the embed model</strong></summary>
 

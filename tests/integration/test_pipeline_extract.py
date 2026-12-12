@@ -170,3 +170,38 @@ def test_cap_is_per_run(ex):
     assert len(saved) == cap + more
     shown = {k for k, v in client.get("/api/derived").json()["stories"].items() if v["tier"] == "B"}
     assert shown == saved
+
+
+def test_a_run_records_what_each_call_measured_and_the_servers_memory(ex, monkeypatch):
+    """Settings → Model's numbers (gz/perf.py): each call names its file and setup, verification adds the verdicts and
+    the end of extraction adds the server's memory to that run's calls."""
+    from gz import perf
+    monkeypatch.setattr(perf, "memory", lambda cfg, role: {"peak_mb": 4321, "anon_mb": 987})
+    client, chat, db = ex
+    r = run(client)
+    assert r["status"] == "ok", lines(r)
+    rows = db.conn.execute("SELECT file, profile, reasoning, items, ctx, peak_mb, anon_mb, proposed, verified FROM llm_calls "
+                           "WHERE kind='extract'").fetchall()
+    assert rows and all(x["file"] and x["profile"] in ("cpu", "gpu") and x["reasoning"] == 0 and x["items"] == 1 for x in rows)
+    assert all(x["peak_mb"] == 4321 and x["anon_mb"] == 987 and x["ctx"] for x in rows)
+    scored = [x for x in rows if x["proposed"] is not None]
+    assert scored and all(0 <= x["verified"] <= x["proposed"] for x in scored)
+    assert sum(x["verified"] for x in scored) == db.conn.execute("SELECT COUNT(*) FROM facts WHERE status='verified'").fetchone()[0]
+    s = perf.stats(db.conn, client.app.state.cfg)
+    (stat,) = [v for k, v in s.items() if k[0] == "chat"]
+    assert stat["peak_mb"] == 4321 and stat["verified_pct"] > 0 and stat["articles"] == len(rows)
+
+
+def test_embedding_calls_record_the_file_batch_size_and_memory(cfg, pipeline_db, monkeypatch):
+    import asyncio
+
+    from gz import perf
+    monkeypatch.setattr(perf, "memory", lambda cfg, role: {"peak_mb": 321, "anon_mb": 123})
+    llm = build(cfg, chat_transport=FakeLlama().transport(), embed_transport=FakeLlama(model="e5.gguf").transport())
+    ids = [r[0] for r in pipeline_db.conn.execute("SELECT id FROM articles ORDER BY id LIMIT 5")]
+    with pipeline_db.tx() as c:
+        c.execute("DELETE FROM embeddings")
+    st = asyncio.run(llm.embedder.ensure(pipeline_db, ids, run_id=None))
+    assert st.embedded == len(ids)
+    rows = pipeline_db.conn.execute("SELECT file, profile, items, ctx FROM llm_calls WHERE kind='embed' ORDER BY id DESC").fetchall()
+    assert rows and sum(r["items"] for r in rows[: st.calls]) == len(ids) and rows[0]["file"] and rows[0]["ctx"] == cfg.embed.ctx

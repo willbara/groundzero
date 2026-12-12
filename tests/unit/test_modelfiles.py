@@ -171,3 +171,32 @@ def test_the_listing_carries_what_each_file_measured(tmp_path):
     d = m.listing({("chat", TESTED["chat"]): {"articles": 12, "sec_per_article": 4.2}})
     by = {f["name"]: f["perf"] for f in d["roles"]["chat"]["files"]}
     assert by[TESTED["chat"]]["articles"] == 12 and by["Other-3B-Q8_0.gguf"] is None
+
+
+def test_a_file_with_no_entry_gets_its_own_cache_name_and_defaults():
+    cfg = Config()
+    cfg.use_embed_file("new-embed-Q8_0.gguf")
+    assert (cfg.embed.name, cfg.embed.pooling, cfg.embed.ctx, cfg.embed.batch) == ("new-embed-Q8_0", "mean", 512, 16)
+    assert cfg.embed.query_prefix == cfg.embed.passage_prefix == ""
+    cfg.use_embed_file(TESTED["embed"])                                  # the tested model has its entry
+    assert (cfg.embed.name, cfg.embed.passage_prefix) == ("multilingual-e5-small-spm", "passage: ")
+
+
+def test_tidy_leaves_alone_what_it_cannot_place(tmp_path):
+    models = tmp_path / "models"
+    (models / "chat").mkdir(parents=True)
+    elsewhere = tmp_path / "lm-studio"
+    elsewhere.mkdir()
+    (elsewhere / "Outside.gguf").write_bytes(gguf("llama"))
+    (models / "chat.gguf").symlink_to(elsewhere / "Outside.gguf")      # a link to a file outside models/
+    (models / "embed.gguf").symlink_to("Missing.gguf")                 # a link to nothing
+    (models / "Dupe.gguf").write_bytes(gguf("llama"))
+    (models / "chat" / "Dupe.gguf").write_bytes(gguf("qwen"))          # the name is taken in its folder
+    (models / ".Half.gguf.part").write_bytes(b"GGUF")                  # a download in progress
+    (models / "notes.txt").write_text("keep")
+    m = ModelFiles(Config(), root=tmp_path)
+    assert (models / "chat.gguf").resolve() == (elsewhere / "Outside.gguf").resolve()
+    assert (models / "embed.gguf").is_symlink() and not (models / "embed.gguf").exists()
+    assert (models / "Dupe.gguf").exists() and gguf("qwen") == (models / "chat" / "Dupe.gguf").read_bytes()
+    assert (models / ".Half.gguf.part").exists() and (models / "notes.txt").exists()
+    assert m.active() == {"chat": None, "embed": None}                 # nothing in the folders is in use

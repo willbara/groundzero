@@ -62,16 +62,24 @@ const size = n => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.
 // What each file has measured on this machine's own runs, one column per measure; the best among a panel's files is
 // marked, so the trade-off between accuracy, speed and memory reads across a row. Only what the page has seen is
 // shown: a file that has not run yet has dashes (gz/perf.py).
+const mem = v => v >= 1024 ? `${(v / 1024).toFixed(1)} GB` : `${v} MB`;
+// [key, heading, what it is, best is, how it reads, what the cell says on hover]
 const COLS = {
   chat: [
-    ["verified_pct", "Verified", "Facts whose quote was found word for word in the article", "max", v => `${Math.round(v)}%`],
-    ["sec_per_article", "Time", "Seconds per article", "min", v => `${v.toFixed(1)} s`],
-    ["facts_per_article", "Facts", "Facts kept per article", "max", v => v.toFixed(1)],
-    ["tok_per_s", "Speed", "Tokens written per second", "max", v => `${Math.round(v)} /s`],
+    ["verified_pct", "Verified", "Facts whose quote was found word for word in the article", "max", v => `${Math.round(v)}%`,
+      b => `${b.articles} articles; the model's facts whose quote was found word for word`],
+    ["sec_per_article", "Time", "Seconds per article (the middle one)", "min", v => `${v.toFixed(1)} s`,
+      b => `Half the articles took less. The slowest tenth took ${b.sec_slowest?.toFixed(1)} s or more${b.prompt_tok_per_s ? `. It reads ${Math.round(b.prompt_tok_per_s)} tokens a second` : ""}`],
+    ["facts_per_article", "Facts", "Facts kept per article", "max", v => v.toFixed(1), () => "Facts whose quote was found, per article"],
+    ["tok_per_s", "Speed", "Tokens written per second", "max", v => `${Math.round(v)} /s`, () => "How fast it writes its answer"],
+    ["peak_mb", "Memory", "The model server's peak memory", "min", mem,
+      b => `Peak since the server started${b.anon_mb ? `; ${mem(b.anon_mb)} of the memory in use is not the model file` : ""}`],
   ],
   embed: [
-    ["articles_per_s", "Speed", "Articles embedded per second", "max", v => `${v.toFixed(1)} /s`],
-    ["articles", "Embedded", "Articles embedded so far (the newest calls)", "max", v => v.toLocaleString("en-US")],
+    ["articles_per_s", "Speed", "Articles embedded per second", "max", v => `${v.toFixed(1)} /s`, () => "Articles turned into vectors per second"],
+    ["articles", "Embedded", "Articles embedded so far (the newest calls)", "max", v => v.toLocaleString("en-US"), () => "Over the newest calls of this file"],
+    ["peak_mb", "Memory", "The model server's peak memory", "min", mem,
+      b => `Peak since the server started${b.anon_mb ? `; ${mem(b.anon_mb)} of the memory in use is not the model file` : ""}`],
   ],
 };
 function bests(role, files) {
@@ -97,12 +105,12 @@ function row(role, f, d) {
     : [`<button type="button" class="icon-btn sm mf-use" data-act="mfuse" data-r="${role}" data-n="${esc(f.name)}"${d.runActive ? " disabled" : ""} ${hint(R.use, d.runActive ? "Wait for the run to finish" : meta)}>${I(R.icon)}</button>`, del];
   const acts = `<span class="mf-slot">${what}</span><span class="mf-slot">${end}</span>`;
   const b = f.perf, cols = COLS[role];
-  const how = [f.quant, setup(b)].filter(Boolean).join(" · ");
+  const how = [f.quant, setup(b), b?.ctx && `${b.ctx.toLocaleString("en-US")} context`, b?.failed_pct > 0 && `${Math.round(b.failed_pct)}% of calls failed`].filter(Boolean).join(" · ");
   // on a narrow card the columns fold into one line under the name
   const line = d.measured && b ? cols.filter(([k]) => b[k] != null).map(([k, name, , , show]) => `${show(b[k])} ${name.toLowerCase()}`).join(" · ") : "";
-  const cells = d.measured ? cols.map(([k, , , , show]) => {
+  const cells = d.measured ? cols.map(([k, , , , show, tip]) => {
     const v = b?.[k];
-    return `<td class="mf-num${v != null && v === d.best[k] ? " best" : ""}">${v == null ? `<span class="mf-none">–</span>` : show(v)}</td>`;
+    return `<td class="mf-num${v != null && v === d.best[k] ? " best" : ""}"${v == null ? "" : ` title="${esc(tip(b))}"`}>${v == null ? `<span class="mf-none">–</span>` : show(v)}</td>`;
   }).join("") : "";
   return `<tr class="mf-file${f.active ? " is-active" : ""}">
     <th scope="row" class="mf-who"><div class="mf-head"><b class="mf-name">${esc(f.name)}</b></div>
@@ -114,7 +122,7 @@ function table(role, files, runActive) {
   const cols = COLS[role];
   const head = `<thead><tr><th scope="col">Model</th>${measured ? cols.map(([, name, help]) => `<th scope="col" class="mf-num" title="${help}">${name}</th>`).join("") : ""}<th scope="col"><span class="sr">Actions</span></th></tr></thead>`;
   const note = !measured ? "" : files.some(f => f.perf)
-    ? `<p class="note mf-bench-note">Measured on this computer's own runs, over each file's newest calls, in the setup it last ran in. A dash means it hasn't run yet.${role === "chat" ? " <b>Verified</b>: facts whose quote was found word for word in the article. <b>Time</b>: seconds per article." : ""}</p>`
+    ? `<p class="note mf-bench-note">Measured on this computer's own runs, over each file's newest calls, in the setup it last ran in. A dash means it hasn't run yet.${role === "chat" ? " <b>Verified</b>: facts whose quote was found word for word in the article. <b>Time</b>: seconds for the middle article. <b>Memory</b>: the model server's peak. Hover a number for more." : ""}</p>`
     : `<p class="note mf-bench-note">Nothing measured yet. Each run adds to these numbers.</p>`;
   return `<div class="mf-scroll"><table class="mf-table">${head}<tbody>${files.map(f => row(role, f, { runActive, measured, best })).join("")}</tbody></table></div>${note}`;
 }

@@ -366,7 +366,7 @@ def test_model_files_show_what_each_file_measured_on_this_machine(pipeline_serve
             for _ in range(2):
                 repo.llm_call(c, run_id=None, kind="extract", model="m", file=file, profile="cpu", reasoning=0, items=1,
                               prompt_ms=prompt_ms, gen_ms=gen_ms, completion_tokens=tokens, ok=1, proposed=proposed,
-                              verified=verified)
+                              verified=verified, peak_mb=4200 if file == TESTED["chat"] else 2250, anon_mb=900)
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
         page.goto(pipeline_server + "#settings/models")
@@ -374,13 +374,14 @@ def test_model_files_show_what_each_file_measured_on_this_machine(pipeline_serve
         assert page.locator(".mf-line, .mf-bench-note").count() == 0
         page.request.put(pipeline_server + "api/settings", data={"developerTools": True})
         page.reload()
-        sync_api.expect(page.locator("#mdlFiles-chat .mf-table thead th")).to_have_text(["Model", "Verified", "Time", "Facts", "Speed", "Actions"])
+        sync_api.expect(page.locator("#mdlFiles-chat .mf-table thead th")).to_have_text(["Model", "Verified", "Time", "Facts", "Speed", "Memory", "Actions"])
         row = lambda n: page.locator("#mdlFiles-chat .mf-file", has_text=n).locator(".mf-num")  # noqa: E731
-        assert row("Qwen").all_inner_texts() == ["80%", "23.7 s", "4.0", "41 /s"]
-        assert row("Other-3B").all_inner_texts() == ["80%", "19.7 s", "4.0", "52 /s"]
-        assert row("Unused").all_inner_texts() == ["–", "–", "–", "–"]
+        assert row("Qwen").all_inner_texts() == ["80%", "23.7 s", "4.0", "41 /s", "4.1 GB"]
+        assert row("Other-3B").all_inner_texts() == ["80%", "19.7 s", "4.0", "52 /s", "2.2 GB"]
+        assert row("Unused").all_inner_texts() == ["–", "–", "–", "–", "–"]
         best = lambda n: [c.get_attribute("class").endswith("best") for c in row(n).all()]  # noqa: E731
-        assert best("Qwen") == [True, False, True, False] and best("Other-3B") == [True, True, True, True]
+        assert best("Qwen") == [True, False, True, False, False] and best("Other-3B") == [True, True, True, True, True]
+        assert "not the model file" in row("Other-3B").last.get_attribute("title")
         assert "CPU" in page.locator("#mdlFiles-chat .mf-file", has_text="Other-3B").inner_text()
         assert "Measured on this computer" in page.locator("#mdlFiles-chat .mf-bench-note").inner_text()
         assert "No embedding model files yet" in page.locator("#mdlFiles-embed").inner_text()

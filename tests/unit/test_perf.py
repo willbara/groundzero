@@ -71,3 +71,65 @@ def test_retention_keeps_each_files_newest_calls_however_old(empty_db, monkeypat
         repo.trim_history(c, utc_now() - timedelta(days=30))
         kept = dict(c.execute("SELECT file, COUNT(*) FROM llm_calls GROUP BY file"))
     assert kept == {"A.gguf": 2, "B.gguf": 2}
+
+
+def test_the_middle_time_and_the_slowest_tenth_resist_one_slow_article(empty_db):
+    with empty_db.tx() as c:
+        for ms in [1000] * 9 + [31000]:
+            call(c, None, "A.gguf", ms=ms, gen=1000)
+        s = perf.stats(c, Config())[("chat", "A.gguf")]
+    assert s["sec_per_article"] == 2.0 and s["sec_slowest"] == 32.0     # one cold start doesn't make it slow
+
+
+def test_a_busy_file_does_not_push_anothers_calls_out_of_view(empty_db):
+    with empty_db.tx() as c:
+        call(c, None, "Old.gguf", ms=1000)
+        for _ in range(perf.WINDOW + 50):
+            repo.llm_call(c, run_id=None, kind="embed", model="x", file="E.gguf", profile="cpu", items=1, prompt_ms=10, ok=1)
+        s = perf.stats(c, Config())
+    assert ("chat", "Old.gguf") in s and s[("embed", "E.gguf")]["calls"] == perf.WINDOW
+
+
+def test_the_servers_memory_is_added_to_a_runs_calls_for_that_file(empty_db):
+    with empty_db.tx() as c:
+        run = repo.run_create(c, "manual", None, None)
+        call(c, run, "A.gguf")
+        call(c, run, "B.gguf")
+        repo.record_memory(c, run, "extract", "A.gguf", {"peak_mb": 4200, "anon_mb": 900})
+        repo.record_memory(c, None, "extract", "B.gguf", {"peak_mb": 1, "anon_mb": 1})   # no run: nothing to attach to
+        s = perf.stats(c, Config())
+    assert (s[("chat", "A.gguf")]["peak_mb"], s[("chat", "A.gguf")]["anon_mb"]) == (4200, 900)
+    assert s[("chat", "B.gguf")]["peak_mb"] is None
+
+
+def test_memory_is_read_only_from_a_llama_server_process(tmp_path, monkeypatch):
+    import os
+    import subprocess
+
+    fake = tmp_path / "llama-server"
+    fake.symlink_to("/bin/sleep")
+    proc = subprocess.Popen([str(fake), "30"])
+    try:
+        monkeypatch.setattr(perf, "_server_pid", lambda cfg, role: proc.pid)
+        mem = perf.memory(Config(), "chat")
+        assert mem and mem["peak_mb"] >= 0 and mem["anon_mb"] >= 0
+        monkeypatch.setattr(perf, "_server_pid", lambda cfg, role: os.getpid())   # this test run is no model server
+        assert perf.memory(Config(), "chat") is None
+        monkeypatch.setattr(perf, "_server_pid", lambda cfg, role: None)
+        assert perf.memory(Config(), "chat") is None
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+def test_a_server_nothing_started_is_found_by_its_port():
+    import os
+    import socket
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        port = s.getsockname()[1]
+        assert perf._pid_on_port(f"http://127.0.0.1:{port}") == os.getpid()
+    assert perf._pid_on_port("http://example.org:8081") is None            # only servers on this computer
+    assert perf._pid_on_port("http://127.0.0.1:1") is None

@@ -28,4 +28,5 @@ def build(cfg: Config, chat_transport: httpx.AsyncBaseTransport | None = None,
     emb = LlamaClient(cfg.embed.url, cfg.embed.timeout_s, transport=embed_transport)
     embedder = Embedder(emb, cfg.embed)
     embedder.serving = lambda: perf.serving(cfg, "embed")
+    embedder.memory = lambda: perf.memory(cfg, "embed")
     return LLM(chat=chat, embed_client=emb, embedder=embedder)

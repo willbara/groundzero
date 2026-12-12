@@ -57,7 +57,9 @@ async def options(llm: LLM, cfg: Config, settings: dict) -> ExtractOptions:
     return ExtractOptions(model=st.model or cfg.chat.name, trunc=int(settings.get("trunc", 1500)),
                           max_tokens=cfg.chat.max_tokens, temperature=cfg.chat.temperature, seed=cfg.chat.seed,
                           no_think=not servers.reasoning_on(), slot_ctx=st.n_ctx or cfg.chat.ctx // max(1, parallel),
-                          parallel=parallel, embed_model=cfg.embed.name, served=perf.serving(cfg, "chat"))
+                          parallel=parallel, embed_model=cfg.embed.name, served={**perf.serving(cfg, "chat", st.model),
+                                      "ctx": st.n_ctx or cfg.chat.ctx},
+                          memory=lambda: perf.memory(cfg, "chat"))
 
 
 def chosen_articles(c: sqlite3.Connection, d: Derived, feeds: dict[str, Feed], hint: set[str],
@@ -84,6 +86,7 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
     sem = asyncio.Semaphore(max(1, opt.parallel))
     jobs: list[Job] = []
     trunc = ctxcut = cutoff = 0
+    made_calls = False
     for i, d in enumerate(stories):
         picks, skipped = chosen_articles(db.conn, d, feeds, hint, opt.embed_model, d.id in follow)
         cid = cluster_label(d.id)
@@ -105,6 +108,7 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
                 if ar.reused:
                     continue
                 record_call(c, run_id, d.id, ar, opt.model, opt.served)
+                made_calls = True
                 if ar.data is not None and not ar.error:
                     repo.save_model_output(c, ar.key, ar.article.id, ar.data, ar.cut_off)
         sr = StoryResult(story=d, picks=picks, skipped=skipped, articles=ars)
@@ -123,6 +127,9 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
                 + (f' · <span class="w">{len(errs)} failed</span>' if errs else ""), "warn" if errs else "info")
             jobs.append(Job(sr, sr.rows(), signature(picks)))
         progress((i + 1) / max(1, len(stories)))
+    if opt.memory and made_calls:
+        with db.tx() as c:   # the server's memory now, after it has done the run's work
+            repo.record_memory(c, run_id, "extract", opt.served.get("file"), opt.memory())
     if trunc:
         log(f'<span class="w">truncated</span> {trunc} {"article" if trunc == 1 else "articles"} to {opt.trunc} tokens '
             "(input truncation setting)")

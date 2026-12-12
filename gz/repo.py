@@ -933,6 +933,13 @@ def record_verdicts(c: sqlite3.Connection, run_id: int | None, rows: list[dict])
                   [(n[0], n[1], a, run_id) for a, n in per.items()])
 
 
+def record_memory(c: sqlite3.Connection, run_id: int | None, kind: str, file: str | None, mem: dict | None) -> None:
+    """Add the model server's memory, read when the run's work with it ended, to that run's calls on that file."""
+    if run_id is not None and mem:
+        c.execute("UPDATE llm_calls SET peak_mb=?, anon_mb=? WHERE run_id=? AND kind=? AND file IS ?",
+                  (mem["peak_mb"], mem["anon_mb"], run_id, kind, file))
+
+
 def llm_call(c: sqlite3.Connection, **cols: Any) -> None:
     cols.setdefault("at", to_iso(utc_now()))
     c.execute(f"INSERT INTO llm_calls({','.join(cols)}) VALUES({','.join('?' * len(cols))})", tuple(cols.values()))
