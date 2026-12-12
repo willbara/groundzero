@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -119,6 +120,40 @@ class Servers:
         f.write_text(profile + "\n")
         if running:
             await self.control(service, "restart", run_active)
+            return "restarting"
+        return "saved"
+
+    def reasoning_file(self) -> Path:
+        return self.run_dir / "chat.reasoning"
+
+    def reasoning(self) -> dict | None:
+        """Whether the chat model thinks before it answers. Only a model with a `--reasoning-budget` flag in
+        [chat_server_args] has a choice (it needs the flag to answer in JSON at all); for any other, None."""
+        model = Path(os.path.expanduser(self.cfg.chat.model))
+        model = (model if model.is_absolute() else ROOT / model).resolve()
+        if not re.search(r"--reasoning-budget\s+\S+", self.cfg.chat_server_args.get(model.name, "")):
+            return None
+        try:
+            on = self.reasoning_file().read_text().strip() == "on"
+        except OSError:
+            on = False
+        return {"on": on}
+
+    async def set_reasoning(self, on: bool, run_active: bool) -> str:
+        """Save the choice and restart the chat server on it if it's running."""
+        if self.reasoning() is None:
+            raise Refused("This model has no reasoning setting.")
+        if not self.managed or not self.unit_name("chat"):
+            raise Refused("This server is not run by systemd here, so it can't be controlled from the page.")
+        u = await asyncio.to_thread(self.unit, "chat")
+        running = bool(u and u.loaded and u.active in ("active", "activating"))
+        if running and run_active:
+            raise Refused("A run is in progress. Wait for it to finish.")
+        f = self.reasoning_file()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("on\n" if on else "off\n")
+        if running:
+            await self.control("chat", "restart", run_active)
             return "restarting"
         return "saved"
 

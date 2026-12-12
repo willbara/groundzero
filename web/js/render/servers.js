@@ -105,6 +105,9 @@ function tile(s) {
   // CPU or GPU: only where there's a GPU build to choose and systemd to restart the server on it
   const prof = S.developerTools && s.profile && d.managed && d.gpu ? `<div class="seg srv-prof" role="group" aria-label="${esc(s.name)} runs on">${["cpu", "gpu"].map(p =>
     `<button type="button" data-act="srvprof" data-s="${s.id}" data-p="${p}" aria-pressed="${s.profile === p}"${busy ? " disabled" : ""}>${p.toUpperCase()}</button>`).join("")}</div>` : "";
+  // reasoning: only for a chat model that needs its thinking switched off to answer in JSON (gz/servers.py)
+  const think = S.developerTools && s.reasoning && d.managed ? `<div class="seg srv-prof" role="group" aria-label="${esc(s.name)} reasoning">${[[false, "Reasoning off"], [true, "Reasoning on"]].map(([on, label]) =>
+    `<button type="button" data-act="srvthink" data-on="${on}" aria-pressed="${s.reasoning.on === on}"${busy ? " disabled" : ""}>${label}</button>`).join("")}</div>` : "";
   const logBtn = S.developerTools && d.managed && u ? `<button type="button" class="btn sm ghost srv-logbtn" data-act="srvlog" data-s="${s.id}" aria-expanded="${logOpen}" aria-controls="srvLog-${s.id}">${I("terminal")}Log</button>` : "";
   const acts = s.actions.map(a => `<button type="button" class="btn sm${a === "start" ? " tone" : " ghost"}" data-act="srv" data-s="${s.id}" data-a="${a}"${busy ? " disabled" : ""}>${I(LABEL[a][0])}${LABEL[a][1]}</button>`).join("");
   return `<article class="srv srv-${s.id} t-${TONE[s.id]} is-${dot}" aria-label="${esc(s.name)}: ${word}">
@@ -113,7 +116,7 @@ function tile(s) {
     ${metaRows}
     ${s.id === "app" ? `<dl class="srv-sched">${schedule().filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
     ${why || err ? `<p class="srv-why">${esc(why)}${err ? ` <span class="err">${esc(err)}</span>` : ""}</p>` : ""}
-    ${prof || logBtn || acts ? `<footer>${prof}${logBtn}${acts ? `<div class="srv-acts">${acts}</div>` : ""}</footer>` : ""}
+    ${prof || think || logBtn || acts ? `<footer>${prof}${think}${logBtn}${acts ? `<div class="srv-acts">${acts}</div>` : ""}</footer>` : ""}
   </article>`;
 }
 // the line from the app to a model server: solid while that server answers, broken while it doesn't. The two lines
@@ -236,6 +239,28 @@ async function setProfile(s, profile) {
     s.profile = profile;
     if (r.result === "restarting") st.srvBusy = { ...st.srvBusy, [s.id]: { word: "Restarting…", action: "restart", pid: s.unit?.pid, at: Date.now(), posted: true } };
     else toast(TONE[s.id], "cpu", `${s.name} starts on the ${profile.toUpperCase()} next time`);
+  } catch (e) { toast("rose", "alert", e.message.replace(/^PUT \S+: \d+ /, "")); }
+  loadServers();
+}
+export function serverReasoning(on, sure = false) {
+  const s = st.servers?.services.find(x => x.id === "chat");
+  if (!s?.reasoning || s.reasoning.on === on) return;
+  const running = ["ok", "warn", "run"].includes(stateOf(s)[0]);
+  if ((running || on) && !sure) {
+    openModal(`<div class="m-head"><h3>Turn reasoning ${on ? "on" : "off"}?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+      <div class="m-body"><p style="margin:0">${on ? "The model thinks out loud before it answers. Extraction is slower, and this model then fills its reply with thinking, so the group check gets no answer. " : ""}${running ? "The chat model restarts, so runs skip fact extraction for the minute it takes to load." : "It takes effect the next time the chat model starts."}</p></div>
+      <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-${TONE.chat}" data-act="srvthinkgo" data-on="${on}">${I("refresh")}${running ? "Restart with" : "Save,"} reasoning ${on ? "on" : "off"}</button></div>`);
+    return;
+  }
+  if (modal.open) modal.close();
+  setReasoning(s, on);
+}
+async function setReasoning(s, on) {
+  try {
+    const r = await api.put("/api/servers/chat/reasoning", { on });
+    s.reasoning = { on };
+    if (r.result === "restarting") st.srvBusy = { ...st.srvBusy, chat: { word: "Restarting…", action: "restart", pid: s.unit?.pid, at: Date.now(), posted: true } };
+    else toast(TONE.chat, "cpu", `Reasoning will be ${on ? "on" : "off"} when the chat model next starts`);
   } catch (e) { toast("rose", "alert", e.message.replace(/^PUT \S+: \d+ /, "")); }
   loadServers();
 }

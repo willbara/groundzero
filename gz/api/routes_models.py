@@ -129,6 +129,19 @@ class ProfileIn(BaseModel):
     profile: str
 
 
+class ReasoningIn(BaseModel):
+    on: bool
+
+
+@router.put("/servers/chat/reasoning")
+async def set_reasoning(request: Request, body: ReasoningIn):
+    try:
+        did = await request.app.state.servers.set_reasoning(body.on, run_active(request))
+    except ServerRefused as e:
+        raise refused(e) from e
+    return {"on": body.on, "result": did}
+
+
 @router.put("/servers/{service}/profile")
 async def set_profile(request: Request, service: str, body: ProfileIn):
     try:

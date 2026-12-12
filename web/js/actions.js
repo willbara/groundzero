@@ -14,7 +14,7 @@ import { dragFolder, nudgeFolder, paintPick } from "./render/folders.js";
 import { headlineResults, headlinesOneSource, moreHeadlines, openHeadlineGroup, saveHeadlinePrefs } from "./render/headlines.js";
 import { paintDetail, refreshLLM, startRun } from "./render/pipeline.js";
 import { cancelDownload, deleteFile, download, listRepo, useForChat } from "./render/models.js";
-import { loadServers, serverAction, serverProfile, setTrial, startNewOnly, toggleLog } from "./render/servers.js";
+import { loadServers, serverAction, serverProfile, serverReasoning, setTrial, startNewOnly, toggleLog } from "./render/servers.js";
 import { SHOW, filterSettings, isSettingSub, settingsScrolled, applySettings, backupNow, estimate, fromZoneInput, loadBackups, loadGroupHealth, range, rangeFill, revertAppearance, select, toggle, updateAppearance, updateSample, zoneField } from "./render/settings.js";
 import { flushSettings } from "./state.js";
 import { replaceAddress } from "./nav.js";
@@ -354,6 +354,8 @@ export function bindActions() {
       case "srvnew": startNewOnly(); break;
       case "srvprof": serverProfile(el.dataset.s, el.dataset.p); break;
       case "srvprofgo": serverProfile(el.dataset.s, el.dataset.p, true); break;
+      case "srvthink": serverReasoning(el.dataset.on === "true"); break;
+      case "srvthinkgo": serverReasoning(el.dataset.on === "true", true); break;
       case "srvlog": toggleLog(el.dataset.s); break;
       case "trial": setTrial(val === "now" ? "now" : null); break;
       case "mfuse": useForChat(el.dataset.n); break;

@@ -130,6 +130,10 @@ case "$cmd" in
        if [[ -f "$RUN/$what.profile" ]]; then
          p="$(tr -dc a-z <"$RUN/$what.profile")"; [[ $p == cpu || $p == gpu ]] && { PROFILE="$p"; pick_bin; }
        fi
+       # Reasoning on (Settings → Model) drops the model's --reasoning-budget flag from [chat_server_args].
+       if [[ $what == chat && -f "$RUN/chat.reasoning" && "$(tr -dc a-z <"$RUN/chat.reasoning")" == on ]]; then
+         chat_server_args="$(sed -E 's/--reasoning-budget +[^ ]+//' <<<"${chat_server_args:-}")"
+       fi
        # shellcheck disable=SC2046
        exec $(build_cmd "$what") ;;
   *) echo "usage: $0 start|stop|status|flags|print [chat|embed|all]"; exit 2 ;;

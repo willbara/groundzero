@@ -134,6 +134,7 @@ class Config(BaseSettings):
     embed: EmbedCfg = Field(default_factory=EmbedCfg)
     gpu: GpuCfg = Field(default_factory=GpuCfg)
     candidates: list[Candidate] = Field(default_factory=list)
+    chat_server_args: dict[str, str] = Field(default_factory=dict)  # extra llama-server flags per chat model file
 
     @classmethod
     def settings_customise_sources(cls, settings_cls: type[BaseSettings], init_settings, env_settings,

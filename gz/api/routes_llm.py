@@ -67,7 +67,7 @@ async def servers(request: Request):
              "unit": u("app"), "process": srv.app_process(), "actions": actions("app", True)},
             {"id": "chat", "name": chat.model or c.name or "Chat model", "role": "Extracts facts and checks matched groups",
              "url": c.url, "health": chat.as_dict(), "unit": u("chat"), "actions": actions("chat", chat.state != "down"),
-             "profile": profiles["chat"], "model_bytes": _model_bytes(c.model),
+             "profile": profiles["chat"], "model_bytes": _model_bytes(c.model), "reasoning": srv.reasoning(),
              "config": {"Context": c.ctx, "Parallel slots": c.parallel, "Threads": c.threads, "Max output": c.max_tokens,
                         "Temperature": c.temperature, "Seed": c.seed, "Thinking": "off" if c.no_think else "on",
                         "Prompt": c.prompt}},
