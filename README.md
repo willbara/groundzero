@@ -168,7 +168,7 @@ Build the embed file with `scripts/convert_embed.py` (the commands are at the to
 
 Export and restore are under **Settings → Data**. Restore shows what it would change before it does anything.
 
-The app makes its own copies. **Settings → Data → Backups** chooses the schedule (off, every day or Mondays), the time, how many copies to keep, and the folder. The default folder is `data/backups/` in the app's folder; a relative path starts there. Each copy is checked before it is kept and has a `.sha256` file beside it. A copy missed while the app was off is made when it starts. Copies hold the articles, settings and sources, not pictures. Run one by hand with the **Back up now** button, or with `uv run python scripts/backup_db.py`. A copy on the same disk does not survive that disk, so copy the newest one somewhere else too.
+The app makes its own copies. **Settings → Data → Backups** chooses the schedule (off, every day or Mondays), the time, how many copies to keep (7 by default; each is about the size of the database, and the page shows their total), and the folder. The default folder is `data/backups/` in the app's folder; a relative path starts there. Each copy is checked before it is kept and has a `.sha256` file beside it. A copy missed while the app was off is made when it starts. Copies hold the articles, settings and sources, not pictures. Run one by hand with the **Back up now** button, or with `uv run python scripts/backup_db.py`. A copy on the same disk does not survive that disk, so copy the newest one somewhere else too.
 
 To put a downloaded database in place, stop the app, move the old database and its `-wal` and `-shm` files aside together, copy the download to `data/gz.db`, and start again.
 

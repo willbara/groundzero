@@ -247,7 +247,7 @@ def run_now(db: Database, values: dict[str, Any], *, scheduled: bool = False,
             when: datetime | None = None) -> dict[str, Any]:
     """Take one copy with the folder and retention in `values` (the saved settings). Returns the status it recorded."""
     d = folder(values.get("backupDir", ""))
-    keep = int(values.get("backupKeep", 14))
+    keep = int(values.get("backupKeep", 7))
     stamp = (when or utc_now()).isoformat()  # the scheduler passes its own clock, so the back-off compares like with like
     err = check_folder(d)
     try:

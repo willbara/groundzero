@@ -16,6 +16,7 @@ def test_backup_status_copy_and_checksum_through_the_api(seeded_db, tmp_path):
         status = client.get("/api/backups").json()
         assert status["dir"] == str(folder) and status["error"] == ""
         assert status["default"].endswith("data/backups") and status["copies"] == [] and status["last"] is None
+        assert status["totalBytes"] == 0
         assert status["next"] is not None and status["every"] == "Daily" and status["at"] == "03:30"
 
         made = client.post("/api/backups").json()
@@ -24,6 +25,7 @@ def test_backup_status_copy_and_checksum_through_the_api(seeded_db, tmp_path):
         status = client.get("/api/backups").json()
         assert [c["name"] for c in status["copies"]] == [made["file"]]
         assert status["copies"][0]["checksum"] == "ok"
+        assert status["totalBytes"] == status["copies"][0]["bytes"] > 0
         assert status["last"]["ok"] is True and status["last"]["file"] == made["file"]
 
 

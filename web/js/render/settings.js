@@ -325,6 +325,7 @@ function backupsBody() {
       ${item("Folder", "Empty uses data/backups in the app's folder. A relative path starts from the app's folder. The folder is made if it is missing.", `<input class="bk-input" type="text" data-setting="backupDir" value="${esc(S.backupDir)}" placeholder="${esc(b.default)}" spellcheck="false" aria-label="Folder for copies">`, "bk-wide")}
     </div>
     <h4 class="bk-sub">Copies in this folder</h4>
+    ${b.copies?.length ? `<p class="note">Together they take ${bytes(b.totalBytes)}.</p>` : ""}
     ${copies}
     <p class="note">A copy holds the articles, settings and sources. Pictures and icons are not in it.</p>
   </div>`;

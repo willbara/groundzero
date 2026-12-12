@@ -23,7 +23,7 @@ export const DEFAULTS = {
   fetchTimeout: 0, fetchTotal: 0, fetchPerHost: 0, fetchGap: 0, fetchPages: 0, fetchImages: 0,
   headlineImages: true, staleAfter: 48,
   folderTones: {}, folderRules: {}, mute: [],
-  muteStories: [], muteMode: "fold", alerts: [], alertMin: 3, alertDesktop: false, follow: [], chatServer: "always", backupEvery: "Daily", backupAt: "03:30", backupKeep: 14, backupDir: "",
+  muteStories: [], muteMode: "fold", alerts: [], alertMin: 3, alertDesktop: false, follow: [], chatServer: "always", backupEvery: "Daily", backupAt: "03:30", backupKeep: 7, backupDir: "",
   folderOrder: [],
   sideCollapsed: false, syncRead: true, syncStars: true,
 };

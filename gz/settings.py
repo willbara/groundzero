@@ -40,7 +40,7 @@ DEFAULTS: dict[str, Any] = {
     "muteStories": [], "muteMode": "fold", "alerts": [], "alertMin": 3, "alertDesktop": False, "follow": [],
     "chatServer": "always",  # Settings → Model: "runs" stops the chat server between runs (gz/keeper.py)
     # Settings → Data → Backups (gz/backups.py). "" for the folder means data/backups inside the repo.
-    "backupEvery": "Daily", "backupAt": "03:30", "backupKeep": 14, "backupDir": "",
+    "backupEvery": "Daily", "backupAt": "03:30", "backupKeep": 7, "backupDir": "",
     "folderOrder": [],  # folder ids in the order they were dragged into; any not listed follow, A to Z
     "mySources": [],  # feeds you read; Blindspots lists what they missed
     "sideCollapsed": False, "syncRead": True, "syncStars": True,

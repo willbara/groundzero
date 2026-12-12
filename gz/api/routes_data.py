@@ -73,11 +73,12 @@ def backups_status(db: Database = Depends(deps.db), cfg: Config = Depends(deps.c
         feeds = backups.has_feeds(c)
     zone = user_settings.zone(values, cfg.time.display_tz)
     err = backups.check_folder(d)
+    copies = backups.list_copies(d)
     nxt = backups.next_slot(utc_now(), values["backupEvery"], values["backupAt"], zone)
     return {"dir": str(d), "default": str(backups.DEFAULT_DIR), "error": err or "", "every": values["backupEvery"],
             "at": values["backupAt"], "keep": values["backupKeep"], "zone": zone,
             "next": nxt.isoformat() if nxt else None, "feeds": feeds, "last": last,
-            "copies": backups.list_copies(d)[:40]}
+            "copies": copies[:40], "totalBytes": sum(c["bytes"] for c in copies)}
 
 
 @router.post("/backups")
