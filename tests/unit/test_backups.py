@@ -137,7 +137,7 @@ def test_only_the_newest_copies_are_kept_and_their_checksums_go_too(tmp_path):
         dest.mkdir(exist_ok=True)
         p = dest / f"gz-{stamp}.db"
         p.write_bytes(src.read_bytes())
-        (dest / (p.name + ".sha256")).write_text("x")
+        (dest / (p.name + ".sha256")).write_text(backups._sha256(p))
         names.append(p.name)
     gone = backups.prune(dest, keep=2)
     assert gone == names[:2]
@@ -151,6 +151,39 @@ def test_a_copy_with_a_wrong_checksum_is_reported_not_hidden(tmp_path):
     out.write_bytes(out.read_bytes() + b"x")  # changed after it was written
     assert backups.verify(out) == "bad"
     assert backups.list_copies(dest)[0]["checksum"] == "bad"
+
+
+def test_retention_keeps_the_newest_copy_in_the_same_second(empty_db, tmp_path, monkeypatch):
+    dest = tmp_path / "copies"
+    monkeypatch.setattr(backups.time, "strftime", lambda _: "20261211-120000")
+    first = backups.take(empty_db.path, dest, keep=1)
+    second = backups.take(empty_db.path, dest, keep=1)
+    assert second.name.endswith("-2.db") and second.is_file()
+    assert not first.exists()
+    assert backups.verify(second) == "ok"
+
+
+def test_retention_goes_by_the_time_in_the_name_not_the_files_own(tmp_path):
+    names = [f"gz-2026120{n}-030000.db" for n in (1, 2, 3)]
+    for age, name in enumerate(names):   # as after copying the folder to another disk: the newest copy looks oldest
+        p = tmp_path / name
+        p.write_bytes(name.encode())
+        (tmp_path / f"{name}.sha256").write_text(backups._sha256(p))
+        os.utime(p, (1_800_000_000 - age, 1_800_000_000 - age))
+    assert backups.prune(tmp_path, keep=1) == names[:2]
+    assert (tmp_path / names[2]).exists()
+
+
+def test_unchecked_file_cannot_replace_the_latest_good_copy(empty_db, tmp_path):
+    dest = tmp_path / "copies"
+    good = backups.take(empty_db.path, dest, keep=1)
+    bad = dest / "gz-20261212-230000.db"
+    bad.write_bytes(b"incomplete database")
+    assert backups.last_copy(empty_db.conn, dest)["file"] == good.name
+    assert backups.last_good_at(empty_db.conn, dest) == datetime.fromtimestamp(good.stat().st_mtime, UTC)
+    assert backups.prune(dest, keep=1) == []
+    good.write_bytes(b"damaged")
+    assert backups.last_good_at(empty_db.conn, dest) is None
 
 
 def test_run_now_records_the_result_and_the_last_good_copy_time(empty_db, tmp_path):

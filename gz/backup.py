@@ -350,7 +350,7 @@ def _settings(c: sqlite3.Connection, data: dict, folder_map: dict[str, str], new
 
 def copy_database(src: Path, out: Path) -> None:
     """A whole, checked copy in one file, safe to take while the app is writing (SQLite's backup API)."""
-    with closing(sqlite3.connect(src)) as s, closing(sqlite3.connect(out)) as d:
+    with closing(sqlite3.connect(src.resolve().as_uri() + "?mode=ro", uri=True)) as s, closing(sqlite3.connect(out)) as d:
         s.backup(d)
         d.execute("PRAGMA journal_mode = DELETE")  # nothing left in a log beside the file
         ok = d.execute("PRAGMA integrity_check").fetchone()[0]

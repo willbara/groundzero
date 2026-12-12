@@ -461,7 +461,7 @@ def test_copies_kept_takes_any_whole_number_from_1_to_365(pipeline_server, tmp_p
             page.request.post(pipeline_server + "api/backups")
         page.locator(".bk-keep").fill("1")                                # fewer than are in the folder
         page.locator(".bk-keep").press("Enter")
-        sync_api.expect(page.locator(".bk-prune")).to_contain_text("3 copies are in the folder: the next backup deletes the 2 oldest")
+        sync_api.expect(page.locator(".bk-prune")).to_contain_text("The next backup deletes the 3 oldest checked copies")
         page.locator(".bk-keep").fill("3")                                # as many as there are: nothing to delete
         page.locator(".bk-keep").press("Enter")
         sync_api.expect(page.locator(".bk-prune")).to_have_count(0)
