@@ -25,6 +25,7 @@ from ..ingest import fetch as ingest_fetch
 from ..ingest import files, fulltext, icons, images
 from ..ingest.ssrf import Guard, Resolver
 from ..llm import embed, prompts
+from ..llm.client import LLMError
 from ..time import to_iso, utc_now
 from . import cluster, extract, facts_job, trial
 from .digest import Settings as DigestSettings
@@ -339,7 +340,12 @@ async def stage_embed(ctx: RunContext) -> None:
     todo = len(embed.missing(c, llm.embedder.model, ids))
     ctx.log(f"embed {todo} of {len(ids)} articles in the window · {esc(llm.embedder.model)} · "
             f"{esc(llm.embed_client.base)}" + (" · rest cached" if todo < len(ids) else ""))
-    st = await llm.embedder.ensure(ctx.db, ids, ctx.run_id, on_batch=lambda d, n: ctx.progress(d / max(1, n)))
+    try:
+        st = await llm.embedder.ensure(ctx.db, ids, ctx.run_id, on_batch=lambda d, n: ctx.progress(d / max(1, n)))
+    except LLMError as e:
+        ctx.services["embed_unavailable"] = True
+        ctx.log(f"Embedding unavailable: {esc(str(e))}. New articles stay in Headlines until they can be grouped.", "warn")
+        return
     ctx.stats.update(embedded=st.embedded, embed_calls=st.calls, embed_ms=round(st.ms))
     if st.calls:
         ctx.log(f"{st.embedded} embedded in {st.calls} calls · {st.ms / max(1, st.embedded):.0f} ms per article")
@@ -349,6 +355,9 @@ async def stage_embed(ctx: RunContext) -> None:
 
 @stage("cluster")
 async def stage_cluster(ctx: RunContext) -> None:
+    if ctx.services.get("embed_unavailable"):
+        ctx.log("Grouping will resume when the embedding server is available.")
+        return
     # Sync SQLite and vector work: in a worker thread so the event loop keeps serving pages and events.
     await _in_thread(_cluster, ctx)
 

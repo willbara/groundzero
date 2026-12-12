@@ -143,7 +143,7 @@ Models run under llama.cpp, pinned to commit `12d47ba`. Everything lives in the 
 
 The recommended chat model is NVIDIA Nemotron 3.5 Bolt E4B, quantised by Unsloth (UD-Q3_K_XL). Download `NVIDIA-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf` from [unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF](https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF) into `models/chat/`, then link it as `models/chat.gguf` (`ln -s chat/<file> models/chat.gguf`), or pick it under **Settings → Model**. The embed model is [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small), which you build yourself from the official weights because the prebuilt conversions are unusable. Start both with `scripts/llama.sh start` (also `status`, `stop` and `flags`). See [docs/research/MODEL_BENCHMARKS.md](docs/research/MODEL_BENCHMARKS.md) for model comparisons.
 
-Without the model servers, a run still ingests and tallies coverage; it skips clustering and extraction.
+Without model servers, a run still fetches feeds and tallies existing groups. New articles appear in All headlines and wait for the embedding server before joining stories. Fact extraction needs the chat server.
 
 ### Switching and comparing models
 

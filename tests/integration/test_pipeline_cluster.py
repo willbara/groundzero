@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from feedfix import fake_resolver, seed_feeds
 from test_ingest import FeedServer
 
+from gz import repo
 from gz.llm.services import build
 from gz.pipeline import runner
 from gz.server import create_app
@@ -61,17 +62,33 @@ def test_cluster_pipeline_and_cached_embeddings(pipe):
     assert any("rest cached" in ln["html"] for ln in r2["log"])
 
 
-def test_embed_server_down_fails_stage_cleanly(pipe):
+def test_embed_server_down_leaves_headlines_waiting_and_still_tallies(pipe):
     client, emb, db = pipe
     emb.up = False
     r = run(client)
-    assert r["status"] == "err"
+    assert r["status"] == "warn"
     lines = [ln["html"] for ln in r["log"]]
-    assert any("embed failed" in ln and "unreachable" in ln for ln in lines), lines
-    assert not any(ln.startswith("cluster ") for ln in lines), "later stages must not run after embed fails"
+    assert any("Embedding unavailable" in ln and "unreachable" in ln for ln in lines), lines
+    assert not any(ln.startswith("cluster ") for ln in lines)
+    assert any("syndication:" in ln and "tally" in ln for ln in lines), lines
+    newest = repo.list_articles(db.conn)[-1]
+    assert any(a["id"] == newest.id and a["s"] is None for a in
+               client.get("/api/state", params={"asof": newest.at.isoformat()}).json()["articles"])
     assert client.get("/api/healthz").json() == {"ok": True}
     emb.up = True
     assert run(client)["status"] == "ok"
+
+
+def test_wrong_embedding_model_never_populates_the_selected_cache(pipe):
+    client, emb, db = pipe
+    state = client.app.state
+    state.llm.embedder.expected_file = "selected-file.gguf"
+    r = run(client)
+    assert r["status"] == "warn" and any("not selected-file.gguf: restart it" in ln["html"] for ln in r["log"])
+    assert not db.conn.execute("SELECT 1 FROM embeddings").fetchone()
+    emb.model = "selected-file.gguf"
+    assert run(client)["status"] == "ok"
+    assert db.conn.execute("SELECT 1 FROM embeddings").fetchone()
 
 
 def test_llm_status(pipe):

@@ -42,12 +42,17 @@ init_db() {
 case "${1:-status}" in
   start)
     init_db
-    if [[ "$(health http://127.0.0.1:8082/health)" != 200 ]]; then unit gz-inbox-embed 1G "$ROOT/scripts/llama.sh" run embed; fi
-    wait_for http://127.0.0.1:8082/health
+    if [[ "$(health http://127.0.0.1:8082/health)" != 200 ]]; then
+      if scripts/llama.sh available embed; then
+        unit gz-inbox-embed 1G "$ROOT/scripts/llama.sh" run embed || echo "Could not start embeddings. Starting the inbox anyway."
+      else
+        echo "Embedding files are unavailable. Starting the inbox without grouping."
+      fi
+    fi
     # outside a trial the chat URL points at a port nothing uses, so a chat server started for experiments is never
     # picked up
     chat_url=http://127.0.0.1:8099
-    if trial_on; then
+    if [[ -f "$DB" ]] && trial_on; then
       chat_url="http://127.0.0.1:$CHAT_PORT"
       unit gz-inbox-chat 10G -E GZ_PROFILE="${GZ_INBOX_CHAT:-gpu}" -E GZ_CHAT_URL="$chat_url" \
         "$ROOT/scripts/llama.sh" run chat
