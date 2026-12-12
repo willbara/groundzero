@@ -321,7 +321,7 @@ function backupsBody() {
     <div class="bk-grid">
       ${item("Schedule", "Copies are checked before they are kept. A copy missed while the app was off is made when it starts.", segSet("backupEvery", [["Off", "Off"], ["Daily", "Every day"], ["Weekly", "Mondays"]]))}
       ${item("Time", "Local time, in the time zone above.", `<input class="bk-input bk-time" type="time" data-setting="backupAt" value="${esc(S.backupAt)}" aria-label="Time of the copy">`)}
-      ${item("Copies kept", "The oldest copy is deleted when a new one is made.", segSet("backupKeep", [[7, "7"], [14, "14"], [30, "30"], [90, "90"]]))}
+      ${item("Copies kept", "The oldest copy is deleted when a new one is made.", segSet("backupKeep", [[7, "7"], [14, "14"], [30, "30"], [90, "90"]]) + `<input class="bk-input bk-keep" type="number" min="1" max="365" step="1" inputmode="numeric" data-setting="backupKeep" value="${[7, 14, 30, 90].includes(+S.backupKeep) ? "" : esc(S.backupKeep)}" placeholder="Other" aria-label="Number of copies to keep, if not one of these"${[7, 14, 30, 90].includes(+S.backupKeep) ? "" : ` aria-pressed="true"`}>`)}
       ${item("Folder", "Empty uses data/backups in the app's folder. A relative path starts from the app's folder. The folder is made if it is missing.", `<input class="bk-input" type="text" data-setting="backupDir" value="${esc(S.backupDir)}" placeholder="${esc(b.default)}" spellcheck="false" aria-label="Folder for copies">`, "bk-wide")}
     </div>
     <h4 class="bk-sub">Copies in this folder</h4>

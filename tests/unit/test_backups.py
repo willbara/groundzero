@@ -212,9 +212,12 @@ def test_display_zone_must_be_a_real_zone():
 def test_backup_settings_are_checked():
     assert settings.validate({"backupAt": "03:30", "backupEvery": "Weekly", "backupKeep": 30}) == \
         {"backupAt": "03:30", "backupEvery": "Weekly", "backupKeep": 30}
-    for bad in ({"backupAt": "25:00"}, {"backupAt": "3:30"}, {"backupEvery": "Hourly"}, {"backupKeep": 5}):
+    for bad in ({"backupAt": "25:00"}, {"backupAt": "3:30"}, {"backupEvery": "Hourly"}, {"backupKeep": 0},
+                {"backupKeep": 366}, {"backupKeep": 7.5}, {"backupKeep": "7"}, {"backupKeep": True}):
         with pytest.raises(settings.SettingsError):
             settings.validate(bad)
+    for n in (1, 5, 21, 365):                                      # any whole number of copies, not just the presets
+        assert settings.validate({"backupKeep": n}) == {"backupKeep": n}
 
 
 def test_a_failed_scheduled_copy_is_retried_after_the_back_off_not_every_check(empty_db, tmp_path):

@@ -425,7 +425,12 @@ export function bindActions() {
       const key = el.dataset.setting;
       // a time the copy schedule cannot use is put back, not sent (the server would refuse the whole save)
       if (key === "backupAt" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(el.value)) { el.value = S[key]; toast("amber", "alert", "Enter a time as HH:MM, 24 hours."); return; }
-      S[key] = el.value; save();
+      if (key === "backupKeep") {   // any whole number of copies, 1 to 365
+        const n = Number(el.value);
+        if (!Number.isInteger(n) || n < 1 || n > 365) { el.value = [7, 14, 30, 90].includes(+S[key]) ? "" : S[key]; toast("amber", "alert", "Keep a whole number of copies from 1 to 365."); return; }
+        S[key] = n;
+      } else S[key] = el.value;
+      save();
       flushSettings().then(ok => { if (ok && key === "displayTz") location.reload(); else if (ok) loadBackups(); });
     }
     else if (el.dataset?.coverage) {

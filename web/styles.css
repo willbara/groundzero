@@ -2118,6 +2118,9 @@ a.h:hover { color: var(--tone-ink); }
 .bk-input { width: 100%; height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line-2); background: rgba(127, 127, 127, .05); color: var(--text); font: 13px var(--mono); outline: none; color-scheme: light dark; }
 .bk-input:focus { border-color: var(--tone-line); box-shadow: 0 0 0 3px var(--tone-soft); }
 .bk-time { width: auto; min-width: 150px; }
+.bk-ctl:has(.bk-keep) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 0; }
+.bk-keep { width: 92px; margin-left: 10px; text-align: center; }
+.bk-keep[aria-pressed="true"] { border-color: var(--tone-line); background: var(--tone-soft); color: var(--text-strong); font-weight: 700; }
 .bk-sub { margin: 8px 0 0; font: 500 12px var(--font); color: var(--faint); }
 .bk-list { list-style: none; margin: 0; padding: 0; border-radius: 12px; border: 1px solid var(--line-2); overflow: hidden; font-size: 13px; font-variant-numeric: tabular-nums; }
 .bk-list li { display: grid; grid-template-columns: minmax(0, 1fr) 90px 170px; gap: 14px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--line); }

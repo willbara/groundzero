@@ -431,3 +431,29 @@ def test_refresh_all_shows_the_count_before_posting(pipeline_server):
         assert requests[-1][1] == {**requests[-2][1], "all_articles": ["true"], "expected_pages": ["32"]}
         browser.close()
     assert not errors, errors
+
+
+@pytest.mark.ui
+def test_copies_kept_takes_any_whole_number_from_1_to_365(pipeline_server):
+    """Settings → Data → Backups: the presets, and a box of the user's own for any other count."""
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, pipeline_server)
+        page.goto(pipeline_server + "#settings/data")
+        box = page.locator(".bk-keep")
+        sync_api.expect(box).to_be_visible()
+        sync_api.expect(page.locator('[data-k="backupKeep"][aria-pressed="true"]')).to_have_text("7")
+        assert box.input_value() == ""                                    # a preset is in use: the box is empty
+        with page.expect_response(lambda r: r.request.method == "PUT" and "api/settings" in r.url):
+            box.fill("21")
+            box.press("Enter")
+        assert page.request.get(pipeline_server + "api/settings").json()["backupKeep"] == 21
+        page.reload()
+        sync_api.expect(page.locator(".bk-keep")).to_have_value("21")
+        sync_api.expect(page.locator('[data-k="backupKeep"][aria-pressed="true"]')).to_have_count(0)
+        page.locator(".bk-keep").fill("0")                                # out of range: put back, not sent
+        page.locator(".bk-keep").press("Enter")
+        sync_api.expect(page.locator(".bk-keep")).to_have_value("21")
+        page.locator('[data-k="backupKeep"][data-val="30"]').click()      # a preset again
+        sync_api.expect(page.locator(".bk-keep")).to_have_value("")
+        browser.close()
+    assert not errors, errors

@@ -81,7 +81,6 @@ CHOICES = {
     "muteMode": {"fold", "hide"},
     "chatServer": {"always", "runs"},
     "backupEvery": {"Off", "Daily", "Weekly"},
-    "backupKeep": {7, 14, 30, 90},  # copies kept; the oldest go first
     "alertMin": {2, 3, 5, 8},  # independent outlets a matching story needs before it alerts
 }
 # which [ingest] value each fetching limit stands in for
@@ -90,7 +89,9 @@ INGEST = {"fetchTimeout": "timeout_s", "fetchTotal": "total_concurrency", "fetch
           "fetchImages": "images_max_per_run"}
 # Bounds, with an optional step measured from the lower bound.
 RANGES = {"minSources": (2, 10), "cutoff": (2, 8), "cap": (1, 30), "sim": (0.5, 0.99), "trunc": (100, 8000), "grain": (0, 1), "glow": (0, 2),
-          "hue": (0, 360), "sat": (0, 100), "uiScale": (90, 120, 5)}
+          "hue": (0, 360), "sat": (0, 100), "uiScale": (90, 120, 5),
+          "backupKeep": (1, 365)}  # copies kept, a whole number; the oldest go first
+WHOLE = {"backupKeep"}
 # Removed settings: the API-key option, ntfy notifications, and "perFolder" (folders are now always grouped apart). A page loaded before
 # they went still sends them when it saves, and refusing them would lose that save, so they are ignored. A key itself ("apiKey") is refused: it must not seem to be stored.
 RETIRED = {"apiProvider", "apiBase", "apiModel", "perFolder", "ntfy", "ntfyChanges"}
@@ -126,6 +127,8 @@ def _typed(k: str, v: Any) -> Any:
         lo, hi, *steps = RANGES.get(k, (float("-inf"), float("inf")))
         if not lo <= v <= hi:
             raise SettingsError(f"{k}: {v} outside {lo}–{hi}")
+        if k in WHOLE and v != int(v):
+            raise SettingsError(f"{k}: expected a whole number")
         if steps and (v - lo) % steps[0]:
             raise SettingsError(f"{k}: must be in steps of {steps[0]} from {lo}")
         return v
