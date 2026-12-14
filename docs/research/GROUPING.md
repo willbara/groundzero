@@ -1,6 +1,6 @@
 # Grouping research
 
-Status: **parked** (2026-12-03; one more attempt at split stories failed on 2026-12-14). Code: `gz/pipeline/cluster.py`. Open items are listed at the end of the status notes.
+Status: **parked** (2026-12-03; on 2026-12-14 another attempt at split stories and two at standalone pages missed their marks). Code: `gz/pipeline/cluster.py`. Open items are listed at the end of the status notes.
 Earlier runs and full tables are in git history (`git log -- docs/research/GROUPING.md`).
 
 ## Where it stands
@@ -48,6 +48,28 @@ brings in more. Any new joining rule needs a blind check of fresh joins as well 
 
 **Today's grouping on the same fresh articles:** 12 of 50 sampled pairs were wrong. The largest news groups looked
 right. Two of the clearest bad groups were evergreen lists and shopping guides that the standalone rules miss.
+
+## Keeping lists, shopping pages and digests apart (2026-12-14): not adopted
+
+Pages about no single story sometimes group with each other. Two rounds of extra `stands_alone` rules missed the mark of
+70% caught. Catches are pages that today's code groups and the rules leave alone.
+
+| Round | Rules | Caught on held-out articles | New matches that were right |
+|---|---|---|---|
+| 1 (3,865 articles) | Titles only, all kinds together | 10 of 25 (40%) | 52 of 53 |
+| 2 (5,296 articles) | Lists and viewing picks | 14 of 23 (61%) | 94 of 94 |
+| 2 | Shopping guides and price posts, with the article's opening | 32 of 64 (50%) | 71 of 73 |
+| 2 | Recurring digests | 5 of 23 (22%) | 5 of 5 |
+
+- **A second reviewer's blind labels agree on round 2:** 15 of 25, 31 of 56 and 5 of 9. What counts as a digest is the main disagreement.
+- **Side effects in round 2.** Reports left without their group: 1 for lists, 3 for shopping, 2 for digests (mark: at most 1).
+  Removing pages can also cause a new join: one viewing roundup moved into a story about a show it named.
+- **The gain is small.** Of 3,349 grouped pairs, the list rules removed 10, shopping 76 and digests 5.
+- **Weak signals.** Affiliate notices, sale words in the URL and prices in the opening also appear on ordinary news.
+- **The held-out articles share a holiday week with the development ones**, so they say little about the rest of the year.
+
+**Fixed along the way** (`cba6b3c`): guide pages ("How to watch…") stood alone on arrival, but later runs could add articles to
+them. Arrival, saved stories and merging now use the same check.
 
 ## Where to pick it up
 
