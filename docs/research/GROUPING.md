@@ -1,6 +1,6 @@
 # Grouping research
 
-Status: **parked** (2026-12-03). Code: `gz/pipeline/cluster.py`. Open items are listed at the end of the status notes.
+Status: **parked** (2026-12-03; one more attempt at split stories failed on 2026-12-14). Code: `gz/pipeline/cluster.py`. Open items are listed at the end of the status notes.
 Earlier runs and full tables are in git history (`git log -- docs/research/GROUPING.md`).
 
 ## Where it stands
@@ -13,6 +13,7 @@ Added-feed precision is 0.906, against a mark of 0.950. Every attempt to raise i
 | Single-feed join margin 0.050 | 2026-12-03 | Estimated added precision 0.931–0.945; orig-revised recall fell 2.9 points. Not advanced. |
 | Logged merge / reconcile pass (`scripts/merge_stories.py`) | 2026-12-01 | Held-out recall 0.660 → 0.680 (needed +8 points). Nothing applied. |
 | Calibrated join score, logistic regression (`scripts/cluster_join_eval.py`) | 2026-12-02 | Held-out gold-test precision rose to 1.000, but fresh fell 0.944 → 0.659 and added-feeds 0.910 → 0.652. Not adopted. |
+| Second chance for near misses: one article from another feed sharing distinctive words, or two other feeds sharing several names | 2026-12-14 | Held-out recall 0.660 → 0.708 (needed 0.740). Precision stayed at or above 0.956 on all three labelled sets, but on fresh articles 52 of 100 sampled new joins were wrong (mark: at most 10). One group grew from 2 articles to 45. Not adopted. |
 
 Nothing from these attempts is in the code. The one-feed margin rule was built, tested and removed.
 
@@ -23,6 +24,30 @@ Nothing from these attempts is in the code. The one-feed margin rule was built, 
   40% of the errors in the sample. They get no compared facts or summary, though they still show in the list.
 - **Still wrong after the experiments:** the five-article Gemini mix, 432/1986/2094/2095, the Nest pair with 1683, and
   the Chicago/Miami join (706/6074). Live-blog digests and related pieces joined to big stories are also open.
+
+## Why stories split (2026-12-14)
+
+Recall points lost on the two development sets, by the first check that kept the pieces apart:
+
+| Cause | corpus | orig-revised |
+|---|---|---|
+| Score below the threshold | 24.5 | 13.8 |
+| Outside the 72-hour window | 5.4 | 1.0 |
+| 36-hour gap | 4.0 | 0 |
+| Order of arrival, or a better match elsewhere | 3.4 | 4.0 |
+| No shared name in the headlines | 1.1 | 0.7 |
+| Page that stands alone | 0.8 | 0.6 |
+| **Total** | **39.1** | **20.2** |
+
+With ideal choices among today's signals, recall at 0.950 precision could reach about 0.80 (corpus) and 0.92
+(orig-revised). That estimate uses the labels to make the choices, so it is an upper guide, not a forecast.
+
+**The labelled sets did not show the failure.** The rule passed every precision mark on them and was wrong about half
+the time on 5,466 fresh articles: 157 extra joins put 4,264 new pairs of articles together, because one wrong join
+brings in more. Any new joining rule needs a blind check of fresh joins as well as the labelled scores.
+
+**Today's grouping on the same fresh articles:** 12 of 50 sampled pairs were wrong. The largest news groups looked
+right. Two of the clearest bad groups were evergreen lists and shopping guides that the standalone rules miss.
 
 ## Where to pick it up
 
