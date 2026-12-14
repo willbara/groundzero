@@ -115,3 +115,15 @@ def test_checked_facts_misses_on_text_gate_or_checked_change(monkeypatch):
     digest._checked_facts(dict(facts), _articles(), "strict", False)
     digest._checked_facts(dict(facts), _articles(), "normalized", True)
     assert len(calls) == 4
+
+
+def test_checked_facts_tracks_feed_and_preserves_field_order():
+    facts = {"shared": [], "unique": [], "claims": [], "meta": {"first": 1, "second": 2}}
+    arts = _articles()
+    digest._checked_facts(facts, arts, "normalized", False)
+    arts[0] = A(1, "different", "Title A", "Body A", 1)
+    digest._checked_facts(facts, arts, "normalized", False)
+    assert len(digest._FACTS_CACHE) == 2
+    facts["meta"] = {"second": 2, "first": 1}
+    result = digest._checked_facts(facts, arts, "normalized", False)
+    assert list(result["meta"]) == ["second", "first"]

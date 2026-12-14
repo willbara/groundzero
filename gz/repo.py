@@ -320,7 +320,7 @@ def next_folder_sort(c: sqlite3.Connection) -> int:
 _ART_SQL = ("SELECT a.*, sa.story_id, sa.sim FROM articles a LEFT JOIN story_articles sa ON sa.article_id = a.id")
 
 
-def _article(r: sqlite3.Row) -> Article:
+def article_from_row(r: sqlite3.Row) -> Article:
     return Article(id=r["id"], feed=r["feed_id"], title=r["title"], text=r["text"], url=r["url"], guid=r["guid"],
                    img=r["img"], quality=r["text_quality"],
                    # frozen test databases are read as they are, without the later columns
@@ -340,6 +340,31 @@ def insert_article(c: sqlite3.Connection, a: Article, summary: str | None = None
     return cur.lastrowid if not explicit_id else a.id
 
 
+def page_articles(c: sqlite3.Connection, since: datetime | None) -> list[sqlite3.Row]:
+    """Project the Article inputs. Leave UTF-8 bodies as bytes for hashing. Article validates and
+    decodes them only on a miss. Keep the older schema and non-UTF-8 database fallbacks."""
+    body = "CAST(a.text AS BLOB)" if c.execute("PRAGMA encoding").fetchone()[0] == "UTF-8" else "a.text"
+    image = "a.image" if any(r["name"] == "image" for r in c.execute("PRAGMA table_info(articles)")) else "NULL"
+    where = " WHERE a.published_at >= ?" if since else ""
+    return c.execute(
+        f"SELECT a.id, a.feed_id, a.title, {body} AS text, a.url, a.guid, a.img, a.text_quality, {image} AS image, "
+        "a.published_at, a.first_seen_at, sa.story_id, sa.sim FROM articles a "
+        "LEFT JOIN story_articles sa ON sa.article_id=a.id" + where + " ORDER BY a.published_at, a.id",
+        (to_iso(since),) if since else ()).fetchall()
+
+
+def page_stories(c: sqlite3.Connection, ids: Collection[str]) -> list[sqlite3.Row]:
+    return c.execute(f"SELECT id, folder_id, topic, extracted, seq FROM stories WHERE id IN {_THESE} "
+                     "ORDER BY +seq, rowid", (J(list(ids)),)).fetchall()
+
+
+def page_evidence(c: sqlite3.Connection, ids: Collection[str]) -> Iterable[sqlite3.Row]:
+    """The saved results AND proposals (including evidence used to bind legacy quotes)."""
+    args = (J(list(ids)),)
+    yield from c.execute(f"SELECT * FROM story_facts WHERE story_id IN {_THESE} ORDER BY story_id", args)
+    yield from c.execute(f"SELECT * FROM facts WHERE story_id IN {_THESE} ORDER BY story_id, ord, id", args)
+
+
 def list_articles(c: sqlite3.Connection, since: datetime | None = None, until: datetime | None = None) -> list[Article]:
     q, args = _ART_SQL + " WHERE 1=1", []
     if since:
@@ -348,12 +373,12 @@ def list_articles(c: sqlite3.Connection, since: datetime | None = None, until: d
     if until:
         q += " AND a.published_at <= ?"
         args.append(to_iso(until))
-    return [_article(r) for r in c.execute(q + " ORDER BY a.published_at, a.id", args)]
+    return [article_from_row(r) for r in c.execute(q + " ORDER BY a.published_at, a.id", args)]
 
 
 def get_article(c: sqlite3.Connection, article_id: int) -> Article | None:
     r = c.execute(_ART_SQL + " WHERE a.id=?", (article_id,)).fetchone()
-    return _article(r) if r else None
+    return article_from_row(r) if r else None
 
 
 def article_row_by_url(c: sqlite3.Connection, url: str) -> sqlite3.Row | None:
