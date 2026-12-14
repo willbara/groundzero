@@ -2,7 +2,7 @@
 import { alertOf } from "../alerts.js";
 import { extract } from "../extract.js";
 import { coverageEligible } from "./coverage.js";
-import { articleText, artTip, bmBtn, changeOf, countPill, fav, ftag, kpi, names, noData, outLink, qBadge, sThumb, secHead, seg, short, squares, srcLine, thumb, wordDiff } from "./common.js";
+import { articleText, artTip, bmBtn, changeOf, countPill, excerptParts, fav, ftag, kpi, names, noData, outLink, qBadge, sThumb, secHead, seg, short, sourceExcerpt, squares, srcLine, thumb, wordDiff } from "./common.js";
 import { D, FD, FM, S, SM, STOP, copyOf, cutoffOf, editsOf, factStats, feedsOf, folderNames, inScope, indep, isStory, isoMin, live, llmOn, loadText, mutedBy, nowMin, orderedFeedsOf, rankCmp, rankOf, scopeFolders, scopeOf, secPerArticle, showFacts, st, stories, toneOf, typesOf, words, muteHides, showMuted } from "../state.js";
 import { tip } from "../ui.js";
 import { menuChoice, menuSection } from "./menu.js";
@@ -186,7 +186,7 @@ export function summaryPanel(s, sample = false) {
     const rows = lines.map((l, k) => {
       const key = `${s.id}m${k}`, tag = sample ? "div" : "button";
       const attrs = sample ? "" : ` data-act="fact" data-k="${key}" aria-expanded="${open(key)}"`;
-      return `<div class="fact${open(key) ? " open" : ""}"><${tag} class="f-row f-line"${attrs}><span class="f-side">${lineBy(l)}</span><span class="quote f-src">${esc(l.t)}</span></${tag}>${open(key) ? lineDetail(s, l) : ""}</div>`;
+      return `<div class="fact${open(key) ? " open" : ""}"><${tag} class="f-row f-line"${attrs}><span class="f-side">${lineBy(l)}</span><span class="quote f-src">${esc(sourceExcerpt(l.t))}</span></${tag}>${open(key) ? lineDetail(s, l) : ""}</div>`;
     });
     return `<section class="panel t-sky r-sec summary"><header>${heading}</header>
       <div class="fact-list t-sky"><p class="why">${note}</p>${rows.join("")}</div></section>`;
@@ -262,7 +262,7 @@ const whyPanel = (s, r) => {
     : `<span class="gw-pill ${a.sim >= bar ? "gw-above" : "gw-below"}"><b>${a.sim.toFixed(3)}</b>${a.sim >= bar ? "above" : "below"} ${bar}</span>`;
   const rows = r.lines.map(l => {
     const a = by.get(l.a);
-    return `<li class="gw-line"><div class="gw-head"><span class="gw-outlet">${fav(l.o, "sm")}${esc(FD[l.o]?.name || l.o)}</span>${pill(a)}</div><p class="gw-text">${esc(l.t)}</p></li>`;
+    return `<li class="gw-line"><div class="gw-head"><span class="gw-outlet">${fav(l.o, "sm")}${esc(FD[l.o]?.name || l.o)}</span>${pill(a)}</div><p class="gw-text">${esc(sourceExcerpt(l.t))}</p></li>`;
   }).join("");
   const folder = FM[g.folder] ? FM[g.folder].name : g.folder;
   const rule = [
@@ -289,7 +289,7 @@ export function factsPanel(s) {
   // A pipeline result shows each outlet's own source text.
   const src = !!f.sourced;
   // a sentence shown above is folded to one line, and shown in full once opened
-  const lineText = (k, l, where) => l.again && !open(k) ? `<span class="f-again">${I("chevR")}${where}</span>` : `<span class="quote f-src">${esc(l.t)}</span>`;
+  const lineText = (k, l, where) => l.again && !open(k) ? `<span class="f-again">${I("chevR")}${where}</span>` : `<span class="quote f-src">${esc(sourceExcerpt(l.t))}</span>`;
   const lineRow = (k, l, { head = "", cls = "", attrs = "", where = "same sentence as above" } = {}) => `<div class="fact${open(k) ? " open" : ""}${cls}"${attrs}><button class="f-row f-line" data-act="fact" data-k="${k}" aria-expanded="${open(k)}"><span class="f-side">${lineBy(l)}${head}</span>${lineText(k, l, where)}</button>${open(k) ? lineDetail(s, l) : ""}</div>`;
   const shared = f.shared.map((r, k) => src
     ? `<div class="match${rev ? " reveal" : ""}"${anim()}>${r.lines.map((l, j) => lineRow(`${s.id}s${k}l${j}`, l)).join("")}${groupFoot(s, r, k)}</div>`
@@ -318,7 +318,7 @@ export function factsPanel(s) {
   const checked = (o, tag, body) => `<div class="sc-item"><div class="sc-top"><span class="f-by">${fav(o, "sm")}<b>${esc(FD[o].name)}</b></span>${tag}</div>${body}</div>`;
   const opens = (q, text) => `<div class="quote">${text}</div><div class="sc-action">${articleButton(s, q.o, q.a)}</div>`;
   const movedItem = c => checked(c.q.o, `<span class="f-who">${c.who ? esc(c.who) : "Attributed"}<span class="k">was in ${c.moved === "shared" ? "Matched across outlets" : "Individual voices"}</span></span>`,
-    part("Article says", opens(c.q, esc(c.sentence))) +
+    part("Article says", opens(c.q, esc(sourceExcerpt(c.sentence)))) +
     (src ? `<details class="sc-more"><summary>Model's wording</summary><div class="sc-plain">${esc(c.t)}</div></details>` : ""));
   // "Quote it gave", not "Article says": a dropped row's quote may not be in the article at all
   const droppedItem = d => checked(d.o, `<span class="sc-why">${why(d)}</span>`,
@@ -363,11 +363,12 @@ function context(a, l) {
   if (prev(from) >= 0 && /:\s*$/.test(rows[prev(from)])) from = prev(from);
   if (item(to) || /(:|\s[-–—])\s*$/.test(rows[to])) while (item(to + 1)) to++;
   const start = rows.slice(0, from).reduce((n, x) => n + x.length + 1, 0), block = rows.slice(from, to + 1).join("\n"), i = at - start;
-  return esc(block.slice(0, i)) + `<mark>${esc(l.t)}</mark>` + esc(block.slice(i + l.t.length));
+  const [before, hit, after] = excerptParts(block.slice(0, i), l.t, block.slice(i + l.t.length));
+  return esc(before) + `<mark>${esc(hit)}</mark>` + esc(after);
 }
 export function lineDetail(s, l) {
   const a = s.arts.find(x => x.id === l.a), near = a ? context(a, l) : "";
-  return `<div class="f-detail"><div class="para">${near || `<mark>${esc(l.t)}</mark>`}</div>
+  return `<div class="f-detail"><div class="para">${near || `<mark>${esc(sourceExcerpt(l.t))}</mark>`}</div>
     <div class="q-meta"><span class="src">${fav(l.o, "sm")}${esc(FD[l.o].name)}</span><span class="ok">${I("check")}found verbatim</span>
       <span class="q-actions">${articleButton(s, l.o, l.a)}${a ? outLink(a, `Original ${I("ext")}`, "btn sm ghost") : ""}</span></div></div>`;
 }

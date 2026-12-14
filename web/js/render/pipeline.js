@@ -4,7 +4,7 @@
 // Everything here is measured by the server; nothing is simulated.
 import { api } from "../api.js";
 import { renderStrip, renderTop } from "./chrome.js";
-import { modelName, fav } from "./common.js";
+import { modelName, fav, sourceExcerpt } from "./common.js";
 import { D, FD, S, articles, factStats, flushSettings, indep, isoMin, live, llmOn, multi, showFacts, st, totals } from "../state.js";
 import { toast } from "../ui.js";
 import { $, I, durStr, esc, fmt, plural } from "../util.js";
@@ -76,7 +76,7 @@ const COUNT = {
   },
   diff() {
     const rows = live().filter(s => showFacts(s) && s.facts.shared?.length)
-      .map(s => ({ t: s.title, m: `“${s.facts.shared[0].lines?.[0]?.t || s.facts.shared[0].t || ""}”${s.facts.shared.length > 1 ? ` and ${s.facts.shared.length - 1} more` : ""}`, n: s.facts.shared.length, sid: s.id }));
+      .map(s => ({ t: s.title, m: `“${sourceExcerpt(s.facts.shared[0].lines?.[0]?.t || s.facts.shared[0].t || "")}”${s.facts.shared.length > 1 ? ` and ${s.facts.shared.length - 1} more` : ""}`, n: s.facts.shared.length, sid: s.id }));
     return { v: n(rows.reduce((a, r) => a + r.n, 0)), sub: "matched groups", src: "window",
       what: "Groups of sentences from two or more outlets stating the same fact, as the reader's Matched across outlets shows them, after the group check.",
       rows: rows.sort((a, b) => b.n - a.n) };
