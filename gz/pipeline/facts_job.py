@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import logging
 import sqlite3
 import time
 from collections.abc import Callable, Collection, Sequence
@@ -73,6 +74,22 @@ def paywall_hint(db: Database) -> set[str]:
     return set(json.loads(repo.meta_get(db.conn, "paywall_hint") or "[]"))
 
 
+def record_chat_memory(db: Database, run_id: int | None, opt: ExtractOptions) -> None:
+    """Sample after extraction and again after the last stage, unless every reply was reused."""
+    if run_id is None or opt.memory is None:
+        return
+    try:
+        file = opt.served.get("file")
+        if not db.conn.execute("SELECT 1 FROM llm_calls WHERE run_id=? AND kind='extract' AND file IS ? LIMIT 1",
+                               (run_id, file)).fetchone():
+            return
+        if mem := opt.memory():
+            with db.tx() as c:
+                repo.record_memory(c, run_id, "extract", file, mem)
+    except Exception:
+        logging.getLogger(__name__).exception("Could not record chat memory for run %s", run_id)
+
+
 async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[Derived], feeds: dict[str, Feed],
                      run_id: int | None, log: Log, progress: Callable[[float], None] = lambda f: None,
                      on_article: Callable[[int, int], None] = lambda done, total: None,
@@ -86,7 +103,6 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
     sem = asyncio.Semaphore(max(1, opt.parallel))
     jobs: list[Job] = []
     trunc = ctxcut = cutoff = 0
-    made_calls = False
     for i, d in enumerate(stories):
         picks, skipped = chosen_articles(db.conn, d, feeds, hint, opt.embed_model, d.id in follow)
         cid = cluster_label(d.id)
@@ -108,7 +124,6 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
                 if ar.reused:
                     continue
                 record_call(c, run_id, d.id, ar, opt.model, opt.served)
-                made_calls = True
                 if ar.data is not None and not ar.error:
                     repo.save_model_output(c, ar.key, ar.article.id, ar.data, ar.cut_off)
         sr = StoryResult(story=d, picks=picks, skipped=skipped, articles=ars)
@@ -129,9 +144,7 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
             # retries failed requests, reusing the successful replies already saved above.
             jobs.append(Job(sr, sr.rows(), None if errs else signature(picks)))
         progress((i + 1) / max(1, len(stories)))
-    if opt.memory and made_calls:
-        with db.tx() as c:   # the server's memory now, after it has done the run's work
-            repo.record_memory(c, run_id, "extract", opt.served.get("file"), opt.memory())
+    record_chat_memory(db, run_id, opt)
     if trunc:
         log(f'<span class="w">truncated</span> {trunc} {"article" if trunc == 1 else "articles"} to {opt.trunc} tokens '
             "(input truncation setting)")

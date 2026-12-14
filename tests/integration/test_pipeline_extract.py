@@ -1,7 +1,9 @@
 """Phase 6 with recorded model outputs (fake llama-server): extract → verify → diff, deterministic."""
 from __future__ import annotations
 
+import asyncio
 import json
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from conftest import offline_resolver
@@ -9,9 +11,9 @@ from fakellama import FakeLlama
 from fastapi.testclient import TestClient
 from llmfix import FX, router
 
-from gz import repo
+from gz import perf, repo
 from gz.llm.services import build
-from gz.pipeline import groupcheck, summary
+from gz.pipeline import facts_job, groupcheck, summary
 from gz.server import create_app
 
 FACT_STAGES = ["tally", "extract", "verify", "diff"]
@@ -215,8 +217,7 @@ def test_cap_is_per_run(ex):
 
 def test_a_run_records_what_each_call_measured_and_the_servers_memory(ex, monkeypatch):
     """Settings → Model's numbers (gz/perf.py): each call names its file and setup, verification adds the verdicts and
-    the end of extraction adds the server's memory to that run's calls."""
-    from gz import perf
+    the server's memory is added to that run's calls after extraction and again after the last stage."""
     monkeypatch.setattr(perf, "memory", lambda cfg, role: {"peak_mb": 4321, "anon_mb": 987})
     client, chat, db = ex
     r = run(client)
@@ -233,10 +234,81 @@ def test_a_run_records_what_each_call_measured_and_the_servers_memory(ex, monkey
     assert stat["peak_mb"] == 4321 and stat["verified_pct"] > 0 and stat["articles"] == len(rows)
 
 
-def test_embedding_calls_record_the_file_batch_size_and_memory(cfg, pipeline_db, monkeypatch):
-    import asyncio
+def chat_memory(db, run_id):
+    return {tuple(row) for row in db.conn.execute(
+        "SELECT peak_mb, anon_mb FROM llm_calls WHERE run_id=? AND kind='extract'", (run_id,))}
 
-    from gz import perf
+
+def test_chat_memory_skips_runs_reusing_all_extract_replies(ex, monkeypatch):
+    client, _, db = ex
+    memory = Mock(return_value={"peak_mb": 4200, "anon_mb": 900})
+    monkeypatch.setattr(perf, "memory", memory)
+    first = run(client, ["extract", "verify"])  # cache replies without saving the diff
+    assert memory.call_count == 2
+    memory.reset_mock()
+    second = run(client)
+    assert second["stats"]["extracted"] > 0 and not chat_memory(db, second["id"])
+    memory.assert_not_called()
+    assert chat_memory(db, first["id"]) == {(4200, 900)}
+
+
+async def test_chat_memory_survives_interruption_during_diff(ex, monkeypatch):
+    client, _, db = ex
+    memory = Mock(return_value={"peak_mb": 4200, "anon_mb": 900})
+    monkeypatch.setattr(perf, "memory", memory)
+    monkeypatch.setattr(facts_job, "do_diff", AsyncMock(side_effect=asyncio.CancelledError))
+    runner = client.app.state.runner
+    rid = await runner.start(stages=FACT_STAGES)
+    with pytest.raises(asyncio.CancelledError):
+        await runner.task
+    assert repo.run_get(db.conn, rid)["status"] == "err"
+    assert chat_memory(db, rid) == {(4200, 900)}
+    memory.assert_called_once_with(client.app.state.cfg, "chat")
+
+
+@pytest.mark.parametrize(("last", "expected"), [
+    pytest.param({"peak_mb": 4800, "anon_mb": 1100}, (4800, 1100), id="higher"),
+    pytest.param({"peak_mb": 3200, "anon_mb": 700}, (4200, 700), id="lower"),
+    pytest.param(None, (4200, 900), id="stopped"),
+])
+def test_chat_memory_after_diff(ex, monkeypatch, last, expected):
+    client, _, db = ex
+    memory = Mock(return_value={"peak_mb": 4200, "anon_mb": 900})
+    monkeypatch.setattr(perf, "memory", memory)
+    check_saved = facts_job.check_saved
+
+    async def finish_checks(*args, **kwargs):
+        updated = await check_saved(*args, **kwargs)
+        memory.return_value = last
+        return updated
+
+    monkeypatch.setattr(facts_job, "check_saved", finish_checks)
+    r = run(client)
+    assert r["status"] == "ok", lines(r)
+    assert chat_memory(db, r["id"]) == {expected}
+    assert memory.call_count == 2
+
+
+@pytest.mark.parametrize("failure", ["read", "save"])
+@pytest.mark.parametrize("which", [0, 1], ids=["extract", "end"])
+def test_chat_memory_failure_keeps_run_result(ex, monkeypatch, failure, which):
+    client, _, db = ex
+    readings = [{"peak_mb": 4200, "anon_mb": 900}, {"peak_mb": 4800, "anon_mb": 1100}]
+    if failure == "read":
+        readings[which] = OSError("cannot read server memory")
+    else:
+        db.conn.execute(f"""CREATE TRIGGER fail_memory BEFORE UPDATE OF peak_mb ON llm_calls
+                            WHEN NEW.peak_mb = {readings[which]['peak_mb']}
+                            BEGIN SELECT RAISE(ABORT, 'cannot save server memory'); END""")
+    monkeypatch.setattr(perf, "memory", Mock(side_effect=readings))
+    r = run(client)
+    assert r["status"] == "ok", lines(r)
+    assert r["stats"]["extracted"] > 0 and "shared" in r["stats"]
+    assert db.conn.execute("SELECT COUNT(*) FROM story_facts WHERE run_id=?", (r["id"],)).fetchone()[0] > 0
+    assert chat_memory(db, r["id"]) == {(4800, 1100) if which == 0 else (4200, 900)}
+
+
+def test_embedding_calls_record_the_file_batch_size_and_memory(cfg, pipeline_db, monkeypatch):
     monkeypatch.setattr(perf, "memory", lambda cfg, role: {"peak_mb": 321, "anon_mb": 123})
     llm = build(cfg, chat_transport=FakeLlama().transport(), embed_transport=FakeLlama(model="e5.gguf").transport())
     ids = [r[0] for r in pipeline_db.conn.execute("SELECT id FROM articles ORDER BY id LIMIT 5")]

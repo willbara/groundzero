@@ -948,10 +948,11 @@ def record_verdicts(c: sqlite3.Connection, run_id: int | None, rows: list[dict])
 
 
 def record_memory(c: sqlite3.Connection, run_id: int | None, kind: str, file: str | None, mem: dict | None) -> None:
-    """Add the model server's memory, read when the run's work with it ended, to that run's calls on that file."""
+    """Keep the higher chat peak across readings and the latest anonymous memory."""
     if run_id is not None and mem:
-        c.execute("UPDATE llm_calls SET peak_mb=?, anon_mb=? WHERE run_id=? AND kind=? AND file IS ?",
-                  (mem["peak_mb"], mem["anon_mb"], run_id, kind, file))
+        c.execute("UPDATE llm_calls SET peak_mb=CASE WHEN kind='extract' AND peak_mb > :peak_mb THEN peak_mb "
+                  "ELSE :peak_mb END, anon_mb=:anon_mb WHERE run_id=:run_id AND kind=:kind AND file IS :file",
+                  {**mem, "run_id": run_id, "kind": kind, "file": file})
 
 
 def llm_call(c: sqlite3.Connection, **cols: Any) -> None:

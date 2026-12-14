@@ -438,6 +438,7 @@ async def stage_extract(ctx: RunContext) -> None:
         ctx.stats.update(tier_b=0, extracted=0, extract_failed=0, extract_articles=0, extract_s=0)
         return
     opt = await facts_job.options(llm, ctx.cfg, s)
+    ctx.services["extract_options"] = opt
     with ctx.db.tx() as t:
         repo.run_set_model(t, ctx.run_id, opt.model, prompts.active().VERSION)
     ctx.log(selection + " · "
@@ -666,6 +667,8 @@ class Runner:
                         repo.run_checkpoint(c, run_id, saved)
                     ctx.stats = saved
                 ctx.progress(1)
+            if opt := ctx.services.get("extract_options"):
+                facts_job.record_chat_memory(self.db, run_id, opt)
             took = time.perf_counter() - t0
             ctx.stats["took_s"] = round(took, 1)
             ctx.stage = wanted[-1] if wanted else STAGES[-1]
