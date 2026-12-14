@@ -151,11 +151,35 @@ def test_ordinary_headlines_do_not_stand_alone(title):
     "Today in Norland history: a 1990 uprising", "3/12: Who is on the ballot this week",
 ])
 def test_guides_and_listings_are_caught_by_the_guide_pattern(title):
-    assert cluster._GUIDE.search(title)
+    assert cluster.stands_alone(title)
+
+
+@pytest.mark.parametrize("later_run", [False, True])
+def test_guide_stays_separate_even_on_reload_and_in_merge_candidates(db, later_run):
+    add(db, 1, "a", "How to watch the Orvane harbor race", 0)
+    vectors = {1: unit(1), 2: unit(1)}
+    if later_run:
+        with db.tx() as c:
+            cluster.cluster_new(c, vectors, cluster.Params())
+    add(db, 2, "b", "Orvane harbor race ends in a tie", 1)
+    with db.tx() as c:
+        cluster.cluster_new(c, vectors, cluster.Params())
+        assert assigned(db) == {1: "s1", 2: "s2"}
+        assert cluster.merge_candidates(c, vectors) == []
+
+
+def test_merge_skips_a_newer_guide_as_well_as_an_older_one(db):
+    add(db, 1, "a", "Kestrel Cup race moved to Sunday", 0)
+    add(db, 2, "b", "How to watch the Kestrel Cup race", 1)
+    vectors = {1: unit(1), 2: unit(1)}
+    with db.tx() as c:
+        cluster.cluster_new(c, vectors, cluster.Params())
+        assert assigned(db) == {1: "s1", 2: "s2"}
+        assert cluster.merge_candidates(c, vectors) == []
 
 
 def test_news_about_cheat_codes_is_not_a_guide():
-    assert not cluster._GUIDE.search("Scam Mossgate cheat codes are injecting malware into computers")
+    assert not cluster.stands_alone("Scam Mossgate cheat codes are injecting malware into computers")
 
 
 def test_headline_names_compare_without_accents_or_a_trailing_n_or_s():

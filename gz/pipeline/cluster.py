@@ -60,6 +60,7 @@ _LEX = re.compile(r"[a-z0-9][a-z0-9\-]{1,}")
 ROUNDUP = re.compile(r"\b(?:weekly (?:recap|roundup|digest)|(?:a )?week in (?:security|review|tech|photos)|news wrap|"
                       r"morning (?:briefing|risk report|rundown)|evening news|full broadcast|day in photos|in photos:|world news)\b|"
                       r"\+ ?\d+ more stories\b", re.I)
+_GUIDE = re.compile(r"walkthrough|\bhow to watch\b|^\d{1,2}/\d{1,2}:|^today in \w+ history", re.I)
 _COMMERCE = re.compile(r"\b(?:promo codes?|coupons?(?: codes?)?|discount codes?)\b", re.I)
 # Shopping posts read alike whatever they sell. Each branch needs a sign of a price cut, not just "deal" or a sum:
 # trade deals, takeovers and "$600 billion" stay ordinary news.
@@ -94,9 +95,9 @@ _RECURRING = re.compile("|".join((
 
 
 def stands_alone(title: str) -> bool:
-    """A roundup, a coupon or shopping post, a recurring puzzle or cast column, or two headlines joined by a
+    """A guide, listing, roundup, shopping post, a recurring puzzle or cast column, or two headlines joined by a
     semicolon (a digest of separate stories). These stay single items in the headline lists."""
-    if any(p.search(title) for p in (ROUNDUP, _COMMERCE, _SHOPPING, _RECURRING)):
+    if any(p.search(title) for p in (ROUNDUP, _GUIDE, _COMMERCE, _SHOPPING, _RECURRING)):
         return True
     return sum(len(part.split()) >= 4 for part in title.split(";")) >= 2
 
@@ -132,10 +133,6 @@ def entities(title: str, text: str = "", text_chars: int = 400) -> set[str]:
         if len(t) >= 2 and t not in GENERIC and t not in STOP:
             out.add(t)
     return out
-
-
-# Pages that are guides or listings rather than news: they stand alone, as roundups and shopping pages do.
-_GUIDE = re.compile(r"walkthrough|\bhow to watch\b|^\d{1,2}/\d{1,2}:|^today in \w+ history", re.I)
 
 
 def _keys(names: set[str]) -> set[str]:
@@ -262,7 +259,7 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: Par
             res.no_vector.append(aid)
             continue
         doc = docs[aid]
-        alone = stands_alone(r["title"]) or bool(_GUIDE.search(r["title"]))
+        alone = stands_alone(r["title"])
         best, best_sim = None, -1.0
         for s in stories.values() if not alone else ():
             if s.folder != r["folder_id"]:
