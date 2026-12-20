@@ -155,7 +155,7 @@ def sheet(groups: dict) -> tuple[list[dict], dict]:
 
 async def propose(c: sqlite3.Connection, run: Path, plan: dict) -> None:
     chosen = plan["stories"]
-    arts = [repo._article(r) for r in c.execute(
+    arts = [repo.article_from_row(r) for r in c.execute(
         repo._ART_SQL + " WHERE sa.story_id IN (SELECT value FROM json_each(?))", (json.dumps(chosen),),
     )]
     feeds = {f.id: f for f in repo.list_feeds(c)}

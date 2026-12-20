@@ -46,7 +46,7 @@ Paths are kept where they are: scripts write their sheets to these paths, and co
 
 | File | What it is | Read by |
 |---|---|---|
-| `cluster_baseline.json` | Grouping scores the tests must keep | `scripts/eval_cluster.py`, `tests/integration/test_cluster_eval.py` |
+| `cluster_baseline.json` | Grouping scores recorded as a regression baseline; no test reads it | `scripts/eval_cluster.py` |
 | `embed_reference.json` | Token ids and vectors from the official e5 model, for checking the converted embed file (`scripts/convert_embed.py --reference`) | `scripts/convert_embed.py`, `tests/integration/test_llm_live.py` |
 | `screens_live/*.png` | Screenshots of the current UI (9 screens), shown in the top-level README. Re-shoot them after a visual change; no test compares them | `README.md` |
 
