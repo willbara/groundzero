@@ -57,7 +57,7 @@ through a proxy or tunnel that keeps its own `Host`, set `server.auth_token`.
 | `embed` | `url`, `model`, `threads`, `timeout_s` | `model` is the link `models/embed.gguf` into `models/embedding/`. What depends on the model file is in `[embed_models]`. |
 | `embed_models` | one table per embedding model file | `name` (keys the vector cache: a new name embeds the window again), `pooling`, `ctx`, `batch`, `query_prefix`, `passage_prefix`. A file with no entry gets its file name, mean pooling, 512 context, batches of 16 and no prefixes. e5 needs `query: `/`passage: ` prefixes, bge-m3 none, Qwen3-Embedding `pooling = "last"`. `scripts/llama.sh` and the app both read the entry of the file the link names. |
 | `gpu` | `ngl`, `chat_ctx`, `chat_parallel` | Only for `profile = "gpu"`. |
-| `[[candidates]]` | `name`, `path`, `no_think` | Models `scripts/bench.py` compares. Names are unverified suggestions: check Hugging Face before downloading. |
+| `[[candidates]]` | `name`, `path`, `no_think` | Local model files `scripts/bench.py` compares; a missing file is skipped. |
 
 `scripts/llama.sh` reads this file (the single source of truth). Overrides used by the benchmark:
 `GZ_CHAT_MODEL`, `GZ_CHAT_URL`, `GZ_RUN_TAG`, `GZ_PROFILE`, `GZ_REASONING` (`on` or `off`).

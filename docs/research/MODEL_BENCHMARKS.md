@@ -106,8 +106,11 @@ set is small (108 facts), so one or two facts move these numbers by 1–2 points
 
 Dropped because the file is gone or the model was deleted: GPT-oss 20B, Nvidia Nemotron E4B Q4, Qwen3.5-4B Q5_K_M,
 Gemma-4 E4B Q5_K_M, LFM2.5-2.6B Q8_0, LFM3-1.7B F16, Unsloth Nemotron Q4, and Mistral Multimodal Embed 1B (llama.cpp
-cannot load its architecture). Thinking variants of Qwen 4B (512 / 1k / 4k) stay in `config/models.toml` as
-benchmark-only; they break the no-reasoning rule.
+cannot load its architecture).
+
+Also removed from `config/models.toml` on 2026-12-20: the thinking variants of Qwen 4B (512 / 1k / 4k), which broke the
+no-reasoning rule, and entries whose files were gone (Gemma-4 E4B Q4_K_M, Granite 4.2 3B, Qwen3.5-2B, Llama 3.2 3B,
+Ministral 3 3B, Phi-4-mini and Qwen2.5-Coder 3B).
 
 ## Data
 
