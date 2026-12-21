@@ -292,6 +292,12 @@ def test_the_database_copy_is_whole_and_leaves_nothing_behind(cfg, full, tmp_pat
     assert not list(full.path.parent.glob(".download-*"))
 
 
+def settled(page):
+    """Settings draws itself again once the servers have answered, and a file chosen or a click made before that is
+    lost with the old elements. Wait for the answer."""
+    page.wait_for_function("document.querySelector('#srvBoard')?.textContent.includes('Running')")
+
+
 @pytest.mark.ui
 def test_export_and_restore_on_the_page(cfg, full, tmp_path):
     sync_api = pytest.importorskip("playwright.sync_api")
@@ -318,6 +324,7 @@ def test_export_and_restore_on_the_page(cfg, full, tmp_path):
             page.goto(url)
             open_view(page, "settings")
             settings_at(page, "data")
+            settled(page)
             for act, ending in (("export", ".json"), ("exportopml", ".opml"), ("dbcopy", ".db")):
                 with page.expect_download() as got:
                     page.click(f'[data-act="{act}"]')
@@ -374,6 +381,7 @@ def test_export_and_restore_on_the_page(cfg, full, tmp_path):
             go.click()
             page.wait_for_function("document.querySelector('#toast').textContent.includes('settings replaced')")
             page.wait_for_function("document.documentElement.dataset.theme === 'light'")
+            settled(page)
 
             bad = tmp_path / "bad.json"
             bad.write_text("{}")

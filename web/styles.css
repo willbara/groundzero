@@ -1314,8 +1314,6 @@ button.field.drill:hover > .ctl .i { color: var(--accent); }
 .mf-who .mf-sub { display: block; }
 .mf-table .mf-inuse { white-space: nowrap; }
 .mf-line { display: none; }
-.mf-bench-note { margin: 0 0 10px; }
-.mf-bench-note b { color: var(--muted); font-weight: 600; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @container (max-width: 720px) {
   .mf-table .mf-num { display: none; }
@@ -1350,8 +1348,9 @@ button.field.drill:hover > .ctl .i { color: var(--accent); }
 .mf-acts .icon-btn { width: 28px; height: 28px; }
 .mf-acts .mf-del:hover { color: var(--err); border-color: color-mix(in oklab, var(--err) 45%, var(--line-2)); }
 .mf-inuse { font: 600 10.5px var(--mono); letter-spacing: .04em; color: var(--muted); }
-.mf-lock { display: flex; align-items: flex-start; gap: 7px; margin: 0 0 14px; }
-.mf-lock .i { flex: none; margin-top: 2px; }
+/* llama.cpp build: which build each side runs, and getting newer ones */
+.llb-find { padding-top: 12px; border-top: 1px solid var(--line); margin-bottom: 10px; }
+.llb-tag { margin-top: 2px; }
 /* Hugging Face: a repo to list, its files, and downloads with their progress */
 .mf-hf { padding-top: 12px; border-top: 1px solid var(--line); }
 .mf-hf label { display: block; margin-bottom: 6px; font-size: 15px; color: var(--text-strong); }

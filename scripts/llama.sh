@@ -51,7 +51,14 @@ emulate_speed_pct="${GZ_EMULATE_SPEED_PCT:-${emulate_speed_pct:-100}}"     # per
 reasoning="${GZ_REASONING:-off}"                                           # on | off: does the chat model think before it answers
 TAG="${GZ_RUN_TAG:-}"
 PROFILE="${GZ_PROFILE:-$runtime_profile}"
-pick_bin() { if [[ "$PROFILE" == gpu ]]; then BIN="$runtime_llama_server_gpu"; else BIN="$runtime_llama_server_cpu"; fi; }
+USE_PAGE=0   # 1 for `run`/`available`: the build chosen in Settings → Model (data/run/llama.cpu|gpu) replaces the config's
+pick_bin() {
+  if [[ "$PROFILE" == gpu ]]; then BIN="$runtime_llama_server_gpu"; else BIN="$runtime_llama_server_cpu"; fi
+  if (( USE_PAGE )) && [[ -f "$RUN/llama.$PROFILE" ]]; then
+    local b cand; b="$(tr -dc 'A-Za-z0-9._-' <"$RUN/llama.$PROFILE")"; cand="$ROOT/.local/llama-builds/$b/llama-server"
+    if [[ "$b" =~ ^b[0-9]+-$PROFILE$ && -x "$cand" ]]; then BIN="$cand"; export LD_LIBRARY_PATH="$(dirname "$cand")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
+  fi
+}
 pick_bin
 port_of() { echo "${1##*:}"; }
 
@@ -149,9 +156,11 @@ flags() {
 cmd="${1:-status}"; what="${2:-all}"
 # Apply the same profile lookup to service preflight and the service itself.
 if [[ "$cmd" == run || "$cmd" == available ]]; then
+  USE_PAGE=1
   if [[ -f "$RUN/$what.profile" ]]; then
-    p="$(tr -dc a-z <"$RUN/$what.profile")"; [[ $p == cpu || $p == gpu ]] && { PROFILE="$p"; pick_bin; }
+    p="$(tr -dc a-z <"$RUN/$what.profile")"; [[ $p == cpu || $p == gpu ]] && PROFILE="$p"
   fi
+  pick_bin
 fi
 case "$cmd" in
   start) if [[ $what == all || $what == chat ]]; then start_one chat; fi

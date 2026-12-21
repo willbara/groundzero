@@ -232,6 +232,9 @@ def test_the_file_list_from_hugging_face_can_be_closed(pipeline_server):
         browser, page, errors = open_page(p, pipeline_server)
         page.route("**/api/models/hf?*", lambda route: route.fulfill(content_type="application/json", body=listing))
         page.goto(pipeline_server + "#settings/models")
+        # Settings draws itself again once the servers have answered; a click that lands in that moment (mouse down on
+        # the old button, up on the new one) is lost, so wait for the answer first
+        sync_api.expect(page.locator("#srvBoard")).to_contain_text("Running")
         page.fill("#hfRepo-chat", "someone/Tiny-GGUF")
         page.click("#hfForm-chat [type=submit]")
         sync_api.expect(page.locator("#mdlGet-chat .mf-hf-list")).to_contain_text("Tiny-Q4.gguf")
@@ -425,7 +428,7 @@ def test_model_files_show_what_each_file_measured_on_this_machine(pipeline_serve
         assert best("Qwen") == [True, False, True, False, False] and best("Other-3B") == [True, True, True, True, True]
         assert "not the model file" in row("Other-3B").last.get_attribute("title")
         assert "CPU" in page.locator("#mdlFiles-chat .mf-file", has_text="Other-3B").inner_text()
-        assert "Measured on this computer" in page.locator("#mdlFiles-chat .mf-bench-note").inner_text()
+        assert page.locator(".mf-bench-note").count() == 0
         assert "No embedding model files yet" in page.locator("#mdlFiles-embed").inner_text()
         open_view(page, "pipeline")
         assert page.locator("#view").inner_text().count("Model benchmark") == 0
@@ -509,3 +512,48 @@ def test_copies_kept_takes_any_whole_number_from_1_to_365(pipeline_server, tmp_p
         sync_api.expect(page.locator(".bk-prune")).to_have_count(0)
         browser.close()
     assert not errors, errors
+
+
+@pytest.fixture
+def fake_github(tmp_path, monkeypatch):
+    """A made-up GitHub and a folder of the test's own for the llama.cpp builds. It must be in place before the server
+    starts (the app makes its LlamaBuilds then), so a test lists it before its server."""
+    import httpx
+    from llamafix import archive, github
+
+    from gz import llamabuilds
+    monkeypatch.setattr(llamabuilds, "ROOT", tmp_path)
+    transport = github({13559: archive(13559)})
+    monkeypatch.setattr(llamabuilds.LlamaBuilds, "_client", lambda self: httpx.AsyncClient(transport=transport, follow_redirects=True))
+    return tmp_path
+
+
+@pytest.mark.ui
+def test_llama_build_card_finds_installs_switches_and_removes_a_build(fake_github, pipeline_server):
+    """Settings → Model → llama.cpp build, against a made-up GitHub and a folder of the test's own: look for newer
+    builds, install one (progress, checksum), and use it (confirmation)."""
+    tmp_path = fake_github
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, pipeline_server)
+        page.goto(pipeline_server + "#settings/models")
+        sync_api.expect(page.locator("#srvBoard")).to_contain_text("Running")   # Settings draws itself again once the servers answer
+        card = page.locator("#llamaCard")
+        sync_api.expect(card).to_contain_text("side runs")
+        sync_api.expect(card).to_contain_text("No CPU build here yet")
+        card.locator('[data-act="llalook"]').click()
+        sync_api.expect(card.locator(".mf-row", has_text="b13559")).to_contain_text("to download")
+        card.locator('[data-act="llaget"][data-b="b13559"]').click()
+        row = card.locator("ul.mf-list").first.locator(".mf-row", has_text="b13559")
+        sync_api.expect(row).to_contain_text("Installed from GitHub", timeout=10000)
+        row.locator('[data-act="llause"]').click()
+        sync_api.expect(page.locator("#modal")).to_contain_text("Run the CPU side on b13559?")
+        with page.expect_response("**/api/llama/cpu"):
+            page.click('[data-act="llausego"]')
+        sync_api.expect(row).to_have_class("mf-row is-active")
+        sync_api.expect(card).to_contain_text("CPU side runs b13559")
+        assert (tmp_path / "data" / "run" / "llama.cpu").read_text().strip() == "b13559-cpu"
+        page.screenshot(path=str(tmp_path / "llama-card.png"))
+        # a build in use can't be removed from the page: there is no remove button on its row
+        assert row.locator('[data-act="lladel"]').count() == 0
+        assert not errors, errors
+        browser.close()

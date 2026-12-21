@@ -16,8 +16,8 @@ const RUNNING = ["starting", "downloading", "verifying"];
 const why = e => e.message.replace(/^\w+ \S+: \d+ /, "");
 // what tells the two kinds of model apart: a colour, an icon and the job they do (the servers board uses the same)
 const ROLES = {
-  chat: { title: "Chat models", icon: "zap", tone: "orange", job: "Extract facts and check matched groups", use: "Use for chat", inUse: "In use for chat", noun: "chat model" },
-  embed: { title: "Embedding models", icon: "grid", tone: "indigo", job: "Group similar articles and facts", use: "Use for grouping", inUse: "In use for grouping", noun: "embedding model" },
+  chat: { title: "Chat models", icon: "zap", tone: "orange", use: "Use for chat", inUse: "In use for chat", noun: "chat model" },
+  embed: { title: "Embedding models", icon: "grid", tone: "indigo", use: "Use for grouping", inUse: "In use for grouping", noun: "embedding model" },
 };
 const ORDER = ["chat", "embed"];
 let timer = null, loading = false;
@@ -120,10 +120,7 @@ function table(role, files, runActive) {
   const measured = S.developerTools, best = measured ? bests(role, files) : {};
   const cols = COLS[role];
   const head = `<thead><tr><th scope="col">Model</th>${measured ? cols.map(([, name, help]) => `<th scope="col" class="mf-num" title="${help}">${name}</th>`).join("") : ""}<th scope="col"><span class="sr">Actions</span></th></tr></thead>`;
-  const note = !measured ? "" : files.some(f => f.perf)
-    ? `<p class="note mf-bench-note">Measured on this computer's own runs, over each file's newest calls, in the setup it last ran in. A dash means it hasn't run yet.${role === "chat" ? " <b>Verified</b>: facts whose quote was found word for word in the article. <b>Time</b>: seconds for the middle article. <b>Memory</b>: the model server's peak. Hover a number for more." : ""}</p>`
-    : `<p class="note mf-bench-note">Nothing measured yet. Each run adds to these numbers.</p>`;
-  return `<div class="mf-scroll"><table class="mf-table">${head}<tbody>${files.map(f => row(role, f, { runActive, measured, best })).join("")}</tbody></table></div>${note}`;
+  return `<div class="mf-scroll"><table class="mf-table">${head}<tbody>${files.map(f => row(role, f, { runActive, measured, best })).join("")}</tbody></table></div>`;
 }
 function diskHTML() {
   const d = st.models;
@@ -138,12 +135,10 @@ export function filesHTML(role) {
   const d = st.models, R = ROLES[role];
   if (!d) return `<div id="mdlFiles-${role}"><p class="note" style="margin:0 0 12px">${st.modelsErr ? `Couldn't read model files${S.developerTools ? ` · ${esc(st.modelsErr)}` : ""}` : "Reading model files…"}</p></div>`;
   const r = d.roles[role], runActive = !!st.servers?.runActive;
-  const lock = role === "embed" ? `<p class="note mf-lock">${I("lock")}${S.developerTools ? `Grouping was tuned on ${esc(r.tested)}. Another model needs the similarity setting tuned again, and embeds the articles in the window again on the next run.` : "Another model groups articles differently until its settings are tuned."}</p>` : "";
   return `<div id="mdlFiles-${role}">
-    <div class="mf-role-head"><span class="mf-role-ico">${I(R.icon)}</span><div><h4>${R.title}</h4><small>${R.job}</small></div>
+    <div class="mf-role-head"><span class="mf-role-ico">${I(R.icon)}</span><div><h4>${R.title}</h4></div>
       <span class="mf-role-meta"><code>${esc(r.folder)}/</code> · ${r.files.length} file${r.files.length === 1 ? "" : "s"}, ${size(r.used)}</span></div>
-    ${r.files.length ? table(role, r.files, runActive) : `<p class="note" style="margin:0 0 12px">No ${R.noun} files yet. Download one below.</p>`}
-    ${lock}
+    ${r.files.length ? table(role, r.files, runActive) : `<p class="note" style="margin:0 0 12px">No ${R.noun} files yet.</p>`}
   </div>`;
 }
 
@@ -173,12 +168,10 @@ function getHTML(role) {
   return `<div id="mdlGet-${role}">${bars ? `<ul class="mf-dls">${bars}</ul>` : ""}${list}</div>`;
 }
 export function hfFormHTML(role) {
-  const R = ROLES[role], folder = st.models?.roles[role].folder || `models/${role === "embed" ? "embedding" : "chat"}`;
   const eg = role === "embed" ? "e.g. unsloth/embeddinggemma-300m-GGUF" : "e.g. unsloth/Qwen3.5-4B-GGUF";
   return `<form id="hfForm-${role}" class="mf-hf" data-r="${role}"><label for="hfRepo-${role}">Download ${role === "embed" ? "an embedding" : "a chat"} model from Hugging Face</label>
     <div class="mf-hf-row"><input id="hfRepo-${role}" type="text" placeholder="owner/name, ${eg}" value="${esc(st.hfRepo?.[role] || "")}" spellcheck="false" autocomplete="off" autocapitalize="off">
-    <button class="btn sm" type="submit">${I("search")}List files</button></div>
-    <p class="note">Only public repos. Each file is checked against Hugging Face's checksum before it lands in ${esc(folder)}/.</p></form>`;
+    <button class="btn sm" type="submit">${I("search")}List files</button></div></form>`;
 }
 const rolePanel = role => `<section class="mf-role t-${ROLES[role].tone}" aria-label="${ROLES[role].title}">${filesHTML(role)}${hfFormHTML(role)}${getHTML(role)}</section>`;
 

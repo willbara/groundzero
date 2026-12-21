@@ -65,6 +65,8 @@ class RuntimeCfg(BaseModel):
     profile: str = "cpu"
     llama_server_cpu: str = ".local/llama.cpp/build-cpu/bin/llama-server"
     llama_server_gpu: str = ".local/llama.cpp/build-gpu/bin/llama-server"
+    llama_build: str = ""    # the release the benchmarks were measured on, e.g. "b12680"
+    llama_commit: str = ""   # its source commit
 
 
 class BudgetCfg(BaseModel):

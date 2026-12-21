@@ -15,6 +15,7 @@ from .api import (
     routes_data,
     routes_feeds,
     routes_groups,
+    routes_llama,
     routes_llm,
     routes_models,
     routes_runs,
@@ -27,6 +28,7 @@ from .config import ROOT, Config, get_config
 from .db import Database
 from .ingest.fetch import next_fetch_at
 from .keeper import ChatKeeper
+from .llamabuilds import LlamaBuilds
 from .llm.services import LLM
 from .llm.services import build as build_llm
 from .logs import attach_file
@@ -52,6 +54,7 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
         app.state.llm = llm or build_llm(cfg)
         app.state.servers = Servers(cfg)
         app.state.models = ModelFiles(cfg)
+        app.state.llama = LlamaBuilds(cfg)
         if embed_file := app.state.models.active()["embed"]:
             cfg.use_embed_file(embed_file)
             app.state.llm.embedder.expected_file = embed_file
@@ -81,6 +84,7 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
         await app.state.copies.stop()
         await app.state.keeper.stop()
         await app.state.models.close()
+        await app.state.llama.close()
         await app.state.scheduler.stop()
         await app.state.runner.stop()
         await app.state.llm.aclose()
@@ -114,6 +118,7 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
     app.include_router(routes_feeds.router)
     app.include_router(routes_llm.router)
     app.include_router(routes_models.router)
+    app.include_router(routes_llama.router)
     app.include_router(sse.router)
     app.mount("/", StaticFiles(directory=cfg.web_dir, html=True), name="web")
     return app

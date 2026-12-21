@@ -157,10 +157,10 @@ export function boardHTML() {
 const NAMES = { app: "the app", chat: "the chat model", embed: "the embedding model" };
 function confirmText(s, action) {
   const d = st.servers;
-  if (s.id === "app") return ["Restart the app?", "The page loses its connection for a few seconds and comes back by itself. Runs on a schedule carry on afterwards."];
+  if (s.id === "app") return ["Restart the app?", "The page reconnects by itself in a few seconds."];
   if (action === "stop") return [`Stop ${NAMES[s.id]}?`, s.id === "chat" ? "Runs skip fact extraction until it's started again." : "New articles aren't grouped into stories until it's started again."];
   if (s.id === "chat" && action === "start" && S.provider !== "off" && !d.extractSince)
-    return ["Start the chat model?", "The model is On and runs have no limit on which articles they read, so the next run would extract facts from stories already in the inbox. Choose what runs read from now on. Settings → Model → Extract from changes it later.",
+    return ["Start the chat model?", "Runs have no article limit, so the next one would extract from stories already in the inbox. Choose what runs read from now on.",
       `<button class="btn" data-act="close">Cancel</button><button class="btn ghost" data-act="srvgo" data-s="chat" data-a="start">Catch up on the inbox</button><button class="btn tone t-orange" data-act="srvnew" autofocus>${I("play")}New articles only</button>`];
   return null;
 }
@@ -254,7 +254,7 @@ export function serverReasoning(on, sure = false) {
   const running = ["ok", "warn", "run"].includes(stateOf(s)[0]);
   if ((running || on) && !sure) {
     openModal(`<div class="m-head"><h3>Turn reasoning ${on ? "on" : "off"}?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
-      <div class="m-body"><p style="margin:0">${on ? "The model thinks before it answers when it extracts facts. That is slower, and the thinking counts against the reply's token limit, so a long answer can be cut short. Group checks and summaries stay without it. " : ""}${running ? "The chat model restarts, so runs skip fact extraction for the minute it takes to load." : "It takes effect the next time the chat model starts."}</p></div>
+      <div class="m-body"><p style="margin:0">${on ? "Slower, and the thinking uses the reply's token limit, so a long answer can be cut short. Group checks and summaries stay without it. " : ""}${running ? "The chat model restarts, so runs skip fact extraction for the minute it takes to load." : "It takes effect the next time the chat model starts."}</p></div>
       <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-${TONE.chat}" data-act="srvthinkgo" data-on="${on}">${I("refresh")}${running ? "Restart with" : "Save,"} reasoning ${on ? "on" : "off"}</button></div>`);
     return;
   }

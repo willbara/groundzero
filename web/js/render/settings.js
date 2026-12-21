@@ -7,6 +7,7 @@ import { OV_RANKS } from "./overview.js";
 import { viewFolders } from "./folders.js";
 import { boardHTML, loadServers } from "./servers.js";
 import { loadModels, modelsCard } from "./models.js";
+import { llamaCard, loadLlama } from "./builds.js";
 import { alertOf, alerting } from "../alerts.js";
 import { D, DEFAULTS, FD, FEEDS, FOLDERS, S, SM, cutoffOf, flushSettings, indep, isoMin, live, loadText, multi, nowMin, rankCmp, secPerArticle, showFacts, st, wordIn } from "../state.js";
 import { $, CLOCK, I, durStr, esc, fmt, plural, span } from "../util.js";
@@ -155,26 +156,26 @@ function extractFrom(d) {
     : "Runs extract facts from every story with enough sources, including ones already in your inbox.";
   return field("Extract from", ctl, hint);
 }
-const appearanceSec = () => sec("appearance", "Appearance", "How the app looks on this device.",
+const appearanceSec = () => sec("appearance", "Appearance", "",
   apChoice("Theme", "theme", "A dark or light background, or follow your system setting.")
   + apField("Brand accent", "accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button type="button" data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`, "The colour of the current page, buttons and focus.")
   + apRange("Glow", "glow", 0, 1.6, 0.1, "How brightly selected items, buttons and highlights glow.")
-  + apChoice("Interface font", "uiFont", "Menus, buttons, labels and numbers. Inter is bundled with the app; System uses your device's own.")
+  + apChoice("Interface font", "uiFont", "Menus, buttons and labels.")
   + apChoice("Headline font", "headFont", "Story headlines and titles. Sans follows the interface font.")
   + apRange("Interface scale", "uiScale", 90, 120, 5, "Makes everything larger or smaller, without the browser's zoom.")
   + apChoice("Time format", "clock", "Times with AM and PM, or in 24-hour format.")
   + zoneField()
   + apChoice("List density", "listDensity", "Space around story and headline rows.", [["comfortable", "Comfortable"], ["compact", "Compact"]])
   + apChoice("Sidebar", "sideCollapsed", "Press [ to switch. A narrow window always shows icons only.", [[false, "Names"], [true, "Icons only"]]), "", "ap-controls");
-const readingSec = () => sec("reading", "Reading", "Story pages and summaries.",
+const readingSec = () => sec("reading", "Reading", "",
   apChoice("Reading font", "readFont", "Inter, Source Serif 4 or JetBrains Mono, for article text and summaries.")
   + apChoice("Text size", "readerSize", "Reading text only; the rest of the app keeps its size.")
   + apChoice("Line spacing", "readLeading", "Space between lines of reading text.", [["tight", "Tight"], ["standard", "Standard"], ["airy", "Airy"]])
   + apChoice("Paragraph spacing", "paraGap", "Space between paragraphs and summary blocks.", [["compact", "Compact"], ["standard", "Standard"], ["roomy", "Roomy"]])
   + apChoice("Reader width", "readWidth", "The widest the reading column gets: 640, 940 or 1200 px.", [["narrow", "Narrow"], ["standard", "Standard"], ["wide", "Wide"]])
-  + apChoice("Summary style", "summaryStyle", "Written summaries shorten the outlets' sentences, and each shortening is checked. Outlets' sentences shows their own wording.", [["written", "Written"], ["lines", "Outlets' sentences"]]),
+  + apChoice("Summary style", "summaryStyle", "Written: shortened and checked. Outlets' sentences: their own wording.", [["written", "Written"], ["lines", "Outlets' sentences"]]),
   `<div class="sp-extra">${previewPanel()}</div>`, "ap-controls");
-const storiesSec = () => sec("stories", "Stories", "Which stories you see and in what order.",
+const storiesSec = () => sec("stories", "Stories", "",
   field("Rolling window", segSet("window", [[48, "48 hours"], [72, "72 hours"]]), "How far back articles are shown and grouped.")
   + field("Minimum sources", range("minSources", 2, 10, 1, "Minimum sources"), "Outlets a story needs to be listed. Copies count once.")
   + field("Overview ranking", segSet("ovRank", OV_RANKS.map(r => [r[0], r[1]])), "How Overview orders the stories in each folder.")
@@ -182,7 +183,7 @@ const storiesSec = () => sec("stories", "Stories", "Which stories you see and in
   + field("Digest order", `<select data-set="digestSort" aria-label="Digest order">${SORTS.map(([id, label]) => `<option value="${id}"${S.digestSort === id ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`, "How the Daily digest orders the stories in each folder.")
   + field("Story stale after", segSet("storyStaleAfter", [[24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]]), "A story with no new outlet for this long fades in Overview.")
   + adv(field("Similarity threshold", range("sim", 0.85, 0.99, 0.002, "Similarity threshold"), "How alike an article must be to join a story. Higher groups fewer together."))
-  + adv(field("Name and time check", toggle("sanity", "Name and time check"), "An article joins a story only if it shares a name with it and was published within 36 hours of it."))
+  + adv(field("Name and time check", toggle("sanity", "Name and time check"), "Needs a shared name and 36 hours or less between articles."))
   + adv(drill("grouping", "Grouping reports", "Groups readers flagged as wrong, over the last 30 days.")));
 const chips = (list, act, label) => list.map(w => `<span class="chip plain">${esc(w)}<small>${storiesWith(w)}</small><button data-act="${act}" data-w="${esc(w)}" aria-label="${label} ${esc(w)}">${I("x")}</button></span>`).join("");
 const storiesWith = w => { const k = multi().filter(s => wordIn(w, s)).length; return k ? ` · ${k}` : ""; };
@@ -191,7 +192,7 @@ const storyLine = (s, act, label, icon = "x") => `<li><button type="button" clas
 const mutedStories = () => S.muteStories.map(id => SM[id]).filter(s => s?.arts.length);
 function alertsSec() {
   const perm = "Notification" in window ? Notification.permission : "unsupported", hits = alerting().length, muted = mutedStories().length;
-  return sec("alerts", "Alerts & muting", "What you're told about, and what's kept out of the way.",
+  return sec("alerts", "Alerts & muting", "",
     field("Watch for", `<div class="mute-box">${chips(S.alerts, "unalert", "Stop watching")}<input id="alertIn" placeholder="${S.alerts.length ? "Add a word or phrase" : "Add a word or phrase, e.g. Fed"}" aria-label="Watch for a word or phrase"></div>`, "Whole words in a story's headlines. The number is how many listed stories match now.")
     + field("Outlets needed", segSet("alertMin", [2, 3, 5, 8].map(v => [v, `${v}+`])), "A matching story alerts once this many independent outlets carry it.")
     + field("Desktop notifications", `<button class="switch" role="switch" aria-checked="${!!S.alertDesktop}" data-act="alertdesk" aria-label="Desktop notifications"></button>${perm === "denied" ? `<span class="tag sp-bad">Blocked by the browser</span>` : ""}`, "While this page is open in the background. Alerts always go to the bell.")
@@ -204,7 +205,7 @@ function alertsSec() {
 // A fetching limit: "Default" is whatever the server's config says, shown beside it.
 const limit = (label, k, values, show = v => v, hint = "") => field(label, `<select data-set="${k}" aria-label="${label}">${[0, ...values].map(v => `<option value="${v}" ${S[k] === v ? "selected" : ""}>${v ? show(v) : `Default · ${show(D.fetchDefaults?.[k] ?? "–")}`}</option>`).join("")}</select>`, hint);
 const seconds = v => `${v} s`;
-const sourcesSec = () => sec("sources", "Sources & fetching", "Where articles come from and how they're fetched.",
+const sourcesSec = () => sec("sources", "Sources & fetching", "",
   drill("folders", "Folders", "Names, colours, order, and which sources are in each.", `${plural(FOLDERS.length, "folder")} · ${plural(FEEDS.length, "source")}`)
   + field("Next fetch", `<span>${esc(nextFetch())}</span>`)
   + field("Fetch feeds", select("schedule", ["Every 30 min", "Hourly", "Every 3 hours"]), "A folder or a single source can have its own schedule.")
@@ -217,27 +218,29 @@ const sourcesSec = () => sec("sources", "Sources & fetching", "Where articles co
   + adv(limit("Pause per site", "fetchGap", [1, 2, 5, 10], seconds, "The least time between two article or picture requests to one site."))
   + adv(limit("Article pages per run", "fetchPages", [100, 300, 600, 1200], undefined, "Any left over wait for the next run."))
   + adv(limit("Pictures per run", "fetchImages", [100, 300, 600, 1200]))
-  + adv(field("Junk text check", segSet("furnitureDays", [[7, "7 days"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Some pages give a menu or a list of headlines instead of the article. When one source's pages open with the same text, the feed's summary is kept instead. This sets how far back to compare.")));
+  + adv(field("Junk text check", segSet("furnitureDays", [[7, "7 days"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Pages that open with a menu or headline list get the feed's summary instead. How far back to compare.")));
 function modelSec() {
   if (!st.servers) loadServers();
   const d = st.servers, chat = d?.services.find(s => s.id === "chat");
   if (!st.models) loadModels();
+  if (!st.llama) loadLlama();
   const cfg = id => d?.services.find(s => s.id === id)?.config;
   const frozen = (title, c) => `<div class="frz"><h4>${title}</h4><dl>${Object.entries(c || {}).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(String(v))}</dd></div>`).join("")}</dl></div>`;
   const panels = `<div class="sp-extra sp-rich-list">
       ${rich("servers", "server", "Model servers", boardHTML(), "", "srv-card")}
       ${rich("models", "layers", "Model files", modelsCard(), "", "mf-card")}
+      ${rich("llama", "stack", "llama.cpp build", llamaCard(), "", "mf-card")}
       ${S.developerTools ? rich("diagnostics", "terminal", "Started with", `<p class="note frz-note">Fixed in <code>config/models.toml</code> on the server. They can't be changed here.</p>
         <div class="frz-grid">${frozen("Chat", cfg("chat"))}${frozen("Embedding", cfg("embed"))}</div><p class="note">Embedding model: <code>${esc(D.llm?.embed_name || "–")}</code></p>`) : ""}</div>`;
-  return sec("model", "Model & facts", "The local model that reads stories and lists their facts.",
+  return sec("model", "Model & facts", "",
     field("Model", segSet("provider", [["local", S.developerTools ? "On · local llama.cpp" : "On"], ["off", "Off"]]), "When the model is off, articles are still grouped into stories.")
     + (d ? extractFrom(d) : "")
     + field("Next extraction", `<span>${esc(nextExtraction())}</span>`)
     + field("Extract facts", select("extractEvery", ["Every fetch", "Hourly", "Every 3 hours", "Every 6 hours", "Twice a day"]), "Run now fetches and extracts straight away.")
     + field("Importance cutoff", range("cutoff", 2, 8, 1, "Importance cutoff"), "Sources a story needs before its facts are extracted.")
-    + field("Stories per run", range("cap", 1, 30, 1, "Stories per run"), "The most stories one run reads: new stories, or ones whose articles changed. The rest wait for the next run.")
+    + field("Stories per run", range("cap", 1, 30, 1, "Stories per run"), "The most stories one run reads. The rest wait for the next.")
     + `<div class="est" id="est">${estimate()}</div>`
-    + (d?.managed ? field("Chat server", segSet("chatServer", [["always", "Always on"], ["runs", "Only for runs"]]), "Only for runs: stopped between runs to free its memory, and started about 4 minutes before each run that extracts.") : "")
+    + (d?.managed ? field("Chat server", segSet("chatServer", [["always", "Always on"], ["runs", "Only for runs"]]), "Stopped between runs to free memory; started about 4 minutes before an extracting run.") : "")
     + adv(field("Input truncation", range("trunc", 500, 2000, 250, "Input truncation"), "How much of each article the model reads."))
     + adv(field("Quote matching", select("gate", ["normalized", "strict"]), "Normalized ignores quote style, case and spacing."))
     + adv(field("Show dropped facts", toggle("showDropped", "Show dropped facts"), "Lists the facts that failed the check.")), panels);
@@ -319,10 +322,10 @@ function backupsBody() {
     </div>
     ${warn}
     <div class="bk-grid">
-      ${item("Schedule", "Copies are checked before they are kept. A copy missed while the app was off is made when it starts.", segSet("backupEvery", [["Off", "Off"], ["Daily", "Every day"], ["Weekly", "Mondays"]]))}
+      ${item("Schedule", "A copy missed while the app was off is made at start.", segSet("backupEvery", [["Off", "Off"], ["Daily", "Every day"], ["Weekly", "Mondays"]]))}
       ${item("Time", "Local time, in the time zone above.", `<input class="bk-input bk-time" type="time" data-setting="backupAt" value="${esc(S.backupAt)}" aria-label="Time of the copy">`)}
       ${item("Copies kept", `At the limit, a new backup replaces the oldest checked copy.${over > 0 ? ` <b class="bk-prune">The next backup deletes the ${over} oldest checked copies.</b>` : ""}`, segSet("backupKeep", [[7, "7"], [14, "14"], [30, "30"], [90, "90"]]) + `<input class="bk-input bk-keep" type="number" min="1" max="365" step="1" inputmode="numeric" data-setting="backupKeep" value="${[7, 14, 30, 90].includes(+S.backupKeep) ? "" : esc(S.backupKeep)}" placeholder="Other" aria-label="Number of copies to keep, if not one of these"${[7, 14, 30, 90].includes(+S.backupKeep) ? "" : ` aria-pressed="true"`}>`)}
-      ${item("Folder", "Empty uses data/backups in the app's folder. A relative path starts from the app's folder. The folder is made if it is missing.", `<input class="bk-input" type="text" data-setting="backupDir" value="${esc(S.backupDir)}" placeholder="${esc(b.default)}" spellcheck="false" aria-label="Folder for copies">`, "bk-wide")}
+      ${item("Folder", "Empty uses data/backups. A relative path starts from the app's folder.", `<input class="bk-input" type="text" data-setting="backupDir" value="${esc(S.backupDir)}" placeholder="${esc(b.default)}" spellcheck="false" aria-label="Folder for copies">`, "bk-wide")}
     </div>
     <h4 class="bk-sub">Copies in this folder</h4>
     ${b.copies?.length ? `<p class="note">Together they take ${bytes(b.totalBytes)}.</p>` : ""}
@@ -359,14 +362,14 @@ const dataSec = () => {
   const v = k => `<span data-store="${k}">${esc(stored(k))}</span>`;
   const tiles = `<div class="kpis sp-tiles">${kpi("indigo", "server", "Database", v("db"), "everything but pictures")}${kpi("sky", "columns", "Pictures", v("pictures"), v("pictureCount"))}${kpi("green", "book", "Articles", v("articles"), v("saved"))}${kpi("amber", "clock", "Oldest article", v("oldest"), "kept until deleted below")}</div>`;
   const backups = `<div class="sp-extra sp-rich-list">${rich("backups", "shield", "Backups", `<div id="backups-card">${backupsBody()}</div>`, `<span class="pmeta" id="bk-drill">${backupLine()}</span>`)}</div>`;
-  return sec("data", "Data & backups", "What's stored, copies of it, and moving it in and out.",
+  return sec("data", "Data & backups", "",
     field("Keep saved articles", toggle("keepSaved", "Keep saved articles"), "Off: bookmarks leave Saved once they're older than the rolling window.")
-    + field("Delete old articles", segSet("deleteAfter", [[0, "Never"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Older articles are deleted for good at the next fetch, with run and fetch history that old. Kept: bookmarked articles with the rest of their story, each source's latest article, and the latest runs.")
+    + field("Delete old articles", segSet("deleteAfter", [[0, "Never"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Deleted for good at the next fetch, with run history that old. Bookmarked stories, each source's latest article and the latest runs stay.")
     + field("Import sources", fileButton("opmlIn", ".opml,.xml,text/xml"), "An OPML file from another reader. Adds sources and folders and skips duplicates.")
     + field("Export sources", download("exportopml", "Export OPML"), "Sources in their folders, for another reader.")
     + field("Export settings", download("export", "Export JSON"), "Settings, folders, sources and bookmarks with their text.")
     + field("Restore", fileButton("restoreIn", ".json,application/json"), "Takes a JSON export. You see what would change before anything does.")
-    + field("Database copy", download("dbcopy", "Download copy"), "Everything but pictures. To use it, stop the app and put it in the database's place (see the README).")
+    + field("Database copy", download("dbcopy", "Download copy"), "Everything but pictures. The README says how to restore it.")
     + field("Developer tools", toggle("developerTools", "Developer tools"), "Model speed figures, server logs and extra checks.")
     + field("Reset settings", `<button class="btn" data-act="reset">${I("refresh")}Reset</button>`, "Puts every setting back to its default."), backups, "", tiles);
 };
