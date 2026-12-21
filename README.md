@@ -139,7 +139,7 @@ Runs happen hourly or on **Run now**, one at a time.
 
 ## 🧠 Model servers
 
-Models run under llama.cpp, pinned to commit `12d47ba`. Everything lives in the repo under `.local/` and `models/`, both gitignored. Chat models go in `models/chat/` and embedding models in `models/embedding/`; `models/chat.gguf` and `models/embed.gguf` are links to the one each server loads, and **Settings → Model** switches them (and downloads from Hugging Face into the right folder).
+Models run under llama.cpp, pinned to release `b13559` (commit `6a72ead`). **Settings → Model → llama.cpp build** installs and switches to other releases. Everything lives in the repo under `.local/` and `models/`, both gitignored. Chat models go in `models/chat/` and embedding models in `models/embedding/`; `models/chat.gguf` and `models/embed.gguf` are links to the one each server loads, and **Settings → Model** switches them (and downloads from Hugging Face into the right folder).
 
 The recommended chat model is NVIDIA Nemotron 3.5 Bolt E4B, quantised by Unsloth (UD-Q3_K_XL). Download `NVIDIA-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf` from [unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF](https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF) into `models/chat/`, then link it as `models/chat.gguf` (`ln -s chat/<file> models/chat.gguf`), or pick it under **Settings → Model**. The embed model is [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small), which you build yourself from the official weights because the prebuilt conversions are unusable. Start both with `scripts/llama.sh start` (also `status`, `stop` and `flags`). See [docs/research/MODEL_BENCHMARKS.md](docs/research/MODEL_BENCHMARKS.md) for model comparisons.
 
@@ -158,12 +158,11 @@ Switching the embedding model makes the next run embed the articles in the windo
 
 ```sh
 uv venv .local/tools && uv pip install --python .local/tools/bin/python cmake
-git clone --depth 1 https://github.com/ggml-org/llama.cpp .local/llama.cpp
-git -C .local/llama.cpp checkout 12d47ba
-PATH=$PWD/.local/tools/bin:$PATH cmake -S .local/llama.cpp -B .local/llama.cpp/build-cpu -G Ninja \
+git clone --depth 1 --branch b13559 https://github.com/ggml-org/llama.cpp .local/llama.cpp-b13559
+PATH=$PWD/.local/tools/bin:$PATH cmake -S .local/llama.cpp-b13559 -B .local/llama.cpp-b13559/build-cpu -G Ninja \
   -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON \
   -DGGML_BMI2=ON -DGGML_AVX512=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
-PATH=$PWD/.local/tools/bin:$PATH cmake --build .local/llama.cpp/build-cpu -j --target llama-server llama-bench
+PATH=$PWD/.local/tools/bin:$PATH cmake --build .local/llama.cpp-b13559/build-cpu -j --target llama-server llama-bench
 ```
 
 Build the embed file with `scripts/convert_embed.py` (the commands are at the top of that script) into `models/embedding/`, and link it as `models/embed.gguf`. A wrong tokenizer still loads, but makes every text look alike.

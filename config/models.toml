@@ -7,13 +7,14 @@
 [runtime]
 # Which build to use. CPU is the target profile; GPU is an optional dev speed-up.
 profile = "cpu"                       # "cpu" | "gpu"
-llama_server_cpu = ".local/llama.cpp/build-cpu/bin/llama-server"
-llama_server_gpu = ".local/llama-cuda/llama-server"   # prebuilt release b12680 (CUDA 13.5), same commit as the CPU build
-# The build both binaries come from. Bump only on purpose: fetch with scripts/fetch_llama.sh <tag>, point llama_server_gpu
-# at it, set these two, then re-bench every candidate (scores compare only within one build). `llama.sh flags` checks the
-# binary's commit against llama_commit. A model whose architecture the build lacks fails at start, with the server's error.
-llama_build = "b12680"
-llama_commit = "12d47ba"              # source commit of the CPU build and of the b12680 release
+llama_server_cpu = ".local/llama.cpp-b13559/build-cpu/bin/llama-server"
+llama_server_gpu = ".local/llama-builds/b13559-gpu/llama-server"   # prebuilt release b13559 (CUDA 13.5), same commit as the CPU build
+# The build both binaries come from. Bump only on purpose: install the release in Settings → Model → llama.cpp build (or
+# scripts/fetch_llama.sh <tag>), build the CPU one from the same tag, point both paths above at them, set these two, then
+# re-bench every candidate (scores compare only within one build). `llama.sh flags` checks the binary's commit against
+# llama_commit. A model whose architecture the build lacks fails at start, with the server's error.
+llama_build = "b13559"
+llama_commit = "6a72ead"              # source commit of the CPU build and of the b13559 release
 
 [budget]
 # Whole stack (chat server + embed server + app). Production is an LXC container capped at 10 GB; the
