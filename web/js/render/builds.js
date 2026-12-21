@@ -56,7 +56,7 @@ function row(p, b, d) {
   // one build: the config's own (id null) or an installed one
   const id = b.id ?? null, active = id === d.selected, runActive = !!st.servers?.runActive;
   const name = id ? `${esc(b.tag)}` : `${label(b)}`;
-  const sub = [id ? "Installed from GitHub" : "Built in", b.commit && `commit ${esc(b.commit.slice(0, 9))}`, b.size && size(b.size)].filter(Boolean).join(" · ");
+  const sub = [id ? "Installed from GitHub" : "Built in", b.size && size(b.size)].filter(Boolean).join(" · ");
   const state = active ? `<span class="mf-state on" role="img" ${hint("In use")}>${I("check")}</span>`
     : `<button type="button" class="btn sm ghost" data-act="llause" data-p="${p}" data-b="${esc(id ?? "")}"${runActive ? " disabled" : ""} ${hint("Use this build", runActive ? "Wait for the run to finish" : `Starts the ${SIDE[p]} servers again`)}>Use</button>`;
   const del = id && !active ? `<button type="button" class="icon-btn sm mf-del" data-act="lladel" data-p="${p}" data-b="${esc(id)}" ${hint("Remove", `Frees ${size(b.size)}`)}>${I("trash")}</button>` : "";
@@ -103,7 +103,7 @@ function cardHTML() {
   const rows = (pr.default.present ? row(p, { ...pr.default, id: null }, pr) : "") + mine.map(b => row(p, b, pr)).join("");
   const bars = barsHTML();
   return `<div id="llamaCard" class="llb t-sky">
-    <div class="mf-role-head"><span class="mf-role-ico">${I("stack")}</span><div><h4>${SIDE[p]} side runs <b>${label(pr.using)}</b></h4>${pr.using.commit ? `<small>commit ${esc(pr.using.commit.slice(0, 9))}</small>` : ""}</div>${seg ? `<span class="mf-role-meta">${seg}</span>` : ""}</div>
+    <div class="mf-role-head"><span class="mf-role-ico">${I("stack")}</span><div><h4>${SIDE[p]} side runs <b>${label(pr.using)}</b></h4></div>${seg ? `<span class="mf-role-meta">${seg}</span>` : ""}</div>
     ${rows ? `<ul class="mf-list">${rows}</ul>` : `<p class="note">No ${SIDE[p]} build here yet.</p>`}
     ${bars ? `<ul class="mf-dls">${bars}</ul>` : ""}
     ${releasesHTML(p)}
