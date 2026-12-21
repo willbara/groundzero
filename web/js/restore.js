@@ -18,7 +18,7 @@ const NAMES = {
   headlineImages: "Headline pictures", fetchImages: "Pictures per run", folderTones: "Folder colours",
   folderRules: "Folder rules", folderOrder: "Folder order", mySources: "Sources you read", mute: "Muted words", muteStories: "Muted stories", muteMode: "Muted stories show as",
   alerts: "Watch for", alertMin: "Outlets needed", alertDesktop: "Desktop notifications", follow: "Followed stories", theme: "Theme", hue: "Brand accent",
-  sat: "Brand accent strength", grain: "Film grain", glow: "Glow", readFont: "Reading font", readLeading: "Line spacing", paraGap: "Paragraph spacing",
+  sat: "Brand accent strength", glow: "Glow", readFont: "Reading font", readLeading: "Line spacing", paraGap: "Paragraph spacing",
   uiScale: "Interface scale", readWidth: "Reader width", listDensity: "List density", uiFont: "Interface font", headFont: "Headline font", readerSize: "Text size", summaryStyle: "Summary style",
   clock: "Time format", displayTz: "Time zone", backupEvery: "Backup schedule", backupKeep: "Copies kept", sideCollapsed: "Feeds sidebar", keepSaved: "Keep saved articles", deleteAfter: "Delete old articles",
   developerTools: "Developer tools", coverageSort: "Coverage sort", coverageMinSources: "Coverage minimum sources", coverageSources: "Coverage source selections",

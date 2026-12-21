@@ -14,7 +14,7 @@ from .config import IngestCfg
 # which "Reset settings" saves; a test keeps the two equal.
 DEFAULTS: dict[str, Any] = {
     "theme": "dark", "clock": "24h", "displayTz": "",  # "" follows [time] display_tz in config/gz.toml
-    "hue": 32, "sat": 92, "grain": 0.08, "glow": 1,
+    "hue": 32, "sat": 92, "glow": 1,
     "readerSize": "standard", "uiScale": 100, "readFont": "serif", "readLeading": "standard",
     "readWidth": "standard", "paraGap": "standard", "listDensity": "comfortable",
     "uiFont": "sans", "headFont": "serif",
@@ -88,13 +88,13 @@ INGEST = {"fetchTimeout": "timeout_s", "fetchTotal": "total_concurrency", "fetch
           "fetchGap": "fulltext_rate_per_host_s", "fetchPages": "fulltext_max_per_run",
           "fetchImages": "images_max_per_run"}
 # Bounds, with an optional step measured from the lower bound.
-RANGES = {"minSources": (2, 10), "cutoff": (2, 8), "cap": (1, 30), "sim": (0.5, 0.99), "trunc": (100, 8000), "grain": (0, 1), "glow": (0, 2),
+RANGES = {"minSources": (2, 10), "cutoff": (2, 8), "cap": (1, 30), "sim": (0.5, 0.99), "trunc": (100, 8000), "glow": (0, 2),
           "hue": (0, 360), "sat": (0, 100), "uiScale": (90, 120, 5),
           "backupKeep": (1, 365)}  # copies kept, a whole number; the oldest go first
 WHOLE = {"backupKeep"}
-# Removed settings: the API-key option, ntfy notifications, and "perFolder" (folders are now always grouped apart). A page loaded before
+# Removed settings: the API-key option, ntfy notifications, the film grain, and "perFolder" (folders are now always grouped apart). A page loaded before
 # they went still sends them when it saves, and refusing them would lose that save, so they are ignored. A key itself ("apiKey") is refused: it must not seem to be stored.
-RETIRED = {"apiProvider", "apiBase", "apiModel", "perFolder", "ntfy", "ntfyChanges"}
+RETIRED = {"apiProvider", "apiBase", "apiModel", "perFolder", "ntfy", "ntfyChanges", "grain"}
 
 
 class SettingsError(ValueError):

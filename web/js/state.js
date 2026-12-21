@@ -9,7 +9,7 @@ export const STATE_URL = "/api/state?defer_previews=true";
 
 /* ── settings: SQLite is the source of truth. The tab holds changes until the server acknowledges them. ── */
 export const DEFAULTS = {
-  theme: "dark", clock: "24h", displayTz: "", hue: 32, sat: 92, grain: 0.08, glow: 1,
+  theme: "dark", clock: "24h", displayTz: "", hue: 32, sat: 92, glow: 1,
   readerSize: "standard", uiScale: 100, readFont: "serif", readLeading: "standard",
   readWidth: "standard", paraGap: "standard", listDensity: "comfortable", uiFont: "sans", headFont: "serif",
   provider: "local", trunc: 1500,

@@ -1,6 +1,5 @@
 // Settings view. Model fields reflect the llama.cpp servers.
 import { api } from "../api.js";
-import { grain } from "../grain.js";
 import { refresh } from "../live.js";
 import { articleText, ftag, kpi, sThumb, short } from "./common.js";
 import { SORTS, cardHTML, readerTitle, summaryPanel } from "./digest.js";
@@ -28,7 +27,7 @@ export const field = (label, ctl, hint = "", labelTools = "") => {
   return `<div class="field">${lab}<div class="ctl" role="group" aria-labelledby="${id}"${hint ? ` aria-describedby="${id}-help"` : ""}>${ctl}</div>${hint ? `<div class="hint" id="${id}-help">${hint}</div>` : ""}</div>`;
 };
 export const select = (k, opts) => `<select data-set="${k}">${opts.map(o => `<option ${String(S[k]) === String(o) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
-export const SHOW = { minSources: v => `${v}+`, trunc: v => `${v} tok`, cutoff: v => `${v}+`, cap: v => `${v}/run`, sim: v => (+v).toFixed(3), grain: v => Math.round(v * 100) + "%", glow: v => Math.round(v * 100) + "%", uiScale: v => `${v}%` };
+export const SHOW = { minSources: v => `${v}+`, trunc: v => `${v} tok`, cutoff: v => `${v}+`, cap: v => `${v}/run`, sim: v => (+v).toFixed(3), glow: v => Math.round(v * 100) + "%", uiScale: v => `${v}%` };
 // --p is how far along the value is: the track is drawn from it (styles.css), not left to the browser
 export const rangeFill = (v, min, max) => `${Math.round((v - min) / (max - min) * 1000) / 10}%`;
 export const range = (k, min, max, step, label) => `<div class="range"><input type="range" data-set="${k}"${label ? ` aria-labelledby="${fieldId(label)}" aria-describedby="${fieldId(label)}-help"` : ""} min="${min}" max="${max}" step="${step}" value="${S[k]}" style="--p:${rangeFill(S[k], min, max)}"><output data-out="${k}">${SHOW[k](S[k])}</output></div>`;
@@ -159,7 +158,6 @@ function extractFrom(d) {
 const appearanceSec = () => sec("appearance", "Appearance", "How the app looks on this device.",
   apChoice("Theme", "theme", "A dark or light background, or follow your system setting.")
   + apField("Brand accent", "accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button type="button" data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`, "The colour of the current page, buttons and focus.")
-  + apRange("Film grain", "grain", 0, 0.3, 0.01, "Strength of the background texture.")
   + apRange("Glow", "glow", 0, 1.6, 0.1, "How brightly selected items, buttons and highlights glow.")
   + apChoice("Interface font", "uiFont", "Menus, buttons, labels and numbers. Inter is bundled with the app; System uses your device's own.")
   + apChoice("Headline font", "headFont", "Story headlines and titles. Sans follows the interface font.")
@@ -447,7 +445,6 @@ export function settingsScrolled() {
 export function applySettings() {
   const root = document.documentElement;
   const theme = S.theme === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : S.theme;
-  const changed = root.dataset.theme !== theme;
   root.dataset.theme = theme;
   root.dataset.readerSize = S.readerSize;
   root.dataset.readFont = S.readFont;
@@ -459,7 +456,6 @@ export function applySettings() {
   root.dataset.headFont = S.headFont;
   root.style.setProperty("--ui-scale", S.uiScale / 100);
   root.style.setProperty("--hue", S.hue); root.style.setProperty("--acc-s", S.sat + "%");
-  root.style.setProperty("--grain", S.grain); root.style.setProperty("--glow", S.glow);
+  root.style.setProperty("--glow", S.glow);
   $('meta[name="theme-color"]').content = theme === "light" ? "#f5f2ea" : "#000000";
-  if (changed) grain.build();
 }

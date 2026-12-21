@@ -233,7 +233,7 @@ def test_nothing_in_a_file_is_taken_on_trust(other):
 @pytest.mark.parametrize("raw", [
     b"", b"not json", b"[]", b'{"app": "other", "version": 3}', b'{"app": "groundzero", "version": 99}',
     b'{"app": "groundzero", "version": 3, "feeds": {}}', b'{"app": "groundzero", "version": 3, "settings": []}',
-    b'{"app": "groundzero", "version": 3, "settings": {"grain": NaN}}',
+    b'{"app": "groundzero", "version": 3, "settings": {"glow": NaN}}',
     b'{"app": "groundzero", "version": 3, "settings": {"v": 1e999}}',
     b'{"app": "groundzero", "version": 3, "settings": {"mute": ["\\ud800"]}}', b"[" * 100_000,
     json.dumps({"app": "groundzero", "version": 3, "folders": [{}] * 501}).encode()])

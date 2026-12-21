@@ -1,4 +1,4 @@
-/* Groundzero: OLED black, film grain, light-as-accent.
+/* Groundzero: OLED black, light-as-accent.
    Two layers of colour, like the dashboard:
      --accent   the brand colour you pick (nav, primary buttons, focus). Amber by default.
      --tone     each module's own colour (a folder, a fact type, a stage, a KPI). Set with .t-<name>.
@@ -8,7 +8,6 @@
   --hue: 32;
   --acc-s: 92%;
   --glow: 1;
-  --grain: .08;
   --ui-scale: 1;
   /* Viewport units are measured before zoom. Keep panes and overlays inside the visible area. */
   --ui-vw: calc(100vw / var(--ui-scale));
@@ -50,7 +49,6 @@
   --glow-c: hsl(var(--hue) var(--acc-s) 58% / calc(.55 * var(--glow)));
   --shadow: 0 24px 70px -12px rgba(0, 0, 0, .92);
   --hatch: rgba(255, 255, 255, .11);
-  --grain-blend: normal;
   /* module palette (dashboard family) */
   --c-sky: #5cc8ff; --c-pink: #f472b6; --c-green: #4ade80; --c-amber: #f5b84b; --c-violet: #a78bfa;
   --c-teal: #2dd4bf; --c-indigo: #818cf8; --c-orange: #fb923c; --c-rose: #fb7185; --c-slate: #94a3b8;
@@ -80,7 +78,6 @@
   --glow-c: hsl(var(--hue) var(--acc-s) 50% / calc(.22 * var(--glow)));
   --shadow: 0 22px 50px -18px rgba(60, 40, 10, .32);
   --hatch: rgba(0, 0, 0, .13);
-  --grain-blend: multiply;
   --c-sky: #0277b6; --c-pink: #c2266f; --c-green: #15803d; --c-amber: #a85d00; --c-violet: #6d3fd6;
   --c-teal: #0d7368; --c-indigo: #4a43d6; --c-orange: #c2410c; --c-rose: #d1203f; --c-slate: #5b6576;
   --tone-mix: 100%;
@@ -131,7 +128,6 @@ a { color: inherit; text-decoration: none; }
 :root[data-theme="light"] .smoke { opacity: .6; }
 .vignette { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0, 0, 0, .7)); }
 :root[data-theme="light"] .vignette { background: radial-gradient(120% 90% at 50% 40%, transparent 60%, rgba(120, 90, 40, .08)); }
-.grain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: var(--grain); image-rendering: pixelated; mix-blend-mode: var(--grain-blend); }
 
 /* ── shell: one sidebar (views, then feeds) · main ── */
 @supports (height: 100dvh) { :root { --ui-vh: calc(100dvh / var(--ui-scale)); } }
@@ -788,7 +784,7 @@ a.chip:hover, button.chip:hover { color: var(--text); border-color: var(--line-2
 .hl-chips .chip { padding: 0 8px 0 10px; }
 /* hundreds of groups: the ones off screen aren't laid out (their height is estimated from the row count) */
 .hl-group { margin-bottom: 22px; content-visibility: auto; contain-intrinsic-size: auto calc(48px + var(--rows, 4) * 40px); }
-/* a tinted glass bar, so the page's grain shows through as it sticks over the rows */
+/* a tinted glass bar, so the page behind shows through as it sticks over the rows */
 .hl-head {
   position: sticky; top: -20px; z-index: 2; display: flex; align-items: baseline; gap: 10px; padding: 9px 12px 8px 10px; margin-bottom: 4px;
   border: 1px solid var(--line); border-radius: 12px;

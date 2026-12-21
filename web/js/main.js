@@ -1,7 +1,6 @@
 // Boot: load the snapshot from the server, render, then follow live events.
 import { bindActions } from "./actions.js";
 import { api } from "./api.js";
-import { grain } from "./grain.js";
 import { checkAlerts } from "./alerts.js";
 import { backTo, connect, takeReload } from "./live.js";
 import { applyAddress, bindAddress } from "./nav.js";
@@ -20,7 +19,6 @@ bindAddress();
 setInterval(() => { if (!st.run.active) renderTop(); }, 15000);   // the header clock
 
 applySettings();
-grain.build(); grain.start();
 applyAddress();   // where the address bar says the reader was: view, scope, Settings tab, story
 const back = takeReload();
 if (back) Object.assign(st, { view: back.view, setTab: back.tab || st.setTab, folderSel: back.folder });
