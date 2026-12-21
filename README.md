@@ -46,7 +46,7 @@ It runs light on modest hardware and makes use of stronger machines. The accurac
 |---|---|
 | **Hardware** | CPU only. No GPU needed |
 | **RAM** | Whole stack: 8 GB soft budget, 10 GB hard limit |
-| **Data** | Stays on your machine. The page loads nothing from other hosts |
+| **Data** | Stays on your machine unless you connect an online model. The page loads nothing from other hosts |
 | **Stack** | Python 3.12, SQLite, llama.cpp for the local models |
 
 <a id="features"></a>
@@ -77,6 +77,7 @@ It runs light on modest hardware and makes use of stronger machines. The accurac
 - **Nothing leaves the page.** Article images and source icons are fetched and served by the app, so the page never contacts a publisher.
 - **Your data stays yours.** Export and restore settings and saved articles as JSON, download a checked copy of the whole database, or import and export OPML. Scheduled backups are built in.
 - **No cloud required.** The app runs on CPU, with no GPU and no third-party API keys. Model servers are optional; ingest, coverage and headlines work without them.
+- **Or bring your own model.** If your machine can't run the chat model well, connect [any OpenAI-compatible server](#api-server), online or on your own network. It is off until you choose it, and the app tells you where article text goes.
 
 
 <p align="center">
@@ -144,6 +145,25 @@ Models run under llama.cpp, pinned to release `b13559` (commit `6a72ead`). **Set
 The recommended chat model is NVIDIA Nemotron 3.5 Bolt E4B, quantised by Unsloth (UD-Q3_K_XL). Download `NVIDIA-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf` from [unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF](https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF) into `models/chat/`, then link it as `models/chat.gguf` (`ln -s chat/<file> models/chat.gguf`), or pick it under **Settings → Model**. The embed model is [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small), which you build yourself from the official weights because the prebuilt conversions are unusable. Start both with `scripts/llama.sh start` (also `status`, `stop` and `flags`). See [docs/research/MODEL_BENCHMARKS.md](docs/research/MODEL_BENCHMARKS.md) for model comparisons.
 
 Without model servers, a run still fetches feeds and tallies existing groups. New articles appear in All headlines and wait for the embedding server before joining stories. Fact extraction needs the chat server.
+
+<a id="api-server"></a>
+
+### Using an API server instead
+
+The chat model can run on any server that works like OpenAI's API: an online provider, or Ollama, LM Studio, vLLM or llama-server elsewhere on your computer or network. Put its details in `.env` in the app's folder and restart the app:
+
+```sh
+GZ_CHAT_API__URL=http://127.0.0.1:11434/v1   # up to and including /v1
+GZ_CHAT_API__MODEL=the-model-name            # as the server lists it
+GZ_CHAT_API__KEY=your-token                  # leave out if the server needs none
+```
+
+Then choose **Settings → Model → API server**. The local embedding server is still needed: grouping always happens on your machine.
+
+- **What is sent.** The title and first part of each article a run reads, and the sentences being matched and summarised. With an online provider that text leaves your machine, and its terms and prices apply. The app asks before switching to one.
+- **The key** is read from the environment only. It is not saved in the database, exports or backups, and the page never receives it.
+- **Cost.** **Tokens per run** (500,000 by default) stops a run from starting more stories once it has used that many. Each run's log shows what it used. It is a limit per run, not per day, so set a spending limit with your provider too.
+- **Accuracy.** Quotes are checked by code whichever model is used, but the measurements in these docs are for the local models only.
 
 ### Switching and comparing models
 

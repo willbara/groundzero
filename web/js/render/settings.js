@@ -11,6 +11,7 @@ import { llamaCard, loadLlama } from "./builds.js";
 import { alertOf, alerting } from "../alerts.js";
 import { D, DEFAULTS, FD, FEEDS, FOLDERS, S, SM, cutoffOf, flushSettings, indep, isoMin, live, loadText, multi, nowMin, rankCmp, secPerArticle, showFacts, st, wordIn } from "../state.js";
 import { $, CLOCK, I, durStr, esc, fmt, plural, span } from "../util.js";
+import { openModal } from "../modals.js";
 import { toast } from "../ui.js";
 
 /* ── settings ── */
@@ -19,7 +20,46 @@ export const TONES = ["sky", "pink", "green", "amber", "violet", "teal", "indigo
 export function estimate() {
   const q = live().filter(s => indep(s) >= cutoffOf(s.folder)).sort(rankCmp), take = q.slice(0, S.cap);
   const arts = take.reduce((n, s) => n + Math.min(s.feeds.size, 6), 0), per = secPerArticle();
-  return `At <b>${S.cutoff}+ sources</b>, <b>${q.length}</b> of the stories qualify. A run extracts at most <b>${take.length}</b> of them, about <b>${arts}</b> articles${per ? `, roughly <b>${durStr(arts * per)}</b> of CPU time at the measured ${per.toFixed(1)} s per article` : `. Time per article is shown after the first extraction`}. Stories already extracted are read again only when their articles change.`;
+  return `At <b>${S.cutoff}+ sources</b>, <b>${q.length}</b> of the stories qualify. A run extracts at most <b>${take.length}</b> of them, about <b>${arts}</b> articles${S.provider === "api_server" ? `, roughly <b>${(Math.round(arts * (S.trunc + 1500) / 1000) * 1000).toLocaleString("en-US")}</b> tokens before checks and summaries` : per ? `, roughly <b>${durStr(arts * per)}</b> of CPU time at the measured ${per.toFixed(1)} s per article` : `. Time per article is shown after the first extraction`}. Stories already extracted are read again only when their articles change.`;
+}
+// The model an API server runs: where article text goes, said before it is chosen and while it is in use
+const API_GOES = {
+  here: () => "It runs on this computer, so article text stays here.",
+  network: a => `Article text is sent to <b>${esc(a.host)}</b> on your network.`,
+  outside: a => `Article text is sent to <b>${esc(a.host)}</b> over the internet. That provider's terms decide what it keeps and what it charges.`,
+};
+// Opens the setup steps when no server is connected, or the question for one outside the network. False when neither.
+export function confirmApi() {
+  const a = st.servers?.api;
+  if (!a?.ready) {
+    openModal(`<div class="m-head"><h3>Connect an API server</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+      <div class="m-body"><p style="margin:0 0 10px">Any server that works like OpenAI's: an online provider, or LM Studio, Ollama or similar on your own machine. Add these lines to the file <code>.env</code> in Groundzero's folder, with your own values, then restart the app and choose this again.</p>
+        <pre class="srv-log" tabindex="0" aria-label="Lines for the .env file">GZ_CHAT_API__URL=http://127.0.0.1:1234/v1
+GZ_CHAT_API__MODEL=the-model-name
+GZ_CHAT_API__KEY=your-token</pre>
+        <p class="note" style="margin:10px 0 0">Leave the last line out if the server needs no token.</p></div>
+      <div class="m-foot"><button class="btn" data-act="close" autofocus>Close</button></div>`);
+    return true;
+  }
+  if (a?.place !== "outside") return false;
+  openModal(`<div class="m-head"><h3>Use ${esc(a.model)}?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+    <div class="m-body"><p style="margin:0">${API_GOES.outside(a)} Grouping still happens on this computer.</p></div>
+    <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-orange" data-act="setsure" data-k="provider" data-val="api_server">Send articles to ${esc(a.host)}</button></div>`);
+  return true;
+}
+function providerField(d) {
+  const a = d?.api, using = S.provider === "api_server", ready = !!a?.ready;
+  const opts = [["local", "Built-in"], ["api_server", "API server"], ["off", "Off"]];
+  const ctl = `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-act="set" data-k="provider" data-val="${v}" aria-pressed="${S.provider === v}"${v === "api_server" && !d ? " disabled" : ""}>${l}</button>`).join("")}</div>`;
+  const hint = using ? "" : `When the model is off, articles are still grouped into stories.${d && !ready ? " An API server is any service that works like OpenAI's, online or on your own machine. Choose it to see how to connect one." : ""}`;
+  if (!using) return field("Model", ctl, hint);
+  const h = a?.health, state = !h ? "Checking…" : h.ok ? "Connected" : `Not available${h.error ? `: ${h.error}` : ""}`;
+  const used = st.lastRun?.stats, n = (used?.api_tokens_in || 0) + (used?.api_tokens_out || 0);
+  return field("Model", ctl, a?.ready ? API_GOES[a.place](a) : "")
+    + (ready ? field("API server", `<span><b>${esc(a.model)}</b> · <span class="${!h ? "" : h.ok ? "ok" : "err"}">${esc(state)}</span></span>`)
+      : d ? field("API server", `<span class="err">Not set up</span>`, "Facts aren't extracted until one is connected. Choose another model, then API server again, for the steps.") : "")
+    + field("Tokens per run", `<select data-set="apiTokens" aria-label="Tokens per run">${[100000, 250000, 500000, 1000000, 2000000, 0].map(v => `<option value="${v}"${S.apiTokens === v ? " selected" : ""}>${v ? v.toLocaleString("en-US") : "No limit"}</option>`).join("")}</select>`,
+      `Past this, a run starts no more stories and leaves them for the next. The story being read is finished, so a run can go a little over.${n ? ` The last run used ${n.toLocaleString("en-US")}.` : ""}`);
 }
 const fieldId = label => `setting-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 export const field = (label, ctl, hint = "", labelTools = "") => {
@@ -233,14 +273,14 @@ function modelSec() {
       ${S.developerTools ? rich("diagnostics", "terminal", "Started with", `<p class="note frz-note">Fixed in <code>config/models.toml</code> on the server. They can't be changed here.</p>
         <div class="frz-grid">${frozen("Chat", cfg("chat"))}${frozen("Embedding", cfg("embed"))}</div><p class="note">Embedding model: <code>${esc(D.llm?.embed_name || "–")}</code></p>`) : ""}</div>`;
   return sec("model", "Model & facts", "",
-    field("Model", segSet("provider", [["local", S.developerTools ? "On · local llama.cpp" : "On"], ["off", "Off"]]), "When the model is off, articles are still grouped into stories.")
+    providerField(d)
     + (d ? extractFrom(d) : "")
     + field("Next extraction", `<span>${esc(nextExtraction())}</span>`)
     + field("Extract facts", select("extractEvery", ["Every fetch", "Hourly", "Every 3 hours", "Every 6 hours", "Twice a day"]), "Run now fetches and extracts straight away.")
     + field("Importance cutoff", range("cutoff", 2, 8, 1, "Importance cutoff"), "Sources a story needs before its facts are extracted.")
     + field("Stories per run", range("cap", 1, 30, 1, "Stories per run"), "The most stories one run reads. The rest wait for the next.")
     + `<div class="est" id="est">${estimate()}</div>`
-    + (d?.managed ? field("Chat server", segSet("chatServer", [["always", "Always on"], ["runs", "Only for runs"]]), "Stopped between runs to free memory; started about 4 minutes before an extracting run.") : "")
+    + (d?.managed && S.provider !== "api_server" ? field("Chat server", segSet("chatServer", [["always", "Always on"], ["runs", "Only for runs"]]), "Stopped between runs to free memory; started about 4 minutes before an extracting run.") : "")
     + adv(field("Input truncation", range("trunc", 500, 2000, 250, "Input truncation"), "How much of each article the model reads."))
     + adv(field("Quote matching", select("gate", ["normalized", "strict"]), "Normalized ignores quote style, case and spacing."))
     + adv(field("Show dropped facts", toggle("showDropped", "Show dropped facts"), "Lists the facts that failed the check.")), panels);

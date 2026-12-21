@@ -4,11 +4,13 @@ Precedence (highest first): constructor args, env vars (GZ_<SECTION>__<KEY>), .e
 """
 from __future__ import annotations
 
+import ipaddress
 import os
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict, TomlConfigSettingsSource
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -96,6 +98,51 @@ class ChatCfg(BaseModel):
     prompt: str = "v14"           # extraction prompt version: a module in gz/llm/prompts/ (see docs/EXTRACTION.md)
 
 
+def place_of(url: str) -> str:
+    """Where a server is: "here" (this computer), "network" (a private address or a local name) or "outside"."""
+    host = (urlsplit(url).hostname or "").lower()
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        if host == "localhost":
+            return "here"
+        return "network" if "." not in host or host.endswith((".local", ".lan", ".internal", ".home.arpa")) else "outside"
+    if ip.is_loopback:
+        return "here"
+    # 100.64.0.0/10 is what Tailscale and similar private networks hand out
+    shared = ip.version == 4 and ip in ipaddress.ip_network("100.64.0.0/10")
+    return "network" if ip.is_private or shared else "outside"
+
+
+class ChatApiCfg(BaseModel):
+    """An OpenAI-compatible server for the chat model (gz/llm/api.py), used when Settings → Model says so. Set in the
+    environment or .env, never in Settings: whoever could change the address there could have the key sent to it."""
+    url: str = ""                  # up to and including /v1, e.g. "https://api.openai.com/v1", "http://127.0.0.1:11434/v1"
+    key: SecretStr | None = None   # sent as a bearer token; a server of your own may need none
+    model: str = ""                # the name the server knows the model by
+    parallel: int = Field(2, ge=1, le=32)   # requests at once
+    timeout_s: float = 180
+
+    @field_validator("url")
+    @classmethod
+    def _address(cls, v: str) -> str:
+        v = v.strip().rstrip("/")
+        if not v:
+            return v
+        u = urlsplit(v)
+        if u.scheme not in ("http", "https") or not u.hostname:
+            raise ValueError("expected an address like https://api.example.com/v1")
+        if u.username or u.password or u.query or u.fragment:
+            raise ValueError("put the key in GZ_CHAT_API__KEY, not in the address")
+        if u.scheme == "http" and place_of(v) == "outside":
+            raise ValueError("a server outside your network must use https, or the key and articles travel unencrypted")
+        return v
+
+    @property
+    def ready(self) -> bool:
+        return bool(self.url and self.model)
+
+
 class EmbedCfg(BaseModel):
     url: str = "http://127.0.0.1:8082"
     model: str = "models/embed.gguf"
@@ -143,6 +190,7 @@ class Config(BaseSettings):
     budget: BudgetCfg = Field(default_factory=BudgetCfg)
     emulate: EmulateCfg = Field(default_factory=EmulateCfg)
     chat: ChatCfg = Field(default_factory=ChatCfg)
+    chat_api: ChatApiCfg = Field(default_factory=ChatApiCfg)
     embed: EmbedCfg = Field(default_factory=EmbedCfg)
     gpu: GpuCfg = Field(default_factory=GpuCfg)
     candidates: list[Candidate] = Field(default_factory=list)

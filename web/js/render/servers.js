@@ -14,20 +14,23 @@ const TONE = { app: "accent", chat: "orange", embed: "indigo" };
 const ICON = { app: "server", chat: "zap", embed: "grid" };
 // the board is on its own page; the main page reads the servers too (which stories, the chat server)
 const showing = () => st.view === "settings" && !["folders", "muted", "matches", "grouping"].includes(st.setTab);
-let timer = null, loading = false;
+let timer = null, loading = false, again = false;
+// what the Model row says about an API server (settings.js): the row is drawn again when this changes
+const apiShown = () => { const a = st.servers?.api, h = a?.health; return JSON.stringify([a?.ready, a?.host, a?.model, h?.ok, h?.error]); };
 
 export async function loadServers() {
-  if (loading) return;
+  if (loading) { again = true; return; }  // asked during a check, so for something newer than that check may see
   loading = true;
-  const first = !st.servers;
+  const first = !st.servers, api0 = apiShown();
   try { st.servers = await api.get("/api/servers"); st.serversErr = null; } catch (e) { st.serversErr = e.message.replace(/^GET \S+: /, ""); }
   await Promise.all(Object.keys(st.srvLogOpen || {}).map(readLog));
   loading = false;
   settleBusy();
-  if (first && st.servers && showing()) renderView(true);  // the tab's other cards read it too
+  if (((first && st.servers) || api0 !== apiShown()) && showing()) renderView(true);  // the tab's other cards read it too
   else paintServers();
   clearTimeout(timer);
-  if (showing()) { timer = setTimeout(loadServers, Object.keys(st.srvBusy || {}).length ? 1500 : 6000); loadModels(); }
+  const soon = again; again = false;
+  if (showing()) { timer = setTimeout(loadServers, soon ? 0 : Object.keys(st.srvBusy || {}).length ? 1500 : 6000); loadModels(); }
   else st.srvTimerOn = false;  // the tab loads again when it's opened
 }
 async function readLog(id) {
@@ -79,9 +82,9 @@ function warnings() {
 // what it means for the app, said once under the server it concerns
 function effect(s, dot) {
   if (dot === "ok" || dot === "run") return "";
-  const off = S.provider === "off";
+  const off = S.provider !== "local";
   if (s.id === "chat" && !off && dot === "off" && S.chatServer === "runs") return "Stopped between runs: it starts a few minutes before the next run that extracts.";
-  if (s.id === "chat") return off ? "Not needed while the model is Off." : "Runs skip fact extraction until it answers.";
+  if (s.id === "chat") return off ? `Not needed while ${S.provider === "off" ? "the model is Off" : "an API server is in use"}.` : "Runs skip fact extraction until it answers.";
   if (s.id === "embed") return "New articles can't be grouped into stories until it answers.";
   return "";
 }
@@ -142,7 +145,7 @@ function logHTML(s) {
 export function boardHTML() {
   const d = st.servers;
   if (!d) return `<div id="srvBoard" class="srv-board-wrap"><p class="note" style="margin:0">${st.serversErr ? `Couldn't check the servers${S.developerTools ? ` · ${esc(st.serversErr)}` : ""}` : "Checking the servers…"}</p></div>`;
-  const by = Object.fromEntries(d.services.map(s => [s.id, s])), down = d.services.filter(s => !["ok", "run"].includes(stateOf(s)[0]));
+  const by = Object.fromEntries(d.services.map(s => [s.id, s])), down = d.services.filter(s => !["ok", "run"].includes(stateOf(s)[0]) && !(s.id === "chat" && S.provider === "api_server"));
   const head = !down.length ? `<span class="srv-sum ok">${I("check")}All servers running</span>`
     : `<span class="srv-sum warn">${I("alert")}${down.map(s => esc(s.id === "app" ? "App" : s.id === "chat" ? "Chat model" : "Embedding model")).join(" and ")} ${down.length > 1 ? "need" : "needs"} attention</span>`;
   return `<div id="srvBoard" class="srv-board-wrap">
@@ -159,7 +162,7 @@ function confirmText(s, action) {
   const d = st.servers;
   if (s.id === "app") return ["Restart the app?", "The page reconnects by itself in a few seconds."];
   if (action === "stop") return [`Stop ${NAMES[s.id]}?`, s.id === "chat" ? "Runs skip fact extraction until it's started again." : "New articles aren't grouped into stories until it's started again."];
-  if (s.id === "chat" && action === "start" && S.provider !== "off" && !d.extractSince)
+  if (s.id === "chat" && action === "start" && S.provider === "local" && !d.extractSince)
     return ["Start the chat model?", "Runs have no article limit, so the next one would extract from stories already in the inbox. Choose what runs read from now on.",
       `<button class="btn" data-act="close">Cancel</button><button class="btn ghost" data-act="srvgo" data-s="chat" data-a="start">Catch up on the inbox</button><button class="btn tone t-orange" data-act="srvnew" autofocus>${I("play")}New articles only</button>`];
   return null;

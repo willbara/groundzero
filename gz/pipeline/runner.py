@@ -25,7 +25,9 @@ from ..ingest import fetch as ingest_fetch
 from ..ingest import files, fulltext, icons, images
 from ..ingest.ssrf import Guard, Resolver
 from ..llm import embed, prompts
+from ..llm.api import ApiChat
 from ..llm.client import LLMError
+from ..llm.services import using
 from ..time import to_iso, utc_now
 from . import cluster, extract, facts_job, trial
 from .digest import Settings as DigestSettings
@@ -332,7 +334,17 @@ def _llm(ctx: RunContext):
     llm = ctx.services.get("llm")
     if llm is None:
         raise RuntimeError("no model servers configured")
-    return llm
+    if "llm_in_use" not in ctx.services:  # one for the whole run: an API server's tokens are counted on it
+        ctx.services["llm_in_use"] = using(llm, ctx.settings)
+    return ctx.services["llm_in_use"]
+
+
+def _log_tokens(ctx: RunContext) -> None:
+    """What the run used of an API server, kept with the run."""
+    chat = getattr(ctx.services.get("llm_in_use"), "chat", None)
+    if isinstance(chat, ApiChat) and (chat.tokens_in or chat.tokens_out):
+        ctx.stats.update(api_tokens_in=chat.tokens_in, api_tokens_out=chat.tokens_out)
+        ctx.log(f"API server · {chat.tokens_in:,} tokens sent · {chat.tokens_out:,} received")
 
 
 @stage("embed")
@@ -667,6 +679,7 @@ class Runner:
                         repo.run_checkpoint(c, run_id, saved)
                     ctx.stats = saved
                 ctx.progress(1)
+            _log_tokens(ctx)
             if opt := ctx.services.get("extract_options"):
                 facts_job.record_chat_memory(self.db, run_id, opt)
             took = time.perf_counter() - t0

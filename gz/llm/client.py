@@ -25,6 +25,7 @@ import httpx
 THINK_RE = re.compile(r"<think>.*?</think>\s*", re.S)
 # Nemotron 3.5 (Gemma-4 style template) writes its reasoning as a channel block even with thinking off; the JSON follows
 CHANNEL_RE = re.compile(r"<\|channel>.*?<channel\|>\s*", re.S)
+FENCE_RE = re.compile(r"\A```(?:json)?\s*(.*?)\s*```\Z", re.S)   # a server that ignores the schema may get fenced JSON
 
 
 def salvage_json(content: str) -> Any | None:
@@ -95,6 +96,8 @@ class Status:
 
 
 class LlamaClient:
+    over_limit = False   # only an API server has a token limit (gz/llm/api.py)
+
     def __init__(self, base_url: str, timeout_s: float = 120, transport: httpx.AsyncBaseTransport | None = None):
         self.base = base_url.rstrip("/")
         self.timeout = timeout_s
@@ -172,8 +175,8 @@ class LlamaClient:
         return await self.detokenize(toks[:max_tokens]), len(toks), True
 
     # ── chat ──
-    async def chat(self, messages: list[dict], *, schema: dict | None = None, max_tokens: int = 640,
-                   temperature: float = 0.1, seed: int = 42, no_think: bool = True) -> ChatResult:
+    def _chat_body(self, messages: list[dict], schema: dict | None, max_tokens: int, temperature: float, seed: int,
+                   no_think: bool) -> dict:
         body: dict[str, Any] = {"messages": messages, "max_tokens": max_tokens, "temperature": temperature,
                                 "seed": seed, "cache_prompt": True, "stream": False}
         if schema is not None:
@@ -186,8 +189,16 @@ class LlamaClient:
             body["reasoning_format"] = "none"
         if no_think:
             body["chat_template_kwargs"] = {"enable_thinking": False}
+        return body
+
+    async def _complete(self, body: dict) -> dict:
+        return await self._post("/v1/chat/completions", body)
+
+    async def chat(self, messages: list[dict], *, schema: dict | None = None, max_tokens: int = 640,
+                   temperature: float = 0.1, seed: int = 42, no_think: bool = True) -> ChatResult:
+        body = self._chat_body(messages, schema, max_tokens, temperature, seed, no_think)
         t0 = time.perf_counter()
-        data = await self._post("/v1/chat/completions", body)
+        data = await self._complete(body)
         wall = (time.perf_counter() - t0) * 1000
         choice = (data.get("choices") or [{}])[0]
         content = (choice.get("message") or {}).get("content") or ""
@@ -195,6 +206,7 @@ class LlamaClient:
         parsed, salvaged = None, False
         finish = choice.get("finish_reason", "")
         if schema is not None:
+            content = FENCE_RE.sub(r"\1", content)
             try:
                 parsed = json.loads(content)
             except json.JSONDecodeError as e:

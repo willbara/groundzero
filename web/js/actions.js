@@ -16,7 +16,7 @@ import { paintDetail, refreshLLM, startRun } from "./render/pipeline.js";
 import { cancelDownload, closeRepo, deleteFile, download, listRepo, useModel } from "./render/models.js";
 import { cancelInstall, chooseSide, install, lookForBuilds, removeBuild, useBuild } from "./render/builds.js";
 import { loadServers, serverAction, serverProfile, serverReasoning, setTrial, startNewOnly, toggleLog } from "./render/servers.js";
-import { SHOW, filterSettings, isSettingSub, settingsScrolled, applySettings, backupNow, estimate, fromZoneInput, loadBackups, loadGroupHealth, range, rangeFill, revertAppearance, select, toggle, updateAppearance, updateSample, zoneField } from "./render/settings.js";
+import { SHOW, filterSettings, isSettingSub, settingsScrolled, applySettings, backupNow, confirmApi, estimate, fromZoneInput, loadBackups, loadGroupHealth, range, rangeFill, revertAppearance, select, toggle, updateAppearance, updateSample, zoneField } from "./render/settings.js";
 import { flushSettings } from "./state.js";
 import { replaceAddress } from "./nav.js";
 import { applyRestore, paintRestore, previewRestore } from "./restore.js";
@@ -319,14 +319,16 @@ export function bindActions() {
       case "savefeed": saveFeed(); break;
       case "askremove": hideTip(); confirmRemove(el.dataset.f); break;
       case "removefeed": removeFeed(el.dataset.f, el); break;
-      case "set": {
+      case "set": case "setsure": {
         const k = el.dataset.k;
+        if (k === "provider" && val === "api_server" && S.provider !== val && act !== "setsure" && confirmApi()) break;
+        if (act === "setsure") modal.close();
         S[k] = typeof DEFAULTS[k] === "number" ? +val : typeof DEFAULTS[k] === "boolean" ? val === "true" : val;
         if (el.closest(".ap-controls")) { commitAppearance(k); break; }
         applySettings(); save();
         if (k.startsWith("backup")) flushSettings().then(loadBackups);
         if (k === "alertMin") checkAlerts(true);
-        if (k === "provider") { st.conn = null; syncDerived().then(() => renderAll(true)); }
+        if (k === "provider") { st.conn = null; flushSettings().then(() => { loadServers(); refreshLLM(); }); syncDerived().then(() => renderAll(true)); }
         renderAll(true); break;
       }
       case "toggle": {

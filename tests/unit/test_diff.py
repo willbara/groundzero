@@ -187,6 +187,7 @@ def test_legacy_quotes_are_rebound_on_read_without_borrowing_a_sentence(empty_db
 
 class Reader:
     """A stand-in chat model: states every line it is asked about, and summarizes the first two unchanged."""
+    over_limit = False
 
     def __init__(self):
         self.asked: list[str] = []

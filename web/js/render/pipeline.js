@@ -137,9 +137,9 @@ function timingHTML() {
   const t = D.timing || { n: 0 };
   if (!t.n) return `<p class="note" style="margin:0">No extractions yet.</p>`;
   const tot = t.prompt_ms + t.gen_ms || 1, p = Math.round(t.prompt_ms / tot * 100), secs = ms => (ms / t.n / 1000).toFixed(1);
-  return `<div class="model-avg"><b>${(t.avg_ms / 1000).toFixed(1)} s</b><span>per article · last ${plural(t.n, "call")}</span></div>
+  return `<div class="model-avg"><b>${(t.avg_ms / 1000).toFixed(1)} s</b><span>per article · last ${plural(t.n, "call")}</span></div>${t.gen_ms ? `
     <div class="split"><i class="a" style="flex:${p}"></i><i class="b" style="flex:${100 - p}"></i></div>
-    <div class="split-key"><span><i class="a"></i>Reading ${secs(t.prompt_ms)} s</span><span><i class="b"></i>Writing ${secs(t.gen_ms)} s</span></div>`;
+    <div class="split-key"><span><i class="a"></i>Reading ${secs(t.prompt_ms)} s</span><span><i class="b"></i>Writing ${secs(t.gen_ms)} s</span></div>` : ""}`;
 }
 // The model servers as they answer now; Settings → Model starts and restarts them
 function modelsPanel() {
@@ -148,7 +148,7 @@ function modelsPanel() {
     const [dot, word] = { ok: ["ok", "Running"], loading: ["warn", "Loading"], off: ["off", "Off"], unknown: ["off", "Checking…"] }[state] || ["err", "Not answering"];
     return `<div class="pm-row"><span class="dot ${dot}"></span><span class="pm-name"><b>${esc(name)}</b><small>${role}</small></span><span class="model-state ${dot}">${word}</span></div>`;
   };
-  const chat = st.llm?.chat, ctx = chat?.ok ? ` · ${(chat.n_ctx ?? "?").toLocaleString()} ctx` : "";
+  const chat = st.llm?.chat, ctx = chat?.ok && chat.n_ctx ? ` · ${chat.n_ctx.toLocaleString()} ctx` : S.provider === "api_server" ? " · API server" : "";
   return `<section class="panel t-orange s5 models"><header><h3>${I("server")}Models</h3><button type="button" class="btn sm ghost" data-act="view" data-v="settings" data-tab="model">${I("settings")}Servers</button></header>
     ${row(chat, (chat?.ok && chat.model) || D.llm?.chat_name || "Chat model", `Extracts facts${ctx}`, !llmOn())}
     ${row(st.llm?.embed, (D.llm?.embed_name || "Embedding model").replace(/-spm$/, ""), "Groups articles")}

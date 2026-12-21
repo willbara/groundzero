@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from . import repo
 from .config import IngestCfg
 
-# The defaults (minus an API-key option, which isn't built) unless a real service needs otherwise. web/js/state.js holds the same list,
+# The defaults unless a real service needs otherwise. web/js/state.js holds the same list,
 # which "Reset settings" saves; a test keeps the two equal.
 DEFAULTS: dict[str, Any] = {
     "theme": "dark", "clock": "24h", "displayTz": "",  # "" follows [time] display_tz in config/gz.toml
@@ -18,7 +18,8 @@ DEFAULTS: dict[str, Any] = {
     "readerSize": "standard", "uiScale": 100, "readFont": "serif", "readLeading": "standard",
     "readWidth": "standard", "paraGap": "standard", "listDensity": "comfortable",
     "uiFont": "sans", "headFont": "serif",
-    "provider": "local", "trunc": 1500,
+    "provider": "local", "trunc": 1500,  # provider: "api_server" is the server in [chat_api] (gz/llm/api.py)
+    "apiTokens": 500_000,  # a run using the API server reads no further story past this many tokens; 0 is no limit
     "minSources": 5,  # independent outlets before a group of articles is listed as a story
     "ovTop": 10,  # stories Overview lists in each category
     "ovRank": "trending",  # how Overview orders them (web/js/render/overview.js, OV_RANKS)
@@ -56,7 +57,8 @@ CHOICES = {
     "uiFont": {"sans", "system", "mono"},
     "headFont": {"serif", "sans", "mono"},
     "clock": {"24h", "12h"},
-    "provider": {"local", "off"},
+    "provider": {"local", "api_server", "off"},
+    "apiTokens": {0, 100_000, 250_000, 500_000, 1_000_000, 2_000_000},
     "gate": {"normalized", "strict"},
     "summaryStyle": {"written", "lines"},
     "schedule": {"Every 30 min", "Hourly", "Every 3 hours"},
@@ -92,7 +94,7 @@ RANGES = {"minSources": (2, 10), "cutoff": (2, 8), "cap": (1, 30), "sim": (0.5, 
           "hue": (0, 360), "sat": (0, 100), "uiScale": (90, 120, 5),
           "backupKeep": (1, 365)}  # copies kept, a whole number; the oldest go first
 WHOLE = {"backupKeep"}
-# Removed settings: the API-key option, ntfy notifications, the film grain, and "perFolder" (folders are now always grouped apart). A page loaded before
+# Removed settings: the first API-key option (which never called an API), ntfy notifications, the film grain, and "perFolder" (folders are now always grouped apart). A page loaded before
 # they went still sends them when it saves, and refusing them would lose that save, so they are ignored. A key itself ("apiKey") is refused: it must not seem to be stored.
 RETIRED = {"apiProvider", "apiBase", "apiModel", "perFolder", "ntfy", "ntfyChanges", "grain"}
 

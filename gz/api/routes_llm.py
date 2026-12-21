@@ -3,12 +3,14 @@ from __future__ import annotations
 import asyncio
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request
 
 from .. import repo
 from .. import settings as user_settings
-from ..config import ROOT
+from ..config import ROOT, place_of
+from ..llm.services import using
 from ..servers import ACTIONS, SERVICES, Refused
 
 router = APIRouter(prefix="/api")
@@ -16,8 +18,9 @@ router = APIRouter(prefix="/api")
 
 @router.get("/llm/status")
 async def llm_status(request: Request):
-    """Real health of the chat and embed servers: model, n_ctx, slots, latency. Backs "Test connection"."""
-    llm = request.app.state.llm
+    """Real health of the chat server in use and the embed server: model, n_ctx, slots, latency. Backs "Test connection"."""
+    with request.app.state.db.tx(write=False) as c:
+        llm = using(request.app.state.llm, user_settings.load(c))
     chat, emb = await asyncio.gather(llm.chat.status(), llm.embed_client.status())
     return {"chat": chat.as_dict(), "embed": {**emb.as_dict(), "name": llm.embedder.model}}
 
@@ -46,6 +49,9 @@ async def servers(request: Request):
         us = user_settings.load(c)
         provider, chat_server = us.get("provider"), us.get("chatServer")
     run_active = app.state.runner.active is not None
+    a = cfg.chat_api
+    api = {"ready": a.ready, "host": urlsplit(a.url).netloc, "model": a.model, "place": place_of(a.url) if a.url else "",
+           "health": (await llm.api.status()).as_dict() if provider == "api_server" and llm.api else None}
     u = lambda s: unit[s].__dict__ if unit[s] else None  # noqa: E731
 
     def actions(s: str, answers: bool) -> list[str]:
@@ -61,7 +67,7 @@ async def servers(request: Request):
     reasoning = srv.reasoning()
     return {
         "managed": srv.managed, "runActive": run_active, "provider": provider, "extractSince": since, "extractUntil": until,
-        "gpu": srv.gpu_available(), "chatServer": chat_server,
+        "gpu": srv.gpu_available(), "chatServer": chat_server, "api": api,
         "services": [
             {"id": "app", "name": "Groundzero", "role": "Web app, scheduler and pipeline",
              "url": f"http://{cfg.server.host}:{cfg.server.port}", "health": {"ok": True, "state": "ok"},

@@ -24,7 +24,7 @@ from .verify import annotate_ok, check_lines, fact_stats, support_check
 class Settings:
     cutoff: int = 3  # a rule; the app passes the user's setting (default 5)
     cap: int = 10
-    provider: str = "local"  # local | off
+    provider: str = "local"  # local | api_server | off
     gate: str = "normalized"
     folder_rules: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     min_sources: int = 2  # a rule; the app passes the user's setting (default 5)

@@ -16,8 +16,9 @@ from .. import perf, repo, servers
 from ..config import Config
 from ..db import Database
 from ..llm import embed, prompts
+from ..llm.api import CONTEXT, ApiChat
 from ..llm.client import LLMError, LLMUnavailable
-from ..llm.services import LLM
+from ..llm.services import LLM, using
 from ..models import Article, Feed
 from . import diff, groupcheck, summary, trial
 from .digest import Derived
@@ -54,6 +55,12 @@ async def options(llm: LLM, cfg: Config, settings: dict) -> ExtractOptions:
     st = await llm.chat.status()
     if not st.ok:
         raise LLMUnavailable(f"chat server {llm.chat.base} is {st.state}" + (f": {st.error}" if st.error else ""))
+    if isinstance(llm.chat, ApiChat):   # no model file, build or memory of this computer's to record
+        name = cfg.chat_api.model
+        return ExtractOptions(model=name, trunc=int(settings.get("trunc", 1500)), max_tokens=cfg.chat.max_tokens,
+                              temperature=cfg.chat.temperature, seed=cfg.chat.seed, slot_ctx=CONTEXT,
+                              parallel=cfg.chat_api.parallel, embed_model=cfg.embed.name,
+                              served={"file": f"api:{name}", "profile": "api"})
     parallel = st.slots or cfg.chat.parallel
     return ExtractOptions(model=st.model or cfg.chat.name, trunc=int(settings.get("trunc", 1500)),
                           max_tokens=cfg.chat.max_tokens, temperature=cfg.chat.temperature, seed=cfg.chat.seed,
@@ -95,7 +102,8 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
                      on_article: Callable[[int, int], None] = lambda done, total: None,
                      follow: Collection[str] = ()) -> list[Job]:
     """`progress` gets the share of stories done; `on_article` (articles done, articles in the story) each article.
-    Stories in `follow` are read from their newest development (repo.followed)."""
+    Stories in `follow` are read from their newest development (repo.followed). When an API server's token limit is
+    reached, the stories not read yet are taken out of `stories`: a later run reads them."""
     hint = paywall_hint(db)
     names = {f.id: f.name for f in feeds.values()}
     folders = {f.id: f.name for f in repo.list_folders(db.conn)}
@@ -104,6 +112,12 @@ async def do_extract(db: Database, llm: LLM, opt: ExtractOptions, stories: list[
     jobs: list[Job] = []
     trunc = ctxcut = cutoff = 0
     for i, d in enumerate(stories):
+        if llm.chat.over_limit:
+            left = len(stories) - i
+            log(f'<span class="w">token limit reached</span>: {left} {"story" if left == 1 else "stories"} left for the next run',
+                "warn")
+            del stories[i:]
+            break
         picks, skipped = chosen_articles(db.conn, d, feeds, hint, opt.embed_model, d.id in follow)
         cid = cluster_label(d.id)
         title = esc(d.title[:44]) + ("…" if len(d.title) > 44 else "")
@@ -260,6 +274,8 @@ async def check_saved(db: Database, llm: LLM, arts_of: dict[str, list], log: Log
         return set()
     sem, verdicts, done, t0 = asyncio.Semaphore(max(1, st.slots or 1)), [], set(), time.perf_counter()
     for sid, (f, made) in todo.items():
+        if llm.chat.over_limit:
+            break
         await check_groups(llm, read[sid], arts_of[sid], sem)
         verdict = read[sid]["group_check"]
         with db.tx() as c:
@@ -281,6 +297,7 @@ async def remake_summary(db: Database, llm: LLM, cfg: Config, settings: dict, d:
         return False
     f, made = got
     try:
+        llm = using(llm, settings)
         opt = await options(llm, cfg, settings)
     except LLMError:
         return False
@@ -364,6 +381,7 @@ async def extract_now(db: Database, llm: LLM, cfg: Config, settings: dict, d: De
                       follow: bool = False) -> list[Job]:
     """On-demand extraction of one story (does not count toward the cap). `progress` gets (share done, step);
     `follow`: read its newest development."""
+    llm = using(llm, settings)
     opt = await options(llm, cfg, settings)
     fmap = {f.id: f for f in feeds}
 

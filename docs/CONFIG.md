@@ -54,6 +54,7 @@ through a proxy or tunnel that keeps its own `Host`, set `server.auth_token`.
 | `emulate` | `enabled`, `cpus`, `memory_max_gb`, `speed_pct` | Imitates the target: `taskset` + a RAM-capped user slice (set to the hard limit), read by `scripts/llama.sh`. Off by default; `GZ_EMULATE=1` turns it on for one start, and `scripts/bench.py` always turns it on. Installed units do not use it. |
 | `units` | `chat_memory_max_gb`, `embed_memory_max_gb`, `cpus` | Limits for the installed systemd model servers, written as drop-ins by `scripts/install_units.sh`. `MemoryMax` per server (a ceiling; start at 5 and 2 GB, measure on the target). `cpus` pins them when set, e.g. `"0-5"`; empty means no pin. |
 | `chat` | `url`, `model`, `name`, `ctx`, `parallel`, `threads`, `max_tokens`, `temperature`, `seed`, `timeout_s`, `cache_ram_mb`, `prompt` | `ctx` is total context split across `parallel` slots. `cache_ram_mb` caps llama-server's in-RAM prompt cache (`--cache-ram`; its default of 8192 MB fills up during a run and can add several GB). `name` is only a fallback label; the UI shows what `/props` reports. `prompt` picks the extraction prompt, a module in `gz/llm/prompts/` (`v14` now; chosen against `docs/EXTRACTION.md`). |
+| `chat_api` | `url`, `key`, `model`, `parallel`, `timeout_s` | Not in the file: set these in the environment (below). |
 | `embed` | `url`, `model`, `threads`, `timeout_s` | `model` is the link `models/embed.gguf` into `models/embedding/`. What depends on the model file is in `[embed_models]`. |
 | `embed_models` | one table per embedding model file | `name` (keys the vector cache: a new name embeds the window again), `pooling`, `ctx`, `batch`, `query_prefix`, `passage_prefix`. A file with no entry gets its file name, mean pooling, 512 context, batches of 16 and no prefixes. e5 needs `query: `/`passage: ` prefixes, bge-m3 none, Qwen3-Embedding `pooling = "last"`. `scripts/llama.sh` and the app both read the entry of the file the link names. |
 | `gpu` | `ngl`, `chat_ctx`, `chat_parallel` | Only for `profile = "gpu"`. |
@@ -61,6 +62,24 @@ through a proxy or tunnel that keeps its own `Host`, set `server.auth_token`.
 
 `scripts/llama.sh` reads this file (the single source of truth). Overrides used by the benchmark:
 `GZ_CHAT_MODEL`, `GZ_CHAT_URL`, `GZ_RUN_TAG`, `GZ_PROFILE`, `GZ_REASONING` (`on` or `off`).
+
+**API server.** The chat model can run on any OpenAI-compatible server (`gz/llm/api.py`) instead of the app's own. Set it in
+the environment or `.env`, then choose Settings → Model → API server. The address can't be changed from the page, because
+whoever could change it could have the key sent to them.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GZ_CHAT_API__URL` | unset | The address up to and including `/v1`. `https`, or `http` for this computer, a private address (Tailscale's included) or a local name. |
+| `GZ_CHAT_API__MODEL` | unset | The name the server knows the model by. |
+| `GZ_CHAT_API__KEY` | unset | Sent as `Authorization: Bearer …`. Leave it unset for a server that needs none. |
+| `GZ_CHAT_API__PARALLEL` | `2` | Requests at once (1 to 32). |
+| `GZ_CHAT_API__TIMEOUT_S` | `180` | Per request. |
+
+Output length, temperature and seed come from `[chat]`. A field the server refuses is left out from then on; if it has no
+JSON-schema output, the schema is put in the prompt. A model that thinks before it answers is sent `reasoning_effort: "none"`, and gets more
+output length if it still thinks. Article length is counted at 4 characters per token. A busy server
+(429 or 5xx) is asked again up to 3 times. While an API server is in use, the app stops its own chat server if systemd runs
+it. In the container, pass the variables with `-e`.
 
 **Model files.** Chat models live in `models/chat/` and embedding models in `models/embedding/`; the two links `models/chat.gguf` and `models/embed.gguf` name the ones in use. Settings → Model switches either link (and restarts that server if it is running), downloads into the right folder and shows what each file has measured on this computer's own runs (`llm_calls`, `gz/perf.py`: for chat the middle seconds per article, tokens per second, facts kept and the share verified; for embedding articles per second; for both the server's peak memory, read from its process when a run ends, and the context it ran with), instead of the benchmark files. Files loose in `models/` are filed into their folder when the app starts. Changing the embedding model embeds the articles in the window again on the next run, and the grouping threshold was tuned on e5.
 

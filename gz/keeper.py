@@ -5,7 +5,8 @@ Every 20 s it compares what is wanted with what systemd says. Wanted: the model 
 run may reach extraction), or the next whole run is due within LEAD. A server it just started is left running for at
 least HOLD, so a run that starts late doesn't find it gone. Nothing happens unless the servers are run by systemd
 (gz/servers.py) and the setting is on. With the model turned off, the server is stopped as soon as no run is using it
-(it is not stopped mid-run), and "Always on" starts it again when the model is turned back on.
+(it is not stopped mid-run), and "Always on" starts it again when the model is turned back on. An API server in its
+place (gz/llm/api.py) counts as off: the app's own server has nothing to do.
 """
 from __future__ import annotations
 
@@ -32,7 +33,7 @@ class ChatKeeper:
         self.task: asyncio.Task | None = None
 
     def wanted(self, settings: dict, now) -> bool:
-        if settings.get("provider") == "off":
+        if settings.get("provider") != "local":
             return False
         if self.app.state.runner.active is not None:
             return True
@@ -50,7 +51,7 @@ class ChatKeeper:
             return await self._manage(settings, srv)
 
     async def _manage(self, settings, srv) -> str | None:
-        off = settings.get("provider") == "off"
+        off = settings.get("provider") != "local"  # Off, or an API server does the work
         runs_only = settings.get("chatServer") == "runs"
         # "Always on" with the model on is left as it is; the keeper acts when the model is off, or to start it again
         if not (runs_only or off or self.off_stopped):
@@ -65,7 +66,7 @@ class ChatKeeper:
                 if up:
                     await srv.control("chat", "stop", run_active)
                     self.off_stopped, self.started_at = True, None
-                    log.info("chat server stopped: the model is off")
+                    log.info("chat server stopped: the model is off, or an API server is used")
                     return "stop"
                 return None
             if self.off_stopped:  # the model is back on: "always on" starts the server again; "only for runs" waits for a run

@@ -12,7 +12,7 @@ export const DEFAULTS = {
   theme: "dark", clock: "24h", displayTz: "", hue: 32, sat: 92, glow: 1,
   readerSize: "standard", uiScale: 100, readFont: "serif", readLeading: "standard",
   readWidth: "standard", paraGap: "standard", listDensity: "comfortable", uiFont: "sans", headFont: "serif",
-  provider: "local", trunc: 1500,
+  provider: "local", trunc: 1500, apiTokens: 500000,
   minSources: 5, ovTop: 10, ovRank: "trending", storyStaleAfter: 72, digestSort: "outlets", cutoff: 5, cap: 10, v: 2, gate: "normalized", showDropped: true,
   coverageSort: "outlets", coverageMinSources: 0, coverageSources: {},
   developerTools: false,

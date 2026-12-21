@@ -9,7 +9,7 @@ import { $, I, esc, plural } from "./util.js";
 
 // each setting under the name the Settings page gives it, in the page's order
 const NAMES = {
-  provider: "Model provider", trunc: "Input truncation", cutoff: "Importance cutoff", cap: "Stories per run",
+  provider: "Model provider", apiTokens: "Tokens per run", trunc: "Input truncation", cutoff: "Importance cutoff", cap: "Stories per run",
   gate: "Quote matching", showDropped: "Show dropped facts", minSources: "Minimum sources", window: "Rolling window",
   ovRank: "Overview ranking", storyStaleAfter: "Story stale after", ovTop: "Stories per category", digestSort: "Digest sort",
   sim: "Similarity threshold", sanity: "Entity / time check", schedule: "Default schedule", extractEvery: "Extract facts", staleAfter: "Mark a source stale after",
@@ -24,7 +24,7 @@ const NAMES = {
   developerTools: "Developer tools", coverageSort: "Coverage sort", coverageMinSources: "Coverage minimum sources", coverageSources: "Coverage source selections",
 };
 const WORDS = {
-  provider: { local: "Local", off: "Off" }, fulltext: { own: "Own extractor", feed: "Feed only", reader: "Own extractor" },
+  provider: { local: "Built-in", api_server: "API server", off: "Off" }, apiTokens: { 0: "No limit" }, fulltext: { own: "Own extractor", feed: "Feed only", reader: "Own extractor" },
   ovRank: { trending: "Trending", covered: "Most covered", rising: "Rising", newest: "Newest" },
   coverageSort: { outlets: "Most independent sources", newest: "Newest coverage", gaps: "Most coverage gaps" },
   coverageMinSources: { 0: "App default" },
