@@ -93,7 +93,7 @@ async def servers(request: Request, fresh: bool = False):
         # a unit that is up but whose model is still loading (or was just restarted) is running, not stopped
         up = answers or (unit[s] is not None and unit[s].active in ("active", "activating", "reloading"))
         if s == "app":
-            return ["restart"]
+            return ["restart", "stop"] if up and unit[s] and unit[s].loaded else []
         return ["restart", "stop"] if up else ["start"]
 
     c, e = cfg.chat, cfg.embed
@@ -104,7 +104,7 @@ async def servers(request: Request, fresh: bool = False):
         "services": [
             {"id": "app", "name": "Groundzero", "role": "Web app, scheduler and pipeline",
              "url": f"http://{cfg.server.host}:{cfg.server.port}", "health": {"ok": True, "state": "ok"},
-             "unit": u("app"), "process": srv.app_process(), "actions": actions("app", True)},
+             "unit": u("app"), "process": srv.app_process(), "start": srv.app_start(), "actions": actions("app", True)},
             {"id": "chat", "name": chat.model or c.name or "Chat model", "role": "Extracts facts and checks matched groups",
              "url": c.url, "health": chat.as_dict(), "unit": u("chat"), "actions": actions("chat", chat.state != "down"),
              "profile": profiles["chat"], "model_bytes": _model_bytes(c.model), "reasoning": reasoning,

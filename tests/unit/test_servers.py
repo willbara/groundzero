@@ -61,17 +61,30 @@ def test_without_a_start_script_a_forgotten_unit_is_refused():
         control(s, "embed", "start")
 
 
-def test_the_app_can_only_be_restarted_and_that_by_a_unit_of_its_own():
+@pytest.mark.parametrize(("action", "said"), [("restart", "restarting"), ("stop", "stopped")])
+def test_the_app_is_stopped_or_restarted_by_a_unit_of_its_own(action, said):
     s, calls = make()
-    with pytest.raises(servers.Refused):
+    assert control(s, "app", action) == said
+    assert calls[-1][:2] == ["systemd-run", "--user"] and calls[-1][-4:] == ["systemctl", "--user", action, "gz-inbox"]
+
+
+def test_an_app_systemd_didnt_start_isnt_stopped_from_the_page():
+    s, calls = make(known=())
+    with pytest.raises(servers.Refused, match="where you started it"):
         control(s, "app", "stop")
-    control(s, "app", "restart")
-    assert calls[-1][:2] == ["systemd-run", "--user"] and calls[-1][-4:] == ["systemctl", "--user", "restart", "gz-inbox"]
+    assert not any(c[0] == "systemd-run" for c in calls)
+
+
+@pytest.mark.parametrize(("unit", "command"), [("gz-serve", "scripts/serve.sh"), ("gz-inbox", "scripts/inbox.sh start"),
+                                               ("groundzero", "systemctl --user start groundzero")])
+def test_the_page_is_told_how_to_start_a_stopped_app(unit, command):
+    s, _ = make(units={"app": unit})
+    assert s.app_start() == command
 
 
 def test_nothing_is_stopped_or_restarted_during_a_run_but_a_start_is_fine():
     s, _ = make()
-    for svc, act in (("chat", "stop"), ("chat", "restart"), ("app", "restart")):
+    for svc, act in (("chat", "stop"), ("chat", "restart"), ("app", "restart"), ("app", "stop")):
         with pytest.raises(servers.Refused, match="run is in progress"):
             control(s, svc, act, run_active=True)
     control(s, "chat", "start", run_active=True)

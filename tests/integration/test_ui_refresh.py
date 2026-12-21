@@ -147,6 +147,51 @@ def test_a_restarted_server_shows_restarting_until_it_answers(pipeline_server):
 
 
 @pytest.mark.ui
+def test_stopping_the_app_asks_first_then_says_how_to_start_it(pipeline_server):
+    import copy
+
+    app = {"up": True, "posts": 0}
+
+    def board(route):
+        if not app["up"]:
+            return route.abort()
+        d = copy.deepcopy(app["real"])
+        d["managed"] = True
+        d["services"][0].update(actions=["restart", "stop"], start="scripts/serve.sh")
+        route.fulfill(json=d)
+
+    def stop(route):
+        app["posts"] += 1
+        app["up"] = False
+        route.fulfill(json={"service": "app", "action": "stop", "result": "stopped"})
+
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, pipeline_server)
+        app["real"] = page.request.get(pipeline_server + "api/servers").json()
+        page.route("**/api/servers", board)
+        page.route("**/api/servers/app/stop", stop)
+        page.goto(pipeline_server + "#settings/servers")
+        tile, modal = page.locator("#srvBoard .srv-app"), page.locator("#modal")
+        button = '#srvBoard [data-act="srv"][data-s="app"][data-a="stop"]'
+        page.click(button)
+        sync_api.expect(modal).to_contain_text("scripts/serve.sh")
+        modal.get_by_text("Cancel").click()
+        assert app["posts"] == 0
+        page.click(button)
+        page.click('#modal [data-act="srvgo"]')
+        sync_api.expect(tile.locator(".srv-state")).to_have_text("Stopped")
+        sync_api.expect(tile).to_contain_text("scripts/serve.sh")
+        sync_api.expect(page.locator('#srvBoard [data-act="srv"]')).to_have_count(0)  # nothing here can answer a click
+        app["up"] = True  # started again from the terminal
+        page.clock.run_for(6500)
+        sync_api.expect(tile.locator(".srv-state")).to_have_text("Running")
+        sync_api.expect(page.locator(button)).to_have_count(1)
+        browser.close()
+    assert app["posts"] == 1
+    assert not [e for e in errors if "ERR_FAILED" not in e], errors
+
+
+@pytest.mark.ui
 def test_a_watch_word_tags_its_stories_and_a_muted_story_folds_away(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)

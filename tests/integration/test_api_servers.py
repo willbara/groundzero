@@ -38,6 +38,7 @@ def test_a_running_unit_whose_model_isnt_answering_yet_is_offered_restart_and_st
     assert by["chat"]["health"]["ok"] is False  # nothing listens at the test's chat address
     assert by["chat"]["actions"] == ["restart", "stop"]
     assert by["embed"]["actions"] == ["start"]  # stopped and not answering
+    assert by["app"]["actions"] == ["restart", "stop"] and by["app"]["start"] == "scripts/inbox.sh start"
 
 
 def test_the_limit_on_which_articles_runs_extract_from_is_set_and_removed_from_the_page(client):

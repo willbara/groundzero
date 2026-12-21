@@ -22,7 +22,7 @@ export async function loadServers(fresh = false) {
   if (loading) { again = true; return; }  // asked during a check, so for something newer than that check may see
   loading = true;
   const first = !st.servers, api0 = apiShown();
-  try { st.servers = await api.get(`/api/servers${fresh === true ? "?fresh=true" : ""}`); st.serversErr = null; } catch (e) { st.serversErr = e.message.replace(/^GET \S+: /, ""); }
+  try { st.servers = await api.get(`/api/servers${fresh === true ? "?fresh=true" : ""}`); st.serversErr = null; st.appStopped = false; } catch (e) { st.serversErr = e.message.replace(/^GET \S+: /, ""); }
   await Promise.all(Object.keys(st.srvLogOpen || {}).map(readLog));
   await pressDone();
   loading = false;
@@ -57,6 +57,7 @@ const port = url => { try { return new URL(url).port || "80"; } catch { return "
 // [dot, word]: what the page can say for sure, from the server's own answer first and systemd second
 function stateOf(s) {
   const h = s.health || {}, u = s.unit, busy = st.srvBusy?.[s.id];
+  if (st.appStopped) return ["off", s.id === "app" ? "Stopped" : "Unknown"];  // what's here is from before it stopped
   if (busy) return ["run", h.state === "loading" ? "Loading model…" : busy.word];
   if (h.ok) return ["ok", "Running"];
   if (h.state === "loading") return ["warn", "Loading model"];
@@ -82,6 +83,7 @@ function warnings() {
 }
 // what it means for the app, said once under the server it concerns
 function effect(s, dot) {
+  if (st.appStopped) return "";
   if (dot === "ok" || dot === "run") return "";
   const off = S.provider !== "local";
   if (s.id === "chat" && !off && dot === "off" && S.chatServer === "runs") return "Stopped between runs: it starts a few minutes before the next run that extracts.";
@@ -89,9 +91,11 @@ function effect(s, dot) {
   if (s.id === "embed") return "New articles can't be grouped into stories until it answers.";
   return "";
 }
+// a stopped app can't be started from its own page
+const startHow = s => `To start it again, run <code>${esc(s.start)}</code> in a terminal${s.start.startsWith("scripts/") ? ", from the app's folder" : ""}.`;
 const LABEL = { start: ["play", "Start"], restart: ["refresh", "Restart"], stop: ["stop", "Stop"] };
 function tile(s) {
-  const [dot, word] = stateOf(s), u = s.unit, h = s.health || {}, mem = u?.memory ?? s.process?.memory, on = dot !== "off";
+  const [dot, word] = stateOf(s), u = s.unit, h = s.health || {}, mem = u?.memory ?? s.process?.memory, on = dot !== "off", gone = st.appStopped;
   // one line of what matters: where it is, how it answers, how long it has run; the unit is in the pill's tooltip
   // the app's line is one row, as before; a model server gets the same divider and label columns as the app's schedule
   const url = `<code>${esc(s.url.replace(/^https?:\/\//, ""))}</code>`;
@@ -111,7 +115,7 @@ function tile(s) {
       return rows.length ? `<dl class="srv-sched srv-facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : "";
     })();
   const why = effect(s, dot), err = S.developerTools && !h.ok && h.error && dot !== "off" && dot !== "run" ? h.error : "";
-  const busy = !!st.srvBusy?.[s.id], d = st.servers, logOpen = !!st.srvLogOpen?.[s.id];
+  const busy = !!st.srvBusy?.[s.id], d = gone ? { ...st.servers, managed: false } : st.servers, logOpen = !!st.srvLogOpen?.[s.id];
   // CPU or GPU: only where there's a GPU build to choose and systemd to restart the server on it
   const prof = S.developerTools && s.profile && d.managed && d.gpu ? `<div class="seg srv-prof" role="group" aria-label="${esc(s.name)} runs on">${["cpu", "gpu"].map(p =>
     `<button type="button" data-act="srvprof" data-s="${s.id}" data-p="${p}" aria-pressed="${s.profile === p}"${busy ? " disabled" : ""}>${p.toUpperCase()}</button>`).join("")}</div>` : "";
@@ -119,12 +123,12 @@ function tile(s) {
   const think = S.developerTools && s.reasoning && d.managed ? `<div class="seg srv-prof" role="group" aria-label="${esc(s.name)} reasoning">${[[false, "Reasoning off"], [true, "Reasoning on"]].map(([on, label]) =>
     `<button type="button" data-act="srvthink" data-on="${on}" aria-pressed="${s.reasoning.on === on}"${busy ? " disabled" : ""}>${label}</button>`).join("")}</div>` : "";
   const logBtn = S.developerTools && d.managed && u ? `<button type="button" class="btn sm ghost srv-logbtn" data-act="srvlog" data-s="${s.id}" aria-expanded="${logOpen}" aria-controls="srvLog-${s.id}">${I("terminal")}Log</button>` : "";
-  const acts = s.actions.map(a => `<button type="button" class="btn sm${a === "start" ? " tone" : " ghost"}" data-act="srv" data-s="${s.id}" data-a="${a}"${busy ? " disabled" : ""}>${I(LABEL[a][0])}${LABEL[a][1]}</button>`).join("");
+  const acts = (gone ? [] : s.actions).map(a => `<button type="button" class="btn sm${a === "start" ? " tone" : " ghost"}" data-act="srv" data-s="${s.id}" data-a="${a}"${busy ? " disabled" : ""}>${I(LABEL[a][0])}${LABEL[a][1]}</button>`).join("");
   return `<article class="srv srv-${s.id} t-${TONE[s.id]} is-${dot}" aria-label="${esc(s.name)}: ${word}">
     <header><span class="srv-ico">${I(ICON[s.id])}</span><div class="srv-name"><b>${esc(s.name)}</b><small>${esc(s.role)}</small></div>
       <span class="srv-state ${dot}"${S.developerTools && u ? ` title="systemd unit ${esc(u.name)}"` : ""}><span class="dot ${dot}"></span>${word}</span></header>
     ${metaRows}
-    ${s.id === "app" ? `<dl class="srv-sched">${schedule().filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>${warnings()}` : ""}
+    ${s.id === "app" && gone ? `<p class="srv-why">${startHow(s)}</p>` : s.id === "app" ? `<dl class="srv-sched">${schedule().filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>${warnings()}` : ""}
     ${why || err ? `<p class="srv-why">${esc(why)}${err ? ` <span class="err">${esc(err)}</span>` : ""}</p>` : ""}
     ${prof || think || logBtn || acts ? `<footer>${prof}${think}${logBtn}${acts ? `<div class="srv-acts">${acts}</div>` : ""}</footer>` : ""}
   </article>`;
@@ -133,7 +137,7 @@ function tile(s) {
 // meet in one stub from the app; a line is labelled only when something is wrong
 function link(s) {
   const [dot] = stateOf(s), h = s.health || {};
-  const say = !S.developerTools || dot === "ok" ? "" : `:${port(s.url)} · ${dot === "run" ? "…" : dot === "warn" || h.state === "loading" ? "loading" : dot === "off" ? "stopped" : "no answer"}`;
+  const say = !S.developerTools || st.appStopped || dot === "ok" ? "" : `:${port(s.url)} · ${dot === "run" ? "…" : dot === "warn" || h.state === "loading" ? "loading" : dot === "off" ? "stopped" : "no answer"}`;
   return `<div class="srv-link link-${s.id} is-${dot}" aria-hidden="true"${S.developerTools && dot === "ok" ? ` title=":${port(s.url)} · ${Math.round(h.latency_ms ?? 0)} ms"` : ""}><i></i>${s.id === "chat" ? "<em></em>" : ""}${say ? `<span>${say}</span>` : ""}</div>`;
 }
 // an open log sits under the board, full width, so the tiles keep their size (the board's rows are kept equal)
@@ -147,7 +151,7 @@ export function boardHTML() {
   const d = st.servers;
   if (!d) return `<div id="srvBoard" class="srv-board-wrap"><p class="note" style="margin:0">${st.serversErr ? `Couldn't check the servers${S.developerTools ? ` · ${esc(st.serversErr)}` : ""}` : "Checking the servers…"}</p></div>`;
   const by = Object.fromEntries(d.services.map(s => [s.id, s])), down = d.services.filter(s => !["ok", "run"].includes(stateOf(s)[0]) && !(s.id === "chat" && S.provider === "api_server"));
-  const head = !down.length ? `<span class="srv-sum ok">${I("check")}All servers running</span>`
+  const head = st.appStopped ? `<span class="srv-sum warn">${I("alert")}Groundzero is stopped</span>` : !down.length ? `<span class="srv-sum ok">${I("check")}All servers running</span>`
     : `<span class="srv-sum warn">${I("alert")}${down.map(s => esc(s.id === "app" ? "App" : s.id === "chat" ? "Chat model" : "Embedding model")).join(" and ")} ${down.length > 1 ? "need" : "needs"} attention</span>`;
   return `<div id="srvBoard" class="srv-board-wrap">
     <div class="srv-top">${head}${!d.managed || d.runActive ? `<span class="srv-meta">${[!d.managed ? "Start or stop these servers outside Groundzero" : "", d.runActive ? "A run is in progress. Stop and restart wait for it." : ""].filter(Boolean).join(" · ")}</span>` : ""}
@@ -161,6 +165,7 @@ export function boardHTML() {
 const NAMES = { app: "the app", chat: "the chat model", embed: "the embedding model" };
 function confirmText(s, action) {
   const d = st.servers;
+  if (s.id === "app" && action === "stop") return ["Stop Groundzero?", `This page stops working and no feeds are fetched. The model servers keep running. ${startHow(s)}`];
   if (s.id === "app") return ["Restart the app?", "The page reconnects by itself in a few seconds."];
   if (action === "stop") return [`Stop ${NAMES[s.id]}?`, s.id === "chat" ? "Runs skip fact extraction until it's started again." : "New articles aren't grouped into stories until it's started again."];
   if (s.id === "chat" && action === "start" && S.provider === "local" && !d.extractSince)
@@ -200,11 +205,12 @@ function settleBusy() {
   for (const [id, b] of Object.entries(st.srvBusy || {})) {
     const s = st.servers?.services.find(x => x.id === id), name = s?.name || NAMES[id];
     let done = false;
-    if (id === "app") done = !st.serversErr && s && s.process?.pid !== b.pid;
+    if (id === "app" && b.action === "stop") st.appStopped = done = !!(b.posted && st.serversErr);
+    else if (id === "app") done = !st.serversErr && s && s.process?.pid !== b.pid;
     else if (b.posted && s) done = b.action === "stop" ? !s.health?.ok && s.health?.state === "down" : !!s.health?.ok;
     if (done) {
       delete st.srvBusy[id];
-      notify({ kind: "server", tone: TONE[id], icon: LABEL[b.action][0], title: id === "app" ? "App restarted" : `${name}: ${b.action === "stop" ? "stopped" : b.action === "start" ? "running" : "running again"}` });
+      notify({ kind: "server", tone: TONE[id], icon: LABEL[b.action][0], title: id === "app" ? `App ${b.action === "stop" ? "stopped" : "restarted"}` : `${name}: ${b.action === "stop" ? "stopped" : b.action === "start" ? "running" : "running again"}` });
     } else if (Date.now() - b.at > WAIT_S[id] * 1000) {
       delete st.srvBusy[id];
       toast("rose", "alert", `${id === "app" ? "The app" : name} hasn't ${b.action === "stop" ? "stopped" : "answered"} after ${WAIT_S[id]} s. Check \`journalctl --user -u ${s?.unit?.name || "…"}\` on the server.`);

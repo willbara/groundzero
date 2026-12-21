@@ -10,9 +10,9 @@ Each model server runs on the CPU or the GPU build of llama-server. The page's c
 which scripts/llama.sh reads when a unit starts it (`run`); hand-started servers (`start`: tests, benchmarks) ignore it.
 So is the chat model's reasoning choice (data/run/chat.reasoning).
 
-Limits, so a click can't break a run or strand the page: nothing is stopped or restarted while a run is active, and
-the app itself can only be restarted (a stopped app could not be started again from here). The restart is handed to
-a short-lived unit of its own, so it outlives this process.
+Nothing is stopped or restarted while a run is active, so a click can't break one. Stopping or restarting the app
+itself is handed to a short-lived unit of its own, so it outlives this process. A stopped app can't be started from
+its own page, so the page says which command does it (`app_start`).
 """
 from __future__ import annotations
 
@@ -32,6 +32,8 @@ from .config import ROOT, Config
 SERVICES = ("app", "chat", "embed")
 PROFILES = ("cpu", "gpu")
 ACTIONS = ("start", "stop", "restart")
+# the units the start scripts make, which systemd forgets once they stop; an installed unit is started by its name
+APP_START = {"gz-serve": "scripts/serve.sh", "gz-inbox": "scripts/inbox.sh start"}
 PROPS = ("LoadState", "ActiveState", "SubState", "MainPID", "MemoryCurrent", "NRestarts", "ActiveEnterTimestampMonotonic")
 
 Runner = Callable[[list[str]], "subprocess.CompletedProcess[str]"]
@@ -90,6 +92,11 @@ class Servers:
             since = max(0.0, time.clock_gettime(time.CLOCK_MONOTONIC) - t / 1e6)
         return Unit(name, p.get("LoadState") == "loaded", p.get("ActiveState") or "unknown", num("MainPID") or None,
                     num("MemoryCurrent"), num("NRestarts"), since)
+
+    def app_start(self) -> str:
+        """The command that starts the app again once it's stopped, from the app's folder."""
+        name = self.unit_name("app") or ""
+        return APP_START.get(name, f"systemctl --user start {name}")
 
     # ── CPU or GPU ──
     def gpu_available(self) -> bool:
@@ -211,14 +218,16 @@ class Servers:
             raise ValueError(f"unknown {service} {action}")
         if not self.managed or not (name := self.unit_name(service)):
             raise Refused("This server is not run by systemd here, so it can't be controlled from the page.")
-        if service == "app" and action != "restart":
-            raise Refused("The app can only be restarted from here: once stopped, this page couldn't start it again.")
+        if service == "app" and action == "start":
+            raise Refused("The app is already running.")
         if action != "start" and run_active:
             raise Refused("A run is in progress. Wait for it to finish.")
         u = await asyncio.to_thread(self.unit, service)
         if service == "app":
+            if not (u and u.loaded):
+                raise Refused(f"systemd doesn't know {name}. Stop or restart the app where you started it.")
             # a unit of its own, a second from now: systemctl run from inside this unit would be stopped with it
-            cmd = ["systemd-run", "--user", "--collect", "--quiet", "--on-active=1", "systemctl", "--user", "restart", name]
+            cmd = ["systemd-run", "--user", "--collect", "--quiet", "--on-active=1", "systemctl", "--user", action, name]
         elif u and u.loaded:
             cmd = ["systemctl", "--user", action, name]
         elif action == "stop":
