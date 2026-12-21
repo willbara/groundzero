@@ -16,13 +16,13 @@ const ICON = { app: "server", chat: "zap", embed: "grid" };
 const showing = () => st.view === "settings" && !["folders", "muted", "matches", "grouping"].includes(st.setTab);
 let timer = null, loading = false, again = false;
 // what the Model row says about an API server (settings.js): the row is drawn again when this changes
-const apiShown = () => { const a = st.servers?.api, h = a?.health; return JSON.stringify([a?.ready, a?.host, a?.model, h?.ok, h?.error]); };
+const apiShown = () => { const a = st.servers?.api, h = a?.health; return JSON.stringify([a?.ready, a?.url, a?.model, a?.token, h?.ok, h?.error]); };
 
-export async function loadServers() {
+export async function loadServers(fresh = false) {
   if (loading) { again = true; return; }  // asked during a check, so for something newer than that check may see
   loading = true;
   const first = !st.servers, api0 = apiShown();
-  try { st.servers = await api.get("/api/servers"); st.serversErr = null; } catch (e) { st.serversErr = e.message.replace(/^GET \S+: /, ""); }
+  try { st.servers = await api.get(`/api/servers${fresh === true ? "?fresh=true" : ""}`); st.serversErr = null; } catch (e) { st.serversErr = e.message.replace(/^GET \S+: /, ""); }
   await Promise.all(Object.keys(st.srvLogOpen || {}).map(readLog));
   loading = false;
   settleBusy();

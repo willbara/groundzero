@@ -16,7 +16,7 @@ import { paintDetail, refreshLLM, startRun } from "./render/pipeline.js";
 import { cancelDownload, closeRepo, deleteFile, download, listRepo, useModel } from "./render/models.js";
 import { cancelInstall, chooseSide, install, lookForBuilds, removeBuild, useBuild } from "./render/builds.js";
 import { loadServers, serverAction, serverProfile, serverReasoning, setTrial, startNewOnly, toggleLog } from "./render/servers.js";
-import { SHOW, filterSettings, isSettingSub, settingsScrolled, applySettings, backupNow, confirmApi, estimate, fromZoneInput, loadBackups, loadGroupHealth, range, rangeFill, revertAppearance, select, toggle, updateAppearance, updateSample, zoneField } from "./render/settings.js";
+import { SHOW, filterSettings, isSettingSub, settingsScrolled, applySettings, toggleApiToken, backupNow, confirmApi, editApi, estimate, fromZoneInput, loadBackups, loadGroupHealth, range, rangeFill, revertAppearance, saveApi, select, toggle, updateAppearance, updateSample, zoneField } from "./render/settings.js";
 import { flushSettings } from "./state.js";
 import { replaceAddress } from "./nav.js";
 import { applyRestore, paintRestore, previewRestore } from "./restore.js";
@@ -353,7 +353,10 @@ export function bindActions() {
       case "pstage": st.pStage = val; paintDetail(); $(`[data-act="pstage"][data-val="${val}"]`)?.focus({ preventScroll: true }); break;
       case "srv": serverAction(el.dataset.s, el.dataset.a); break;
       case "srvgo": serverAction(el.dataset.s, el.dataset.a, true); break;
-      case "srvcheck": loadServers(); break;
+      case "srvcheck": loadServers(true); break;
+      case "apiedit": editApi(); break;
+      case "apisave": saveApi(); break;
+      case "apitoken": toggleApiToken(el); break;
       case "srvnew": startNewOnly(); break;
       case "srvprof": serverProfile(el.dataset.s, el.dataset.p); break;
       case "srvprofgo": serverProfile(el.dataset.s, el.dataset.p, true); break;
@@ -476,6 +479,7 @@ export function bindActions() {
   // Enter in the one-field folder form would otherwise load a new page
   document.addEventListener("submit", e => {
     if (e.target.id === "folderForm") { e.preventDefault(); saveFolder(); }
+    else if (e.target.id === "apiForm") { e.preventDefault(); saveApi(); }
     else if (e.target.id === "furlForm") { e.preventDefault(); saveFeedURL(e.target); }
     else if (e.target.id.startsWith("hfForm-")) { e.preventDefault(); listRepo(e.target.dataset.r); }
   });

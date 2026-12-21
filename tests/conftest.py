@@ -52,6 +52,15 @@ def no_real_model_servers(request, monkeypatch):
             monkeypatch.setenv(var, "http://127.0.0.1:1")
 
 
+@pytest.fixture(autouse=True)
+def no_real_env_file(tmp_path, monkeypatch):
+    """Saving an API server writes a `.env` of the test's own."""
+    from gz import chatapi
+    monkeypatch.setattr(chatapi, "ENV_FILE", tmp_path / ".env")
+    for name in chatapi.NAMES.values():
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def cfg(tmp_path):
     return make_cfg(tmp_path)

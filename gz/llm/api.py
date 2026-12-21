@@ -18,14 +18,14 @@ import time
 
 import httpx
 
-from ..config import ChatApiCfg
+from ..config import ChatApiCfg, place_of
 from .client import LlamaClient, LLMError, LLMUnavailable, Status
 
 CHARS_PER_TOKEN = 4
 CONTEXT = 32_768       # what the prompt is fitted to: the server doesn't say, and the longest prompt is about 10,000 tokens
 THINKING_ROOM = 4096   # extra output for a model that spends its limit on thinking and returns nothing
 RETRIES, LONGEST_WAIT_S = 3, 30
-STATUS_OK_S, STATUS_DOWN_S = 300, 30   # how long an answer about the server's health is reused
+STATUS_S, STATUS_OUTSIDE_S = 4, 300   # how long an answer about its health is reused; a provider is asked rarely
 SIZE_LIMITS = {"maxItems", "minItems", "maxLength", "minLength"}  # not every server's schema support has these
 FORMATS = ("no_sizes", "json_object", "no_format")  # tried in this order when the server refuses the output schema
 
@@ -53,7 +53,7 @@ def _wait_s(r: httpx.Response, attempt: int) -> float:
 class ApiChat(LlamaClient):
     def __init__(self, cfg: ChatApiCfg, transport: httpx.AsyncBaseTransport | None = None):
         super().__init__(cfg.url or "http://not-set.invalid", cfg.timeout_s, transport=transport)
-        self.cfg = cfg
+        self.cfg, self._transport = cfg, transport
         self._key = cfg.key.get_secret_value().strip() if cfg.key else ""
         if self._key:
             self.http.headers["Authorization"] = f"Bearer {self._key}"
@@ -61,6 +61,13 @@ class ApiChat(LlamaClient):
         self._learned: set[str] = set()
         self._health: dict = {}
         self._begin(0)
+
+    def renewed(self, cfg: ChatApiCfg) -> ApiChat:
+        """A client for changed settings. This one is left open for a request that is still using it."""
+        return ApiChat(cfg, transport=self._transport)
+
+    def forget_health(self) -> None:
+        self._health.clear()
 
     def _begin(self, limit: int) -> None:
         self.limit, self.tokens_in, self.tokens_out = limit, 0, 0
@@ -75,6 +82,9 @@ class ApiChat(LlamaClient):
     def over_limit(self) -> bool:
         return bool(self.limit) and self.tokens_in + self.tokens_out >= self.limit
 
+    def _no_entry(self) -> str:
+        return "refused the token" if self._key else "needs a token"
+
     def _safe(self, text: str) -> str:
         return text.replace(self._key, "[key]") if self._key else text
 
@@ -86,6 +96,7 @@ class ApiChat(LlamaClient):
             except httpx.TimeoutException as e:
                 raise LLMError(f"{path}: timeout after {self.timeout:.0f}s") from e
             except httpx.TransportError as e:
+                self.forget_health()
                 raise LLMUnavailable(f"{self.base} unreachable: {type(e).__name__}") from e
             # an account out of credit also answers 429, and waiting doesn't help it
             busy = r.status_code >= 500 or (r.status_code == 429 and "quota" not in r.text.lower())
@@ -93,15 +104,16 @@ class ApiChat(LlamaClient):
                 await asyncio.sleep(_wait_s(r, attempt))
                 continue
             if r.status_code in (401, 403):
-                raise LLMError(f"the API server refused the key (HTTP {r.status_code})")
+                self.forget_health()
+                raise LLMError(f"the API server {self._no_entry()} (HTTP {r.status_code})")
             if r.status_code != 200:
                 raise _Refused(r.status_code, self._safe(r.text))
             try:
                 data = r.json()
             except ValueError as e:
                 raise LLMError("the API server's answer isn't JSON: check its address, which usually ends in /v1") from e
-            if not isinstance(data, dict):
-                raise LLMError("the API server's answer isn't a chat completion")
+            if not isinstance(data, dict) or not data.get("choices"):   # LM Studio answers a wrong address with 200
+                raise LLMError(f"the API server's answer isn't a chat completion: {self._safe(r.text)[:200]}")
             return data
         raise AssertionError("unreachable")
 
@@ -183,6 +195,14 @@ class ApiChat(LlamaClient):
             return data
 
     # ── health ──
+    @staticmethod
+    def _is_list(r: httpx.Response) -> bool:
+        try:
+            data = r.json()
+        except ValueError:
+            return False
+        return isinstance(data, list) or (isinstance(data, dict) and "data" in data)
+
     async def status(self) -> Status:
         """Whether the server answers and takes the key, from its list of models: a request that costs nothing."""
         down = Status(url=self.base, ok=False, state="down", model=self.cfg.model or None)
@@ -196,16 +216,18 @@ class ApiChat(LlamaClient):
         try:
             r = await self.http.get("/models", timeout=10)
         except httpx.HTTPError as e:
-            st.error = f"it doesn't answer ({type(e).__name__})"
+            st.error = "it took too long to answer" if isinstance(e, httpx.TimeoutException) else "it doesn't answer"
         else:
             st.latency_ms = round((time.perf_counter() - t0) * 1000, 1)
             if r.status_code in (401, 403):
-                st.error = "it refused the key"
+                st.error = f"it {self._no_entry()}"
             elif r.status_code >= 500:
                 st.error = f"HTTP {r.status_code}"
-            else:   # some servers have no list; the first request then tells
+            elif r.status_code == 200 and not self._is_list(r):
+                st.error = "nothing like OpenAI's API is at this address"
+            else:   # some servers have no list (404); the first request then tells
                 st.ok, st.state, st.slots = True, "ok", self.cfg.parallel
-        self._health.update(status=st, until=time.monotonic() + (STATUS_OK_S if st.ok else STATUS_DOWN_S))
+        self._health.update(status=st, until=time.monotonic() + (STATUS_OUTSIDE_S if st.ok and place_of(self.cfg.url) == "outside" else STATUS_S))
         return copy.copy(st)
 
     # ── tokens: counted by length, so `truncate` works as it does for llama-server ──

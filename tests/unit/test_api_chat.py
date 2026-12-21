@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 
+import httpx
 import pytest
 from fakeapi import KEY, FakeApi
 from pydantic import ValidationError
@@ -51,9 +52,9 @@ async def test_a_refused_key_is_said_without_repeating_it():
     c = client(fake)
     with pytest.raises(LLMError) as e:
         await c.chat(MSGS)
-    assert "refused the key" in str(e.value) and KEY not in str(e.value)
+    assert "refused the token" in str(e.value) and KEY not in str(e.value)
     st = await c.status()
-    assert not st.ok and "key" in st.error and KEY not in str(st.as_dict())
+    assert not st.ok and "token" in st.error and KEY not in str(st.as_dict())
 
 
 async def test_an_error_that_repeats_the_key_is_cleaned():
@@ -162,12 +163,46 @@ async def test_each_session_counts_its_own_tokens():
     assert a.over_limit and not b.over_limit and b.tokens_in == c.tokens_in == 0
 
 
-async def test_health_is_not_asked_for_on_every_look():
+async def test_a_provider_is_rarely_asked_how_it_is():
     fake = FakeApi()
     c = client(fake)
     assert (await c.status()).ok and (await c.session().status()).ok
     assert fake.models_asked == 1
+    c.forget_health()   # "Check now"
+    await c.status()
+    assert fake.models_asked == 2
     assert (await ApiChat(ChatApiCfg()).status()).error == "no API server is set up"
+
+
+async def test_a_server_nearby_that_goes_away_is_noticed_in_seconds(monkeypatch):
+    fake, now = FakeApi(), [100.0]
+    monkeypatch.setattr(api_module.time, "monotonic", lambda: now[0])
+    c = ApiChat(ChatApiCfg(url="http://127.0.0.1:1234/v1", model="m", key=KEY), transport=fake.transport())
+    assert (await c.status()).ok
+    fake.key = "now needs another"
+    now[0] += 5
+    st = await c.status()
+    assert not st.ok and st.error == "it refused the token"
+
+
+def test_an_address_without_a_path_gets_v1():
+    assert ChatApiCfg(url="http://127.0.0.1:1234").url == ChatApiCfg(url="http://127.0.0.1:1234/").url == "http://127.0.0.1:1234/v1"
+    assert ChatApiCfg(url="https://api.example.com/openai").url == "https://api.example.com/openai"
+
+
+async def test_an_error_sent_as_200_is_not_a_connection():
+    """LM Studio does this for an address it doesn't know."""
+    def answer(request):
+        return httpx.Response(200, json={"error": "Unexpected endpoint or method."})
+    c = ApiChat(ChatApiCfg(url="http://127.0.0.1:1234/wrong", model="m"), transport=httpx.MockTransport(answer))
+    st = await c.status()
+    assert not st.ok and "address" in st.error
+    with pytest.raises(LLMError, match="Unexpected endpoint"):
+        await c.chat(MSGS)
+
+
+async def test_a_server_that_wants_a_token_says_so():
+    assert (await client(FakeApi(), key=None).status()).error == "it needs a token"
 
 
 async def test_text_is_cut_by_length():
@@ -184,7 +219,8 @@ def test_where_a_server_is(url, where):
 
 
 @pytest.mark.parametrize("url", ["http://api.example.com/v1", "http://8.8.8.8/v1", "https://me:secret@api.example.com/v1",
-                                 "https://api.example.com/v1?key=secret", "api.example.com/v1", "file:///etc/passwd"])
+                                 "https://api.example.com/v1?key=secret", "api.example.com/v1", "file:///etc/passwd",
+                                 "http://169.254.169.254/v1"])
 def test_addresses_that_are_refused(url):
     with pytest.raises(ValidationError):
         ChatApiCfg(url=url)

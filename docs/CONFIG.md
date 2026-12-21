@@ -64,8 +64,10 @@ through a proxy or tunnel that keeps its own `Host`, set `server.auth_token`.
 `GZ_CHAT_MODEL`, `GZ_CHAT_URL`, `GZ_RUN_TAG`, `GZ_PROFILE`, `GZ_REASONING` (`on` or `off`).
 
 **API server.** The chat model can run on any OpenAI-compatible server (`gz/llm/api.py`) instead of the app's own. Set it in
-the environment or `.env`, then choose Settings → Model → API server. The address can't be changed from the page, because
-whoever could change it could have the key sent to them.
+the environment or `.env`, then choose Settings → Model → API server; or enter it there, which writes the first three to `.env` (`gz/chatapi.py`) and uses them at once. Changing
+the address asks for the token again, so a saved token can't be pointed at another server. The page can't change values
+the app was started with, such as a container's `-e`. In `.env`, put comments on lines of their own: systemd reads a
+comment after a value as part of it.
 
 | Variable | Default | Meaning |
 |---|---|---|

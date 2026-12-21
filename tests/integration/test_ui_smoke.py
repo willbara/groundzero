@@ -112,8 +112,8 @@ def _click_through(page):
         settings_at(page, "model")
         choices = page.locator('[data-act="set"][data-k="provider"]')
         assert choices.evaluate_all("els => els.map(e => e.dataset.val)") == ["local", "api_server", "off"]
-        page.click('[data-act="set"][data-k="provider"][data-val="api_server"]')  # none is set up here: it says how
-        assert "GZ_CHAT_API__URL" in page.inner_text("dialog")
+        page.click('[data-act="set"][data-k="provider"][data-val="api_server"]')  # none is set up here: it asks for one
+        assert page.input_value('#apiForm [name="url"]') == ""
         page.click("dialog .m-foot [data-act='close']")
         assert page.get_attribute('[data-act="set"][data-k="provider"][data-val="local"]', "aria-pressed") == "true"
         page.click('[data-act="set"][data-k="provider"][data-val="off"]')

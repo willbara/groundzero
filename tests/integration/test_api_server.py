@@ -13,8 +13,8 @@ from pydantic import SecretStr
 from test_pipeline_extract import lines, run
 from ui_nav import open_view, settings_at
 
-from gz import settings
-from gz.config import ChatApiCfg
+from gz import chatapi, settings
+from gz.config import ChatApiCfg, Config
 from gz.llm.services import build
 from gz.server import create_app
 
@@ -72,7 +72,7 @@ def test_a_refused_key_is_reported_and_never_shown(ex):
     client, _, api, db = ex
     api.key = "changed"
     r = run(client)
-    assert r["status"] == "warn" and any("refused the key" in x for x in lines(r))
+    assert r["status"] == "warn" and any("refused the token" in x for x in lines(r))
     seen = [json.dumps(r)] + [client.get(u).text for u in ("/api/servers", "/api/llm/status", "/api/state", "/api/settings",
                                                            "/api/export")]
     assert not any(KEY in s or "changed" in s for s in seen)
@@ -125,3 +125,107 @@ def test_choosing_it_says_where_articles_go_first(page_on, tmp_path):
         page.click(choice.format("off"))
         page.wait_for_function("async () => (await (await fetch('/api/settings')).json()).provider === 'off'")
         browser.close()
+
+
+# ── Edit ──
+SAME = {"url": f"https://{HOST}/v1", "model": "some-model"}
+
+
+def put(client, **over):
+    return client.put("/api/chat-api", json={**SAME, **over})
+
+
+def test_a_saved_server_is_used_at_once_and_after_a_restart(ex):
+    client, _, api, _ = ex
+    chatapi.ENV_FILE.write_text("# mine\nGZ_SERVER__PORT=8000\nGZ_CHAT_API__MODEL=old\n")
+    api.key = "a-new-token"
+    r = put(client, model="other-model", key="a-new-token")
+    assert r.status_code == 200 and r.json()["health"]["ok"] and r.json()["token"] is True
+    assert "a-new-token" not in r.text
+    assert run(client)["model"] == "other-model" and api.calls[-1]["model"] == "other-model"
+    text = chatapi.ENV_FILE.read_text()
+    assert text.startswith("# mine\nGZ_SERVER__PORT=8000\n") and text.count("GZ_CHAT_API__MODEL") == 1
+    assert chatapi.ENV_FILE.stat().st_mode & 0o777 == 0o600
+    again = Config(_env_file=chatapi.ENV_FILE).chat_api
+    assert (again.url, again.model, again.key.get_secret_value()) == (SAME["url"], "other-model", "a-new-token")
+
+
+def test_the_token_is_kept_or_taken_out(ex):
+    client, _, api, _ = ex
+    assert put(client, model="m2").json()["health"]["ok"]   # nothing said about the token: the saved one stays
+    r = put(client, model="m2", key="").json()
+    assert r["token"] is False and r["health"]["error"] == "it needs a token"
+    assert "GZ_CHAT_API__KEY" not in chatapi.ENV_FILE.read_text()
+
+
+def test_a_saved_token_never_goes_to_another_server(ex):
+    client, _, api, _ = ex
+    for url in ("https://elsewhere.example.net/v1", f"https://{HOST}:8443/v1", "http://127.0.0.1:9/v1"):
+        r = put(client, url=url)
+        assert r.status_code == 422 and "enter the token again" in r.json()["detail"]
+    assert client.get("/api/servers").json()["api"]["host"] == HOST and not chatapi.ENV_FILE.exists()
+    assert put(client, url=f"https://{HOST}/v2").status_code == 200   # another path of the same server
+
+
+def test_values_that_are_refused(ex):
+    client, *_ = ex
+    for bad in ({"url": "http://api.example.com/v1"}, {"url": ""}, {"model": " "}, {"model": "m\nGZ_SERVER__HOST=0.0.0.0"},
+                {"key": "a b"}, {"key": "x\nGZ_SERVER__AUTH_TOKEN=y"}, {"key": "${HOME}"}):
+        r = put(client, **bad)
+        assert r.status_code == 422, bad
+    assert not chatapi.ENV_FILE.exists()
+
+
+def test_with_env_copied_into_the_environment_by_systemd(ex, monkeypatch):
+    client, *_ = ex
+    chatapi.ENV_FILE.write_text("GZ_CHAT_API__MODEL=old\n")
+    monkeypatch.setenv("GZ_CHAT_API__MODEL", "old")
+    assert put(client, model="m2").status_code == 200 and put(client, model="m3").status_code == 200
+    monkeypatch.setenv("GZ_CHAT_API__MODEL", "from-the-container")   # set by whoever starts the app
+    r = put(client, model="m4")
+    assert r.status_code == 422 and "environment" in r.json()["detail"]
+
+
+def test_connecting_and_editing_from_the_page(cfg, pipeline_db):
+    from playwright.sync_api import sync_playwright
+    app, _, api = app_on(cfg, pipeline_db, provider="local")
+    cfg.chat_api = ChatApiCfg()
+    local = "http://127.0.0.1:1234/v1"
+    served = serve_app(app)
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.goto(next(served))
+        open_view(page, "settings")
+        settings_at(page, "model")
+        page.click('[data-act="set"][data-k="provider"][data-val="api_server"]:enabled')
+        page.fill('#apiForm [name="url"]', "http://api.example.com/v1")
+        page.fill('#apiForm [name="model"]', "some-model")
+        page.fill('#apiForm [name="key"]', KEY)
+        page.click('[data-act="apisave"]')
+        page.wait_for_selector("#apiErr:visible")
+        assert "https" in page.inner_text("#apiErr")
+        page.fill('#apiForm [name="url"]', local)
+        page.keyboard.press("Enter")
+        page.wait_for_selector("#view >> text=Connected")   # saved, and chosen
+        assert "with a token" in page.inner_text("#view")
+        api.key = "changed"                                  # the page notices by itself
+        page.wait_for_selector("#view >> text=it refused the token", timeout=20000)
+        page.click('[data-act="apiedit"]')
+        assert page.input_value('#apiForm [name="key"]') == "" and KEY not in page.content()
+        page.fill('#apiForm [name="key"]', "changed")
+        page.click('[data-act="apisave"]')
+        page.wait_for_selector("#view >> text=Connected")
+        page.click('[data-act="apiedit"]')                   # Remove, Undo: the token stays
+        page.click('[data-act="apitoken"]')
+        page.click('[data-act="apitoken"]')
+        page.click('[data-act="apisave"]')
+        page.wait_for_selector("dialog", state="hidden")
+        assert cfg.chat_api.key.get_secret_value() == "changed"
+        page.click('[data-act="apiedit"]')
+        page.click('[data-act="apitoken"]')
+        page.click('[data-act="apisave"]')
+        page.wait_for_selector("#view >> text=it needs a token")
+        assert cfg.chat_api.key is None
+        browser.close()
+    served.close()

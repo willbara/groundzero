@@ -6,11 +6,13 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
 
-from .. import repo
+from .. import chatapi, repo
 from .. import settings as user_settings
 from ..config import ROOT, place_of
 from ..llm.services import using
+from ..pipeline.runner import Busy
 from ..servers import ACTIONS, SERVICES, Refused
 
 router = APIRouter(prefix="/api")
@@ -34,8 +36,39 @@ def _model_bytes(path: str) -> int | None:
         return None
 
 
+async def _api_server(app, ask: bool) -> dict:
+    """The API server as the page may know it: whether there is a token, never the token. `ask`: whether it answers."""
+    a, client = app.state.cfg.chat_api, app.state.llm.api
+    return {"ready": a.ready, "url": a.url, "host": urlsplit(a.url).netloc, "model": a.model, "token": bool(a.key),
+            "place": place_of(a.url) if a.url else "",
+            "health": (await client.status()).as_dict() if ask and client else None}
+
+
+class ChatApiIn(BaseModel):
+    url: str
+    model: str
+    key: str | None = None   # None keeps the saved token, "" is no token
+
+
+@router.put("/chat-api")
+async def save_chat_api(request: Request, body: ChatApiIn):
+    """Settings → Model → API server → Edit. In use at once, without a restart."""
+    app = request.app
+    try:
+        async with app.state.runner.reserve_idle():
+            new = chatapi.changed(app.state.cfg.chat_api, body.url, body.model, body.key)
+            await asyncio.to_thread(chatapi.save, new)
+            app.state.cfg.chat_api = new
+            app.state.llm.api = app.state.llm.api.renewed(new)
+    except chatapi.Refused as e:
+        raise HTTPException(422, str(e)) from None
+    except Busy as e:
+        raise HTTPException(409, "A run is in progress. Save this when it ends.") from e
+    return await _api_server(app, True)
+
+
 @router.get("/servers")
-async def servers(request: Request):
+async def servers(request: Request, fresh: bool = False):
     """Settings → Model's server rows (gz/servers.py): each server's health, its systemd unit, and what may be done."""
     app = request.app
     cfg, srv, llm = app.state.cfg, app.state.servers, app.state.llm
@@ -49,9 +82,9 @@ async def servers(request: Request):
         us = user_settings.load(c)
         provider, chat_server = us.get("provider"), us.get("chatServer")
     run_active = app.state.runner.active is not None
-    a = cfg.chat_api
-    api = {"ready": a.ready, "host": urlsplit(a.url).netloc, "model": a.model, "place": place_of(a.url) if a.url else "",
-           "health": (await llm.api.status()).as_dict() if provider == "api_server" and llm.api else None}
+    if fresh and llm.api:
+        llm.api.forget_health()
+    api = await _api_server(app, provider == "api_server")
     u = lambda s: unit[s].__dict__ if unit[s] else None  # noqa: E731
 
     def actions(s: str, answers: bool) -> list[str]:

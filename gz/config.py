@@ -116,7 +116,7 @@ def place_of(url: str) -> str:
 
 class ChatApiCfg(BaseModel):
     """An OpenAI-compatible server for the chat model (gz/llm/api.py), used when Settings → Model says so. Set in the
-    environment or .env, never in Settings: whoever could change the address there could have the key sent to it."""
+    environment or .env, which Settings → Model → API server → Edit writes (gz/chatapi.py)."""
     url: str = ""                  # up to and including /v1, e.g. "https://api.openai.com/v1", "http://127.0.0.1:11434/v1"
     key: SecretStr | None = None   # sent as a bearer token; a server of your own may need none
     model: str = ""                # the name the server knows the model by
@@ -134,9 +134,11 @@ class ChatApiCfg(BaseModel):
             raise ValueError("expected an address like https://api.example.com/v1")
         if u.username or u.password or u.query or u.fragment:
             raise ValueError("put the key in GZ_CHAT_API__KEY, not in the address")
+        if u.hostname.startswith(("169.254.", "fe80:")):   # link-local, where cloud machines keep their own credentials
+            raise ValueError("a link-local address can't be used")
         if u.scheme == "http" and place_of(v) == "outside":
             raise ValueError("a server outside your network must use https, or the key and articles travel unencrypted")
-        return v
+        return v if u.path else f"{v}/v1"   # just a host and port: every such server has its API at /v1
 
     @property
     def ready(self) -> bool:

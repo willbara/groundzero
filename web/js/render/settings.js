@@ -11,7 +11,8 @@ import { llamaCard, loadLlama } from "./builds.js";
 import { alertOf, alerting } from "../alerts.js";
 import { D, DEFAULTS, FD, FEEDS, FOLDERS, S, SM, cutoffOf, flushSettings, indep, isoMin, live, loadText, multi, nowMin, rankCmp, secPerArticle, showFacts, st, wordIn } from "../state.js";
 import { $, CLOCK, I, durStr, esc, fmt, plural, span } from "../util.js";
-import { openModal } from "../modals.js";
+import { modal, openModal } from "../modals.js";
+import { renderView } from "./chrome.js";
 import { toast } from "../ui.js";
 
 /* ── settings ── */
@@ -28,17 +29,45 @@ const API_GOES = {
   network: a => `Article text is sent to <b>${esc(a.host)}</b> on your network.`,
   outside: a => `Article text is sent to <b>${esc(a.host)}</b> over the internet. That provider's terms decide what it keeps and what it charges.`,
 };
-// Opens the setup steps when no server is connected, or the question for one outside the network. False when neither.
+const TOKEN_SAVED = "•••••••••••• saved";
+// Remove and Undo beside a saved token; nothing changes until Save
+export function toggleApiToken(btn) {
+  const form = $("#apiForm"), input = form.elements.key, gone = !form.dataset.notoken;
+  if (gone) form.dataset.notoken = "1"; else delete form.dataset.notoken;
+  input.value = ""; input.placeholder = gone ? "Removed when you save" : TOKEN_SAVED;
+  btn.textContent = gone ? "Undo" : "Remove";
+}
+export function editApi() {
+  const a = st.servers?.api || {};
+  openModal(`<div class="m-head"><h3>${a.ready ? "API server" : "Connect an API server"}</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+    <div class="m-body"><p style="margin:0 0 10px">Any server that works like OpenAI's: an online provider, or LM Studio, Ollama or similar on your own machine. Article text is sent to it.</p>
+      <form id="apiForm">
+        ${field("Address", `<input type="text" name="url" required maxlength="500" spellcheck="false" autocomplete="off" placeholder="http://127.0.0.1:1234/v1" value="${esc(a.url || "")}">`, "Usually ends in /v1, which is added if you leave it out.")}
+        ${field("Model name", `<input type="text" name="model" required maxlength="200" spellcheck="false" autocomplete="off" value="${esc(a.model || "")}">`, "As the server lists it.")}
+        ${field("Token", `<div class="api-token"><input type="password" name="key" maxlength="1000" autocomplete="new-password" aria-label="Token" placeholder="${a.token ? TOKEN_SAVED : "None"}">${a.token ? `<button type="button" class="btn ghost" data-act="apitoken">Remove</button>` : ""}</div>`)}
+        <button type="submit" hidden></button></form><p class="api-err" id="apiErr" role="alert" hidden></p></div>
+    <div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="apisave">Save</button></div>`);
+  setTimeout(() => $(a.ready ? '#apiForm [name="key"]' : '#apiForm [name="url"]')?.focus(), 30);
+}
+export async function saveApi() {
+  const form = $("#apiForm"); if (!form?.reportValidity()) return;
+  const f = new FormData(form), key = f.get("key") || (st.servers?.api?.token && !form.dataset.notoken ? null : "");
+  const btn = $('[data-act="apisave"]'), err = $("#apiErr");
+  btn.disabled = true; err.hidden = true;
+  try {
+    const a = await api.put("/api/chat-api", { url: f.get("url"), model: f.get("model"), key });
+    st.servers = { ...st.servers, api: a };
+    modal.close(); renderView(true);
+    if (a.health.ok) toast("green", "check", `Connected to ${a.host}`);
+    else toast("amber", "alert", `Saved, but the server isn't available: ${a.health.error}`);
+    if (S.provider !== "api_server") $('[data-act="set"][data-k="provider"][data-val="api_server"]')?.click();
+  } catch (e) { err.textContent = e.message.replace(/^PUT \S+: \d+ /, ""); err.hidden = false; btn.disabled = false; }
+}
+// Opens the form when no server is connected, or the question for one outside the network. False when neither.
 export function confirmApi() {
   const a = st.servers?.api;
   if (!a?.ready) {
-    openModal(`<div class="m-head"><h3>Connect an API server</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
-      <div class="m-body"><p style="margin:0 0 10px">Any server that works like OpenAI's: an online provider, or LM Studio, Ollama or similar on your own machine. Add these lines to the file <code>.env</code> in Groundzero's folder, with your own values, then restart the app and choose this again.</p>
-        <pre class="srv-log" tabindex="0" aria-label="Lines for the .env file">GZ_CHAT_API__URL=http://127.0.0.1:1234/v1
-GZ_CHAT_API__MODEL=the-model-name
-GZ_CHAT_API__KEY=your-token</pre>
-        <p class="note" style="margin:10px 0 0">Leave the last line out if the server needs no token.</p></div>
-      <div class="m-foot"><button class="btn" data-act="close" autofocus>Close</button></div>`);
+    editApi();
     return true;
   }
   if (a?.place !== "outside") return false;
@@ -51,13 +80,13 @@ function providerField(d) {
   const a = d?.api, using = S.provider === "api_server", ready = !!a?.ready;
   const opts = [["local", "Built-in"], ["api_server", "API server"], ["off", "Off"]];
   const ctl = `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-act="set" data-k="provider" data-val="${v}" aria-pressed="${S.provider === v}"${v === "api_server" && !d ? " disabled" : ""}>${l}</button>`).join("")}</div>`;
-  const hint = using ? "" : `When the model is off, articles are still grouped into stories.${d && !ready ? " An API server is any service that works like OpenAI's, online or on your own machine. Choose it to see how to connect one." : ""}`;
+  const hint = using ? "" : `When the model is off, articles are still grouped into stories.${d && !ready ? " An API server is any service that works like OpenAI's, online or on your own machine. Choose it to connect one." : ""}`;
   if (!using) return field("Model", ctl, hint);
   const h = a?.health, state = !h ? "Checking…" : h.ok ? "Connected" : `Not available${h.error ? `: ${h.error}` : ""}`;
   const used = st.lastRun?.stats, n = (used?.api_tokens_in || 0) + (used?.api_tokens_out || 0);
   return field("Model", ctl, a?.ready ? API_GOES[a.place](a) : "")
-    + (ready ? field("API server", `<span><b>${esc(a.model)}</b> · <span class="${!h ? "" : h.ok ? "ok" : "err"}">${esc(state)}</span></span>`)
-      : d ? field("API server", `<span class="err">Not set up</span>`, "Facts aren't extracted until one is connected. Choose another model, then API server again, for the steps.") : "")
+    + (ready ? field("API server", `<span><b>${esc(a.model)}</b> · <span class="${!h ? "" : h.ok ? "ok" : "err"}">${esc(state)}</span></span> <button type="button" class="btn sm ghost" data-act="apiedit">Edit</button>`, `${esc(a.host)} · ${a.token ? "with a token" : "no token"}`)
+      : d ? field("API server", `<span class="err">Not connected</span> <button type="button" class="btn sm" data-act="apiedit">Connect</button>`, "Facts aren't extracted until one is connected.") : "")
     + field("Tokens per run", `<select data-set="apiTokens" aria-label="Tokens per run">${[100000, 250000, 500000, 1000000, 2000000, 0].map(v => `<option value="${v}"${S.apiTokens === v ? " selected" : ""}>${v ? v.toLocaleString("en-US") : "No limit"}</option>`).join("")}</select>`,
       `Past this, a run starts no more stories and leaves them for the next. The story being read is finished, so a run can go a little over.${n ? ` The last run used ${n.toLocaleString("en-US")}.` : ""}`);
 }

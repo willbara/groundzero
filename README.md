@@ -150,18 +150,10 @@ Without model servers, a run still fetches feeds and tallies existing groups. Ne
 
 ### Using an API server instead
 
-The chat model can run on any server that works like OpenAI's API: an online provider, or Ollama, LM Studio, vLLM or llama-server elsewhere on your computer or network. Put its details in `.env` in the app's folder and restart the app:
-
-```sh
-GZ_CHAT_API__URL=http://127.0.0.1:11434/v1   # up to and including /v1
-GZ_CHAT_API__MODEL=the-model-name            # as the server lists it
-GZ_CHAT_API__KEY=your-token                  # leave out if the server needs none
-```
-
-Then choose **Settings → Model → API server**. The local embedding server is still needed: grouping always happens on your machine.
+The chat model can run on any server that works like OpenAI's API: an online provider, or Ollama, LM Studio, vLLM or llama-server elsewhere on your computer or network. Choose **Settings → Model → API server** and enter its address (usually ending in `/v1`), the model's name and, if it needs one, its token. **Edit** changes them later. The local embedding server is still needed: grouping always happens on your machine.
 
 - **What is sent.** The title and first part of each article a run reads, and the sentences being matched and summarised. With an online provider that text leaves your machine, and its terms and prices apply. The app asks before switching to one.
-- **The key** is read from the environment only. It is not saved in the database, exports or backups, and the page never receives it.
+- **The token** is kept in the `.env` file in the app's folder, not in the database, exports or backups, and the page is never sent it. Changing the address asks for it again.
 - **Cost.** **Tokens per run** (500,000 by default) stops a run from starting more stories once it has used that many. Each run's log shows what it used. It is a limit per run, not per day, so set a spending limit with your provider too.
 - **Accuracy.** Quotes are checked by code whichever model is used, but the measurements in these docs are for the local models only.
 
