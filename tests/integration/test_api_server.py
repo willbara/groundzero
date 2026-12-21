@@ -199,6 +199,7 @@ def test_connecting_and_editing_from_the_page(cfg, pipeline_db):
         open_view(page, "settings")
         settings_at(page, "model")
         page.click('[data-act="set"][data-k="provider"][data-val="api_server"]:enabled')
+        page.wait_for_selector('#apiForm [name="url"]:focus')
         page.fill('#apiForm [name="url"]', "http://api.example.com/v1")
         page.fill('#apiForm [name="model"]', "some-model")
         page.fill('#apiForm [name="key"]', KEY)
@@ -212,6 +213,7 @@ def test_connecting_and_editing_from_the_page(cfg, pipeline_db):
         api.key = "changed"                                  # the page notices by itself
         page.wait_for_selector("#view >> text=it refused the token", timeout=20000)
         page.click('[data-act="apiedit"]')
+        page.wait_for_selector('#apiForm [name="key"]:focus')
         assert page.input_value('#apiForm [name="key"]') == "" and KEY not in page.content()
         page.fill('#apiForm [name="key"]', "changed")
         page.click('[data-act="apisave"]')

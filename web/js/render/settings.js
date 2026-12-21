@@ -43,12 +43,11 @@ export function editApi() {
   openModal(`<div class="m-head"><h3>${a.ready ? "API server" : "Connect an API server"}</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
     <div class="m-body"><p style="margin:0 0 10px">Any server that works like OpenAI's: an online provider, or LM Studio, Ollama or similar on your own machine. Article text is sent to it.</p>
       <form id="apiForm">
-        ${field("Address", `<input type="text" name="url" required maxlength="500" spellcheck="false" autocomplete="off" placeholder="http://127.0.0.1:1234/v1" value="${esc(a.url || "")}">`, "Usually ends in /v1, which is added if you leave it out.")}
+        ${field("Address", `<input type="text" name="url" required${a.ready ? "" : " autofocus"} maxlength="500" spellcheck="false" autocomplete="off" placeholder="http://127.0.0.1:1234/v1" value="${esc(a.url || "")}">`, "Usually ends in /v1, which is added if you leave it out.")}
         ${field("Model name", `<input type="text" name="model" required maxlength="200" spellcheck="false" autocomplete="off" value="${esc(a.model || "")}">`, "As the server lists it.")}
-        ${field("Token", `<div class="api-token"><input type="password" name="key" maxlength="1000" autocomplete="new-password" aria-label="Token" placeholder="${a.token ? TOKEN_SAVED : "None"}">${a.token ? `<button type="button" class="btn ghost" data-act="apitoken">Remove</button>` : ""}</div>`)}
+        ${field("Token", `<div class="api-token"><input type="password" name="key"${a.ready ? " autofocus" : ""} maxlength="1000" autocomplete="new-password" aria-label="Token" placeholder="${a.token ? TOKEN_SAVED : "None"}">${a.token ? `<button type="button" class="btn ghost" data-act="apitoken">Remove</button>` : ""}</div>`)}
         <button type="submit" hidden></button></form><p class="api-err" id="apiErr" role="alert" hidden></p></div>
     <div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="apisave">Save</button></div>`);
-  setTimeout(() => $(a.ready ? '#apiForm [name="key"]' : '#apiForm [name="url"]')?.focus(), 30);
 }
 export async function saveApi() {
   const form = $("#apiForm"); if (!form?.reportValidity()) return;

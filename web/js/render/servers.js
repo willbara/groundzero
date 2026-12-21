@@ -6,7 +6,7 @@ import { api } from "../api.js";
 import { modal, openModal } from "../modals.js";
 import { renderView } from "./chrome.js";
 import { D, S, isoMin, st } from "../state.js";
-import { notify, toast } from "../ui.js";
+import { notify, pressDone, toast } from "../ui.js";
 import { $, I, esc, fmt } from "../util.js";
 import { loadModels } from "./models.js";
 
@@ -24,6 +24,7 @@ export async function loadServers(fresh = false) {
   const first = !st.servers, api0 = apiShown();
   try { st.servers = await api.get(`/api/servers${fresh === true ? "?fresh=true" : ""}`); st.serversErr = null; } catch (e) { st.serversErr = e.message.replace(/^GET \S+: /, ""); }
   await Promise.all(Object.keys(st.srvLogOpen || {}).map(readLog));
+  await pressDone();
   loading = false;
   settleBusy();
   if (((first && st.servers) || api0 !== apiShown()) && showing()) renderView(true);  // the tab's other cards read it too

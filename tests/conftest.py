@@ -148,9 +148,11 @@ def serve_app(app):
         if server.started:
             break
         time.sleep(0.05)
-    yield f"http://127.0.0.1:{port}/"
-    server.should_exit = True
-    t.join(5)
+    try:
+        yield f"http://127.0.0.1:{port}/"
+    finally:   # also when the generator is closed early, or the server would outlive its test
+        server.should_exit = True
+        t.join(5)
 
 
 @pytest.fixture

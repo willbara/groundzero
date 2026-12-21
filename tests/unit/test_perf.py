@@ -105,10 +105,11 @@ def test_the_servers_memory_is_added_to_a_runs_calls_for_that_file(empty_db):
 def test_memory_is_read_only_from_a_llama_server_process(tmp_path, monkeypatch):
     import os
     import subprocess
+    import sys
 
     fake = tmp_path / "llama-server"
-    fake.symlink_to("/bin/sleep")
-    proc = subprocess.Popen([str(fake), "30"])
+    fake.symlink_to(os.path.realpath(sys.executable))   # not `sleep`: some systems refuse to run it by another name
+    proc = subprocess.Popen([str(fake), "-c", "import time; time.sleep(30)"])
     try:
         monkeypatch.setattr(perf, "_server_pid", lambda cfg, role: proc.pid)
         mem = perf.memory(Config(), "chat")

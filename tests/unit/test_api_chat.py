@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -27,7 +28,8 @@ def no_waiting(monkeypatch):
 
     async def sleep(s):
         waits.append(s)
-    monkeypatch.setattr(api_module.asyncio, "sleep", sleep)
+    # only this module's: a server still closing in another thread would spin on a sleep that doesn't
+    monkeypatch.setattr(api_module, "asyncio", SimpleNamespace(sleep=sleep))
     return waits
 
 

@@ -223,7 +223,7 @@ export function addFeedModal(folder) {
         : field("Folder", `<input type="text" name="folder_name" required value="News" maxlength="80">`, "Your first folder. Importing OPML makes more.")}
       ${field("Type", `<input type="text" name="type" placeholder="e.g. Newspaper">`)}${field("Country", `<input type="text" name="country" placeholder="e.g. US" maxlength="3">`)}
     </form></div><div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="savefeed">${I("plus")}Add feed</button></div>`);
-  setTimeout(() => $('#feedForm input[name="url"]')?.focus(), 30);
+  $('#feedForm input[name="url"]')?.focus();
 }
 export async function saveFeed() {
   const form = $("#feedForm"); if (!form.reportValidity()) return;
@@ -242,7 +242,7 @@ export function folderModal(id) {
   openModal(`<div class="m-head"><h3>${fo ? "Rename folder" : "New folder"}</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
     <div class="m-body"><form id="folderForm" data-f="${fo ? fo.id : ""}">${field("Name", `<input type="text" name="name" required maxlength="80" value="${fo ? esc(fo.name) : ""}">`, fo ? "" : "It starts empty. Move sources into it from Settings → Folders.")}</form></div>
     <div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="savefolder">${fo ? "Rename" : "Create folder"}</button></div>`);
-  setTimeout(() => { const el = $("#folderForm input"); el?.focus(); el?.select(); }, 30);
+  const el = $("#folderForm input"); el?.focus(); el?.select();
 }
 const refusal = e => e.message.replace(/^(POST|PATCH|DELETE) \S+: /, "");
 const patchFolder = async (id, name) => { const fo = await api.patch(`/api/folders/${encodeURIComponent(id)}`, { name }); FM[id].name = fo.name; return fo; };

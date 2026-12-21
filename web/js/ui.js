@@ -1,5 +1,17 @@
 import { $, I, cssZoom, esc, span } from "./util.js";
 
+/* ── redraws wait for a press to end: replacing a button between mouse down and up loses the click ── */
+let pressed = false;
+const waiting = [];
+export const pressDone = () => pressed ? new Promise(go => waiting.push(go)) : Promise.resolve();
+function bindPress() {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => { if (!pressed) waiting.splice(0).forEach(go => go()); };
+  document.addEventListener("pointerdown", () => { pressed = true; }, true);
+  // let go of in a task of its own, so after the click
+  for (const ev of ["pointerup", "pointercancel", "dragend"]) document.addEventListener(ev, () => { pressed = false; port2.postMessage(0); }, true);
+}
+
 /* ── tooltip and toast ── */
 export const tip = $("#tip"); let tipEl = null;
 export function hideTip() { tip.hidden = true; tipEl = null; }
@@ -43,6 +55,7 @@ export function notify({ kind, tone, icon, title, body = "", story = null, group
 }
 
 export function bindUI() {
+  bindPress();
   document.addEventListener("pointermove", e => {
     if (e.pointerType === "touch") return;
     const el = e.target.closest?.("[data-tip]");

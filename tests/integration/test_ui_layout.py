@@ -213,6 +213,27 @@ def test_digest_preview_uses_the_story_cards_headline_style(pipeline_server):
 
 
 @pytest.mark.ui
+def test_a_click_survives_a_redraw_that_arrives_while_the_button_is_down(pipeline_server):
+    held = []
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, pipeline_server)
+        page.route("**/api/servers", lambda route: held.append(route))
+        with page.expect_request("**/api/servers"):
+            open_view(page, "settings")
+        light = page.locator('.ap-controls [data-k="theme"][data-val="light"]')
+        light.hover()
+        page.mouse.down()
+        with page.expect_response("**/api/servers"):
+            held[0].continue_()
+        page.wait_for_timeout(300)
+        page.mouse.up()
+        sync_api.expect(light).to_have_attribute("aria-pressed", "true")
+        sync_api.expect(page.locator("#srvBoard .srv")).to_have_count(3)   # and the redraw still comes
+        browser.close()
+    assert not errors, errors
+
+
+@pytest.mark.ui
 def test_appearance_settings_can_be_reverted_individually(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server, {"width": 390, "height": 844})
