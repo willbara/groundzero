@@ -150,8 +150,9 @@ function logHTML(s) {
 export function boardHTML() {
   const d = st.servers;
   if (!d) return `<div id="srvBoard" class="srv-board-wrap"><p class="note" style="margin:0">${st.serversErr ? `Couldn't check the servers${S.developerTools ? ` · ${esc(st.serversErr)}` : ""}` : "Checking the servers…"}</p></div>`;
-  const by = Object.fromEntries(d.services.map(s => [s.id, s])), down = d.services.filter(s => !["ok", "run"].includes(stateOf(s)[0]) && !(s.id === "chat" && S.provider === "api_server"));
-  const head = st.appStopped ? `<span class="srv-sum warn">${I("alert")}Groundzero is stopped</span>` : !down.length ? `<span class="srv-sum ok">${I("check")}All servers running</span>`
+  const by = Object.fromEntries(d.services.map(s => [s.id, s])), idle = d.services.filter(s => !["ok", "run"].includes(stateOf(s)[0]));
+  const down = idle.filter(s => s.id !== "chat" || S.provider === "local");  // runs use the chat model only then
+  const head = st.appStopped ? `<span class="srv-sum warn">${I("alert")}Groundzero is stopped</span>` : !down.length ? `<span class="srv-sum ok">${I("check")}${idle.length ? "Everything needed is running" : "All servers running"}</span>`
     : `<span class="srv-sum warn">${I("alert")}${down.map(s => esc(s.id === "app" ? "App" : s.id === "chat" ? "Chat model" : "Embedding model")).join(" and ")} ${down.length > 1 ? "need" : "needs"} attention</span>`;
   return `<div id="srvBoard" class="srv-board-wrap">
     <div class="srv-top">${head}${!d.managed || d.runActive ? `<span class="srv-meta">${[!d.managed ? "Start or stop these servers outside Groundzero" : "", d.runActive ? "A run is in progress. Stop and restart wait for it." : ""].filter(Boolean).join(" · ")}</span>` : ""}

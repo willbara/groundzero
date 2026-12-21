@@ -192,6 +192,32 @@ def test_stopping_the_app_asks_first_then_says_how_to_start_it(pipeline_server):
 
 
 @pytest.mark.ui
+@pytest.mark.parametrize(("provider", "said"), [("local", "Chat model needs attention"), ("off", "Everything needed is running"),
+                                                ("api_server", "Everything needed is running")])
+def test_a_stopped_chat_model_needs_attention_only_when_runs_use_it(pipeline_server, provider, said):
+    import copy
+
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, pipeline_server)
+        real = page.request.get(pipeline_server + "api/servers").json()
+
+        def board(route):
+            d = copy.deepcopy(real)
+            for s in d["services"]:
+                up = s["id"] != "chat"
+                s["health"] = {"ok": up, "state": "ok" if up else "down"}
+            route.fulfill(json=d)
+        page.route("**/api/servers", board)
+        page.request.put(pipeline_server + "api/settings", data={"provider": provider})
+        page.reload()
+        page.wait_for_selector(".ov-sec")
+        open_view(page, "settings")
+        sync_api.expect(page.locator("#srvBoard .srv-sum")).to_have_text(said)
+        browser.close()
+    assert not errors, errors
+
+
+@pytest.mark.ui
 def test_a_watch_word_tags_its_stories_and_a_muted_story_folds_away(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
