@@ -154,7 +154,7 @@ The chat model can run on any server that works like OpenAI's API: an online pro
 
 - **What is sent.** The title and first part of each article a run reads, and the sentences being matched and summarised. With an online provider that text leaves your machine, and its terms and prices apply. The app asks before switching to one.
 - **The token** is kept in the `.env` file in the app's folder, not in the database, exports or backups, and the page is never sent it. Changing the address asks for it again.
-- **Cost.** **Tokens per run** (500,000 by default) stops a run from starting more stories once it has used that many. Each run's log shows what it used. It is a limit per run, not per day, so set a spending limit with your provider too.
+- **Cost.** **Token limit per run** (500,000 by default) stops a run from starting more stories once it has used that many. Each run's log shows what it used. It is a limit per run, not per day, so set a spending limit with your provider too.
 - **Accuracy.** Quotes are checked by code whichever model is used, but the measurements in these docs are for the local models only.
 
 ### Switching and comparing models

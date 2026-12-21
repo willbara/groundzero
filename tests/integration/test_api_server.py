@@ -208,7 +208,7 @@ def test_connecting_and_editing_from_the_page(cfg, pipeline_db):
         page.fill('#apiForm [name="url"]', local)
         page.keyboard.press("Enter")
         page.wait_for_selector("#view >> text=Connected")   # saved, and chosen
-        assert "with a token" in page.inner_text("#view")
+        assert page.locator('#view [title="127.0.0.1:1234, with a token"]').count() == 1
         api.key = "changed"                                  # the page notices by itself
         page.wait_for_selector("#view >> text=it refused the token", timeout=20000)
         page.click('[data-act="apiedit"]')

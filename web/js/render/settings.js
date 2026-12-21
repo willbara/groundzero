@@ -21,11 +21,12 @@ export const TONES = ["sky", "pink", "green", "amber", "violet", "teal", "indigo
 export function estimate() {
   const q = live().filter(s => indep(s) >= cutoffOf(s.folder)).sort(rankCmp), take = q.slice(0, S.cap);
   const arts = take.reduce((n, s) => n + Math.min(s.feeds.size, 6), 0), per = secPerArticle();
-  return `At <b>${S.cutoff}+ sources</b>, <b>${q.length}</b> of the stories qualify. A run extracts at most <b>${take.length}</b> of them, about <b>${arts}</b> articles${S.provider === "api_server" ? `, roughly <b>${(Math.round(arts * (S.trunc + 1500) / 1000) * 1000).toLocaleString("en-US")}</b> tokens before checks and summaries` : per ? `, roughly <b>${durStr(arts * per)}</b> of CPU time at the measured ${per.toFixed(1)} s per article` : `. Time per article is shown after the first extraction`}. Stories already extracted are read again only when their articles change.`;
+  const cost = S.provider === "api_server" ? `, roughly <b>${(Math.round(arts * (S.trunc + 1500) / 1000) * 1000).toLocaleString("en-US")}</b> tokens` : per ? `, roughly <b>${durStr(arts * per)}</b>` : "";
+  return `<b>${plural(q.length, "story", "stories")}</b> ${q.length === 1 ? "has" : "have"} enough sources. A run reads up to <b>${take.length}</b>: about <b>${plural(arts, "article")}</b>${cost}.`;
 }
 // The model an API server runs: where article text goes, said before it is chosen and while it is in use
 const API_GOES = {
-  here: () => "It runs on this computer, so article text stays here.",
+  here: () => "",
   network: a => `Article text is sent to <b>${esc(a.host)}</b> on your network.`,
   outside: a => `Article text is sent to <b>${esc(a.host)}</b> over the internet. That provider's terms decide what it keeps and what it charges.`,
 };
@@ -80,15 +81,14 @@ function providerField(d) {
   const a = d?.api, using = S.provider === "api_server", ready = !!a?.ready;
   const opts = [["local", "Built-in"], ["api_server", "API server"], ["off", "Off"]];
   const ctl = `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-act="set" data-k="provider" data-val="${v}" aria-pressed="${S.provider === v}"${v === "api_server" && !d ? " disabled" : ""}>${l}</button>`).join("")}</div>`;
-  const hint = using ? "" : `When the model is off, articles are still grouped into stories.${d && !ready ? " An API server is any service that works like OpenAI's, online or on your own machine. Choose it to connect one." : ""}`;
-  if (!using) return field("Model", ctl, hint);
+  if (!using) return field("Model", ctl, S.provider === "off" ? "Articles are still grouped into stories." : "");
   const h = a?.health, state = !h ? "Checking…" : h.ok ? "Connected" : `Not available${h.error ? `: ${h.error}` : ""}`;
   const used = st.lastRun?.stats, n = (used?.api_tokens_in || 0) + (used?.api_tokens_out || 0);
   return field("Model", ctl, a?.ready ? API_GOES[a.place](a) : "")
-    + (ready ? field("API server", `<span><b>${esc(a.model)}</b> · <span class="${!h ? "" : h.ok ? "ok" : "err"}">${esc(state)}</span></span> <button type="button" class="btn sm ghost" data-act="apiedit">Edit</button>`, `${esc(a.host)} · ${a.token ? "with a token" : "no token"}`)
+    + (ready ? field("API server", `<span title="${esc(a.host)}, ${a.token ? "with a token" : "no token"}"><b>${esc(a.model)}</b> · <span class="${!h ? "" : h.ok ? "ok" : "err"}">${esc(state)}</span></span> <button type="button" class="btn sm ghost" data-act="apiedit">Edit</button>`)
       : d ? field("API server", `<span class="err">Not connected</span> <button type="button" class="btn sm" data-act="apiedit">Connect</button>`, "Facts aren't extracted until one is connected.") : "")
-    + field("Tokens per run", `<select data-set="apiTokens" aria-label="Tokens per run">${[100000, 250000, 500000, 1000000, 2000000, 0].map(v => `<option value="${v}"${S.apiTokens === v ? " selected" : ""}>${v ? v.toLocaleString("en-US") : "No limit"}</option>`).join("")}</select>`,
-      `Past this, a run starts no more stories and leaves them for the next. The story being read is finished, so a run can go a little over.${n ? ` The last run used ${n.toLocaleString("en-US")}.` : ""}`);
+    + field("Token limit per run", `<select data-set="apiTokens" aria-label="Token limit per run">${[100000, 250000, 500000, 1000000, 2000000, 0].map(v => `<option value="${v}"${S.apiTokens === v ? " selected" : ""}>${v ? v.toLocaleString("en-US") : "No limit"}</option>`).join("")}</select>`,
+      n ? `The last run used ${n.toLocaleString("en-US")}.` : "");
 }
 const fieldId = label => `setting-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 export const field = (label, ctl, hint = "", labelTools = "") => {
@@ -97,19 +97,19 @@ export const field = (label, ctl, hint = "", labelTools = "") => {
   return `<div class="field">${lab}<div class="ctl" role="group" aria-labelledby="${id}"${hint ? ` aria-describedby="${id}-help"` : ""}>${ctl}</div>${hint ? `<div class="hint" id="${id}-help">${hint}</div>` : ""}</div>`;
 };
 export const select = (k, opts) => `<select data-set="${k}">${opts.map(o => `<option ${String(S[k]) === String(o) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
-export const SHOW = { minSources: v => `${v}+`, trunc: v => `${v} tok`, cutoff: v => `${v}+`, cap: v => `${v}/run`, sim: v => (+v).toFixed(3), glow: v => Math.round(v * 100) + "%", uiScale: v => `${v}%` };
+export const SHOW = { minSources: v => `${v}+`, trunc: v => `${v} tok`, cutoff: v => `${v}+ sources`, cap: v => `${v}/run`, sim: v => (+v).toFixed(3), glow: v => Math.round(v * 100) + "%", uiScale: v => `${v}%` };
 // --p is how far along the value is: the track is drawn from it (styles.css), not left to the browser
 export const rangeFill = (v, min, max) => `${Math.round((v - min) / (max - min) * 1000) / 10}%`;
-export const range = (k, min, max, step, label) => `<div class="range"><input type="range" data-set="${k}"${label ? ` aria-labelledby="${fieldId(label)}" aria-describedby="${fieldId(label)}-help"` : ""} min="${min}" max="${max}" step="${step}" value="${S[k]}" style="--p:${rangeFill(S[k], min, max)}"><output data-out="${k}">${SHOW[k](S[k])}</output></div>`;
+export const range = (k, min, max, step, label, hint = true) => `<div class="range"><input type="range" data-set="${k}"${label ? ` aria-labelledby="${fieldId(label)}"${hint ? ` aria-describedby="${fieldId(label)}-help"` : ""}` : ""} min="${min}" max="${max}" step="${step}" value="${S[k]}" style="--p:${rangeFill(S[k], min, max)}"><output data-out="${k}">${SHOW[k](S[k])}</output></div>`;
 export const toggle = (k, label = "") => `<button class="switch" role="switch"${label ? ` aria-label="${esc(label)}"` : ""} aria-checked="${!!S[k]}" data-act="toggle" data-k="${k}"></button>`;
 export const segSet = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-act="set" data-k="${k}" data-val="${v}" aria-pressed="${String(S[k]) === String(v)}">${l}</button>`).join("")}</div>`;
 // A tab is a set of cards and a card is a set of rows (`field`), so a new setting is one more row or card.
 export const card = (title, body, tools = "", cls = "") => `<section class="panel set-card ${cls}"><header><h3>${title}</h3>${tools}</header>${body}</section>`;
-const nextFetch = () => D.nextRun ? fmt(isoMin(D.nextRun)) : "Manual runs";
+const nextFetch = () => D.nextRun ? `Next at ${esc(fmt(isoMin(D.nextRun)))}.` : "Runs are manual at the moment.";
 const nextExtraction = () => {
-  if (S.provider === "off") return "Model off";
-  if (D.nextExtract) return fmt(isoMin(D.nextExtract));
-  return S.extractEvery === "Every fetch" && D.nextRun ? "With the next fetch" : "Manual runs";
+  if (S.provider === "off") return "";
+  if (D.nextExtract) return `Next at ${esc(fmt(isoMin(D.nextExtract)))}.`;
+  return S.extractEvery === "Every fetch" && D.nextRun ? "" : "Runs are manual at the moment.";
 };
 // A time in the server's zone (the one every time on the page is shown in), for a datetime-local input, and back
 const zoneParts = ms => Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: CLOCK.tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(ms)).map(p => [p.type, p.value]));
@@ -205,10 +205,10 @@ export function updateAppearance(k) {
 }
 const apField = (label, k, ctl, hint) => field(label, ctl, hint,
   `<button type="button" class="ap-revert" data-act="aprevert" data-k="${k}" title="Revert to default" aria-label="Revert ${label} to default"${apChanged(k) ? "" : " hidden"}>${I("refresh")}Revert</button>`);
-const apRange = (label, k, min, max, step, hint) => apField(label, k, range(k, min, max, step, label), hint);
+const apRange = (label, k, min, max, step, hint) => apField(label, k, range(k, min, max, step, label, !!hint), hint);
 const apChoice = (label, k, hint, opts = AP_OPTIONS[k]) => apField(label, k, segSet(k, opts), hint);
 /* ── Settings is one page: sections of rows, grouped by what you're trying to do. A search above them finds a row by
-   its name or description. Rows for tuning the pipeline are marked Advanced and stay hidden until asked for. What you
+   its name, choices or description. Rows for tuning the pipeline are marked Advanced and stay hidden until asked for. What you
    manage rather than set (folders, model servers, backups, lists of stories) opens as a page of its own. ── */
 const adv = html => html.replace('<div class="field"', '<div class="field adv"');
 const drill = (sub, label, hint, value = "", act = "setsub") => `<button type="button" class="field drill" data-act="${act}" ${act === "view" ? `data-v="${sub}"` : `data-val="${sub}"`}><span class="lab">${label}</span><span class="ctl"><span class="drill-v">${value}</span>${I("chevR")}</span>${hint ? `<span class="hint">${hint}</span>` : ""}</button>`;
@@ -221,40 +221,39 @@ function extractFrom(d) {
   const on = !!d.extractSince;
   const ctl = `<div class="seg"><button type="button" data-act="trial" data-val="off" aria-pressed="${!on}">Every story</button><button type="button" data-act="trial" data-val="now" aria-pressed="${on}">New articles only</button></div>`
     + (on ? `<label class="trial-since"><span>Since</span><input type="datetime-local" id="trialSince" value="${toZoneInput(d.extractSince)}"></label>` : "");
-  const hint = on ? `Runs read only articles first seen since <b>${fmt(isoMin(d.extractSince))}</b>${d.extractUntil ? ` and before <b>${fmt(isoMin(d.extractUntil))}</b>` : ""}. Older stories are still grouped and counted.`
-    : "Runs extract facts from every story with enough sources, including ones already in your inbox.";
-  return field("Extract from", ctl, hint);
+  return field("Extract from", ctl, on && d.extractUntil ? `Until <b>${fmt(isoMin(d.extractUntil))}</b>.` : "");
 }
 const appearanceSec = () => sec("appearance", "Appearance", "",
-  apChoice("Theme", "theme", "A dark or light background, or follow your system setting.")
-  + apField("Brand accent", "accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button type="button" data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`, "The colour of the current page, buttons and focus.")
-  + apRange("Glow", "glow", 0, 1.6, 0.1, "How brightly selected items, buttons and highlights glow.")
-  + apChoice("Interface font", "uiFont", "Menus, buttons and labels.")
-  + apChoice("Headline font", "headFont", "Story headlines and titles. Sans follows the interface font.")
-  + apRange("Interface scale", "uiScale", 90, 120, 5, "Makes everything larger or smaller, without the browser's zoom.")
-  + apChoice("Time format", "clock", "Times with AM and PM, or in 24-hour format.")
+  apChoice("Theme", "theme")
+  + apField("Brand accent", "accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button type="button" data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`)
+  + apRange("Glow", "glow", 0, 1.6, 0.1)
+  + apChoice("Interface font", "uiFont")
+  + apChoice("Headline font", "headFont")
+  + apRange("Interface scale", "uiScale", 90, 120, 5)
+  + apChoice("Time format", "clock")
   + zoneField()
-  + apChoice("List density", "listDensity", "Space around story and headline rows.", [["comfortable", "Comfortable"], ["compact", "Compact"]])
-  + apChoice("Sidebar", "sideCollapsed", "Press [ to switch. A narrow window always shows icons only.", [[false, "Names"], [true, "Icons only"]]), "", "ap-controls");
+  + apChoice("List density", "listDensity", "", [["comfortable", "Comfortable"], ["compact", "Compact"]])
+  + apChoice("Sidebar", "sideCollapsed", "Press [ to switch.", [[false, "Names"], [true, "Icons only"]]), "", "ap-controls");
 const readingSec = () => sec("reading", "Reading", "",
-  apChoice("Reading font", "readFont", "Inter, Source Serif 4 or JetBrains Mono, for article text and summaries.")
-  + apChoice("Text size", "readerSize", "Reading text only; the rest of the app keeps its size.")
-  + apChoice("Line spacing", "readLeading", "Space between lines of reading text.", [["tight", "Tight"], ["standard", "Standard"], ["airy", "Airy"]])
-  + apChoice("Paragraph spacing", "paraGap", "Space between paragraphs and summary blocks.", [["compact", "Compact"], ["standard", "Standard"], ["roomy", "Roomy"]])
-  + apChoice("Reader width", "readWidth", "The widest the reading column gets: 640, 940 or 1200 px.", [["narrow", "Narrow"], ["standard", "Standard"], ["wide", "Wide"]])
-  + apChoice("Summary style", "summaryStyle", "Written: shortened and checked. Outlets' sentences: their own wording.", [["written", "Written"], ["lines", "Outlets' sentences"]]),
+  apChoice("Reading font", "readFont")
+  + apChoice("Text size", "readerSize")
+  + apChoice("Line spacing", "readLeading", "", [["tight", "Tight"], ["standard", "Standard"], ["airy", "Airy"]])
+  + apChoice("Paragraph spacing", "paraGap", "", [["compact", "Compact"], ["standard", "Standard"], ["roomy", "Roomy"]])
+  + apChoice("Reader width", "readWidth", "", [["narrow", "Narrow"], ["standard", "Standard"], ["wide", "Wide"]])
+  + apChoice("Summary style", "summaryStyle", "Written ones are shortened and checked.", [["written", "Written"], ["lines", "Outlets' sentences"]]),
   `<div class="sp-extra">${previewPanel()}</div>`, "ap-controls");
 const storiesSec = () => sec("stories", "Stories", "",
-  field("Rolling window", segSet("window", [[48, "48 hours"], [72, "72 hours"]]), "How far back articles are shown and grouped.")
-  + field("Minimum sources", range("minSources", 2, 10, 1, "Minimum sources"), "Outlets a story needs to be listed. Copies count once.")
-  + field("Overview ranking", segSet("ovRank", OV_RANKS.map(r => [r[0], r[1]])), "How Overview orders the stories in each folder.")
-  + field("Stories per folder", segSet("ovTop", [5, 10, 15, 20].map(n => [n, n])), "How many stories Overview shows for each folder.")
-  + field("Digest order", `<select data-set="digestSort" aria-label="Digest order">${SORTS.map(([id, label]) => `<option value="${id}"${S.digestSort === id ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`, "How the Daily digest orders the stories in each folder.")
-  + field("Story stale after", segSet("storyStaleAfter", [[24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]]), "A story with no new outlet for this long fades in Overview.")
-  + adv(field("Similarity threshold", range("sim", 0.85, 0.99, 0.002, "Similarity threshold"), "How alike an article must be to join a story. Higher groups fewer together."))
+  field("Rolling window", segSet("window", [[48, "48 hours"], [72, "72 hours"]]))
+  + field("Minimum sources", range("minSources", 2, 10, 1, "Minimum sources"), "Copies count once.")
+  + field("Overview ranking", segSet("ovRank", OV_RANKS.map(r => [r[0], r[1]])))
+  + field("Stories per folder", segSet("ovTop", [5, 10, 15, 20].map(n => [n, n])))
+  + field("Digest order", `<select data-set="digestSort" aria-label="Digest order">${SORTS.map(([id, label]) => `<option value="${id}"${S.digestSort === id ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`)
+  + field("Story stale after", segSet("storyStaleAfter", [[24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]]), "Stale stories fade in Overview.")
+  + `<h3 class="adv-head">Advanced</h3>`
+  + adv(field("Similarity threshold", range("sim", 0.85, 0.99, 0.002, "Similarity threshold"), "Higher groups fewer articles together."))
   + adv(field("Name and time check", toggle("sanity", "Name and time check"), "Needs a shared name and 36 hours or less between articles."))
-  + adv(drill("grouping", "Grouping reports", "Groups readers flagged as wrong, over the last 30 days.")));
-const chips = (list, act, label) => list.map(w => `<span class="chip plain">${esc(w)}<small>${storiesWith(w)}</small><button data-act="${act}" data-w="${esc(w)}" aria-label="${label} ${esc(w)}">${I("x")}</button></span>`).join("");
+  + adv(drill("grouping", "Grouping reports", "Groups flagged as wrong.")));
+const chips = (list, act, label) => list.map(w => `<span class="chip plain">${esc(w)}<small title="Listed stories that match now">${storiesWith(w)}</small><button data-act="${act}" data-w="${esc(w)}" aria-label="${label} ${esc(w)}">${I("x")}</button></span>`).join("");
 const storiesWith = w => { const k = multi().filter(s => wordIn(w, s)).length; return k ? ` · ${k}` : ""; };
 // a story in one of the lists: its picture, headline and coverage open it; the button beside it acts on it
 const storyLine = (s, act, label, icon = "x") => `<li><button type="button" class="fl-story" data-act="story" data-id="${s.id}">${sThumb(s, "fl-thumb")}<span class="fl-txt"><b>${esc(s.title)}</b><small>${indep(s)} outlets · ${plural(s.arts.length, "article")} · updated ${span(nowMin() - s.last)} ago${alertOf(s) ? ` · <span class="fl-word">“${esc(alertOf(s))}”</span>` : ""}</small></span><span class="fl-go">${I("chevR")}</span></button><button type="button" class="icon-btn ghost sm" data-act="${act}" data-id="${s.id}" aria-label="${label}: ${esc(s.title)}" data-tip="${esc(`<b>${label}</b>`)}">${I(icon)}</button></li>`;
@@ -262,32 +261,32 @@ const mutedStories = () => S.muteStories.map(id => SM[id]).filter(s => s?.arts.l
 function alertsSec() {
   const perm = "Notification" in window ? Notification.permission : "unsupported", hits = alerting().length, muted = mutedStories().length;
   return sec("alerts", "Alerts & muting", "",
-    field("Watch for", `<div class="mute-box">${chips(S.alerts, "unalert", "Stop watching")}<input id="alertIn" placeholder="${S.alerts.length ? "Add a word or phrase" : "Add a word or phrase, e.g. Fed"}" aria-label="Watch for a word or phrase"></div>`, "Whole words in a story's headlines. The number is how many listed stories match now.")
-    + field("Outlets needed", segSet("alertMin", [2, 3, 5, 8].map(v => [v, `${v}+`])), "A matching story alerts once this many independent outlets carry it.")
-    + field("Desktop notifications", `<button class="switch" role="switch" aria-checked="${!!S.alertDesktop}" data-act="alertdesk" aria-label="Desktop notifications"></button>${perm === "denied" ? `<span class="tag sp-bad">Blocked by the browser</span>` : ""}`, "While this page is open in the background. Alerts always go to the bell.")
+    field("Watch for", `<div class="mute-box">${chips(S.alerts, "unalert", "Stop watching")}<input id="alertIn" placeholder="${S.alerts.length ? "Add a word or phrase" : "Add a word or phrase, e.g. Fed"}" aria-label="Watch for a word or phrase"></div>`, "Matches whole words in headlines.")
+    + field("Outlets needed", segSet("alertMin", [2, 3, 5, 8].map(v => [v, `${v}+`])), "How many must carry a story before it alerts.")
+    + field("Desktop notifications", `<button class="switch" role="switch" aria-checked="${!!S.alertDesktop}" data-act="alertdesk" aria-label="Desktop notifications"></button>${perm === "denied" ? `<span class="tag sp-bad">Blocked by the browser</span>` : ""}`, "Only while this page is open in the background.")
     + drill("matches", "Stories matching your alerts", "", hits ? plural(hits, "story", "stories") : "None")
-    + field("Muted words", `<div class="mute-box">${chips(S.mute, "unmute", "Unmute")}<input id="muteIn" placeholder="${S.mute.length ? "Add a word or phrase" : "Add a word or phrase, e.g. GTA"}" aria-label="Mute a word or phrase"></div>`, "Stories with it in a headline. The number is how many listed stories it mutes now.")
-    + field("Muted stories show as", segSet("muteMode", [["fold", "One folded line"], ["hide", "Nothing"]]), "Folded: a line at the end of each list opens them. Muted stories still count everywhere.")
-    + drill("muted", "Muted stories", "Mute one story from its page in the Digest.", muted ? plural(muted, "story", "stories") : "None")
-    + drill("saved", "Followed stories", "Listed in Saved, with what changed since you followed each.", S.follow.length ? plural(S.follow.length, "story", "stories") : "None", "view"));
+    + field("Muted words", `<div class="mute-box">${chips(S.mute, "unmute", "Unmute")}<input id="muteIn" placeholder="${S.mute.length ? "Add a word or phrase" : "Add a word or phrase, e.g. GTA"}" aria-label="Mute a word or phrase"></div>`)
+    + field("Muted stories show as", segSet("muteMode", [["fold", "One folded line"], ["hide", "Nothing"]]))
+    + drill("muted", "Muted stories", "", muted ? plural(muted, "story", "stories") : "None")
+    + drill("saved", "Followed stories", "", S.follow.length ? plural(S.follow.length, "story", "stories") : "None", "view"));
 }
 // A fetching limit: "Default" is whatever the server's config says, shown beside it.
-const limit = (label, k, values, show = v => v, hint = "") => field(label, `<select data-set="${k}" aria-label="${label}">${[0, ...values].map(v => `<option value="${v}" ${S[k] === v ? "selected" : ""}>${v ? show(v) : `Default · ${show(D.fetchDefaults?.[k] ?? "–")}`}</option>`).join("")}</select>`, hint);
+const limit = (label, k, values, show = v => v) => field(label, `<select data-set="${k}" aria-label="${label}">${[0, ...values].map(v => `<option value="${v}" ${S[k] === v ? "selected" : ""}>${v ? show(v) : `Default · ${show(D.fetchDefaults?.[k] ?? "–")}`}</option>`).join("")}</select>`);
 const seconds = v => `${v} s`;
 const sourcesSec = () => sec("sources", "Sources & fetching", "",
-  drill("folders", "Folders", "Names, colours, order, and which sources are in each.", `${plural(FOLDERS.length, "folder")} · ${plural(FEEDS.length, "source")}`)
-  + field("Next fetch", `<span>${esc(nextFetch())}</span>`)
-  + field("Fetch feeds", select("schedule", ["Every 30 min", "Hourly", "Every 3 hours"]), "A folder or a single source can have its own schedule.")
-  + field("Mark a source stale after", segSet("staleAfter", [[24, "1 day"], [48, "2 days"], [168, "7 days"], [336, "14 days"]]), "No new articles for this long. Applies from each source's next fetch.")
-  + field("Full text", segSet("fulltext", [["own", "Open article pages"], ["feed", "Feed only"]]), "Feed only uses what the feed sends and never opens article pages.")
-  + field("Headline pictures", toggle("headlineImages", "Headline pictures"), "Off: no new pictures are fetched. Those already stored stay while their articles are shown.")
+  drill("folders", "Folders", "", `${plural(FOLDERS.length, "folder")} · ${plural(FEEDS.length, "source")}`)
+  + field("Fetch feeds", select("schedule", ["Every 30 min", "Hourly", "Every 3 hours"]), nextFetch())
+  + field("Mark a source stale after", segSet("staleAfter", [[24, "1 day"], [48, "2 days"], [168, "7 days"], [336, "14 days"]]))
+  + field("Full text", segSet("fulltext", [["own", "Open article pages"], ["feed", "Feed only"]]))
+  + field("Headline pictures", toggle("headlineImages", "Headline pictures"))
+  + `<h3 class="adv-head">Advanced</h3>`
   + adv(limit("Request timeout", "fetchTimeout", [10, 20, 30, 60], seconds))
   + adv(limit("Feeds at once", "fetchTotal", [4, 8, 16]))
   + adv(limit("Feeds at once per site", "fetchPerHost", [1, 2, 4]))
-  + adv(limit("Pause per site", "fetchGap", [1, 2, 5, 10], seconds, "The least time between two article or picture requests to one site."))
-  + adv(limit("Article pages per run", "fetchPages", [100, 300, 600, 1200], undefined, "Any left over wait for the next run."))
+  + adv(limit("Pause per site", "fetchGap", [1, 2, 5, 10], seconds))
+  + adv(limit("Article pages per run", "fetchPages", [100, 300, 600, 1200]))
   + adv(limit("Pictures per run", "fetchImages", [100, 300, 600, 1200]))
-  + adv(field("Junk text check", segSet("furnitureDays", [[7, "7 days"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Pages that open with a menu or headline list get the feed's summary instead. How far back to compare.")));
+  + adv(field("Junk text check", segSet("furnitureDays", [[7, "7 days"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "How far back to compare, to spot pages that open with a menu instead of the article.")));
 function modelSec() {
   if (!st.servers) loadServers();
   const d = st.servers, chat = d?.services.find(s => s.id === "chat");
@@ -304,15 +303,15 @@ function modelSec() {
   return sec("model", "Model & facts", "",
     providerField(d)
     + (d ? extractFrom(d) : "")
-    + field("Next extraction", `<span>${esc(nextExtraction())}</span>`)
-    + field("Extract facts", select("extractEvery", ["Every fetch", "Hourly", "Every 3 hours", "Every 6 hours", "Twice a day"]), "Run now fetches and extracts straight away.")
-    + field("Importance cutoff", range("cutoff", 2, 8, 1, "Importance cutoff"), "Sources a story needs before its facts are extracted.")
-    + field("Stories per run", range("cap", 1, 30, 1, "Stories per run"), "The most stories one run reads. The rest wait for the next.")
+    + field("Extract facts", select("extractEvery", ["Every fetch", "Hourly", "Every 3 hours", "Every 6 hours", "Twice a day"]), nextExtraction())
+    + field("Importance cutoff", range("cutoff", 2, 8, 1, "Importance cutoff", false))
+    + field("Stories per run", range("cap", 1, 30, 1, "Stories per run", false))
     + `<div class="est" id="est">${estimate()}</div>`
-    + (d?.managed && S.provider !== "api_server" ? field("Chat server", segSet("chatServer", [["always", "Always on"], ["runs", "Only for runs"]]), "Stopped between runs to free memory; started about 4 minutes before an extracting run.") : "")
+    + (d?.managed && S.provider !== "api_server" ? field("Chat server", segSet("chatServer", [["always", "Always on"], ["runs", "Only for runs"]]), "Only for runs frees its memory in between.") : "")
+    + `<h3 class="adv-head">Advanced</h3>`
     + adv(field("Input truncation", range("trunc", 500, 2000, 250, "Input truncation"), "How much of each article the model reads."))
     + adv(field("Quote matching", select("gate", ["normalized", "strict"]), "Normalized ignores quote style, case and spacing."))
-    + adv(field("Show dropped facts", toggle("showDropped", "Show dropped facts"), "Lists the facts that failed the check.")), panels);
+    + adv(field("Show dropped facts", toggle("showDropped", "Show dropped facts"))), panels);
 }
 
 // Grouping reports: over the last 30 days, how many matched groups on the pages readers flagged. A report changes
@@ -340,8 +339,7 @@ export const zoneField = () => {
     `<select data-setting="displayTz" aria-label="Time zone">
        <option value=""${cur ? "" : " selected"}>Server setting (${esc(D.tzName)})</option>
        ${names.map(z => `<option value="${esc(z)}"${z === cur ? " selected" : ""}>${esc(z.replaceAll("_", " "))}</option>`).join("")}
-     </select> <span class="note" data-zone-now>${esc(zoneNow(cur))}</span>`,
-    "Every time in the app is shown in this zone.");
+     </select> <span class="note" data-zone-now>${esc(zoneNow(cur))}</span>`);
 };
 /* ── backups: copies of the database, on a schedule, into a folder you choose (gz/backups.py) ── */
 const bkWhen = iso => new Intl.DateTimeFormat("en-GB", { timeZone: D.tzName, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: S.clock === "12h" ? "h12" : "h23" }).format(new Date(iso));
@@ -379,7 +377,7 @@ function backupsBody() {
   const checked = b.checkedCount ?? b.count ?? 0, keep = +S.backupKeep;
   const over = checked > keep ? checked + 1 - keep : 0;
   const warn = b.error ? `<p class="bk-warn" role="alert">This folder can't be written to: ${esc(b.error)}</p>` : "";
-  const item = (label, hint, ctl, cls = "") => `<div class="bk-item${cls ? ` ${cls}` : ""}"><div class="bk-lab"><span>${label}</span><small>${hint}</small></div><div class="bk-ctl">${ctl}</div></div>`;
+  const item = (label, hint, ctl, cls = "") => `<div class="bk-item${cls ? ` ${cls}` : ""}"><div class="bk-lab"><span>${label}</span>${hint ? `<small>${hint}</small>` : ""}</div><div class="bk-ctl">${ctl}</div></div>`;
   const copies = !b.copies?.length ? `<p class="note">No copies in this folder yet.</p>`
     : `<ul class="bk-list" aria-label="Copies in this folder"><li class="bk-head"><span>When</span><span>Size</span><span>Check</span></li>${b.copies.slice(0, 8).map(c => `<li><span>${esc(bkWhen(c.at))}</span><span>${bytes(c.bytes)}</span><span class="bk-pill bk-${c.checksum}">${SUM[c.checksum] || c.checksum}</span></li>`).join("")}</ul>`
       + (b.copies.length > 8 ? `<p class="note">${b.copies.length - 8} older ${b.copies.length - 8 === 1 ? "copy" : "copies"} not shown.</p>` : "");
@@ -391,15 +389,14 @@ function backupsBody() {
     </div>
     ${warn}
     <div class="bk-grid">
-      ${item("Schedule", "A copy missed while the app was off is made at start.", segSet("backupEvery", [["Off", "Off"], ["Daily", "Every day"], ["Weekly", "Mondays"]]))}
-      ${item("Time", "Local time, in the time zone above.", `<input class="bk-input bk-time" type="time" data-setting="backupAt" value="${esc(S.backupAt)}" aria-label="Time of the copy">`)}
-      ${item("Copies kept", `At the limit, a new backup replaces the oldest checked copy.${over > 0 ? ` <b class="bk-prune">The next backup deletes the ${over} oldest checked copies.</b>` : ""}`, segSet("backupKeep", [[7, "7"], [14, "14"], [30, "30"], [90, "90"]]) + `<input class="bk-input bk-keep" type="number" min="1" max="365" step="1" inputmode="numeric" data-setting="backupKeep" value="${[7, 14, 30, 90].includes(+S.backupKeep) ? "" : esc(S.backupKeep)}" placeholder="Other" aria-label="Number of copies to keep, if not one of these"${[7, 14, 30, 90].includes(+S.backupKeep) ? "" : ` aria-pressed="true"`}>`)}
-      ${item("Folder", "Empty uses data/backups. A relative path starts from the app's folder.", `<input class="bk-input" type="text" data-setting="backupDir" value="${esc(S.backupDir)}" placeholder="${esc(b.default)}" spellcheck="false" aria-label="Folder for copies">`, "bk-wide")}
+      ${item("Schedule", "A missed copy is made when the app starts.", segSet("backupEvery", [["Off", "Off"], ["Daily", "Every day"], ["Weekly", "Mondays"]]))}
+      ${item("Time", "", `<input class="bk-input bk-time" type="time" data-setting="backupAt" value="${esc(S.backupAt)}" aria-label="Time of the copy">`)}
+      ${item("Copies kept", `Past this, the oldest checked copy is deleted.${over > 0 ? ` <b class="bk-prune">The next backup deletes the ${over} oldest checked copies.</b>` : ""}`, segSet("backupKeep", [[7, "7"], [14, "14"], [30, "30"], [90, "90"]]) + `<input class="bk-input bk-keep" type="number" min="1" max="365" step="1" inputmode="numeric" data-setting="backupKeep" value="${[7, 14, 30, 90].includes(+S.backupKeep) ? "" : esc(S.backupKeep)}" placeholder="Other" aria-label="Number of copies to keep, if not one of these"${[7, 14, 30, 90].includes(+S.backupKeep) ? "" : ` aria-pressed="true"`}>`)}
+      ${item("Folder", "Relative paths start from the app's folder.", `<input class="bk-input" type="text" data-setting="backupDir" value="${esc(S.backupDir)}" placeholder="${esc(b.default)}" spellcheck="false" aria-label="Folder for copies">`, "bk-wide")}
     </div>
-    <h4 class="bk-sub">Copies in this folder</h4>
-    ${b.copies?.length ? `<p class="note">Together they take ${bytes(b.totalBytes)}.</p>` : ""}
+    <h4 class="bk-sub">Copies in this folder${b.copies?.length ? ` · ${bytes(b.totalBytes)}` : ""}</h4>
     ${copies}
-    <p class="note">A copy holds the articles, settings and sources. Pictures and icons are not in it.</p>
+    <p class="note">Pictures and icons are not included.</p>
   </div>`;
 }
 const fileButton = (id, accept) => `<label class="btn">${I("upload")}Choose file<input type="file" id="${id}" accept="${accept}" hidden></label>`;
@@ -432,14 +429,14 @@ const dataSec = () => {
   const tiles = `<div class="kpis sp-tiles">${kpi("indigo", "server", "Database", v("db"), "everything but pictures")}${kpi("sky", "columns", "Pictures", v("pictures"), v("pictureCount"))}${kpi("green", "book", "Articles", v("articles"), v("saved"))}${kpi("amber", "clock", "Oldest article", v("oldest"), "kept until deleted below")}</div>`;
   const backups = `<div class="sp-extra sp-rich-list">${rich("backups", "shield", "Backups", `<div id="backups-card">${backupsBody()}</div>`, `<span class="pmeta" id="bk-drill">${backupLine()}</span>`)}</div>`;
   return sec("data", "Data & backups", "",
-    field("Keep saved articles", toggle("keepSaved", "Keep saved articles"), "Off: bookmarks leave Saved once they're older than the rolling window.")
-    + field("Delete old articles", segSet("deleteAfter", [[0, "Never"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Deleted for good at the next fetch, with run history that old. Bookmarked stories, each source's latest article and the latest runs stay.")
-    + field("Import sources", fileButton("opmlIn", ".opml,.xml,text/xml"), "An OPML file from another reader. Adds sources and folders and skips duplicates.")
-    + field("Export sources", download("exportopml", "Export OPML"), "Sources in their folders, for another reader.")
-    + field("Export settings", download("export", "Export JSON"), "Settings, folders, sources and bookmarks with their text.")
-    + field("Restore", fileButton("restoreIn", ".json,application/json"), "Takes a JSON export. You see what would change before anything does.")
-    + field("Database copy", download("dbcopy", "Download copy"), "Everything but pictures. The README says how to restore it.")
-    + field("Developer tools", toggle("developerTools", "Developer tools"), "Model speed figures, server logs and extra checks.")
+    field("Keep saved articles", toggle("keepSaved", "Keep saved articles"), "Off: bookmarks leave Saved after the rolling window.")
+    + field("Delete old articles", segSet("deleteAfter", [[0, "Never"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Deleted for good at the next fetch, with run history that old. Bookmarked stories stay.")
+    + field("Import sources", fileButton("opmlIn", ".opml,.xml,text/xml"), "An OPML file. Duplicates are skipped.")
+    + field("Export sources", download("exportopml", "Export OPML"))
+    + field("Export settings", download("export", "Export JSON"), "Includes folders, sources and bookmarks.")
+    + field("Restore", fileButton("restoreIn", ".json,application/json"), "From a JSON export. You see the changes first.")
+    + field("Database copy", download("dbcopy", "Download copy"), "Everything but pictures.")
+    + field("Developer tools", toggle("developerTools", "Developer tools"), "Model speeds, server logs and extra checks.")
     + field("Reset settings", `<button class="btn" data-act="reset">${I("refresh")}Reset</button>`, "Puts every setting back to its default."), backups, "", tiles);
 };
 // the Backups row: when the last copy was made
@@ -493,7 +490,7 @@ export function filterSettings(q) {
     const inTitle = q && sec.querySelector("h2").textContent.toLowerCase().includes(q);
     let n = 0;
     sec.querySelectorAll(".sp-card > .field, .sp-card > .est").forEach(f => {
-      const text = `${f.querySelector(".lab")?.textContent || ""} ${f.querySelector(".hint")?.textContent || ""}`.toLowerCase();
+      const text = `${f.querySelector(".lab")?.textContent || ""} ${f.querySelector(".hint")?.textContent || ""} ${f.querySelector(".ctl")?.textContent || ""}`.toLowerCase();
       const hit = !q || inTitle || (!f.classList.contains("est") && text.includes(q));
       f.hidden = !hit;
       if (hit) n++;

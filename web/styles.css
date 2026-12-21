@@ -1114,7 +1114,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .panel.sp-card { padding: 2px 20px; }
 .sp-card > .field + .field, .sp-card > .est + .field, .sp-card > .field + .est { border-top: 1px solid var(--line); }
 .sp-card > .field { padding: 12px 0; }
-.sp-card > .est { margin: 0; padding: 12px 0; border-radius: 0; background: none; border-inline: 0; }
+/* a name with no help under it lines up with the middle of its control */
+@media (min-width: 760px) { .sp-card > .field:not(:has(> .hint)):has(> .ctl > :is(.seg, select, .mute-box, .swatches):first-child) > .lab { min-height: 38px; } }
+.sp-card > .est { margin: 0; padding: 12px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+.sp-card > .est b { color: var(--text); }
+.sp-card .range output { min-width: 76px; white-space: nowrap; }
+.adv-head { display: none; margin: 0; padding: 18px 0 6px; border-top: 1px solid var(--line); font: 600 12px var(--font); color: var(--muted); }
+.adv-on:not(.searching) .adv-head { display: block; }
+.adv-on:not(.searching) .adv-head ~ .field.adv > .lab::after { display: none; }
 .sp:not(.adv-on):not(.searching) .field.adv { display: none; }
 .sp.searching .sp-extra { display: none; }
 .field.adv > .lab::after { content: "Advanced"; margin-left: 8px; padding: 1px 7px; border-radius: 999px; font: 500 12px var(--font); color: var(--faint); border: 1px solid var(--line-2); }
@@ -1263,8 +1270,8 @@ button.field.drill:hover > .ctl .i { color: var(--accent); }
 .frz dt { color: var(--muted); } .frz dd { margin: 0; font: 12px var(--mono); color: var(--text); }
 /* the trial limit's start time, beside its two choices */
 .trial-since { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
-.set-card .trial-since input { height: 32px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--line-2); background: rgba(127, 127, 127, .05); color: var(--text); font: 12px var(--mono); color-scheme: light dark; }
-.set-card .trial-since input:focus { outline: none; border-color: var(--tone-line); box-shadow: 0 0 0 3px var(--tone-soft); }
+:is(.set-card, .sp-card) .trial-since input { height: 32px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--line-2); background: rgba(127, 127, 127, .05); color: var(--text); font: 13px var(--font); }
+:is(.set-card, .sp-card) .trial-since input:focus { outline: none; border-color: var(--tone-line); box-shadow: 0 0 0 3px var(--tone-soft); }
 /* a model server's tile: CPU or GPU, its log */
 .srv-prof-on { font-weight: 600; color: var(--tone-ink); }
 .srv > footer { justify-content: flex-start; }
@@ -2121,7 +2128,7 @@ a.h:hover { color: var(--tone-ink); }
 .bk-input:focus { border-color: var(--tone-line); box-shadow: 0 0 0 3px var(--tone-soft); }
 .bk-time { width: auto; min-width: 150px; }
 .bk-ctl:has(.bk-keep) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 0; }
-.bk-keep { width: 62px; height: 30px; padding: 0 6px; margin-left: 10px; text-align: center; }
+.bk-keep { width: 84px; height: 30px; padding: 0 6px; margin-left: 10px; text-align: center; }
 .bk-prune { display: block; margin-top: 6px; color: var(--c-amber); font-weight: 600; }
 .bk-keep[aria-pressed="true"] { border-color: var(--tone-line); background: var(--tone-soft); color: var(--text-strong); font-weight: 700; }
 .bk-sub { margin: 8px 0 0; font: 500 12px var(--font); color: var(--faint); }

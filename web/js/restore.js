@@ -9,7 +9,7 @@ import { $, I, esc, plural } from "./util.js";
 
 // each setting under the name the Settings page gives it, in the page's order
 const NAMES = {
-  provider: "Model provider", apiTokens: "Tokens per run", trunc: "Input truncation", cutoff: "Importance cutoff", cap: "Stories per run",
+  provider: "Model provider", apiTokens: "Token limit per run", trunc: "Input truncation", cutoff: "Importance cutoff", cap: "Stories per run",
   gate: "Quote matching", showDropped: "Show dropped facts", minSources: "Minimum sources", window: "Rolling window",
   ovRank: "Overview ranking", storyStaleAfter: "Story stale after", ovTop: "Stories per category", digestSort: "Digest sort",
   sim: "Similarity threshold", sanity: "Entity / time check", schedule: "Default schedule", extractEvery: "Extract facts", staleAfter: "Mark a source stale after",
