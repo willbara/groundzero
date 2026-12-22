@@ -5,7 +5,9 @@ systems, and also works on larger systems. Chat models are compared on verified 
 article. Embedding models are compared on story grouping and on the cross-outlet diff.
 
 **Current result (2026-12):** Unsloth Nemotron 3.5 Bolt E4B (UD-Q3_K_XL) is the default chat model. Qwen3.5-4B is the
-previous default and stays the faster of the two. e5 stays the embedding default. Earlier runs and the prompt sweep are
+previous default and stays the faster of the two. e5 stays the embedding default. The tables were measured on llama.cpp
+`b12680`; four of the chat models were checked again on `b13559`, the release the app now ships with
+(see [Check on llama.cpp b13559](#check-on-llamacpp-b13559)). Earlier runs and the prompt sweep are
 in git history (see the git history of this file).
 
 ## Setup
@@ -14,7 +16,7 @@ in git history (see the git history of this file).
   their outlets and are not in the repo; to repeat these runs, build your own corpus
   (see [tests/golden/README.md](../../tests/golden/README.md)). Your numbers will differ: compare models on your own corpus.
 - **Settings:** temperature 0.1, `max_tokens` 1024, context 4096, thinking off, prompt v14 unless noted.
-- **Quality:** GPU build `b12680` (same llama.cpp commit as the CPU build), 3 seeds (5 for Qwen3.5-4B and Nemotron),
+- **Quality:** GPU build `b12680` (the CPU runs used the same llama.cpp commit), 3 seeds (5 for Qwen3.5-4B and Nemotron),
   mean and range.
 - **Timing:** one solo CPU run per model at seed 42, 12 threads on all 24 cores, with the 10 GB RAM cap. Timings from the
   earlier 6-core pin are not comparable.
@@ -34,7 +36,7 @@ Quality is the mean of GPU seeds, with the range in brackets. CPU time is one so
 |---|---|---|---|---|---|---|---|---|---|
 | Unsloth Qwen3.5-9B UD-Q4_K_XL | 5.6 GB | 91.1% (90.1–91.6) | 89.7% | 76.9% | 2 of 3 | 4.0% | 71.3 | 6.82 | Best extractor measured. Breaks the shape rule on seed 42. About twice the default's CPU time. Strong-profile candidate only. |
 | **Unsloth Nemotron 3.5 Bolt E4B UD-Q3_K_XL** (default) | 4.0 GB | 89.2% (88.6–89.8) | 79.3% | 72.8% | 5 of 5 | 2.1% | 34.0 | 3.33 | Ties the previous default on verified facts (0.3 lower) and meets the shape rule on every seed. Drops fewer facts, finds more core events, uses less RAM. Larger file and slightly slower on CPU. CPU time predates the parsing fix, which changes parsing only. |
-| Qwen3.5-4B Q4_K_M | 2.6 GB | 89.5% (88.8–90.5) | 71.0% | 65.6% | 5 of 5 | 3.2% | 32.9 | 4.60 | Previous default. Smallest file that meets the shape rule on every seed, and the faster of the two tied models. |
+| Qwen3.5-4B Q4_K_M | 2.6 GB | 89.5% (88.8–90.5) | 71.0% | 65.6% | 5 of 5 | 3.2% | 32.9 | 4.60 | Previous default, and the faster of the two tied models. Met the shape rule on all 5 seeds here, but on only 1 of 3 when run again (see the b13559 check). |
 | Gemma-4 E4B Q4_K_M | 4.7 GB | 87.2% (87.1–87.4) | 78.2% | 77.2% | 0 of 3 | 3.1% | 42.0 | 7.28 | Highest coverage of all must-haves (77.2%, 0.3 above Qwen3.5-9B), fails the shape rule (pronoun and date limits). Highest peak RAM. |
 | LFM3-1.7B Q8_0 | 1.8 GB | 87.1% (86.3–87.6) | 85.1% | 73.8% | 0 of 3 | 9.9% | 25.4 | 2.22 | Fastest and smallest, but drops 9.9% of facts and fails the shape rule. Speed fallback only. |
 | Unsloth Qwen3.5-2B UD-Q8_K_XL | 2.7 GB | 82.1% (81.0–83.5) | 74.7% | 56.5% | 0 of 3 | 9.8% | 33.8 | 3.22 | 25–38 claims per run with no named speaker. Not a candidate. |
@@ -49,7 +51,8 @@ Quality is the mean of GPU seeds, with the range in brackets. CPU time is one so
 </p>
 
 Top-left is best. Models far to the right are too slow for the target; models below about 85% keep too few facts. Only
-the Qwen3.5-9B is above 90%, and only the two 4B-class models meet the shape rule on every seed while staying near 90%.
+the Qwen3.5-9B is above 90%. In these runs only the two 4B-class models met the shape rule on every seed while staying near
+90%; in the later check only Nemotron did so on both builds.
 
 ## Findings
 
@@ -70,6 +73,35 @@ the Qwen3.5-9B is above 90%, and only the two 4B-class models meet the shape rul
 - **Prompt effects are small.** Across the prompt variants tried, the spread was about as large as the seed-to-seed spread
   (1–3 points). Nemotron's v16 advantage did not hold on repeat seeds (mean 88.9% against v14's 89.2%), so v14 stays.
 - **What this does not show:** whether the extra verified facts are good facts, or whether the labels are complete.
+
+## Check on llama.cpp b13559
+
+On 2026-12-22 four chat models ran again on the GPU, on the old build (`b12680`) and the new one (`b13559`), with the same
+app code, articles, prompt and seeds. Only the build differed. Nemotron ran 5 seeds, the others 3. No run had a failed call.
+
+The pass marks were set before the runs. A model passes if its verified facts, core events and all must-haves each reach
+the old build's range, it has no more failed calls, and it meets the shape rule on every seed if the old build did.
+
+| Model | Build | Verified (range) | Core events | All must-haves (range) | Shape rule | Dropped (range) | Result |
+|---|---|---|---|---|---|---|---|
+| **Nemotron 3.5 Bolt E4B** (default) | `b12680` | 89.3% (88.6–89.8) | 79.3% | 72.8% (72.2–74.1) | 5 of 5 | 2.1% (1.8–2.3) | |
+| | `b13559` | 88.7% (87.7–89.2) | 79.3% | 71.9% (69.4–73.1) | 5 of 5 | 2.8% (2.6–3.1) | Pass |
+| Qwen3.5-4B | `b12680` | 89.8% (89.2–90.7) | 71.3% | 65.1% (61.1–67.6) | 1 of 3 | 3.1% (2.8–3.3) | |
+| | `b13559` | 89.6% (89.2–90.3) | 69.0% | 65.7% (63.9–67.6) | 1 of 3 | 3.1% (2.2–3.8) | Pass |
+| LFM3-1.7B | `b12680` | 87.5% (86.1–88.9) | 85.1% | 74.4% (73.1–76.9) | 0 of 3 | 9.9% (8.6–11.4) | |
+| | `b13559` | 88.8% (87.3–90.4) | 86.2% | 76.5% (75.0–77.8) | 0 of 3 | 8.6% (6.7–10.0) | Pass |
+| Qwen3.5-9B | `b12680` | 90.8% (89.5–91.5) | 89.7% | 76.9% (75.9–77.8) | 3 of 3 | 4.2% (3.3–5.9) | |
+| | `b13559` | 91.2% (90.8–92.0) | 86.2% | 74.7% (73.1–75.9) | 2 of 3 | 3.8% (2.4–5.4) | **Fail** |
+
+- **The default passes.** Nemotron drops slightly more facts on the new build (2.8% against 2.1%, and the ranges do not
+  overlap). Dropped facts had no mark. The other three models show no such rise.
+- **Qwen3.5-9B fails on two marks, both narrowly.** On every seed the new build finds 25 of the 29 labelled core events in
+  these articles, against 26 on the old one. On two seeds the missing event's details are split over several facts, and the
+  keyword check wants them in one; on the third the quote gate dropped the fact. One seed also has 2 pronoun-led facts,
+  one over the limit. The old build broke the same rule on one seed in the table above.
+- **Qwen3.5-4B does not reliably meet the shape rule.** It met it on 5 of 5 seeds in the earlier runs and on 1 of 3 in this
+  check, on both builds, mostly because it lists dates as figures. The new build is not the cause: the old one does the same.
+- **Not measured on `b13559`:** CPU time and memory, the other models in the table, and the embedding scores.
 
 ## Embedding models
 
