@@ -159,7 +159,7 @@ async def measure(chat: LlamaClient, name: str, file: str, no_think: bool, profi
         if corpus:
             for suffix in ("", "-wal", "-shm"):
                 if Path(f"{corpus}{suffix}").exists():
-                    shutil.copy(f"{corpus}{suffix}", Path(d) / f"bench.db{suffix}")
+                    shutil.copyfile(f"{corpus}{suffix}", Path(d) / f"bench.db{suffix}")
             db = Database(Path(d) / "bench.db")
             with db.tx() as c:
                 c.execute("DELETE FROM facts")

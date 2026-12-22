@@ -48,7 +48,7 @@ async def one_run(master: Path, ids: list[str], limit: int, seed: int, out: Path
     llm = services.build(cfg)
     with tempfile.TemporaryDirectory() as tmp:
         dst = Path(tmp) / "run.db"
-        shutil.copy(master, dst)
+        shutil.copyfile(master, dst)
         with closing(Database(dst)) as db:
             c = db.conn
             c.execute("DELETE FROM model_outputs")  # every answer is asked for, so each seed is its own run
