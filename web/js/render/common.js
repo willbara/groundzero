@@ -110,7 +110,7 @@ export const qTone = { F: "green", P: "amber", T: "slate" };
 export const qBadge = (q, fid, cls = "") => fid && q !== "F" && paywalled(fid) ? `<span class="badge-q t-violet ${cls}" data-tip="${esc("<b>Paywalled</b><span class='m'>Only a teaser is reachable. Not counted as low-quality text.</span>")}">Paywalled</span>` : `<span class="badge-q t-${qTone[q]} ${cls}" data-tip="${esc(`<b>${q === "F" ? "Full text" : q === "P" ? "Partial text" : "Teaser only"}</b>`)}">${q === "F" ? "Full text" : q === "P" ? "Partial" : "Teaser"}</span>`;
 // in a list of headlines, only what isn't full text is marked, in a pill of one width so a column of them lines up
 export const qNote = (q, fid) => q === "F" ? "" : qBadge(q, fid, "q-pill");
-export const countPill = ids => `<span class="count" data-tip="${esc(`<b>${plural(ids.length, "source")}</b><span class='m'>${esc(names(ids))}</span>`)}">${I("users")}${ids.length}</span>`;
+export const countPill = ids => `<span class="count" data-tip="${esc(`<b>${plural(ids.length, "feed")}</b><span class='m'>${esc(names(ids))}</span>`)}">${I("users")}${ids.length}</span>`;
 export const kpi = (tone, icon, label, v, sub = "") => `<div class="kpi t-${tone}"><span>${I(icon)}${label}</span><b>${v}</b>${sub ? `<em>${sub}</em>` : ""}</div>`;
 export const secHead = (tone, icon, title, meta = "", tools = "") => `<div class="sec-head t-${tone}"><span class="sec-ico">${I(icon)}</span><h2>${title}</h2>${meta ? `<span class="sec-meta">${meta}</span>` : ""}${tools}</div>`;
 export const seg = (act, cur, opts, cls = "") => `<div class="seg ${cls}" role="group">${opts.map(([v, l]) => `<button type="button" data-act="${act}" data-val="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join("")}</div>`;
@@ -127,18 +127,19 @@ export function feedTip(f, s) {
   const state = a ? `Covered at ${fmt(a.time)}${cpf ? ` · same copy as ${esc(short(FD[cpf].name))}` : ""}` : f.health === "err" ? "No data: feed error" : f.health === "warn" ? "No data: feed is stale" : "Not covered";
   return esc(`<b>${esc(f.name)}</b><span class="m">${esc(f.type)} · ${esc(f.country)} · ${state}</span>${a ? `<span class="hq">${esc(a.h)}</span>` : ""}`);
 }
-// One square per source; covered ones come first.
+// One square per feed; covered ones come first.
 export function squares(s, list, label) {
   const cp = copyOf(s), rank = f => s.feeds.has(f.id) ? 0 : noData(f) ? 2 : 1;
   return `<div class="squares" role="img" aria-label="${esc(label)}">${[...list].sort((a, b) => rank(a) - rank(b)).map(f => `<i class="${s.feeds.has(f.id) ? (cp[f.id] ? "on cp" : "on") : noData(f) ? "nd" : ""}" data-tip="${feedTip(f, s)}"></i>`).join("")}</div>`;
 }
-// The full line always says how many are independent, so no story's header looks to be missing it; the compact
-// one on a card only when some outlet ran a copy.
+// A story's count: outlets, each counted once, which is what ranks it. The full line also says how many feeds that
+// came from when copies or a shared publisher make the two differ; the tip always explains it.
 export const srcLine = (s, total, compact) => {
   const n = s.feeds.size, i = indep(s), copies = Object.keys(copyOf(s)).length, samePublisher = n - i - copies;
-  const why = [copies ? `${copies} ${copies === 1 ? "feed ran" : "feeds ran"} a copy of another source's story` : "",
-    samePublisher > 0 ? "Feeds from the same publisher count once" : ""].filter(Boolean).join(" · ") || "No copies of another source's story found";
-  return `<b>${n}</b>/${total}${compact ? "" : " sources"}${n !== i || (!compact && n > 1) ? ` · <span class="ind" data-tip="${esc(`<b>${i} independent</b><span class='m'>${why}</span>`)}">${i} ${compact ? "indep." : "independent"}</span>` : compact ? " sources" : ""}`;
+  const why = [copies ? `${copies} ${copies === 1 ? "feed ran" : "feeds ran"} a copy of another outlet's story` : "",
+    samePublisher > 0 ? "Feeds from the same publisher count once" : ""].filter(Boolean).join(" · ") || "Each feed is a different outlet";
+  const tip = `<b>${plural(i, "outlet")}</b><span class='m'>From ${n} of the ${total} feeds here · ${why}</span>`;
+  return `<span class="ind" data-tip="${esc(tip)}"><b>${i}</b> ${i === 1 ? "outlet" : "outlets"}</span>${!compact && n !== i ? `<span> · from ${n} feeds</span>` : ""}`;
 };
 export const newSince = () => st.lastRun.at - 180;
 export const changeOf = s => s.live > 0 ? { cls: "live", label: `+${s.live} live` } : s.first >= newSince() ? { cls: "", label: "New" } : null;

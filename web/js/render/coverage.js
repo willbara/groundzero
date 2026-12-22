@@ -5,7 +5,7 @@ import { menu, menuChoice, menuSection } from "./menu.js";
 import { FD, FM, S, copyOf, feedsIn, indep, live, rankCmp, scopeFolders, scopeOf, st, toneOf } from "../state.js";
 import { I, esc, fmt, fmtTick, plural } from "../util.js";
 
-const ORDERS = [["outlets", "Most sources", "The most independent sources first"], ["newest", "Newest", "The latest coverage first"], ["gaps", "Biggest gaps", "The most sources that didn't run it"], ["fast", "Fastest spread", "The most sources within its first hour"]];
+const ORDERS = [["outlets", "Most outlets", "The most outlets first"], ["newest", "Newest", "The latest coverage first"], ["gaps", "Biggest gaps", "The most feeds that didn't run it"], ["fast", "Fastest spread", "The most feeds within its first hour"]];
 const PAGE = 25;
 const minimum = () => S.coverageMinSources || S.minSources;
 export const coverageEligible = s => indep(s) >= minimum();
@@ -58,7 +58,9 @@ export function revealCoverageStory(s) {
 }
 export function setCoverageLimit(n) { st.cgN = n; }
 // two ways to see it: the compact grid, or a feed of cards; this browser keeps the choice
-export const coverageView = () => { try { return localStorage.getItem("gz-cov-view") === "feed" ? "feed" : "grid"; } catch { return "grid"; } };
+// a phone has no room for the grid's column of names, so it always gets Feed, whose icons sit under their kind of outlet
+const narrow = () => matchMedia("(max-width: 759px)").matches;
+export const coverageView = () => { if (narrow()) return "feed"; try { return localStorage.getItem("gz-cov-view") === "feed" ? "feed" : "grid"; } catch { return "grid"; } };
 export function setCoverageView(v) { try { localStorage.setItem("gz-cov-view", v); } catch { /* private mode */ } }
 
 // the columns: sources by kind of outlet, each kind in the folder's own order
@@ -66,9 +68,10 @@ function columns(all) {
   const kinds = [...new Set(all.map(f => f.type || "Other"))];
   return kinds.map(t => [t, all.filter(f => (f.type || "Other") === t)]);
 }
-const gridCols = groups => `28px minmax(0, 1fr) 52px ${groups.map(([, l]) => `repeat(${l.length}, 16px)`).join(" 10px ")}`;
+const COL = 18;  // a column: its outlet's icon at this size, and the 16px squares centred under it
+const gridCols = groups => `28px minmax(0, 1fr) 52px ${groups.map(([, l]) => `repeat(${l.length}, ${COL}px)`).join(" 10px ")}`;
 // every row is as wide as the widest it needs, so the columns line up and a narrow window scrolls the grid sideways
-const gridWidth = groups => { const n = groups.reduce((k, [, l]) => k + l.length, 0), tracks = 3 + n + groups.length - 1; return 28 + 220 + 52 + n * 16 + (groups.length - 1) * 10 + (tracks - 1) * 3; };
+const gridWidth = groups => { const n = groups.reduce((k, [, l]) => k + l.length, 0), tracks = 3 + n + groups.length - 1; return 28 + 200 + 52 + n * COL + (groups.length - 1) * 10 + (tracks - 1) * 3; };
 function cell(s, f, cp, c) {
   const a = s.arts.find(x => x.f === f.id);
   const cls = !a ? (unavailable(f) ? "nd" : "") : cp[f.id] ? "cp" : a.time - s.first <= 60 ? "a" : "b";
@@ -87,7 +90,7 @@ function spreadChart(s, ids) {
   const hour = x(Math.min(t1, t0 + 60));
   g += `<rect class="hr" x="${x(t0)}" y="${T}" width="${hour - x(t0)}" height="${H - T - B}"/>`;
   g += `<path class="ln" d="${d}"/>` + arts.map((a, i) => `<circle class="pt" cx="${x(a.time).toFixed(1)}" cy="${y(i + 1).toFixed(1)}" r="3"><title>${esc(FD[a.f].name)} · ${fmt(a.time)}</title></circle>`).join("");
-  return `<svg class="cv-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sources that had run the story, over time">${g}</svg>`;
+  return `<svg class="cv-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Feeds that had run the story, over time">${g}</svg>`;
 }
 function spread(s, all) {
   const ids = new Set(all.map(f => f.id)), arts = firsts(s, ids), cp = copyOf(s);
@@ -95,18 +98,18 @@ function spread(s, all) {
   const first = arts[0], hour = inFirstHour(s, ids);
   const who = list => list.map(f => esc(short(f.name))).join(", ");
   return `<div class="cv-spread" id="cv-spread">
-    <header><h3>How it spread</h3><span class="cv-sum">${first ? `First by <b>${esc(short(FD[first.f].name))}</b> at ${fmt(first.time)} · <b>${hour}</b> within the hour · <b>${arts.length}</b> of ${all.length} by now` : "None of these sources ran it"}</span>
+    <header><h3>How it spread</h3><span class="cv-sum">${first ? `First by <b>${esc(short(FD[first.f].name))}</b> at ${fmt(first.time)} · <b>${hour}</b> within the hour · <b>${arts.length}</b> of ${all.length} by now` : "None of these feeds ran it"}</span>
       <span class="cv-acts"><button type="button" class="btn sm" data-act="story" data-id="${s.id}">Open story${I("chevR")}</button></span></header>
     ${spreadChart(s, ids)}
     <div class="cv-who">
       <div><h4>First five</h4><p class="chips">${arts.slice(0, 5).map(a => `<span class="chip">${fav(a.f, "sm")}${esc(short(FD[a.f].name))}${cp[a.f] ? ` <small>copy</small>` : ""}</span>`).join("")}</p></div>
-      <div><h4>Didn't run it <span>${silent.length}</span>${unknown.length ? ` <span class="cv-nd">${unknown.length} no data</span>` : ""}</h4><p>${silent.length ? who(silent) : "Every source with data ran it."}</p>${unknown.length ? `<p class="cv-ndl">No data: ${who(unknown)}</p>` : ""}</div>
+      <div><h4>Didn't run it <span>${silent.length}</span>${unknown.length ? ` <span class="cv-nd">${unknown.length} no data</span>` : ""}</h4><p>${silent.length ? who(silent) : "Every feed with data ran it."}</p>${unknown.length ? `<p class="cv-ndl">No data: ${who(unknown)}</p>` : ""}</div>
     </div></div>`;
 }
 
 export function viewCoverage() {
   const fo = coverageFolder();
-  if (!fo) return `<div class="empty">No sources yet.</div>`;
+  if (!fo) return `<div class="empty">No feeds yet.</div>`;
   const { k, id } = scopeOf(), all = comparedSources(fo.id), groups = columns(all), cols = groups.flatMap(([, l]) => l);
   const list = coverageStories(fo.id, all), shown = list.slice(0, st.cgN || PAGE), key = sortKey();
   const minimums = [[0, `App default (${S.minSources})`], ...Array.from({ length: 9 }, (_, i) => [i + 2, `${i + 2} or more`])];
@@ -114,12 +117,12 @@ export function viewCoverage() {
   const bar = `<div class="toolbar cv-toolbar">
       ${folderMenu}
       ${menu({ key: "cv-sort", label: `Sort: ${ORDERS.find(o => o[0] === key)[1]}`, icon: "sort", body: menuSection("", ORDERS.map(([v, l, sub]) => menuChoice({ act: "cvsort", val: v, on: key === v, label: l, sub })).join("")) })}
-      ${menu({ key: "cv-min", label: S.coverageMinSources ? `At least ${S.coverageMinSources} sources` : `At least ${S.minSources} sources`, icon: "filter", on: !!S.coverageMinSources, body: menuSection("Independent sources", minimums.map(([v, l]) => menuChoice({ act: "cvmin", val: v, on: S.coverageMinSources === v, label: l })).join("")) })}
-      <button type="button" class="btn" data-act="cgsources" data-f="${esc(fo.id)}">${I("users")}Sources: ${all.length === feedsIn(fo.id).length ? `All ${all.length}` : `${all.length} of ${feedsIn(fo.id).length}`}</button>
+      ${menu({ key: "cv-min", label: S.coverageMinSources ? `At least ${S.coverageMinSources} outlets` : `At least ${S.minSources} outlets`, icon: "filter", on: !!S.coverageMinSources, body: menuSection("Outlets", minimums.map(([v, l]) => menuChoice({ act: "cvmin", val: v, on: S.coverageMinSources === v, label: l })).join("")) })}
+      <button type="button" class="btn" data-act="cgsources" data-f="${esc(fo.id)}">${I("users")}Feeds: ${all.length === feedsIn(fo.id).length ? `All ${all.length}` : `${all.length} of ${feedsIn(fo.id).length}`}</button>
       ${seg("cvview", coverageView(), [["grid", `${I("grid")}Compact`], ["feed", `${I("image")}Feed`]], "round cv-view")}
       <span class="cv-legend" aria-hidden="true"><span class="k-a"><i class="a"></i>first hour</span><span class="k-b"><i class="b"></i>later</span><span class="k-cp"><i class="cp"></i>copy</span><span><i class="nd"></i>no data</span></span>
     </div>`;
-  if (!shown.length) return `${bar}<p class="sv-empty">${I("grid")}No ${esc(fo.name)} story has ${minimum()} or more independent sources yet.</p>`;
+  if (!shown.length) return `${bar}<p class="sv-empty">${I("grid")}No ${esc(fo.name)} story has ${minimum()} or more outlets yet.</p>`;
   const picked = k === "feed" ? id : null, sel = shown.find(s => s.id === st.cgSel);
   const more = list.length > shown.length ? `<button type="button" class="btn ghost cv-more" data-act="cgn" data-val="${shown.length + PAGE}">Show ${Math.min(PAGE, list.length - shown.length)} more</button>` : "";
   if (coverageView() === "feed") return `${bar}<ol class="cvf t-${toneOf(fo.id)}">${shown.map((s, i) => feedCard(s, i, groups, cols, all, s === sel, picked)).join("")}</ol>${more}`;
@@ -143,7 +146,7 @@ function feedCard(s, i, groups, cols, all, on, picked) {
   return `<li class="${on ? "on" : ""}"><button type="button" class="cvf-card cv-story" data-act="cgpick" data-id="${s.id}" aria-expanded="${on}">
       ${sThumb(s, "cvf-thumb")}
       <span class="cvf-body">
-        <span class="cvf-meta"><span class="cvf-rank">${i + 1}</span><b>${n}</b> of ${cols.length} sources${first ? ` · first by ${esc(short(FD[first.f].name))} at ${fmt(first.time)} · ${inFirstHour(s, ids)} within the hour` : ""}</span>
+        <span class="cvf-meta"><span class="cvf-rank">${i + 1}</span><b>${n}</b> of ${cols.length} feeds${first ? ` · first by ${esc(short(FD[first.f].name))} at ${fmt(first.time)} · ${inFirstHour(s, ids)} within the hour` : ""}</span>
         <span class="cvf-h">${esc(s.title)}</span>
         <span class="cvf-kinds">${groups.map(([t, l]) => `<span class="cvf-kind"><span class="lab">${esc(t)}</span><span class="cvf-srcs">${l.map(icon).join("")}</span></span>`).join("")}</span>
       </span></button>${on ? spread(s, all) : ""}</li>`;

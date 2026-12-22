@@ -30,7 +30,7 @@ export async function extract(id) {
   if ($("#dList")) drawList();
   st.reveal = null;
   const f = factStats(s);
-  const check = S.developerTools && f.bad ? `${f.bad} dropped by the support check` : "source lines checked";
+  const check = S.developerTools && f.bad ? `${f.bad} dropped by the support check` : "checked against the article";
   toast("green", "shield", `${plural(f.n, "fact")} extracted · ${check}`);
 }
 

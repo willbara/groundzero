@@ -55,12 +55,12 @@ def test_coverage_preferences_sort_filter_and_survive_reload(cfg, empty_db):
         assert ids() == ["s3", "s2", "s1"]
         order.first.click()
 
-        sync_api.expect(sources).to_have_text("Sources: All 7")
+        sync_api.expect(sources).to_have_text("Feeds: All 7")
         sources.click()
         dialog = page.locator("#modal")
         dialog.get_by_role("button", name="Clear").click()
         dialog.get_by_role("button", name="Save").click()
-        sync_api.expect(dialog.get_by_role("status")).to_have_text("Select at least one source.")
+        sync_api.expect(dialog.get_by_role("status")).to_have_text("Select at least one feed.")
         for fid in "abcpt":
             dialog.locator(f'[value="{fid}"]').check()
         dialog.get_by_role("button", name="Save").click()
@@ -76,8 +76,8 @@ def test_coverage_preferences_sort_filter_and_survive_reload(cfg, empty_db):
 
         page.reload()
         sync_api.expect(page.locator('[data-menu="cv-sort"] > summary')).to_contain_text("Sort: Biggest gaps")
-        sync_api.expect(page.locator('[data-menu="cv-min"] > summary')).to_contain_text("At least 2 sources")
-        sync_api.expect(sources).to_have_text("Sources: 5 of 7")
+        sync_api.expect(page.locator('[data-menu="cv-min"] > summary')).to_contain_text("At least 2 outlets")
+        sync_api.expect(sources).to_have_text("Feeds: 5 of 7")
         assert ids() == ["s2", "s1", "s3"]
         # the feed view: the same stories as cards, each source an icon under its kind; kept across a reload
         page.click('[data-act="cvview"][data-val="feed"]')
@@ -89,11 +89,11 @@ def test_coverage_preferences_sort_filter_and_survive_reload(cfg, empty_db):
         page.click('[data-act="cvview"][data-val="grid"]')
         sync_api.expect(order).to_have_count(3)
         page.goto(base + "#coverage?scope=folder:other")
-        sync_api.expect(sources).to_have_text("Sources: All 1")
+        sync_api.expect(sources).to_have_text("Feeds: All 1")
         page.goto(base + "#coverage?scope=folder:test")
         with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
             choose(page, "cvmin", "10")
-        sync_api.expect(page.get_by_text("No Test News story has 10 or more independent sources yet.")).to_be_visible()
+        sync_api.expect(page.get_by_text("No Test News story has 10 or more outlets yet.")).to_be_visible()
         open_view(page, "digest")
         sync_api.expect(page.locator(".s-card")).to_have_count(1)  # app-wide threshold is still 5
         browser.close()

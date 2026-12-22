@@ -17,7 +17,7 @@ const why = e => e.message.replace(/^\w+ \S+: \d+ /, "");
 // what tells the two kinds of model apart: a colour, an icon and the job they do (the servers board uses the same)
 const ROLES = {
   chat: { title: "Chat models", icon: "zap", tone: "orange", use: "Use for chat", inUse: "In use for chat", noun: "chat model" },
-  embed: { title: "Embedding models", icon: "grid", tone: "indigo", use: "Use for grouping", inUse: "In use for grouping", noun: "embedding model" },
+  embed: { title: "Grouping models", icon: "grid", tone: "indigo", use: "Use for grouping", inUse: "In use for grouping", noun: "grouping model" },
 };
 const ORDER = ["chat", "embed"];
 let timer = null, loading = false;
@@ -169,7 +169,7 @@ function getHTML(role) {
 }
 export function hfFormHTML(role) {
   const eg = role === "embed" ? "e.g. unsloth/embeddinggemma-300m-GGUF" : "e.g. unsloth/Qwen3.5-4B-GGUF";
-  return `<form id="hfForm-${role}" class="mf-hf" data-r="${role}"><label for="hfRepo-${role}">Download ${role === "embed" ? "an embedding" : "a chat"} model from Hugging Face</label>
+  return `<form id="hfForm-${role}" class="mf-hf" data-r="${role}"><label for="hfRepo-${role}">Download ${role === "embed" ? "a grouping" : "a chat"} model from Hugging Face</label>
     <div class="mf-hf-row"><input id="hfRepo-${role}" type="text" placeholder="owner/name, ${eg}" value="${esc(st.hfRepo?.[role] || "")}" spellcheck="false" autocomplete="off" autocapitalize="off">
     <button class="btn sm" type="submit">${I("search")}List files</button></div></form>`;
 }
@@ -215,7 +215,7 @@ export function useModel(role, name, sure = false) {
     const tested = f.tested;
     const effect = role === "chat"
       ? `${running ? "The chat server starts again on it: runs skip fact extraction for the minute it takes to load." : "The chat server loads it the next time it starts."}`
-      : `${running ? "The embedding server starts again on it, and new articles wait to be grouped while it loads. " : "The embedding server loads it the next time it starts. "}Articles in the window are embedded again on the next run, and Grouping was tuned on ${esc(d.roles.embed.tested)}: another model can group worse until the similarity setting is tuned for it.`;
+      : `${running ? "The grouping model starts again on it, and new articles wait to be grouped while it loads. " : "The grouping model loads it the next time it starts. "}Articles in the window are embedded again on the next run, and Grouping was tuned on ${esc(d.roles.embed.tested)}: another model can group worse until the similarity setting is tuned for it.`;
     openModal(`<div class="m-head"><h3>${R.use} with ${esc(name)}?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
       <div class="m-body">
         <p style="margin:0">${effect} ${esc(d.roles[role].active || "The current file")} stays in ${esc(d.roles[role].folder)}/.</p></div>
@@ -230,7 +230,7 @@ async function activate(role, name) {
   try {
     const r = await api.post("/api/models/activate", { role, name });
     if (r.restarted) st.srvBusy = { ...st.srvBusy, [role]: { word: "Loading model…", action: "restart", at: Date.now(), posted: true } };
-    toast(R.tone, R.icon, `${role === "chat" ? "Chat" : "Embedding"} model: ${name}`);
+    toast(R.tone, R.icon, `${role === "chat" ? "Chat" : "Grouping"} model: ${name}`);
   } catch (e) { toast("rose", "alert", why(e)); }
   loadModels();
   loadServers();

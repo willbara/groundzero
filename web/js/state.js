@@ -290,7 +290,7 @@ export const VIEWS = [
   { id: "saved", name: "Saved", icon: "bookmark", side: true, group: 0 },
   { id: "coverage", name: "Coverage", icon: "grid", side: true, group: 1 },
   { id: "blind", name: "Blindspots", icon: "blind", side: true, group: 1 },
-  { id: "sources", name: "Sources", icon: "rss", group: 2 },
+  { id: "sources", name: "Feeds", icon: "rss", group: 2 },
   { id: "pipeline", name: "Pipeline", icon: "pipeline", group: 2 },
 ];
 export const hasSide = () => !!VIEWS.find(v => v.id === st.view)?.side;

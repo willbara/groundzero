@@ -1,7 +1,7 @@
 import { bmBtn, fav, linkClose, linkOpen, names, qNote, sThumb, secHead, short, srcLine } from "./common.js";
 import { menu, menuChoice, menuSection } from "./menu.js";
 import { range } from "./settings.js";
-import { FD, S, SM, articles, copyOf, editsOf, feedsOf, inScope, indep, isStory, live, mutedBy, nowMin, scopeFolders, scopeOf, st, stories, storyDataVersion, toneOf, muteHides, showMuted } from "../state.js";
+import { FD, FM, S, SM, articles, copyOf, editsOf, feedsOf, inScope, indep, isStory, live, mutedBy, nowMin, scopeFolders, scopeOf, st, stories, storyDataVersion, toneOf, muteHides, showMuted, words } from "../state.js";
 import { tip } from "../ui.js";
 import { I, esc, fmt, pad2, plural, span } from "../util.js";
 
@@ -85,11 +85,22 @@ export function growth(s, w = 100, h = 26, tip = true) {
   d += ` H${w}`;
   const svg = `<svg class="gspark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="${d} V${h} H0 Z"/><path class="l" d="${d}"/></svg>`;
   if (!tip) return svg;
-  return `<span class="gwrap" data-tip="${esc(`<b>Sources over time</b><span class='m'>1 at ${fmt(s.first)} → ${seen.size} by ${fmt(s.last)}</span>`)}">${svg}</span>`;
+  return `<span class="gwrap" data-tip="${esc(`<b>Feeds over time</b><span class='m'>1 at ${fmt(s.first)} → ${seen.size} by ${fmt(s.last)}</span>`)}">${svg}</span>`;
+}
+/* Stories are grouped inside each folder, so one piece of news can be listed in two of them. A listed story whose
+   headline shares most of its words (at least 3) with one listed in another folder is marked "also in" that folder. */
+function twinsOf(shown) {
+  const out = new Map(), all = [...shown.values()].flat().map(s => ({ s, w: words(s.title) }));
+  for (const a of all) for (const b of all) {
+    if (a.s.folder === b.s.folder || out.has(a.s.id)) continue;
+    const same = [...a.w].filter(x => b.w.has(x)).length;
+    if (same >= 3 && same / Math.min(a.w.size, b.w.size) >= .6) out.set(a.s.id, b.s.folder);
+  }
+  return out;
 }
 export function favStack(s, max) {
   const ids = [...new Set(s.arts.map(a => a.f))];
-  return `<span class="favstack" data-tip="${esc(`<b>${plural(ids.length, "source")}, in order</b><span class='m'>${esc(names(ids))}</span>`)}">${ids.slice(0, max).map(id => fav(id)).join("")}${ids.length > max ? `<span class="more">+${ids.length - max}</span>` : ""}</span>`;
+  return `<span class="favstack" data-tip="${esc(`<b>${plural(ids.length, "feed")}, in order</b><span class='m'>${esc(names(ids))}</span>`)}">${ids.slice(0, max).map(id => fav(id)).join("")}${ids.length > max ? `<span class="more">+${ids.length - max}</span>` : ""}</span>`;
 }
 export function moveTag(s, i, base) {
   if (!base) return "";  // nothing to compare with until two runs have fetched
@@ -122,26 +133,32 @@ export function viewOverview() {
   const chev = s => I("chevD", "chev" + (st.ovOpen.has(s.id) ? " open" : ""));
   // A story's title side opens it in the digest; its other side lists who is reporting, in place.
   const who = s => `data-act="ovexp" data-id="${s.id}" aria-expanded="${st.ovOpen.has(s.id)}"`;
+  const listOf = fo => {
+    let list = ranks.get(fo.id) || [];
+    if (!showMuted()) list = list.filter(s => !mutedBy(s));
+    if (k === "feed") list = list.filter(s => s.feeds.has(id));
+    return list.slice(0, S.ovTop);
+  };
+  const shown = new Map(scopeFolders().map(fo => [fo.id, listOf(fo)]));
+  const twin = twinsOf(shown);
+  const alsoIn = s => twin.has(s.id) ? `<span class="ov-also">also in ${esc(FM[twin.get(s.id)].name)}</span>` : "";
   const main = scopeFolders().map(fo => {
     // The order and each story's movement are fixed as of the last run; both change when the next one finishes.
     const tone = toneOf(fo.id), ranked = ranks.get(fo.id) || [];
     const base = previous ? previous.get(fo.id) || [] : null;
     const move = s => moveTag(s, ranked.indexOf(s), base);  // by its place in the whole folder, whatever is filtered out
-    let list = ranked, muted = list.filter(mutedBy);
-    if (!showMuted()) list = list.filter(s => !mutedBy(s));
-    if (k === "feed") list = list.filter(s => s.feeds.has(id));
-    list = list.slice(0, S.ovTop);
+    const muted = ranked.filter(mutedBy), list = shown.get(fo.id);
     const head = `<div class="sec-head ov-head t-${tone}"><span class="fdot"></span><h2>${esc(fo.name)}</h2></div>`;
-    if (!list.length) return `<section class="ov-sec">${head}<div class="empty">No stories with ${S.minSources} or more sources yet.</div></section>`;
+    if (!list.length) return `<section class="ov-sec">${head}<div class="empty">No stories with ${S.minSources} or more outlets yet.</div></section>`;
     const [lead, ...rest] = list, ln = recentN(lead);
     return `<section class="ov-sec t-${tone}">${head}
       <div class="ov-leadwrap${st.ovOpen.has(lead.id) ? " open" : ""}"><div class="ov-lead t-${tone}" data-act="story" data-id="${lead.id}">${sThumb(lead)}
-        <div class="body"><span class="ov-top">${move(lead)}${heat(lead)}${lead.topic ? `<span>${esc(lead.topic)}</span>` : ""}</span>
+        <div class="body"><span class="ov-top">${move(lead)}${heat(lead)}${lead.topic ? `<span>${esc(lead.topic)}</span>` : ""}${alsoIn(lead)}</span>
           <button type="button" class="h">${esc(lead.title)}</button>
           <button type="button" class="btn sm who" ${who(lead)}>${favStack(lead, 6)}<span class="lbl">Who's reporting</span>${chev(lead)}</button>
           <span class="ov-meta"><span>${srcLine(lead, feedsOf(lead).length)}</span>${sinceTag(lead)}${ln ? `<span><b>+${ln}</b> this hour</span>` : ""}<span>updated ${span(now - lead.last)} ago</span></span>${growth(lead, 200, 34)}</div></div>
         ${st.ovOpen.has(lead.id) ? entries(lead) : ""}</div>
-      ${rest.length ? `<div class="ov-list">${rest.map((s, i) => `<div class="ov-item${st.ovOpen.has(s.id) ? " open" : ""}"><div class="ov-row t-${tone}"><button type="button" class="ov-open" data-act="story" data-id="${s.id}"><span class="ov-bgline">${growth(s, 300, 40, false)}</span><span class="rkcol"><span class="rk">${i + 2}</span><span class="rk-mv">${move(s)}${heat(s)}</span></span><span class="h">${esc(s.title)}<small>${s.topic ? `${esc(s.topic)} · ` : ""}updated ${span(now - s.last)} ago ${sinceTag(s)}</small></span></button><button type="button" class="ov-more" ${who(s)} aria-label="Who's reporting: ${esc(s.title)}">${favStack(s, 5)}${chev(s)}</button></div>${st.ovOpen.has(s.id) ? entries(s) : ""}</div>`).join("")}</div>` : ""}
+      ${rest.length ? `<div class="ov-list">${rest.map((s, i) => `<div class="ov-item${st.ovOpen.has(s.id) ? " open" : ""}"><div class="ov-row t-${tone}"><button type="button" class="ov-open" data-act="story" data-id="${s.id}"><span class="ov-bgline">${growth(s, 300, 40, false)}</span><span class="rkcol"><span class="rk">${i + 2}</span><span class="rk-mv">${move(s)}${heat(s)}</span></span><span class="h">${esc(s.title)}<small>${s.topic ? `${esc(s.topic)} · ` : ""}updated ${span(now - s.last)} ago ${sinceTag(s)}${alsoIn(s)}</small></span></button><button type="button" class="ov-more" ${who(s)} aria-label="Who's reporting: ${esc(s.title)}">${favStack(s, 4)}${chev(s)}</button></div>${st.ovOpen.has(s.id) ? entries(s) : ""}</div>`).join("")}</div>` : ""}
       ${muted.length && !muteHides() ? `<button class="muted-row" data-act="showmuted">${I("mute")}<span>${plural(muted.length, "muted story", "muted stories")}</span><span class="tag">${st.showMuted ? "hide" : "show"}</span></button>` : ""}
     </section>`;
   }).join("");
@@ -149,7 +166,7 @@ export function viewOverview() {
   const artEvs = articles.filter(a => inScope(SM[a.story])).sort((a, b) => b.time - a.time || b.id - a.id).slice(0, 40).map(a => {
     const s = SM[a.story], before = s.arts.filter(x => x.time < a.time || (x.time === a.time && x.id < a.id));
     const n = new Set([...before.map(x => x.f), a.f]).size;
-    const verb = !before.length ? (isStory(s) ? "started a story" : "new story") : before.some(x => x.f === a.f) ? "follow-up" : `joined · <span class="k">${n} sources</span>`;
+    const verb = !before.length ? (isStory(s) ? "started a story" : "new story") : before.some(x => x.f === a.f) ? "follow-up" : `joined · <span class="k">${n} feeds</span>`;
     return { t: a.time, html: `<button class="ev t-${toneOf(s.folder)}${a.id === st.freshArt && !a.edits ? " fresh" : ""}" data-act="story" data-id="${s.id}"><span class="t">${fmt(a.time)}</span>${fav(a.f, "sm")}<span class="what"><b>${esc(short(FD[a.f].name))}</b> ${verb}</span><span class="h">${esc(before.length ? s.title : a.h)}</span></button>` };
   });
   const evs = [...editEvs, ...artEvs].sort((a, b) => b.t - a.t).slice(0, 40).map(x => x.html).join("");

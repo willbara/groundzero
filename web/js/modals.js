@@ -7,7 +7,7 @@ import { articleText, fav, outLink, qBadge, qLabel, seg, short, thumb } from "./
 import { comparedSources } from "./render/coverage.js";
 import { markText } from "./render/headlines.js";
 import { field, select } from "./render/settings.js";
-import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SM, STATE_URL, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, flushSettings, hasSide, isStory, isoMin, loadText, multi, patchFeed, paywalled, save, savedShown, setSides, st, stories, toneOf, typesIn, words } from "./state.js";
+import { FD, FEEDS, FM, FOLDERS, PAYWALL_HINT, S, SM, STATE_URL, VIEWS, addFeeds, articles, cfgOf, factRows, feedsIn, flushSettings, hasSide, indep, isStory, isoMin, loadText, multi, patchFeed, paywalled, save, savedShown, setSides, st, stories, toneOf, typesIn, words } from "./state.js";
 import { tip, toast } from "./ui.js";
 import { $, I, esc, fmt, plural, safeHref, span } from "./util.js";
 
@@ -35,7 +35,7 @@ export function openArticle(sid, fid, aid) {
     return html + esc(txt.slice(pos));
   };
   openModal(`<div class="m-head">${fav(fid, "lg")}<h3>${esc(f.name)}<div class="tag" style="margin-top:3px">${plural(arts.length, "article")}</div></h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
-    <div class="m-body"><div class="a-legend"><span><i style="background:var(--ok)"></i>source text a kept fact came from</span>${drops.some(d => d.closest) ? '<span><i style="background:var(--err)"></i>closest passage to a quote that wasn\'t there</span>' : ""}</div>
+    <div class="m-body"><div class="a-legend"><span><i style="background:var(--ok)"></i>article text a kept fact came from</span>${drops.some(d => d.closest) ? '<span><i style="background:var(--err)"></i>closest passage to a quote that wasn\'t there</span>' : ""}</div>
       ${arts.map(a => `${thumb(a.img, "a-hero")}<h2 class="article-title" style="font-size:21px;line-height:1.28;margin:0 0 6px">${markUp(a.h)}</h2><div class="tag" style="margin-bottom:12px">${fmt(a.time)} · ${qLabel[a.q]}</div>${articleText(a.text, markUp)}${outLink(a, `${I("ext")}Read the original`, "btn sm")}`).join('<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">')}
       ${drops.map(d => `<div class="warnbox" style="color:var(--err);border-color:color-mix(in oklab,var(--err) 35%,transparent);background:color-mix(in oklab,var(--err) 7%,transparent)">${I("x")}<span>${d.why === "numbers" ? `The quote “${esc(d.q.t)}” lacks a number the fact states` : d.joined ? `The model gave “${esc(d.q.t)}” as one quote. The article has those words in separate parts` : `The model gave “${esc(d.q.t)}” as a quote. The article has no exact copy of it`}, so “${esc(d.t)}” was dropped.</span></div>`).join("")}</div>
     <div class="m-foot"><button class="btn primary" data-act="close">Done</button></div>`);
@@ -74,7 +74,7 @@ export function openFeed(fid) {
       ${field("Treat as paywalled", seg2("paywall", [["auto", "Auto"], ["yes", "Yes"], ["no", "No"]]), c.paywall === "auto" ? (pwAuto ? "Auto: marked" : "Auto: not marked") : "")}
       <h4>Tags</h4>
       ${field("Folder", `<select data-fmeta="${fid}:folder">${FOLDERS.map(fo => `<option value="${fo.id}" ${fo.id === f.folder ? "selected" : ""}>${esc(fo.name)}</option>`).join("")}</select>`)}
-      ${field("Type", `<input type="text" data-fmeta="${fid}:type" value="${esc(f.type)}">`)}
+      ${field("Type", `<input type="text" data-fmeta="${fid}:type" list="feedTypes" value="${esc(f.type)}">${typeList()}`)}
       ${field("Country", `<input type="text" data-fmeta="${fid}:country" value="${esc(f.country)}" maxlength="3">`)}
       ${field("Your tags", `<div class="mute-box">${c.tags.map(t => `<span class="chip plain">${esc(t)}<button data-act="untag" data-f="${fid}" data-w="${esc(t)}" aria-label="Remove ${esc(t)}">${I("x")}</button></span>`).join("")}<input data-tagin="${fid}" placeholder="Add a tag"></div>`)}
     </div>
@@ -111,8 +111,8 @@ export function pickSources(what) {
   const folders = mine ? [fo, ...FOLDERS.filter(f => f !== fo && feedsIn(f.id).length)] : [fo];
   const box = f => `<label><input type="checkbox" value="${f.id}" data-type="${esc(f.type)}" ${chosen.has(f.id) ? "checked" : ""}>${fav(f.id, "sm")}<span>${esc(short(f.name))}</span></label>`;
   const set = (type, label) => `<button class="btn sm" data-act="pickset" data-type="${esc(type)}">${label}</button>`;
-  const quick = mine ? `<div class="pick-tools">${set(":none", "Untick all")}</div>` : `<div class="pick-tools">${mySourcesIn(fo.id).length ? set(":mine", "My sources") : ""}${what === "b" ? set(":rest", "Everyone else") : ""}${typesIn(fo.id).filter(t => feedsIn(fo.id).filter(f => f.type === t).length > 1).map(t => set(t, `All ${esc(t)}`)).join("")}${[...new Set(feedsIn(fo.id).flatMap(f => cfgOf(f.id).tags))].sort().map(t => set(`:tag:${t}`, `Tagged: ${esc(t)}`)).join("")}${set(":none", "Clear")}</div>`;
-  openModal(`<div class="m-head"><h3>${mine ? "Which sources do you read?" : `Side ${what.toUpperCase()} · ${esc(fo.name)}`}</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+  const quick = mine ? `<div class="pick-tools">${set(":none", "Untick all")}</div>` : `<div class="pick-tools">${mySourcesIn(fo.id).length ? set(":mine", "My feeds") : ""}${what === "b" ? set(":rest", "Everyone else") : ""}${typesIn(fo.id).filter(t => feedsIn(fo.id).filter(f => f.type === t).length > 1).map(t => set(t, `All ${esc(t)}`)).join("")}${[...new Set(feedsIn(fo.id).flatMap(f => cfgOf(f.id).tags))].sort().map(t => set(`:tag:${t}`, `Tagged: ${esc(t)}`)).join("")}${set(":none", "Clear")}</div>`;
+  openModal(`<div class="m-head"><h3>${mine ? "Which feeds do you read?" : `Side ${what.toUpperCase()} · ${esc(fo.name)}`}</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
     <div class="m-body pick">${quick}${folders.map(f => `<h4>${esc(f.name)}</h4><div class="pick-grid">${[...feedsIn(f.id)].sort((a, b) => short(a.name).replace(/^The /, "").localeCompare(short(b.name).replace(/^The /, ""))).map(box).join("")}</div>`).join("")}</div>
     <div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="picksave">${I("check")}Save</button></div>`, "wide");
 }
@@ -130,7 +130,7 @@ export function savePick() {
   if (picking.for === "mine") { S.mySources = ids; save(); }
   else {
     const sd = sidesOf(picking.folder), cur = { a: sd.a, b: sd.rest ? "rest" : sd.b };
-    if (!ids.length) { toast("slate", "info", "Pick at least one source"); return; }
+    if (!ids.length) { toast("slate", "info", "Pick at least one feed"); return; }
     const rest = picking.for === "b" && picking.rest && ids.length === feedsIn(picking.folder).length - sd.a.length;
     cur[picking.for] = rest ? "rest" : ids;
     // a source is on one side only: the side just chosen keeps it
@@ -148,7 +148,7 @@ export function pickCoverageSources(folder) {
   const chosen = new Set(comparedSources(folder).map(f => f.id));
   const boxes = [...all].sort((a, b) => short(a.name).localeCompare(short(b.name))).map(f =>
     `<label><input type="checkbox" name="coverage-source" value="${esc(f.id)}"${chosen.has(f.id) ? " checked" : ""}>${fav(f.id, "sm")}<span>${esc(short(f.name))}</span></label>`).join("");
-  openModal(`<div class="m-head"><h3>Compare sources · ${esc(FM[folder].name)}</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
+  openModal(`<div class="m-head"><h3>Compare feeds · ${esc(FM[folder].name)}</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
     <div class="m-body pick"><div class="pick-tools"><button type="button" class="btn sm" data-act="cgsourceall">Select all</button><button type="button" class="btn sm" data-act="cgsourcenone">Clear</button></div>
     <div class="pick-grid">${boxes}</div><p class="note" id="cg-source-note" role="status"></p></div>
     <div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn primary" data-act="cgsourcesave" data-f="${esc(folder)}">${I("check")}Save</button></div>`, "wide");
@@ -158,7 +158,7 @@ export function saveCoverageSources(folder) {
   const checked = new Set([...modal.querySelectorAll('[name="coverage-source"]:checked')].map(i => i.value));
   const all = feedsIn(folder), ids = all.filter(f => checked.has(f.id)).map(f => f.id);
   if (!ids.length) {
-    $("#cg-source-note").textContent = "Select at least one source.";
+    $("#cg-source-note").textContent = "Select at least one feed.";
     return false;
   }
   if (ids.length === all.length) delete S.coverageSources[folder];
@@ -208,12 +208,18 @@ function download(href, said) {
   toast("indigo", "download", said);
 }
 export async function exportConfig() {
-  if (await flushSettings()) download("/api/export", "Exporting settings and sources");
+  if (await flushSettings()) download("/api/export", "Exporting settings and feeds");
 }
-export const exportOPML = () => download("/api/export/opml", "Exporting sources as OPML");
+export const exportOPML = () => download("/api/export/opml", "Exporting feeds as OPML");
 export async function copyDatabase() {
   if (await flushSettings()) download("/api/backup", "Preparing a copy of the database…");
 }
+
+// A feed's type groups the columns on Coverage and sets "typical" on Blindspots, so offer the types already in use
+// and keep their spelling: "newspaper" joins "Newspaper" instead of starting a group of its own.
+const allTypes = () => [...new Set(FEEDS.map(f => f.type).filter(Boolean))].sort();
+export const typeList = () => `<datalist id="feedTypes">${allTypes().map(t => `<option value="${esc(t)}">`).join("")}</datalist>`;
+export const sameType = v => { const t = v.trim(); return allTypes().find(x => x.toLowerCase() === t.toLowerCase()) || t; };
 
 export function addFeedModal(folder) {
   openModal(`<div class="m-head"><h3>Add a feed</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
@@ -221,13 +227,14 @@ export function addFeedModal(folder) {
       ${field("Feed URL", `<input type="text" name="url" required placeholder="https://example.org/rss">`)}${field("Name", `<input type="text" name="name" required placeholder="As it appears in your reader">`)}
       ${FOLDERS.length ? field("Folder", `<select name="folder">${FOLDERS.map(f => `<option value="${f.id}" ${f.id === folder ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select>`)
         : field("Folder", `<input type="text" name="folder_name" required value="News" maxlength="80">`, "Your first folder. Importing OPML makes more.")}
-      ${field("Type", `<input type="text" name="type" placeholder="e.g. Newspaper">`)}${field("Country", `<input type="text" name="country" placeholder="e.g. US" maxlength="3">`)}
+      ${field("Type", `<input type="text" name="type" list="feedTypes" placeholder="e.g. Newspaper">${typeList()}`, "Pick a type in use, or type a new one.")}${field("Country", `<input type="text" name="country" placeholder="e.g. US" maxlength="3">`)}
     </form></div><div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="savefeed">${I("plus")}Add feed</button></div>`);
   $('#feedForm input[name="url"]')?.focus();
 }
 export async function saveFeed() {
   const form = $("#feedForm"); if (!form.reportValidity()) return;
   const d = Object.fromEntries(new FormData(form));
+  if (d.type) d.type = sameType(d.type);
   try {
     const f = await api.post("/api/feeds", d);
     addFeeds([f], FM[f.folder] ? [] : (await api.get(STATE_URL)).folders);
@@ -240,7 +247,7 @@ export async function saveFeed() {
 export function folderModal(id) {
   const fo = id ? FM[id] : null;
   openModal(`<div class="m-head"><h3>${fo ? "Rename folder" : "New folder"}</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
-    <div class="m-body"><form id="folderForm" data-f="${fo ? fo.id : ""}">${field("Name", `<input type="text" name="name" required maxlength="80" value="${fo ? esc(fo.name) : ""}">`, fo ? "" : "It starts empty. Move sources into it from Settings → Folders.")}</form></div>
+    <div class="m-body"><form id="folderForm" data-f="${fo ? fo.id : ""}">${field("Name", `<input type="text" name="name" required maxlength="80" value="${fo ? esc(fo.name) : ""}">`, fo ? "" : "It starts empty. Move feeds into it from Settings → Folders.")}</form></div>
     <div class="m-foot"><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="savefolder">${fo ? "Rename" : "Create folder"}</button></div>`);
   const el = $("#folderForm input"); el?.focus(); el?.select();
 }
@@ -273,7 +280,7 @@ export async function renameFolder(input) {
 async function moveFeeds(ids, to) {
   let n = 0;
   try { for (const id of ids) { await patchFeed(id, { folder: to }); n++; } }
-  catch (e) { toast("rose", "alert", `Moved ${n} of ${plural(ids.length, "source")} · ${refusal(e)}`); }
+  catch (e) { toast("rose", "alert", `Moved ${n} of ${plural(ids.length, "feed")} · ${refusal(e)}`); }
   return n;
 }
 let moving = false;
@@ -286,15 +293,15 @@ export async function movePicked(button) {
   ids.slice(0, n).forEach(id => st.srcPick.delete(id));
   renderAll(true);
   if (n) await refresh();  // stories move with their sources
-  if (n === ids.length) toast(toneOf(to), "folder", `Moved ${plural(n, "source")} to ${FM[to].name}`);
+  if (n === ids.length) toast(toneOf(to), "folder", `Moved ${plural(n, "feed")} to ${FM[to].name}`);
 }
 export function confirmRemoveFolder(id) {
   const n = feedsIn(id).length;
-  const what = n ? `<p style="margin:0 0 12px">Its ${plural(n, "source")} and their articles are kept.</p>${field("Move to", `<select id="rfTo">${FOLDERS.filter(f => f.id !== id).map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join("")}</select>`)}`
-    : `<p style="margin:0">It has no sources, so no articles are deleted.</p>`;
+  const what = n ? `<p style="margin:0 0 12px">Its ${plural(n, "feed")} and their articles are kept.</p>${field("Move to", `<select id="rfTo">${FOLDERS.filter(f => f.id !== id).map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join("")}</select>`)}`
+    : `<p style="margin:0">It has no feeds, so no articles are deleted.</p>`;
   openModal(`<div class="m-head"><h3>Delete the folder ${esc(FM[id].name)}?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
     <div class="m-body">${what}</div>
-    <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-rose" data-act="removefolder" data-f="${id}">${I("trash")}${n ? "Move sources and delete" : "Delete folder"}</button></div>`);
+    <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-rose" data-act="removefolder" data-f="${id}">${I("trash")}${n ? "Move feeds and delete" : "Delete folder"}</button></div>`);
 }
 export async function removeFolder(id, button) {
   const name = FM[id].name, to = $("#rfTo")?.value;
@@ -312,8 +319,8 @@ export async function removeFolder(id, button) {
 export function confirmRemove(fid) {
   const f = FD[fid];
   openModal(`<div class="m-head">${fav(fid, "lg")}<h3>Remove ${esc(f.name)}?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
-    <div class="m-body"><p style="margin:0">This also deletes all of its articles, including any you saved. It can't be undone.</p><p class="note">To stop fetching and keep the articles, pause the source instead.</p></div>
-    <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-rose" data-act="removefeed" data-f="${fid}">${I("trash")}Remove source</button></div>`);
+    <div class="m-body"><p style="margin:0">This also deletes all of its articles, including any you saved. It can't be undone.</p><p class="note">To stop fetching and keep the articles, pause the feed instead.</p></div>
+    <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-rose" data-act="removefeed" data-f="${fid}">${I("trash")}Remove feed</button></div>`);
 }
 export async function removeFeed(fid, button) {
   const name = FD[fid].name;
@@ -337,7 +344,7 @@ export function palette(q) {
   const light = document.documentElement.dataset.theme === "light", themeName = `Switch to ${light ? "dark" : "light"} theme`;
   if (q && hit(themeName)) items.push({ k: "Action", tone: "accent", h: themeName, s: "", act: () => $('[data-act="theme"]').click() });
   FOLDERS.forEach(fo => { if (hit(fo.name)) items.push({ k: "Folder", tone: toneOf(fo.id), h: fo.name, s: plural(feedsIn(fo.id).length, "feed"), act: () => { if (!hasSide()) st.view = "digest"; st.scope = "folder:" + fo.id; renderAll(); } }); });
-  multi().forEach(s => { if (hit(s.title) || hit(s.topic || "")) items.push({ k: "Story", tone: toneOf(s.folder), h: s.title, s: `${s.feeds.size} sources`, act: () => selectStory(s.id) }); });
+  multi().forEach(s => { if (hit(s.title) || hit(s.topic || "")) items.push({ k: "Story", tone: toneOf(s.folder), h: s.title, s: plural(indep(s), "outlet"), act: () => selectStory(s.id) }); });
   // (a story's own headline is left out only where the story itself is listed above)
   if (q) articles.forEach(a => { if (hit(a.h) && !(isStory(SM[a.story]) && a.h === SM[a.story].title)) items.push({ k: "Headline", tone: toneOf(FD[a.f].folder), h: a.h, s: short(FD[a.f].name), act: () => selectStory(a.story) }); });
   if (q) savedShown().forEach(x => { if (hit(x.h) && FD[x.f]) items.push({ k: "Saved", tone: "amber", h: x.h, s: short(FD[x.f].name), act: () => { if (safeHref(x.link)) window.open(safeHref(x.link), "_blank", "noopener"); } }); });

@@ -53,8 +53,8 @@ function settingsCard(fo) {
     field("Name", `<input type="text" data-fname="${fo.id}" value="${esc(fo.name)}" maxlength="80" aria-label="Folder name">`)
     + field("Colour", `<div class="swatches fill">${TONES.map(t => `<button data-act="ftone" data-f="${fo.id}" data-t="${t}" aria-pressed="${toneOf(fo.id) === t}" aria-label="${t}" style="--c:var(--c-${t})"><i></i></button>`).join("")}</div>`)
     + field("Delete", `<button class="btn" data-act="askremovefolder" data-f="${fo.id}" ${stuck ? "disabled" : ""}>${I("trash")}Delete folder</button>`,
-      stuck ? "To delete it, first make another folder for its sources." : n ? "You choose where its sources go." : ""))}${card("Rules",
-    rule("sort", "Source order", SOURCE_SORTS)
+      stuck ? "To delete it, first make another folder for its feeds." : n ? "You choose where its feeds go." : ""))}${card("Rules",
+    rule("sort", "Feed order", SOURCE_SORTS)
     + rule("cutoff", "Importance cutoff", [["", `Default · ${S.cutoff}+`], ...[2, 3, 4, 5, 6, 8].map(v => [v, v + "+"])])
     + rule("schedule", "Schedule", [["", "Default"], ["Every 30 min", "30 min"], ["Hourly", "Hourly"], ["Every 3 hours", "3 hours"]]))}</div>`;
 }
@@ -71,8 +71,8 @@ function sourcesCard(fo) {
   const move = others.length ? `<span class="src-move"><select id="srcTo" aria-label="Move to folder"><option value="">Move to…</option>${others.map(f => `<option value="${f.id}" ${st.srcTo === f.id ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select><button class="btn tone" data-act="srcmove" ${n && st.srcTo ? "" : "disabled"}>Move</button></span>` : "";
   const body = list.length
     ? `<div class="src-bar"><label><input type="checkbox" id="srcAll" ${n === list.length ? "checked" : ""}><span id="srcCount">${pickLabel(n)}</span></label>${move}</div><ul class="src-list">${list.map(item).join("")}</ul>`
-    : `<p class="empty">No sources. Add a feed, or select some in another folder and move them here.</p>`;
-  return card("Sources", body, `<span class="pmeta">${plural(list.length, "feed")}</span><button class="btn sm" data-act="addfeed" data-f="${fo.id}">${I("plus")}Add feed</button>`);
+    : `<p class="empty">No feeds. Add one, or select some in another folder and move them here.</p>`;
+  return card("Feeds", body, `<span class="pmeta">${plural(list.length, "feed")}</span><button class="btn sm" data-act="addfeed" data-f="${fo.id}">${I("plus")}Add feed</button>`);
 }
 
 const pickLabel = n => n ? `${n} selected` : "Select all";

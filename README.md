@@ -90,7 +90,7 @@ It runs light on modest hardware and makes use of stronger machines. The accurac
 
 ![Headlines, grouped by story](tests/golden/screens_live/headlines.png)
 
-![Sources, with feed health and full-text coverage](tests/golden/screens_live/sources.png)
+![Feeds, with feed health and full-text coverage](tests/golden/screens_live/sources.png)
 
 ![Coverage view](tests/golden/screens_live/coverage.png)
 
@@ -107,7 +107,7 @@ uv sync
 scripts/dev.sh                   # http://127.0.0.1:8000
 ```
 
-Add feeds in **Sources** (or import OPML), or load the example list:
+Add feeds in **Feeds** (or import OPML), or load the example list:
 
 ```sh
 uv run python scripts/add_feeds.py
@@ -228,7 +228,7 @@ This runs the app and both model servers on one Linux host as `systemd --user` s
    curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8082/health
    ```
 
-   Then open http://127.0.0.1:8000 and add sources under **Sources**.
+   Then open http://127.0.0.1:8000 and add feeds under **Feeds**.
 
 **Other machines.** The app listens on `127.0.0.1` only. To reach it from the network, set both of these in `.env` (read by the services, never committed):
 

@@ -22,7 +22,7 @@ export function estimate() {
   const q = live().filter(s => indep(s) >= cutoffOf(s.folder)).sort(rankCmp), take = q.slice(0, S.cap);
   const arts = take.reduce((n, s) => n + Math.min(s.feeds.size, 6), 0), per = secPerArticle();
   const cost = S.provider === "api_server" ? `, roughly <b>${(Math.round(arts * (S.trunc + 1500) / 1000) * 1000).toLocaleString("en-US")}</b> tokens` : per ? `, roughly <b>${durStr(arts * per)}</b>` : "";
-  return `<b>${plural(q.length, "story", "stories")}</b> ${q.length === 1 ? "has" : "have"} enough sources. A run reads up to <b>${take.length}</b>: about <b>${plural(arts, "article")}</b>${cost}.`;
+  return `<b>${plural(q.length, "story", "stories")}</b> ${q.length === 1 ? "has" : "have"} enough outlets. A run reads up to <b>${take.length}</b>: about <b>${plural(arts, "article")}</b>${cost}.`;
 }
 // The model an API server runs: where article text goes, said before it is chosen and while it is in use
 const API_GOES = {
@@ -96,7 +96,7 @@ export const field = (label, ctl, hint = "", labelTools = "") => {
   return `<div class="field">${lab}<div class="ctl" role="group" aria-labelledby="${id}"${hint ? ` aria-describedby="${id}-help"` : ""}>${ctl}</div>${hint ? `<div class="hint" id="${id}-help">${hint}</div>` : ""}</div>`;
 };
 export const select = (k, opts) => `<select data-set="${k}">${opts.map(o => `<option ${String(S[k]) === String(o) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
-export const SHOW = { minSources: v => `${v}+`, trunc: v => `${v} tok`, cutoff: v => `${v}+ sources`, cap: v => `${v}/run`, sim: v => (+v).toFixed(3), glow: v => Math.round(v * 100) + "%", uiScale: v => `${v}%` };
+export const SHOW = { minSources: v => `${v}+`, trunc: v => `${v} tok`, cutoff: v => `${v}+ outlets`, cap: v => `${v}/run`, sim: v => (+v).toFixed(3), glow: v => Math.round(v * 100) + "%", uiScale: v => `${v}%` };
 // --p is how far along the value is: the track is drawn from it (styles.css), not left to the browser
 export const rangeFill = (v, min, max) => `${Math.round((v - min) / (max - min) * 1000) / 10}%`;
 export const range = (k, min, max, step, label, hint = true) => `<div class="range"><input type="range" data-set="${k}"${label ? ` aria-labelledby="${fieldId(label)}"${hint ? ` aria-describedby="${fieldId(label)}-help"` : ""}` : ""} min="${min}" max="${max}" step="${step}" value="${S[k]}" style="--p:${rangeFill(S[k], min, max)}"><output data-out="${k}">${SHOW[k](S[k])}</output></div>`;
@@ -209,7 +209,7 @@ const apChoice = (label, k, hint, opts = AP_OPTIONS[k]) => apField(label, k, seg
 /* ── Settings is one page: sections of rows, grouped by what you're trying to do. A search above them finds a row by
    its name, choices or description. Rows for tuning the pipeline are marked Advanced and stay hidden until asked for. What you
    manage rather than set (folders, model servers, backups, lists of stories) opens as a page of its own. ── */
-const adv = html => html.replace('<div class="field"', '<div class="field adv"');
+const adv = html => html.replace(/class="field\b/, 'class="field adv');  // the first .field is the row itself: a div, or a drill button
 const drill = (sub, label, hint, value = "", act = "setsub") => `<button type="button" class="field drill" data-act="${act}" ${act === "view" ? `data-v="${sub}"` : `data-val="${sub}"`}><span class="lab">${label}</span><span class="ctl"><span class="drill-v">${value}</span>${I("chevR")}</span>${hint ? `<span class="hint">${hint}</span>` : ""}</button>`;
 const sec = (id, title, desc, body, extra = "", cls = "", lead = "") => `<section class="sp-sec" id="set-${id}" data-sec="${id}" aria-labelledby="set-${id}-h"><header class="sp-head"><h2 id="set-${id}-h">${title}</h2>${desc ? `<p>${desc}</p>` : ""}</header>${lead}<div class="panel sp-card ${cls}">${body}</div>${extra}</section>`;
 // a panel shown in full under a section's settings, with an address of its own (#settings/servers)
@@ -243,7 +243,7 @@ const readingSec = () => sec("reading", "Reading", "",
   `<div class="sp-extra">${previewPanel()}</div>`, "ap-controls");
 const storiesSec = () => sec("stories", "Stories", "",
   field("Rolling window", segSet("window", [[48, "48 hours"], [72, "72 hours"]]))
-  + field("Minimum sources", range("minSources", 2, 10, 1, "Minimum sources"), "Copies count once.")
+  + field("Outlets for a story", range("minSources", 2, 10, 1, "Outlets for a story"), "Copies, and feeds from one publisher, count once.")
   + field("Overview ranking", segSet("ovRank", OV_RANKS.map(r => [r[0], r[1]])))
   + field("Stories per folder", segSet("ovTop", [5, 10, 15, 20].map(n => [n, n])))
   + field("Digest order", `<select data-set="digestSort" aria-label="Digest order">${SORTS.map(([id, label]) => `<option value="${id}"${S.digestSort === id ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`)
@@ -261,7 +261,7 @@ function alertsSec() {
   const perm = "Notification" in window ? Notification.permission : "unsupported", hits = alerting().length, muted = mutedStories().length;
   return sec("alerts", "Alerts & muting", "",
     field("Watch for", `<div class="mute-box">${chips(S.alerts, "unalert", "Stop watching")}<input id="alertIn" placeholder="${S.alerts.length ? "Add a word or phrase" : "Add a word or phrase, e.g. Fed"}" aria-label="Watch for a word or phrase"></div>`, "Matches whole words in headlines.")
-    + field("Outlets needed", segSet("alertMin", [2, 3, 5, 8].map(v => [v, `${v}+`])), "How many must carry a story before it alerts.")
+    + field("Outlets before an alert", segSet("alertMin", [2, 3, 5, 8].map(v => [v, `${v}+`])), "How many outlets must carry a matching story.")
     + field("Desktop notifications", `<button class="switch" role="switch" aria-checked="${!!S.alertDesktop}" data-act="alertdesk" aria-label="Desktop notifications"></button>${perm === "denied" ? `<span class="tag sp-bad">Blocked by the browser</span>` : ""}`, "Only while this page is open in the background.")
     + drill("matches", "Stories matching your alerts", "", hits ? plural(hits, "story", "stories") : "None")
     + field("Muted words", `<div class="mute-box">${chips(S.mute, "unmute", "Unmute")}<input id="muteIn" placeholder="${S.mute.length ? "Add a word or phrase" : "Add a word or phrase, e.g. GTA"}" aria-label="Mute a word or phrase"></div>`)
@@ -272,10 +272,12 @@ function alertsSec() {
 // A fetching limit: "Default" is whatever the server's config says, shown beside it.
 const limit = (label, k, values, show = v => v) => field(label, `<select data-set="${k}" aria-label="${label}">${[0, ...values].map(v => `<option value="${v}" ${S[k] === v ? "selected" : ""}>${v ? show(v) : `Default · ${show(D.fetchDefaults?.[k] ?? "–")}`}</option>`).join("")}</select>`);
 const seconds = v => `${v} s`;
-const sourcesSec = () => sec("sources", "Sources & fetching", "",
-  drill("folders", "Folders", "", `${plural(FOLDERS.length, "folder")} · ${plural(FEEDS.length, "source")}`)
-  + field("Fetch feeds", select("schedule", ["Every 30 min", "Hourly", "Every 3 hours"]), nextFetch())
-  + field("Mark a source stale after", segSet("staleAfter", [[24, "1 day"], [48, "2 days"], [168, "7 days"], [336, "14 days"]]))
+const sourcesSec = () => sec("sources", "Feeds & fetching", "",
+  drill("folders", "Folders", "", `${plural(FOLDERS.length, "folder")} · ${plural(FEEDS.length, "feed")}`)
+  + (D.scheduler === false
+    ? field("Fetch feeds", `<span class="ctl-say">Only when you press Run now</span>`, "Automatic fetching is turned off in the server's settings.")
+    : field("Fetch feeds", select("schedule", ["Every 30 min", "Hourly", "Every 3 hours"]), nextFetch()))
+  + field("Mark a feed stale after", segSet("staleAfter", [[24, "1 day"], [48, "2 days"], [168, "7 days"], [336, "14 days"]]))
   + field("Full text", segSet("fulltext", [["own", "Open article pages"], ["feed", "Feed only"]]))
   + field("Headline pictures", toggle("headlineImages", "Headline pictures"))
   + `<h3 class="adv-head">Advanced</h3>`
@@ -303,7 +305,7 @@ function modelSec() {
     providerField(d)
     + (d ? extractFrom(d) : "")
     + field("Extract facts", select("extractEvery", ["Every fetch", "Hourly", "Every 3 hours", "Every 6 hours", "Twice a day"]), nextExtraction())
-    + field("Importance cutoff", range("cutoff", 2, 8, 1, "Importance cutoff", false))
+    + field("Outlets before extracting", range("cutoff", 2, 8, 1, "Outlets before extracting", false), "Stories with fewer get counts only, no facts.")
     + field("Stories per run", range("cap", 1, 30, 1, "Stories per run", false))
     + `<div class="est" id="est">${estimate()}</div>`
     + (d?.managed && S.provider !== "api_server" ? field("Chat server", segSet("chatServer", [["always", "Always on"], ["runs", "Only for runs"]]), "Only for runs frees its memory in between.") : "")
@@ -430,9 +432,9 @@ const dataSec = () => {
   return sec("data", "Data & backups", "",
     field("Keep saved articles", toggle("keepSaved", "Keep saved articles"), "Off: bookmarks leave Saved after the rolling window.")
     + field("Delete old articles", segSet("deleteAfter", [[0, "Never"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Deleted for good at the next fetch, with run history that old. Bookmarked stories stay.")
-    + field("Import sources", fileButton("opmlIn", ".opml,.xml,text/xml"), "An OPML file. Duplicates are skipped.")
-    + field("Export sources", download("exportopml", "Export OPML"))
-    + field("Export settings", download("export", "Export JSON"), "Includes folders, sources and bookmarks.")
+    + field("Import feeds", fileButton("opmlIn", ".opml,.xml,text/xml"), "An OPML file. Duplicates are skipped.")
+    + field("Export feeds", download("exportopml", "Export OPML"))
+    + field("Export settings", download("export", "Export JSON"), "Includes folders, feeds and bookmarks.")
     + field("Restore", fileButton("restoreIn", ".json,application/json"), "From a JSON export. You see the changes first.")
     + field("Database copy", download("dbcopy", "Download copy"), "Everything but pictures.")
     + field("Developer tools", toggle("developerTools", "Developer tools"), "Model speeds, server logs and extra checks.")
@@ -448,7 +450,7 @@ const matchesSub = () => listPage(alerting().map(s => storyLine(s, "mutestory", 
 const mutedSub = () => listPage(mutedStories().map(s => storyLine(s, "unmutestory", "Unmute")), "Mute one story from its page in the Digest.");
 const groupingSub = () => { if (!st.groupHealth) loadGroupHealth(); return `<section class="panel"><header><h3>Over the last 30 days</h3><button type="button" class="btn sm ghost" data-act="grouphealth">Refresh</button></header><div id="group-health">${groupHealthBody()}</div></section>`; };
 
-const SECTIONS = [["appearance", "Appearance", appearanceSec], ["reading", "Reading", readingSec], ["stories", "Stories", storiesSec], ["alerts", "Alerts & muting", alertsSec], ["sources", "Sources & fetching", sourcesSec], ["model", "Model & facts", modelSec], ["data", "Data & backups", dataSec]];
+const SECTIONS = [["appearance", "Appearance", appearanceSec], ["reading", "Reading", readingSec], ["stories", "Stories", storiesSec], ["alerts", "Alerts & muting", alertsSec], ["sources", "Feeds & fetching", sourcesSec], ["model", "Model & facts", modelSec], ["data", "Data & backups", dataSec]];
 const SUBS = {
   folders: ["Folders", "sources", () => viewFolders()], muted: ["Muted stories", "alerts", mutedSub], matches: ["Stories matching your alerts", "alerts", matchesSub],
   grouping: ["Grouping reports", "stories", groupingSub],

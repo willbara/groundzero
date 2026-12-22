@@ -143,7 +143,7 @@ export function useBuild(p, id, sure = false) {
   const b = id ? d.installed.find(x => x.id === id) : { ...pr.default, tag: label(pr.default) };
   if (!b) return;
   if (!sure) {
-    const running = st.servers?.services.filter(s => s.profile === p && (s.health?.ok || s.health?.state === "loading")).map(s => s.id === "chat" ? "chat" : "embedding") || [];
+    const running = st.servers?.services.filter(s => s.profile === p && (s.health?.ok || s.health?.state === "loading")).map(s => s.id === "chat" ? "chat" : "grouping") || [];
     const effect = running.length ? `The ${running.join(" and ")} server${running.length > 1 ? "s start" : " starts"} again on it: runs skip that work for the minute it takes to load. If one won't start, the build you have now comes back.`
       : `The ${SIDE[p]} servers use it the next time they start.`;
     openModal(`<div class="m-head"><h3>Run the ${SIDE[p]} side on ${esc(b.tag || label(b))}?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>

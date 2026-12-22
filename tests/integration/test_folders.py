@@ -307,7 +307,7 @@ def test_folders_are_managed_from_settings(world):
             assert page.inner_text("#srcCount") == "2 selected"
             page.select_option("#srcTo", games)
             go.click()
-            toasted("Moved 2 sources to Play")
+            toasted("Moved 2 feeds to Play")
             assert where() == {"a": games, "b": games, "c": "tech"} and rows() == []
             assert story_folders(db)["s-shared"] == games
 

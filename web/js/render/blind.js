@@ -38,8 +38,8 @@ export function sidesOf(folder) {
   return { a, b: list, rest: b === "rest" };
 }
 const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
-const sideName = (folder, ids, rest, side) => rest ? "Everyone else" : ids.length === 1 ? nm(ids[0]) : !ids.length ? "No sources"
-  : sameSet(ids, mySourcesIn(folder)) ? "My sources" : `Group ${side} (${ids.length})`;
+const sideName = (folder, ids, rest, side) => rest ? "Everyone else" : ids.length === 1 ? nm(ids[0]) : !ids.length ? "No feeds"
+  : sameSet(ids, mySourcesIn(folder)) ? "My feeds" : `Group ${side} (${ids.length})`;
 
 /* ── a story's row: its headline, who ran it first, and a dot per source on the other side (lit: ran it). Opening it
    shows the closest headline the first side did run, and where to read it. ── */
@@ -83,7 +83,7 @@ function folderPicker(fo) {
   if (folders.length < 2 || scopeOf().k !== "all") return `<b class="bs-in">${esc(fo.name)}</b>`;
   return menu({ key: "bl-folder", label: esc(fo.name), body: menuSection("", folders.map(f => menuChoice({ act: "blfolder", val: f.id, on: f.id === fo.id, label: esc(f.name) })).join("")) });
 }
-const modeSwitch = () => seg("bltab", st.blTab === "map" ? "map" : "compare", [["compare", "Blindspots"], ["map", "Source map"]], "round bs-mode");
+const modeSwitch = () => seg("bltab", st.blTab === "map" ? "map" : "compare", [["compare", "Blindspots"], ["map", "Overlap map"]], "round bs-mode");
 // share of the stories a set of sources ran; null when none of them is being heard from
 const rateOf = (ids, list) => { const on = ids.filter(hasData); return on.length && list.length ? list.filter(s => ranBy(s, on).length).length / list.length : null; };
 const avgRate = (ids, list) => { const r = ids.map(id => rateOf([id], list)).filter(x => x !== null); return r.length ? r.reduce((a, b) => a + b, 0) / r.length : null; };
@@ -98,8 +98,8 @@ function summary(fo, sd, names, list) {
   // three tiles: side A, outlets of its kind, side B; each glows in its side's colour
   const stat = (k, label, v, sub) => v === null ? "" : `<div class="bs-stat k-${k}"><span class="lab">${label}</span><b>${P(v)}</b><span class="meter"><i style="width:${P(v)}"></i></span><small>${sub}</small></div>`;
   const nB = sd.b.filter(hasData).length;
-  return `<p class="bs-say"><b>${esc(names[0])}</b> ran ${ran} of the ${list.length} ${esc(fo.name)} stories that ${S.minSources} or more sources reported${vs}.</p>
-    <div class="bs-stats">${stat("a", esc(names[0]), a, `ran ${ran} of ${list.length}`)}${peer !== null ? stat("peer", `Typical ${esc(one.type.toLowerCase())}`, peer, `average of ${plural(peers.length, esc(one.type.toLowerCase()))}`) : ""}${stat("b", sd.rest ? "Everyone else" : esc(names[1]), bAvg, `average of ${plural(nB, "source")}`)}</div>`;
+  return `<p class="bs-say"><b>${esc(names[0])}</b> ran ${ran} of the ${list.length} ${esc(fo.name)} stories that ${S.minSources} or more outlets reported${vs}.</p>
+    <div class="bs-stats">${stat("a", esc(names[0]), a, `ran ${ran} of ${list.length}`)}${peer !== null ? stat("peer", `Typical ${esc(one.type.toLowerCase())}`, peer, `average of ${plural(peers.length, esc(one.type.toLowerCase()))}`) : ""}${stat("b", sd.rest ? "Everyone else" : esc(names[1]), bAvg, `average of ${plural(nB, "feed")}`)}</div>`;
 }
 // the stories, split four ways: a bar whose parts are sized by count, and a chip for each part with its count
 function split(g, names, cur) {
@@ -109,15 +109,15 @@ function split(g, names, cur) {
 }
 // beside the list: who else skipped these stories, and who ran them
 function sidePanels(fo, sd, names, list) {
-  if (!list.length) return `<section class="panel bs-aside"><h3>Skip the same stories</h3><p class="note">${esc(names[0])} ran every story ${esc(names[1])} ran, so there's nothing to compare here.</p></section>`;
+  if (!list.length) return `<section class="panel bs-aside"><h3>Also didn't run them</h3><p class="note">${esc(names[0])} ran every story ${esc(names[1])} ran, so there's nothing to compare here.</p></section>`;
   // sources with too few articles to compare would top "skip" by publishing little
   const count = {}; articles.forEach(a => { count[a.f] = (count[a.f] || 0) + 1; });
   const others = feedsIn(fo.id).map(f => f.id).filter(id => !sd.a.includes(id) && hasData(id) && (count[id] || 0) >= FEW_ARTICLES);
   const share = id => list.filter(s => s.feeds.has(id)).length / list.length;
   const ranked = others.map(id => [id, share(id)]);
   const row = ([id, v], skip) => `<button type="button" class="bs-peer" data-act="blsource" data-f="${id}">${fav(id, "sm")}<span class="nm">${esc(nm(id))}</span><span class="meter"><i style="width:${P(skip ? 1 - v : v)}"></i></span><b>${P(skip ? 1 - v : v)}</b></button>`;
-  return `<section class="panel bs-aside"><h3>Skip the same stories</h3><p class="note">Of the ${list.length} ${esc(names[0])} didn't run, the share each of these didn't run either.</p>${[...ranked].sort((x, y) => x[1] - y[1]).slice(0, 5).map(r => row(r, true)).join("")}</section>
-    <section class="panel bs-aside"><h3>Cover what ${esc(names[0])} skips</h3><p class="note">The share of those ${list.length} each of these ran.</p>${[...ranked].sort((x, y) => y[1] - x[1]).slice(0, 5).map(r => row(r, false)).join("")}</section>`;
+  return `<section class="panel bs-aside"><h3>Also didn't run them</h3><p class="note">Of the ${list.length} ${esc(names[0])} didn't run, the share each of these didn't run either.</p>${[...ranked].sort((x, y) => x[1] - y[1]).slice(0, 5).map(r => row(r, true)).join("")}</section>
+    <section class="panel bs-aside"><h3>Ran what ${esc(names[0])} didn't</h3><p class="note">The share of those ${list.length} each of these ran.</p>${[...ranked].sort((x, y) => y[1] - x[1]).slice(0, 5).map(r => row(r, false)).join("")}</section>`;
 }
 const BL_SORTS = [["reach", "Most reported"], ["newest", "Newest"]];
 function viewCompare(fo) {
@@ -149,7 +149,7 @@ function viewCompare(fo) {
 export const FEW_ARTICLES = 20;  // fewer than this in the window is too little to compare with the rest
 function viewMap(fo) {
   const list = multi(fo.id);
-  if (!list.length) return `<p class="sv-empty">No ${esc(fo.name)} story has ${S.minSources} or more sources yet.</p>`;
+  if (!list.length) return `<p class="sv-empty">No ${esc(fo.name)} story has ${S.minSources} or more outlets yet.</p>`;
   const count = {}; articles.forEach(a => { count[a.f] = (count[a.f] || 0) + 1; });
   const feeds = feedsIn(fo.id).filter(f => hasData(f.id) && (count[f.id] || 0) >= FEW_ARTICLES);
   const kinds = [...new Set(feeds.map(f => f.type))], ids = kinds.flatMap(t => feeds.filter(f => f.type === t).map(f => f.id));
@@ -164,9 +164,9 @@ function viewMap(fo) {
   const peerRow = ({ f, v, p }) => { const d = Math.round((v - p) * 100); return `<button type="button" class="bs-pr" data-act="blsource" data-f="${f.id}">${fav(f.id, "sm")}<span class="nm"><b>${esc(nm(f.id))}</b><small>${esc(f.type)}</small></span><span class="bs-track"><i style="width:${P(v)}"></i><em style="left:${P(p)}" aria-hidden="true"></em></span><b class="v">${P(v)}</b><span class="d${d > 8 ? " hi" : ""}">${d > 0 ? "+" : ""}${d} vs its kind</span></button>`; };
   const left = feedsIn(fo.id).filter(f => !ids.includes(f.id));
   return `<div class="bs-map">
-    <section class="panel"><header><h3>Overlap</h3><span class="pmeta">share of stories two sources have in common · brighter is more</span></header>${heat}
-      <p class="note">Pick a square to compare those two sources.</p></section>
-    <section class="panel"><header><h3>Compared with outlets like it</h3></header><p class="note">The share of widely reported stories each source didn't run. The tick is the average for its kind of outlet.</p>${rows.map(peerRow).join("")}
+    <section class="panel"><header><h3>Overlap</h3><span class="pmeta">share of stories two feeds have in common · brighter is more</span></header>${heat}
+      <p class="note">Pick a square to compare those two feeds.</p></section>
+    <section class="panel"><header><h3>Compared with outlets like it</h3></header><p class="note">The share of widely reported stories each feed didn't run. The tick is the average for its kind of outlet.</p>${rows.map(peerRow).join("")}
       ${left.length ? `<p class="note">Not shown: ${esc(left.map(f => nm(f.id)).join(", "))} (no data, or fewer than ${FEW_ARTICLES} articles in this period).</p>` : ""}</section></div>`;
 }
 
@@ -196,10 +196,10 @@ export function blindFolder() {
 }
 export function viewBlind() {
   const fo = blindFolder();
-  if (!fo) return `<div class="empty">No sources yet.</div>`;
+  if (!fo) return `<div class="empty">No feeds yet.</div>`;
   const sd = sidesOf(fo.id), names = [sideName(fo.id, sd.a, false, "A"), sideName(fo.id, sd.b, sd.rest, "B")];
   const head = st.blTab === "map"
-    ? `<div class="bs-sentence"><span>All sources in</span>${folderPicker(fo)}<span>· stories that ${S.minSources} or more sources reported</span></div>`
+    ? `<div class="bs-sentence"><span>All feeds in</span>${folderPicker(fo)}<span>· stories that ${S.minSources} or more outlets reported</span></div>`
     : `<div class="bs-sentence"><span>Compare</span>${picker("a", names[0], sd.a)}<span>with</span>${picker("b", names[1], sd.b)}<span>in</span>${folderPicker(fo)}</div>`;
   return `<div class="bs"><div class="bs-top">${head}${modeSwitch()}</div>${st.blTab === "map" ? viewMap(fo) : viewCompare(fo)}</div>`;
 }

@@ -65,6 +65,7 @@ def state(request: Request, asof: str | None = None,
     sch = getattr(request.app.state, "scheduler", None)
     runner = getattr(request.app.state, "runner", None)
     on = bool(sch and sch.task)
+    out["scheduler"] = on  # False: runs start only from Run now ([server] scheduler, or a frozen-clock database)
     out["nextRun"] = to_iso(sch.next_at) if on and sch.next_at else None  # the next fetch
     out["nextExtract"] = to_iso(sch.extract_at) if on and sch.extract_at else None  # the next whole run of its own
     out["activeRun"] = runner.active if runner else None

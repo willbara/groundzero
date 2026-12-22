@@ -172,7 +172,7 @@ def test_settings_is_one_page_of_sections_in_aligned_rows(pipeline_server, size)
         browser, page, errors = open_page(p, pipeline_server, size)
         open_view(page, "settings")
         page.click("#setAdv")  # every setting, the advanced ones too
-        names = ["Appearance", "Reading", "Stories", "Alerts & muting", "Sources & fetching", "Model & facts", "Data & backups"]
+        names = ["Appearance", "Reading", "Stories", "Alerts & muting", "Feeds & fetching", "Model & facts", "Data & backups"]
         assert page.locator(".sp-head h2").all_inner_texts() == names
         wide = "document.querySelector('#view').scrollWidth - document.querySelector('#view').clientWidth"
         assert page.evaluate(wide) <= 0
@@ -192,7 +192,7 @@ def test_settings_is_one_page_of_sections_in_aligned_rows(pipeline_server, size)
             assert toc.is_hidden()
         # finding a setting leaves only the sections that have it
         page.fill("#setSearch", "timeout")
-        assert page.locator(".sp-sec:visible .sp-head h2").all_inner_texts() == ["Sources & fetching"]
+        assert page.locator(".sp-sec:visible .sp-head h2").all_inner_texts() == ["Feeds & fetching"]
         browser.close()
     assert not errors, errors
 

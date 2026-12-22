@@ -10,13 +10,14 @@ import { toast } from "../ui.js";
 import { $, I, durStr, esc, fmt, plural } from "../util.js";
 
 export const STAGES = [
-  { k: "ingest", name: "Last ingest", now: "Ingest", icon: "rss", tone: "sky" },{ k: "quality", name: "Text quality", icon: "layers", tone: "amber" },
-  { k: "embed", name: "Embed", icon: "cpu", tone: "indigo" }, { k: "cluster", name: "Cluster", icon: "grid", tone: "violet" },
-  { k: "tally", name: "Tally", icon: "hash", tone: "teal" }, { k: "extract", name: "Extract", icon: "zap", tone: "orange", llm: true },
-  { k: "verify", name: "Verify", icon: "shield", tone: "green" }, { k: "diff", name: "Diff", icon: "neq", tone: "pink" },
+  { k: "ingest", name: "New articles", now: "Fetching", icon: "rss", tone: "sky" },{ k: "quality", name: "Article text", icon: "layers", tone: "amber" },
+  { k: "embed", name: "Read to group", icon: "cpu", tone: "indigo" }, { k: "cluster", name: "Stories", icon: "grid", tone: "violet" },
+  { k: "tally", name: "Listed", icon: "hash", tone: "teal" }, { k: "extract", name: "Facts", icon: "zap", tone: "orange", llm: true },
+  { k: "verify", name: "Quotes checked", icon: "shield", tone: "green" }, { k: "diff", name: "Matched", icon: "neq", tone: "pink" },
 ];
 const dash = v => v ?? "–";
 const n = v => typeof v === "number" ? v.toLocaleString("en-US") : v;
+const past = () => S.window % 24 === 0 ? `the past ${plural(S.window / 24, "day")}` : `the past ${S.window} hours`;
 const lastRunOf = () => D.lastRun ? { id: D.lastRun.id, from: isoMin(D.lastRun.started_at), to: D.lastRun.finished_at ? isoMin(D.lastRun.finished_at) : null } : null;
 
 /* ── what each tile counts. src: "run" = the last run's own record; "window" = the articles the page holds now. Each
@@ -25,64 +26,64 @@ const COUNT = {
   ingest() {
     const rs = st.lastRun.stats || {}, r = lastRunOf();
     const rows = r ? articles.filter(a => a.seenMin >= r.from && (r.to == null || a.seenMin <= r.to)).sort((a, b) => b.time - a.time) : [];
-    return { v: dash(rs.new), sub: rs.fetched != null ? `${rs.fetched - (rs.not_modified ?? 0)}/${rs.fetched} feeds changed` : `${totals().healthy} feeds ok`, src: "run",
-      what: "Articles first seen in the last run. A feed that answers 304 Not Modified had nothing new.",
-      note: rs.new != null && rows.length !== rs.new ? `${rows.length} of the ${rs.new} are in the page's ${S.window} h window; the rest were published before it.` : "",
+    return { v: dash(rs.new), sub: rs.fetched != null ? `${rs.fetched - (rs.not_modified ?? 0)} of ${rs.fetched} feeds had news` : `${totals().healthy} feeds working`, src: "run",
+      what: "Articles first seen in the last run. A feed with nothing new since the fetch before counts as unchanged.",
+      note: rs.new != null && rows.length !== rs.new ? `${rows.length} of the ${rs.new} were published in ${past()}; the rest are older.` : "",
       rows: rows.map(a => ({ fid: a.f, t: a.h, m: `${FD[a.f].name} · published ${fmt(a.time)}`, sid: a.story })) };
   },
   quality() {
     const q = { F: 0, P: 0, T: 0 }, by = {};
     articles.forEach(a => { q[a.q]++; (by[a.f] ||= { F: 0, P: 0, T: 0 })[a.q]++; });
-    const rows = Object.entries(by).map(([f, c]) => ({ fid: f, t: FD[f].name, m: `${c.F} full · ${c.P} part · ${c.T} teaser`, n: c.F + c.P + c.T, k: c.P + c.T }))
+    const rows = Object.entries(by).map(([f, c]) => ({ fid: f, t: FD[f].name, m: `${c.F} full · ${c.P} partial · ${c.T} teaser`, n: c.F + c.P + c.T, k: c.P + c.T }))
       .sort((a, b) => b.k - a.k || b.n - a.n);
     const all = q.F + q.P + q.T || 1;
-    return { v: `${Math.round(q.F / all * 100)}% full`, sub: `${n(q.F)} · ${n(q.P)} part · ${n(q.T)} teaser`, src: "window",
-      what: "Every article in the window by how much of its text was got: the full text, part of it, or only the feed's teaser. Outlets with the most part or teaser first.",
+    return { v: `${Math.round(q.F / all * 100)}%`, sub: `full text · ${n(q.P)} partial · ${n(q.T)} teaser`, src: "window",
+      what: `Every article from ${past()} by how much of its text the app has: the full text, part of it, or only the feed's teaser. Feeds with the most partial or teaser first.`,
       rows };
   },
   embed() {
     const rs = st.lastRun.stats || {};
-    const lines = [["Embedded", dash(rs.embedded)], ["Calls", dash(rs.embed_calls)], ["Per article", rs.embedded ? `${Math.round(rs.embed_ms / rs.embedded)} ms` : "–"], ["Model", esc(D.llm?.embed_name || "–")]];
-    return { v: dash(rs.embedded), sub: esc((D.llm?.embed_name || "").replace(/-spm$/, "")), src: "run",
-      what: "Articles turned into vectors by the embedding model in the last run, so alike ones can be grouped. An article is embedded once; later runs reuse it.",
+    const lines = [["Read", dash(rs.embedded)], ["Requests", dash(rs.embed_calls)], ["Per article", rs.embedded ? `${Math.round(rs.embed_ms / rs.embedded)} ms` : "–"], ["Model", esc(D.llm?.embed_name || "–")]];
+    return { v: dash(rs.embedded), sub: "articles ready to group", src: "run",
+      what: "Articles the grouping model read in the last run, so similar ones can be put in one story. Each article is read once; later runs reuse it.",
       stats: lines, rows: [] };
   },
   cluster() {
     const all = live(), t = totals(), min = S.minSources;
     const band = [["One outlet", s => indep(s) < 2], [`2 to ${min - 1} outlets`, s => indep(s) >= 2 && indep(s) < min], [`${min}+ outlets`, s => indep(s) >= min]];
-    return { v: n(all.length), sub: `${n(t.copies)} ${t.copies === 1 ? "copy" : "copies"} grouped`, src: "window",
-      what: "Stories in the window: articles grouped by meaning and shared rare words. A story of one article counts too. Copies are near-identical articles, counted once.",
+    return { v: n(all.length), sub: `${n(t.copies)} ${t.copies === 1 ? "copy" : "copies"} counted once`, src: "window",
+      what: `Stories from ${past()}: articles grouped by meaning and the names they share. A story of one article counts too. Copies are near-identical articles, counted once.`,
       rows: band.map(([label, f]) => { const k = all.filter(f).length; return { t: label, m: `${(k / (all.length || 1) * 100).toFixed(0)}% of stories`, n: k }; }) };
   },
   tally() {
     const list = multi();
-    return { v: n(list.length), sub: `${S.minSources}+ sources · no model`, src: "window",
+    return { v: n(list.length), sub: `stories with ${S.minSources}+ outlets`, src: "window",
       what: `Stories with ${S.minSources} or more independent outlets: the ones the page lists, in the page's order. Counting needs no model.`,
       rows: list.map(s => ({ t: s.title, m: `${indep(s)} outlets · ${plural(s.arts.length, "article")}`, sid: s.id })) };
   },
   extract() {
     const list = live().filter(s => s.tier === "B");
-    return { v: llmOn() ? n(list.length) : "off", sub: llmOn() ? esc(modelName()) : "model off", src: "window",
-      what: `Stories at the importance cutoff (${S.cutoff}+ outlets) that the model reads. A run reads at most ${S.cap}: new ones, or ones whose articles changed.`,
+    return { v: llmOn() ? n(list.length) : "Off", sub: llmOn() ? esc(modelName()) : "the model is off", src: "window",
+      what: `Stories with ${S.cutoff} or more outlets, which the model reads for facts. A run reads at most ${S.cap}: new ones, or ones whose articles changed.`,
       rows: list.map(s => ({ t: s.title, m: `${indep(s)} outlets · ${showFacts(s) ? plural(factStats(s).n, "fact") + " shown" : "waiting for a run"}`, sid: s.id })) };
   },
   verify() {
     const rows = live().map(s => ({ s, f: factStats(s) })).filter(x => x.f.ok + x.f.bad + x.f.moved)
-      .map(({ s, f }) => ({ t: s.title, m: `${f.ok} found · ${f.moved} moved · ${f.bad} dropped`, n: f.ok, moved: f.moved, bad: f.bad, sid: s.id }));
+      .map(({ s, f }) => ({ t: s.title, m: `${f.ok} found · ${f.moved} credited elsewhere · ${f.bad} dropped`, n: f.ok, moved: f.moved, bad: f.bad, sid: s.id }));
     const sum = k => rows.reduce((a, r) => a + r[k], 0);
-    return { v: n(sum("n")), sub: `${sum("moved")} moved · ${sum("bad")} dropped`, src: "window",
-      what: "Quotes the support check found word for word in the article they're credited to. Moved: found in another outlet's article instead. Dropped: found nowhere, so not shown.",
+    return { v: n(sum("n")), sub: `${sum("moved")} credited elsewhere · ${sum("bad")} dropped`, src: "window",
+      what: "Quotes found word for word in the article they're credited to. Credited elsewhere: found in another outlet's article, and credited to it. Dropped: found nowhere, so not shown.",
       rows };
   },
   diff() {
     const rows = live().filter(s => showFacts(s) && s.facts.shared?.length)
       .map(s => ({ t: s.title, m: `“${sourceExcerpt(s.facts.shared[0].lines?.[0]?.t || s.facts.shared[0].t || "")}”${s.facts.shared.length > 1 ? ` and ${s.facts.shared.length - 1} more` : ""}`, n: s.facts.shared.length, sid: s.id }));
-    return { v: n(rows.reduce((a, r) => a + r.n, 0)), sub: "matched groups", src: "window",
-      what: "Groups of sentences from two or more outlets stating the same fact, as the reader's Matched across outlets shows them, after the group check.",
+    return { v: n(rows.reduce((a, r) => a + r.n, 0)), sub: "facts stated by 2+ outlets", src: "window",
+      what: "Sentences from two or more outlets that state the same fact, as a story's Matched across outlets shows them.",
       rows: rows.sort((a, b) => b.n - a.n) };
   },
 };
-const srcTag = src => src === "run" ? (st.lastRun.n ? `Run #${st.lastRun.n}` : "No run yet") : `${S.window} h window`;
+const srcTag = src => src === "run" ? (st.lastRun.n ? "Last run" : "No run yet") : `Past ${S.window % 24 === 0 ? plural(S.window / 24, "day") : `${S.window} hours`}`;
 
 export function stagesHTML() {
   const r = st.run, sel = st.pStage || "ingest";
@@ -128,8 +129,8 @@ export const historyRows = () => (D.runs || []).map(r => {
 function historyPanel() {
   const hist = historyRows();
   return `<section class="panel t-teal s7"><header><h3>${I("clock")}Run history</h3><span class="pmeta">${plural(hist.length, "run")}</span></header>
-    ${hist.length ? `<div class="tbl-wrap"><table class="tbl dense"><thead><tr><th>Run</th><th>At</th><th class="r">New</th><th class="r">Stories</th><th class="r">Read</th><th class="r">Quotes</th><th class="r">Dropped</th><th>Model</th><th>Prompt</th><th class="r">Took</th></tr></thead>
-    <tbody>${hist.map((r, i) => `<tr class="${i === 0 && st.freshRun ? "fresh" : ""}"><td><span class="dot ${r.status}" ${r.note ? `data-tip="${esc(`<b>${esc(r.note)}</b>`)}"` : ""}></span><b>#${r.n}</b></td><td>${r.at}</td><td class="r">${r.newItems}</td><td class="r">${r.stories}</td><td class="r">${r.extracted}</td><td class="r">${r.facts}</td><td class="r">${r.dropped}</td><td class="mdl" title="${esc(r.model)}">${esc(r.model.replace(/-Q\d.*$/, ""))}</td><td>${esc(r.prompt)}</td><td class="r">${r.dur}</td></tr>`).join("")}</tbody></table></div>`
+    ${hist.length ? `<div class="tbl-wrap"><table class="tbl dense"><thead><tr><th>Run</th><th>At</th><th class="r">New</th><th class="r">Stories</th><th class="r">Read</th><th class="r">Quotes</th><th class="r">Dropped</th><th>Model</th>${S.developerTools ? "<th>Prompt</th>" : ""}<th class="r">Took</th></tr></thead>
+    <tbody>${hist.map((r, i) => `<tr class="${i === 0 && st.freshRun ? "fresh" : ""}"><td><span class="dot ${r.status}" ${r.note ? `data-tip="${esc(`<b>${esc(r.note)}</b>`)}"` : ""}></span><b>#${r.n}</b></td><td>${r.at}</td><td class="r">${r.newItems}</td><td class="r">${r.stories}</td><td class="r">${r.extracted}</td><td class="r">${r.facts}</td><td class="r">${r.dropped}</td><td class="mdl" title="${esc(r.model)}">${esc(r.model.replace(/-Q\d.*$/, ""))}</td>${S.developerTools ? `<td>${esc(r.prompt)}</td>` : ""}<td class="r">${r.dur}</td></tr>`).join("")}</tbody></table></div>`
       : `<p class="note" style="margin:0">No runs yet.</p>`}</section>`;
 }
 
@@ -142,6 +143,7 @@ function timingHTML() {
     <div class="split-key"><span><i class="a"></i>Reading ${secs(t.prompt_ms)} s</span><span><i class="b"></i>Writing ${secs(t.gen_ms)} s</span></div>` : ""}`;
 }
 // The model servers as they answer now; Settings → Model starts and restarts them
+const named = m => m ? ` · ${esc(m)}` : "";
 function modelsPanel() {
   const row = (srv, name, role, off) => {
     const state = off ? "off" : srv ? srv.state : "unknown";
@@ -150,8 +152,8 @@ function modelsPanel() {
   };
   const chat = st.llm?.chat, ctx = chat?.ok && chat.n_ctx ? ` · ${chat.n_ctx.toLocaleString()} ctx` : S.provider === "api_server" ? " · API server" : "";
   return `<section class="panel t-orange s5 models"><header><h3>${I("server")}Models</h3><button type="button" class="btn sm ghost" data-act="view" data-v="settings" data-tab="model">${I("settings")}Servers</button></header>
-    ${row(chat, (chat?.ok && chat.model) || D.llm?.chat_name || "Chat model", `Extracts facts${ctx}`, !llmOn())}
-    ${row(st.llm?.embed, (D.llm?.embed_name || "Embedding model").replace(/-spm$/, ""), "Groups articles")}
+    ${row(chat, "Chat model", `Extracts facts${named((chat?.ok && chat.model) || D.llm?.chat_name)}${ctx}`, !llmOn())}
+    ${row(st.llm?.embed, "Grouping model", `Groups articles into stories${named((D.llm?.embed_name || "").replace(/-spm$/, ""))}`)}
     <div class="model-speed">${timingHTML()}</div></section>`;
 }
 export function viewPipeline() {

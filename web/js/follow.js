@@ -29,7 +29,7 @@ export function markSeen(id) { const s = alive(id); if (s && meta[id]) { meta[id
 // What changed between two moments, as short phrases
 function diff(a, b) {
   const out = [], df = b.feeds - a.feeds, da = b.arts - a.arts, de = (b.edits || 0) - (a.edits || 0);
-  if (df > 0) out.push(`+${df} ${df === 1 ? "source" : "sources"}`);
+  if (df > 0) out.push(`+${df} ${df === 1 ? "feed" : "feeds"}`);
   if (b.t !== a.t) out.push("headline changed");
   const extra = da - Math.max(0, df);
   if (extra > 0) out.push(`${extra} new ${extra === 1 ? "article" : "articles"}`);
@@ -41,9 +41,9 @@ export function followRows() {
   syncFollow();
   return S.follow.map(id => {
     const s = alive(id), m = meta[id];
-    if (!s) return { id, gone: true, title: m?.last?.t || m?.base?.t || "A story no longer in the window", feeds: m?.last?.feeds || 0 };
+    if (!s) return { id, gone: true, title: m?.last?.t || m?.base?.t || "", feeds: m?.last?.feeds || 0 };
     const now = snap(s);
-    return { id, s, since: m ? diff(m.base, now) : [], changed: m ? diff(m.seen, now).length > 0 : false };
+    return { id, s, gone: false, since: m ? diff(m.base, now) : [], changed: m ? diff(m.seen, now).length > 0 : false };
   }).sort((a, b) => (a.gone - b.gone) || (b.changed - a.changed) || ((b.s?.last || 0) - (a.s?.last || 0)));
 }
 export const followChanged = () => followRows().filter(r => r.changed).length;

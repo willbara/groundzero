@@ -45,7 +45,7 @@ const foldHead = (folder, shut, tone, title, meta) => `<h2 class="fold-h"><butto
 function toolsHTML() {
   const base = live().filter(s => isStory(s) && inScope(s));
   const n = x => `<span class="n">${x}</span>`;
-  return `<div class="list-tools">${seg("tab", st.tab, [["stories", "Stories"], ["wire", `Wire ${n(st.wire.filter(w => inScope(SM[w.a.story])).length)}`]], "round")}${st.tab === "stories" ? seg("filter", st.filter, [["all", `All ${n(base.length)}`], ["new", `New ${n(base.filter(changeOf).length)}`], ["unread", `Unread ${n(base.filter(s => !st.read.has(s.id)).length)}`]]) + sortMenu() : ""}</div>`;
+  return `<div class="list-tools">${seg("tab", st.tab, [["stories", "Stories"], ["wire", `Live ${n(st.wire.filter(w => inScope(SM[w.a.story])).length)}`]], "round")}${st.tab === "stories" ? seg("filter", st.filter, [["all", `All ${n(base.length)}`], ["new", `New ${n(base.filter(changeOf).length)}`], ["unread", `Unread ${n(base.filter(s => !st.read.has(s.id)).length)}`]]) + sortMenu() : ""}</div>`;
 }
 export function drawList(top = false) {
   const list = $("#dList"), y = top ? 0 : list.scrollTop;
@@ -62,9 +62,9 @@ export function listHTML() {
     const head = foldHead(fo.id, shut, tone, k === "feed" ? `${esc(fo.name)} · ${esc(short(FD[id].name))}` : esc(fo.name), plural(list.length, "story", "stories"));
     if (shut) return `<div class="list-sec shut">${head}</div>`;
     return `<div class="list-sec">${head}
-      ${list.filter(onShow).map(s => cardHTML(s)).join("") || (st.filter !== "all" ? `<div class="empty">No ${st.filter} stories in ${esc(fo.name)}.<br><button class="btn sm" style="margin-top:12px" data-act="filter" data-val="all">Show all</button></div>` : `<div class="empty">No stories with ${S.minSources} or more sources yet.</div>`)}
+      ${list.filter(onShow).map(s => cardHTML(s)).join("") || (st.filter !== "all" ? `<div class="empty">No ${st.filter} stories in ${esc(fo.name)}.<br><button class="btn sm" style="margin-top:12px" data-act="filter" data-val="all">Show all</button></div>` : `<div class="empty">No stories with ${S.minSources} or more outlets yet.</div>`)}
       ${mutedRow(list)}
-      ${singles ? `<button class="more-card t-${tone}" data-act="gosingles" data-scope="${k === "feed" ? st.scope : "folder:" + fo.id}"><b>${singles}</b><span>single-source ${singles === 1 ? "story" : "stories"} in ${esc(fo.name)}</span>${I("chevR")}</button>` : ""}
+      ${singles ? `<button class="more-card t-${tone}" data-act="gosingles" data-scope="${k === "feed" ? st.scope : "folder:" + fo.id}"><b>${singles}</b><span>${singles === 1 ? "story" : "stories"} from one outlet in ${esc(fo.name)}</span>${I("chevR")}</button>` : ""}
     </div>`;
   }).join("");
 }
@@ -113,7 +113,7 @@ export function readerHTML() {
     }
   });
   const tone = toneOf(s.folder), n = s.feeds.size, ind = indep(s), total = feedsOf(s).length, first = s.arts[0];
-  const eyebrow = `<div class="r-eyebrow">${ftag(s.folder)}${s.topic ? `<span>${esc(s.topic)}</span>` : ""}<span>${isStory(s) ? `Story #${rankOf(s)}` : ind >= 2 ? `Under ${S.minSources} sources` : "Single source"}</span></div>`;
+  const eyebrow = `<div class="r-eyebrow">${ftag(s.folder)}${s.topic ? `<span>${esc(s.topic)}</span>` : ""}<span>${isStory(s) ? `Story #${rankOf(s)}` : ind >= 2 ? `Under ${S.minSources} outlets` : "One outlet"}</span></div>`;
   const head = `<button class="btn ghost r-back" data-act="back">${I("back")}Stories</button>${eyebrow}
     <div class="r-head"><div>${readerTitle(s.title)}
       <div class="r-meta"><span>${srcLine(s, total)}</span><span>First at <b>${fmt(s.first)}</b> by ${esc(short(FD[first.f].name))}</span>${s.updated != null ? `<span data-tip="${esc("<b>Last updated</b><span class='m'>The latest of: an article joining or arriving in a fetch, an edit seen, the facts being read, or Refresh.</span>")}">Updated <b>${fmt(s.updated)}</b></span>` : ""}</div>
@@ -123,8 +123,8 @@ export function readerHTML() {
 
   const f = showFacts(s) ? s.facts : null;
   const glance = `<div class="glance">
-    ${kpi("teal", "users", "Sources", `${n}<small>/${total}</small>`, n > 1 ? `${ind} independent` : "")}
-    ${kpi("indigo", "clock", "Pickup", span(s.last - s.first), [s.first, s.last].map(t => fmt(t).replaceAll(" ", "\u00a0")).join(" → "))}
+    ${kpi("teal", "users", "Outlets", ind, `from ${n} of ${total} feeds`)}
+    ${kpi("indigo", "clock", "Reported over", span(s.last - s.first), [s.first, s.last].map(t => fmt(t).replaceAll(" ", "\u00a0")).join(" → "))}
     ${f ? kpi("green", "users", "Matched", f.shared.length, "across outlets") + kpi("violet", "user", "Individual voices", f.unique.length)
         : kpi("slate", "type", "Headlines", s.arts.length) + kpi("green", "layers", "Full text", pct(s.arts.filter(a => a.q === "F").length, s.arts.length) + "%")}
   </div>`;
@@ -135,7 +135,7 @@ export function readerHTML() {
   else if (st.extracting?.id === s.id) modelPart = extractingHTML();
   else if (!llmOn()) modelPart = `<p class="r-tally">${I("info")}<span>Tally only: the model is off, so this story has counts but no facts.</span><button type="button" class="link" data-act="view" data-v="settings" data-tab="model">Model settings</button></p>`;
   else {
-    const why = [ind < cutoffOf(s.folder) ? `Below the ${esc(FM[s.folder].name)} cutoff of ${cutoffOf(s.folder)} sources.` : "", secPerArticle() ? `Extracting takes about ${durStr(Math.min(n, 6) * secPerArticle())}.` : ""].filter(Boolean).join(" ");
+    const why = [ind < cutoffOf(s.folder) ? `Below the ${esc(FM[s.folder].name)} cutoff of ${cutoffOf(s.folder)} outlets.` : "", secPerArticle() ? `Extracting takes about ${durStr(Math.min(n, 6) * secPerArticle())}.` : ""].filter(Boolean).join(" ");
     modelPart = `<div class="callout t-orange r-sec">${I("zap")}<div><h4>Tally only</h4>${why ? `<p>${why}</p>` : ""}</div><button class="btn tone act" data-act="extract" data-id="${s.id}">${I("zap")}Extract facts</button></div>`;
   }
 
@@ -181,8 +181,8 @@ export function summaryPanel(s, sample = false) {
   const open = k => !sample && st.open.has(k);
   if (sm.form !== "written" || S.summaryStyle === "lines") {
     const lines = sm.form === "written" ? sm.sentences.map(x => sm.lines[x.from]) : sm.lines;
-    const note = sm.form === "written" || S.summaryStyle === "lines" ? "Selected source sentences"
-      : "The written summary didn't pass its check against the sources, so these are the outlets' own sentences.";
+    const note = sm.form === "written" || S.summaryStyle === "lines" ? "Sentences from the articles"
+      : "The written summary didn't pass its check against the articles, so these are the outlets' own sentences.";
     const rows = lines.map((l, k) => {
       const key = `${s.id}m${k}`, tag = sample ? "div" : "button";
       const attrs = sample ? "" : ` data-act="fact" data-k="${key}" aria-expanded="${open(key)}"`;
@@ -228,7 +228,7 @@ export function editsPanel(s) {
 }
 export function singleBody(s) {
   const a = s.arts[0];
-  return `<section class="panel t-violet r-sec"><header><h3>${I("user")}One source here: ${esc(FD[a.f].name)}</h3></header>
+  return `<section class="panel t-violet r-sec"><header><h3>${I("user")}Only ${esc(FD[a.f].name)} has this</h3></header>
       <p class="note" style="margin:0 0 14px">${SINGLE_NOTE}</p>
       ${a.text ? articleText(a.cut ? `${a.text} …` : a.text, esc, "r-body-text") : ""}
       ${a.cut ? `<p class="note r-body-status" role="status">Loading article text…</p>` : !a.text ? `<p class="note r-body-status">The feed gave a headline only.</p>` : ""}
@@ -303,13 +303,13 @@ export function factsPanel(s) {
     ? ownRow(`${s.id}u${k}`, r)
     : row(`${s.id}u${k}`, r, `<span class="f-text">${esc(r.t)}</span><span class="f-by">${esc(FD[r.o[0]].name)}</span>`)).join("");
   // a pipeline claim names a speaker only when its sentence shows them speaking; otherwise it just says it is attributed
-  const claimHead = r => `<span class="f-who">${r.who ? `${esc(r.who)}<span class="k">${r.kind === "direct" ? "direct quote" : "attributed"}</span>` : "Attributed"}${S.developerTools && r.moved ? `<span class="moved" data-tip="${esc("<b>Re-attributed by the support check</b><span class='m'>The source presents this as a claim. Its attribution is kept here.</span>")}">moved</span>` : ""}</span>`;
+  const claimHead = r => `<span class="f-who">${r.who ? `${esc(r.who)}<span class="k">${r.kind === "direct" ? "direct quote" : "attributed"}</span>` : "Attributed"}${S.developerTools && r.moved ? `<span class="moved" data-tip="${esc("<b>Re-attributed by the support check</b><span class='m'>The article presents this as a claim. Its attribution is kept here.</span>")}">moved</span>` : ""}</span>`;
   const claims = f.claims.map((r, k) => src
     ? ownRow(`${s.id}c${k}`, r, claimHead(r))
     : row(`${s.id}c${k}`, r, `${claimHead(r)}<span class="f-text${r.kind === "direct" ? " direct" : ""}">${esc(r.t)}</span>${countPill(r.o)}`)).join("");
   const gate = S.developerTools
     ? `<button class="gate-pill" data-act="gate" aria-expanded="${st.gateOpen}" data-tip="${esc("<b>Support check</b><span class='m'>Every quote must exist in the stored text, carry the fact's numbers and keep its attribution. Click for details.</span>")}"><span class="ok">${I("check")}${fs.ok} verified</span>${fs.moved ? `<span class="mv-n">${I("msg")}${fs.moved} re-attributed</span>` : ""}${fs.bad ? `<span class="bad">${I("x")}${fs.bad} dropped</span>` : ""}</button>`
-    : `<span class="tag" title="Checked against the stored article text">${I("check")}Source lines checked</span>`;
+    : `<span class="tag" title="Checked against the stored article text">${I("check")}Checked against the article</span>`;
   const why = d => d.why === "numbers" ? `${d.miss.length > 1 ? "Numbers" : "Number"} not in the quote: ${esc(d.miss.join(", "))}`
     : d.left_out != null ? (/\w/.test(d.left_out) ? `Quote leaves out ${d.left_out.split(/\s+/).length > 1 ? "words" : "a word"}: “${esc(d.left_out)}”` : `Quote leaves out “${esc(d.left_out)}”`)
     : d.joined ? "Quote joins separate passages" : "Quote not found in the article";
@@ -346,7 +346,7 @@ export function factsPanel(s) {
   const tabs = cur ? tabBar(s, "facttab", groups, cur) : "";
   const shown = cur ? `<div class="fact-list t-${cur.tone}" data-group="${cur.k}">${body}</div>` : "";
   return `<section class="panel t-green r-sec"><header><h3>${I("shield")}Facts</h3>${gate}</header>
-    ${empty ? `<p class="note" style="margin:0">Nothing to extract: these feeds only carry headlines and a line of text. A full-text method for these feeds would help (Sources → feed settings).</p>` : ""}
+    ${empty ? `<p class="note" style="margin:0">Nothing to extract: these feeds only carry headlines and a line of text. A full-text method for these feeds would help (Feeds → feed settings).</p>` : ""}
     ${tabs}${shown}</section>${checks}`;
 }
 const tabBar = (s, act, groups, cur) => `<div class="seg fact-tabs" role="group">${groups.map(g => `<button type="button" class="t-${g.tone}" data-act="${act}" data-id="${s.id}" data-val="${g.k}" aria-pressed="${g === cur}">${I(g.icon)}${g.title}<span class="n">${g.list.length}</span></button>`).join("")}</div>`;
@@ -383,16 +383,16 @@ export function factDetail(s, r) {
 }
 
 export function coveragePanel(s) {
-  const tabs = [["sources", "Sources"], ["timeline", "Timeline"], ["missing", "Not covered"]];
+  const tabs = [["sources", "Feeds"], ["timeline", "Timeline"], ["missing", "Not covered"]];
   const all = feedsOf(s);
   let body;
-  if (st.covTab === "timeline") body = timeline(s) + `<div class="legend"><span><i></i>first article from a source</span><span><i class="ring"></i>follow-up from the same source</span></div>`;
+  if (st.covTab === "timeline") body = timeline(s) + `<div class="legend"><span><i></i>first article from a feed</span><span><i class="ring"></i>follow-up from the same feed</span></div>`;
   else if (st.covTab === "missing") body = notCovered(s);
   else {
     const types = typesOf(s);
     const rows = types.map(t => { const list = all.filter(f => f.type === t); return { t, list, on: list.filter(f => s.feeds.has(f.id)).length }; }).sort((a, b) => b.on - a.on || b.list.length - a.list.length);
-    body = `<p class="cov-total"><b>${all.filter(f => s.feeds.has(f.id)).length}</b> of ${plural(all.length, "source")}</p>
-      <div class="cov-rows">${rows.map(r => `<div class="cov-row"><span class="k">${esc(r.t)}</span>${squares(s, r.list, `${r.t}: covered by ${r.on} of ${r.list.length} sources`)}<span class="n">${r.on}/${r.list.length}</span></div>`).join("")}</div>
+    body = `<p class="cov-total"><b>${all.filter(f => s.feeds.has(f.id)).length}</b> of ${plural(all.length, "feed")}</p>
+      <div class="cov-rows">${rows.map(r => `<div class="cov-row"><span class="k">${esc(r.t)}</span>${squares(s, r.list, `${r.t}: covered by ${r.on} of ${r.list.length} feeds`)}<span class="n">${r.on}/${r.list.length}</span></div>`).join("")}</div>
       <div class="legend"><span><i></i>covered</span><span><i class="off"></i>not covered</span><span><i class="nd"></i>no data</span></div>`;
   }
   return `<section class="panel t-teal r-sec"><header><h3>${I("grid")}Coverage</h3><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-act="covtab" data-val="${k}" aria-selected="${st.covTab === k}">${l}</button>`).join("")}</div></header>${body}
@@ -419,12 +419,12 @@ export function timeline(s) {
     const follow = seen.has(a.f); seen.add(a.f);
     g += `<g class="dp" data-tip="${artTip(a)}"><circle class="hit" cx="${cx.toFixed(1)}" cy="${cy}" r="10"/><circle class="pt${follow ? " op" : ""}" cx="${cx.toFixed(1)}" cy="${cy}" r="5"/></g>`;
   });
-  return `<svg class="tl" viewBox="0 0 ${W} ${H}" role="img" aria-label="When each source published">${g}</svg>`;
+  return `<svg class="tl" viewBox="0 0 ${W} ${H}" role="img" aria-label="When each feed published">${g}</svg>`;
 }
 export function notCovered(s) {
   const miss = orderedFeedsOf(s).filter(f => !s.feeds.has(f.id));
   const quiet = miss.filter(f => !noData(f)), nd = miss.filter(noData);
-  if (!miss.length) return `<div class="empty">Every source in ${esc(folderNames(s))} covered this.</div>`;
+  if (!miss.length) return `<div class="empty">Every feed in ${esc(folderNames(s))} covered this.</div>`;
   const by = {}; quiet.forEach(f => { (by[f.type] = by[f.type] || []).push(f); });
   return Object.entries(by).map(([t, list]) => `<div class="nc-row"><span class="tag">${esc(t)}</span><div class="chips">${list.map(f => `<span class="chip">${fav(f.id, "sm")}${esc(f.name)}</span>`).join("")}</div></div>`).join("")
     + (nd.length ? `<div class="nc-row"><span class="tag">Unknown</span><div class="chips">${nd.map(f => `<span class="chip nodata" data-tip="${esc(`<b>${esc(f.name)}</b><span class='m'>${esc(f.note)}. Counted as unknown, not as silence.</span>`)}">${fav(f.id, "sm")}${esc(f.name)}</span>`).join("")}</div></div>` : "");
@@ -436,7 +436,7 @@ export function headlinesPanel(s) {
     const cnt = {}; arts.forEach(a => words(a.h).forEach(w => { cnt[w] = (cnt[w] || 0) + 1; }));
     mark = h => h.split(/(\s+)/).map(p => { const w = p.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "").replace(/['’]s$/, ""); return w.length > 2 && !STOP.has(w) && cnt[w] === 1 ? `<mark>${esc(p)}</mark>` : esc(p); }).join("");
   }
-  return `<section class="panel t-orange r-sec"><header><h3>${I("type")}Headlines</h3><span class="pmeta">${plural(arts.length, "article")}</span>${new Set(s.arts.map(a => a.f)).size >= 2 ? `<button class="chip plain" data-act="compare" data-s="${s.id}">${I("columns")}Compare</button>` : ""}<button class="chip plain${st.distinct ? " on" : ""}" data-act="distinct" data-tip="${esc("<b>Highlight words used in only one headline</b><span class='m'>A plain word count, no LLM</span>")}">Distinct wording</button></header>
+  return `<section class="panel t-orange r-sec"><header><h3>${I("type")}Headlines</h3><span class="pmeta">${plural(arts.length, "article")}</span>${new Set(s.arts.map(a => a.f)).size >= 2 ? `<button class="chip plain" data-act="compare" data-s="${s.id}">${I("columns")}Side by side</button>` : ""}<button class="chip plain${st.distinct ? " on" : ""}" data-act="distinct" data-tip="${esc("<b>Highlight words used in only one headline</b><span class='m'>A plain word count, no LLM</span>")}">Highlight unique words</button></header>
     <div class="heads">${shown.map(a => { const cp = copyOf(s)[a.f]; return `<div class="head-row">${fav(a.f)}<span class="h">${mark(a.h)}</span><span class="by">${esc(FD[a.f].name)} · ${fmt(a.time)}${cp ? ` · <span class="cptag">${I("copy")}copy of ${esc(short(FD[cp].name))}</span>` : ""}${a.edits ? ` · <span class="edtag">${I("edit")}edited</span>` : ""}</span><span class="ra"><button class="ext" data-act="article" data-s="${s.id}" data-o="${a.f}" aria-label="Reading mode" data-tip="${esc("<b>Reading mode</b>")}">${I("book")}</button>${outLink(a, I("ext"), "ext")}</span></div>`; }).join("")}</div>
     ${arts.length > 6 ? `<button class="btn sm ghost show-more" data-act="allheads">${st.allHeads ? "Show fewer" : `Show all ${arts.length}`}</button>` : ""}</section>`;
 }

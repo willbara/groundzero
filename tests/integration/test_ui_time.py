@@ -1,4 +1,4 @@
-"""Times on a story older than today: the Pickup span, day labels, the coverage timeline and the 12-hour setting.
+"""Times on a story older than today: the "Reported over" span, day labels, the coverage timeline and the 12-hour setting.
 
 One fixture story is moved two days back, which is how any live database looks after midnight."""
 from __future__ import annotations
@@ -70,7 +70,7 @@ def test_older_story_times(pipeline_server, pipeline_db, cfg):
         def check(expected):
             open_view(page, "digest")
             page.click(f'.s-card[data-sid="{sid}"]')
-            kpi = page.locator(".glance > *", has_text="Pickup")
+            kpi = page.locator(".glance > *", has_text="Reported over")
             text = " ".join(kpi.inner_text().split())
             assert pickup(first, last) in text and f"{expected[0]} → {expected[1]}" in text, text
             assert f"First at {expected[0]} by" in " ".join(page.locator(".r-meta").inner_text().split())

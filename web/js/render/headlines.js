@@ -7,9 +7,9 @@ import { $, I, esc, fmt, fmtTime, plural } from "../util.js";
 /* ── All headlines: every article in the window. A search box, a Group menu and a Filters menu; filters that are set
    show as chips under the toolbar. The choices are kept in this browser. ── */
 const KEY = "gz-headlines";
-const GROUPS = [["story", "Story", "The story it belongs to, biggest first"], ["feed", "Source", "Each outlet's articles together"], ["hour", "Hour", "The hour it was published"], ["none", "None", "One list, newest first"]];
+const GROUPS = [["story", "Story", "The story it belongs to, biggest first"], ["feed", "Feed", "Each feed's articles together"], ["hour", "Hour", "The hour it was published"], ["none", "None", "One list, newest first"]];
 const TEXT = [["F", "Full text"], ["P", "Partial"], ["T", "Teaser"], ["W", "Paywalled"]];
-const COV = [["any", "Any"], ["one", "Only one source"], ["three", "3 or more sources"]];
+const COV = [["any", "Any"], ["one", "Only one outlet"], ["three", "3 or more outlets"]];
 const ORDER = [["old", "Oldest first"], ["new", "Newest first"]];
 const SHOW = 6;      // a story or source group shows this many articles until opened
 const PAGE = 40;     // groups drawn at a time; moreHeadlines() adds the next lot near the bottom
@@ -128,7 +128,7 @@ function buildList(q, k, view) {
 
 function card(a, q) {
   const s = SM[a.story];
-  return `<div class="fcard t-${toneOf(s.folder)}">${thumb(a.img)}<div class="body">${linkOpen(a.link, "h")}${markText(a.h, q)}${linkClose(a.link)}${previewHTML(a)}<div class="ft"><span>${fmt(a.time)}</span>${label(a)}${s.feeds.size > 1 ? `<button class="chip plain" data-act="story" data-id="${s.id}">In a ${s.feeds.size}-source story</button>` : "<span>only here</span>"}<span class="ft-end">${bmBtn(a)}</span></div></div></div>`;
+  return `<div class="fcard t-${toneOf(s.folder)}">${thumb(a.img)}<div class="body">${linkOpen(a.link, "h")}${markText(a.h, q)}${linkClose(a.link)}${previewHTML(a)}<div class="ft"><span>${fmt(a.time)}</span>${label(a)}${indep(s) > 1 ? `<button class="chip plain" data-act="story" data-id="${s.id}">In a story from ${indep(s)} outlets</button>` : "<span>only here</span>"}<span class="ft-end">${bmBtn(a)}</span></div></div></div>`;
 }
 // only the exceptions are named, in a pill: full text is the normal case
 const label = a => qNote(a.q, a.f);
@@ -144,7 +144,7 @@ function feedRow(a, q, bySource) {
     ${linkOpen(a.link, "h")}${markText(a.h, q)}${linkClose(a.link)}${previewHTML(a)}</div>${bmBtn(a)}</div>`;
 }
 function groupHead(kk, n) {
-  if (st.hlGroup === "story") { const s = SM[kk]; return `<header class="hl-head t-${toneOf(s.folder)}"><span class="fdot"></span><button data-act="story" data-id="${s.id}"><h3>${esc(s.title)}</h3></button><span class="n">${plural(s.feeds.size, "source")} · ${plural(n, "article")}</span></header>`; }
+  if (st.hlGroup === "story") { const s = SM[kk]; return `<header class="hl-head t-${toneOf(s.folder)}"><span class="fdot"></span><button data-act="story" data-id="${s.id}"><h3>${esc(s.title)}</h3></button><span class="n">${plural(indep(s), "outlet")} · ${plural(n, "article")}</span></header>`; }
   if (st.hlGroup === "feed") return `<header class="hl-head t-${toneOf(FD[kk].folder)}">${fav(kk)}<h3 class="sans">${esc(FD[kk].name)}</h3><span class="n">${esc(FD[kk].type || "")}${FD[kk].type ? " · " : ""}${plural(n, "article")}</span></header>`;
   if (st.hlGroup === "hour") return `<header class="hl-head hour"><h3 class="sans">${fmt(kk * 60)} – ${fmtTime(kk * 60 + 60)}</h3><span class="n">${plural(n, "article")}</span></header>`;
   return "";

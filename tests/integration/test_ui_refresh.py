@@ -500,7 +500,7 @@ def test_model_files_show_what_each_file_measured_on_this_machine(pipeline_serve
         assert "not the model file" in row("Other-3B").last.get_attribute("title")
         assert "CPU" in page.locator("#mdlFiles-chat .mf-file", has_text="Other-3B").inner_text()
         assert page.locator(".mf-bench-note").count() == 0
-        assert "No embedding model files yet" in page.locator("#mdlFiles-embed").inner_text()
+        assert "No grouping model files yet" in page.locator("#mdlFiles-embed").inner_text()
         open_view(page, "pipeline")
         assert page.locator("#view").inner_text().count("Model benchmark") == 0
         browser.close()

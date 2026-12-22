@@ -31,10 +31,10 @@ export function viewSources() {
       ${num("sr-stories", inStories, "in stories")}
       <span class="sr-text" data-tip="${esc(mix)}"><span class="qbar">${["F", "P", "T"].filter(k => mq[k]).map(k => `<i class="${k}" style="flex:${mq[k]}"></i>`).join("")}</span><span class="sr-pct u">${full} full text</span></span>
       ${status}
-      <span class="sr-acts"><button class="switch" role="switch" aria-checked="${!f.paused}" aria-label="Fetch ${esc(f.name)}" data-act="pause" data-o="${f.id}"></button><button class="icon-btn sm" data-act="feedcfg" data-f="${f.id}" aria-label="Feed settings for ${esc(f.name)}" data-tip="${esc("<b>Feed settings</b>")}">${I("settings")}</button><button class="icon-btn sm" data-act="askremove" data-f="${f.id}" aria-label="Remove ${esc(f.name)}" data-tip="${esc("<b>Remove source</b>")}">${I("trash")}</button></span>
+      <span class="sr-acts"><button class="switch" role="switch" aria-checked="${!f.paused}" aria-label="Fetch ${esc(f.name)}" data-act="pause" data-o="${f.id}"></button><button class="icon-btn sm" data-act="feedcfg" data-f="${f.id}" aria-label="Feed settings for ${esc(f.name)}" data-tip="${esc("<b>Feed settings</b>")}">${I("settings")}</button><button class="icon-btn sm" data-act="askremove" data-f="${f.id}" aria-label="Remove ${esc(f.name)}" data-tip="${esc("<b>Remove feed</b>")}">${I("trash")}</button></span>
     </li>`;
   };
-  const columns = `<div class="src-cols" aria-hidden="true"><span>Source</span><span class="sr-kind">Type</span><span class="sr-num">Articles</span><span class="sr-num">In stories</span><span>Full text</span><span>Latest</span><span></span></div>`;
+  const columns = `<div class="src-cols" aria-hidden="true"><span>Feed</span><span class="sr-kind">Type</span><span class="sr-num">Articles</span><span class="sr-num">In stories</span><span>Full text</span><span>Latest</span><span></span></div>`;
   // a folder can be renamed any time, and deleted once it has no sources
   const tool = (act, fo, icon, label) => `<button class="icon-btn sm" data-act="${act}" data-f="${fo.id}" aria-label="${label} ${esc(fo.name)}" data-tip="${esc(`<b>${label} folder</b>`)}">${I(icon)}</button>`;
   const section = fo => {
@@ -45,7 +45,7 @@ export function viewSources() {
     const count = (h, cls, label) => { const n = list.filter(f => f.health === h).length; return n ? `<span class="sf-flag ${cls}">${n} ${label}</span>` : ""; };
     const paused = list.filter(f => f.paused).length;
     const meta = `${count("err", "err", "failing")}${count("warn", "warn", "stale")}${paused ? `<span class="sf-flag">${paused} paused</span>` : ""}<span>${plural(list.length, "feed")}</span><span class="sf-arts">${plural(list.reduce((n, f) => n + (by[f.id]?.length || 0), 0), "article")}</span>`;
-    const body = !open ? "" : list.length ? `${columns}<ul>${list.map(row).join("")}</ul>` : `<div class="empty">Empty. Move a source here from its Feed settings.</div>`;
+    const body = !open ? "" : list.length ? `${columns}<ul>${list.map(row).join("")}</ul>` : `<div class="empty">Empty. Move a feed here from its Feed settings.</div>`;
     return `<section class="sf t-${toneOf(fo.id)}${open ? "" : " shut"}" data-folder="${fo.id}">
       <header class="sf-head" data-act="srcfold" data-f="${fo.id}"><h2 class="fold-h"><button type="button" class="sf-fold" aria-expanded="${open}">${I("chevD", "chev" + (open ? "" : " shut"))}<span class="sec-ico">${I("folder")}</span><span class="sf-name">${esc(fo.name)}</span></button></h2><span class="sf-meta">${meta}</span><span class="sf-tools">${tools}</span></header>
       ${body}

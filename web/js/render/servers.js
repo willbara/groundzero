@@ -93,6 +93,7 @@ function effect(s, dot) {
 }
 // a stopped app can't be started from its own page
 const startHow = s => `To start it again, run <code>${esc(s.start)}</code> in a terminal${s.start.startsWith("scripts/") ? ", from the app's folder" : ""}.`;
+const TITLE = { chat: "Chat model", embed: "Grouping model" };
 const LABEL = { start: ["play", "Start"], restart: ["refresh", "Restart"], stop: ["stop", "Stop"] };
 function tile(s) {
   const [dot, word] = stateOf(s), u = s.unit, h = s.health || {}, mem = u?.memory ?? s.process?.memory, on = dot !== "off", gone = st.appStopped;
@@ -124,8 +125,10 @@ function tile(s) {
     `<button type="button" data-act="srvthink" data-on="${on}" aria-pressed="${s.reasoning.on === on}"${busy ? " disabled" : ""}>${label}</button>`).join("")}</div>` : "";
   const logBtn = S.developerTools && d.managed && u ? `<button type="button" class="btn sm ghost srv-logbtn" data-act="srvlog" data-s="${s.id}" aria-expanded="${logOpen}" aria-controls="srvLog-${s.id}">${I("terminal")}Log</button>` : "";
   const acts = (gone ? [] : s.actions).map(a => `<button type="button" class="btn sm${a === "start" ? " tone" : " ghost"}" data-act="srv" data-s="${s.id}" data-a="${a}"${busy ? " disabled" : ""}>${I(LABEL[a][0])}${LABEL[a][1]}</button>`).join("");
-  return `<article class="srv srv-${s.id} t-${TONE[s.id]} is-${dot}" aria-label="${esc(s.name)}: ${word}">
-    <header><span class="srv-ico">${I(ICON[s.id])}</span><div class="srv-name"><b>${esc(s.name)}</b><small>${esc(s.role)}</small></div>
+  // named by what it does; the model it serves goes under the name
+  const title = TITLE[s.id] || s.name, sub = title === s.name || s.name === "Chat model" ? s.role : `${s.role} · ${s.name}`;
+  return `<article class="srv srv-${s.id} t-${TONE[s.id]} is-${dot}" aria-label="${esc(title)}: ${word}">
+    <header><span class="srv-ico">${I(ICON[s.id])}</span><div class="srv-name"><b>${esc(title)}</b><small>${esc(sub)}</small></div>
       <span class="srv-state ${dot}"${S.developerTools && u ? ` title="systemd unit ${esc(u.name)}"` : ""}><span class="dot ${dot}"></span>${word}</span></header>
     ${metaRows}
     ${s.id === "app" && gone ? `<p class="srv-why">${startHow(s)}</p>` : s.id === "app" ? `<dl class="srv-sched">${schedule().filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>${warnings()}` : ""}
@@ -153,7 +156,7 @@ export function boardHTML() {
   const by = Object.fromEntries(d.services.map(s => [s.id, s])), idle = d.services.filter(s => !["ok", "run"].includes(stateOf(s)[0]));
   const down = idle.filter(s => s.id !== "chat" || S.provider === "local");  // runs use the chat model only then
   const head = st.appStopped ? `<span class="srv-sum warn">${I("alert")}Groundzero is stopped</span>` : !down.length ? `<span class="srv-sum ok">${I("check")}${idle.length ? "Everything needed is running" : "All servers running"}</span>`
-    : `<span class="srv-sum warn">${I("alert")}${down.map(s => esc(s.id === "app" ? "App" : s.id === "chat" ? "Chat model" : "Embedding model")).join(" and ")} ${down.length > 1 ? "need" : "needs"} attention</span>`;
+    : `<span class="srv-sum warn">${I("alert")}${down.map(s => esc(s.id === "app" ? "App" : TITLE[s.id] || s.name)).join(" and ")} ${down.length > 1 ? "need" : "needs"} attention</span>`;
   return `<div id="srvBoard" class="srv-board-wrap">
     <div class="srv-top">${head}${!d.managed || d.runActive ? `<span class="srv-meta">${[!d.managed ? "Start or stop these servers outside Groundzero" : "", d.runActive ? "A run is in progress. Stop and restart wait for it." : ""].filter(Boolean).join(" · ")}</span>` : ""}
       <button type="button" class="btn sm ghost" data-act="srvcheck">${I("refresh")}Check now</button></div>
@@ -163,7 +166,7 @@ export function boardHTML() {
 }
 
 /* ── actions ── */
-const NAMES = { app: "the app", chat: "the chat model", embed: "the embedding model" };
+const NAMES = { app: "the app", chat: "the chat model", embed: "the grouping model" };
 function confirmText(s, action) {
   const d = st.servers;
   if (s.id === "app" && action === "stop") return ["Stop Groundzero?", `This page stops working and no feeds are fetched. The model servers keep running. ${startHow(s)}`];
@@ -230,7 +233,7 @@ export async function setTrial(since) {
   try {
     const r = await api.put("/api/trial", { since });
     if (st.servers) Object.assign(st.servers, { extractSince: r.extractSince }, r.extractSince ? {} : { extractUntil: null });
-    toast("sky", "clock", r.extractSince ? `Runs read only articles first seen since ${fmt(isoMin(r.extractSince))}` : "Runs read every story with enough sources");
+    toast("sky", "clock", r.extractSince ? `Runs read only articles first seen since ${fmt(isoMin(r.extractSince))}` : "Runs read every story with enough outlets");
     if (showing()) renderView(true);
     return true;
   } catch (e) { toast("rose", "alert", e.message.replace(/^PUT \S+: \d+ /, "")); return false; }

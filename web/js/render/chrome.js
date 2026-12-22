@@ -161,7 +161,7 @@ function runRing() {
   const at = Math.max(0, wanted.indexOf(STAGES[r.stage]?.k)), done = Math.max(0, Math.min(1, (at + (r.prog || 0)) / wanted.length));
   return `<svg class="run-ring" aria-hidden="true"><rect class="track" pathLength="100"/><rect class="fill" pathLength="100" style="stroke-dasharray:${(done * 100).toFixed(1)} 100"/></svg>`;
 }
-const TITLES = { overview: "Overview", digest: "Daily digest", blind: "Blindspots", coverage: "Coverage", headlines: "Headlines", saved: "Saved", sources: "Sources", pipeline: "Pipeline", settings: "Settings" };
+const TITLES = { overview: "Overview", digest: "Daily digest", blind: "Blindspots", coverage: "Coverage", headlines: "Headlines", saved: "Saved", sources: "Feeds", pipeline: "Pipeline", settings: "Settings" };
 // the scope as a menu beside the title: the folder's dot, then its name or "Folder › Feed"
 function scopeChip() {
   const sc = scopeLabel(), { k, id } = scopeOf();
@@ -184,7 +184,7 @@ export function renderTop() {
       <div class="status-wrap" id="status"></div>
       ${bellHTML()}
       ${(() => { const run = st.run.active && st.run.trigger !== "fetch"; // a scheduled fetch leaves Run now free: it queues
-        return `<button class="btn primary run-btn ${run ? "running" : ""}" data-act="run" ${run ? "disabled" : ""} aria-label="${run ? "Running" : "Run now"}">${run ? runRing() : ""}${I(run ? "refresh" : "play")}<span class="t">${run ? "Running" : "Run now"}</span></button>`; })()}
+        return `<button class="btn primary run-btn ${run ? "running" : ""}" data-act="run" ${run ? "disabled" : ""} aria-label="${run ? "Running" : "Run now"}">${run ? runRing() : ""}${I(run ? "refresh" : "play")}<span class="t">${run ? "Running" : `Run<span class="t-more"> now</span>`}</span></button>`; })()}
     </div>`;
   });
   renderStrip();
@@ -217,13 +217,13 @@ export function renderStrip() {
           ${row("Articles", num(t.arts))}
           ${row("Stories", num(t.stories))}
           ${row("Feeds working", `${t.healthy} of ${FEEDS.length}${bad ? ` <span class="st-bad">${bad} with problems</span>` : ""}`)}
-          ${row(details ? "Quotes verified" : "Source lines checked", num(t.ok))}
+          ${row(details ? "Quotes verified" : "Lines checked", num(t.ok))}
           ${row("Model", esc(model), details ? "mono" : "")}
           ${row("Next fetch", sched)}
           ${D.nextExtract && S.provider !== "off" ? row("Next facts", fmt(isoMin(D.nextExtract))) : ""}
           ${row(D.frozenClock ? "Fixed clock" : "Clock", `${fmt(nowMin())} <span class="st-tz">${esc(D.tz)}</span>`)}
         </dl>
-        <footer><button type="button" class="btn sm ghost" data-act="view" data-v="pipeline">${I("pipeline")}Open Pipeline</button>${bad ? `<button type="button" class="btn sm ghost" data-act="view" data-v="sources">${I("rss")}Check sources</button>` : ""}</footer>
+        <footer><button type="button" class="btn sm ghost" data-act="view" data-v="pipeline">${I("pipeline")}Open Pipeline</button>${bad ? `<button type="button" class="btn sm ghost" data-act="view" data-v="sources">${I("rss")}Check feeds</button>` : ""}</footer>
       </div></details>`;
   });
 }

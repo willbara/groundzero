@@ -364,7 +364,7 @@ def test_export_and_restore_on_the_page(cfg, full, tmp_path):
             page.set_input_files("#restoreIn", str(file))
             page.wait_for_selector("#modal[open] .rs")
             page.click('[data-act="restoreapply"]')
-            page.wait_for_function("document.querySelector('#toast').textContent.includes('Restored 2 sources')")
+            page.wait_for_function("document.querySelector('#toast').textContent.includes('Restored 2 feeds')")
             page.wait_for_selector('.sp-toc [data-val="data"][aria-current="true"]')  # back where it was
             assert [f.id for f in repo.list_feeds(db.conn)] == ["alpha", "beta", "gamma"]
             assert settings.load(db.conn)["deleteAfter"] == 0 and settings.load(db.conn)["theme"] == "dark"

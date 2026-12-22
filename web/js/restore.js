@@ -9,24 +9,24 @@ import { $, I, esc, plural } from "./util.js";
 
 // each setting under the name the Settings page gives it, in the page's order
 const NAMES = {
-  provider: "Model provider", apiTokens: "Token limit per run", trunc: "Input truncation", cutoff: "Importance cutoff", cap: "Stories per run",
-  gate: "Quote matching", showDropped: "Show dropped facts", minSources: "Minimum sources", window: "Rolling window",
+  provider: "Model provider", apiTokens: "Token limit per run", trunc: "Input truncation", cutoff: "Outlets before extracting", cap: "Stories per run",
+  gate: "Quote matching", showDropped: "Show dropped facts", minSources: "Outlets for a story", window: "Rolling window",
   ovRank: "Overview ranking", storyStaleAfter: "Story stale after", ovTop: "Stories per category", digestSort: "Digest sort",
-  sim: "Similarity threshold", sanity: "Entity / time check", schedule: "Default schedule", extractEvery: "Extract facts", staleAfter: "Mark a source stale after",
+  sim: "Similarity threshold", sanity: "Entity / time check", schedule: "Default schedule", extractEvery: "Extract facts", staleAfter: "Mark a feed stale after",
   fetchTimeout: "Request timeout", fetchTotal: "Feeds at once", fetchPerHost: "Feeds at once per site",
   fetchGap: "Pause per site", fulltext: "Full text", fetchPages: "Article pages per run", furnitureDays: "Junk text check",
   headlineImages: "Headline pictures", fetchImages: "Pictures per run", folderTones: "Folder colours",
-  folderRules: "Folder rules", folderOrder: "Folder order", mySources: "Sources you read", mute: "Muted words", muteStories: "Muted stories", muteMode: "Muted stories show as",
-  alerts: "Watch for", alertMin: "Outlets needed", alertDesktop: "Desktop notifications", follow: "Followed stories", theme: "Theme", hue: "Brand accent",
+  folderRules: "Folder rules", folderOrder: "Folder order", mySources: "Feeds you read", mute: "Muted words", muteStories: "Muted stories", muteMode: "Muted stories show as",
+  alerts: "Watch for", alertMin: "Outlets before an alert", alertDesktop: "Desktop notifications", follow: "Followed stories", theme: "Theme", hue: "Brand accent",
   sat: "Brand accent strength", glow: "Glow", readFont: "Reading font", readLeading: "Line spacing", paraGap: "Paragraph spacing",
   uiScale: "Interface scale", readWidth: "Reader width", listDensity: "List density", uiFont: "Interface font", headFont: "Headline font", readerSize: "Text size", summaryStyle: "Summary style",
   clock: "Time format", displayTz: "Time zone", backupEvery: "Backup schedule", backupKeep: "Copies kept", sideCollapsed: "Feeds sidebar", keepSaved: "Keep saved articles", deleteAfter: "Delete old articles",
-  developerTools: "Developer tools", coverageSort: "Coverage sort", coverageMinSources: "Coverage minimum sources", coverageSources: "Coverage source selections",
+  developerTools: "Developer tools", coverageSort: "Coverage sort", coverageMinSources: "Coverage minimum outlets", coverageSources: "Coverage feed selections",
 };
 const WORDS = {
   provider: { local: "Built-in", api_server: "API server", off: "Off" }, apiTokens: { 0: "No limit" }, fulltext: { own: "Own extractor", feed: "Feed only", reader: "Own extractor" },
   ovRank: { trending: "Trending", covered: "Most covered", rising: "Rising", newest: "Newest" },
-  coverageSort: { outlets: "Most independent sources", newest: "Newest coverage", gaps: "Most coverage gaps" },
+  coverageSort: { outlets: "Most outlets", newest: "Newest coverage", gaps: "Most coverage gaps" },
   coverageMinSources: { 0: "App default" },
   readFont: { sans: "Sans", serif: "Serif", mono: "Mono" },
   readLeading: { tight: "Tight", standard: "Standard", airy: "Airy" },
@@ -43,7 +43,7 @@ function shown(k, v) {
   if (k === "mute" || k === "alerts") return v.length ? v.join(", ") : "none";
   if (k === "muteStories" || k === "follow") return plural(v.length, "story", "stories");
   if (k === "alertMin") return `${v}+ outlets`;
-  if (k === "mySources") return plural(v.length, "source");
+  if (k === "mySources") return plural(v.length, "feed");
   if (k === "sideCollapsed") return v ? "Hidden" : "Shown";
   if (typeof v === "boolean") return v ? "On" : "Off";
   if (k === "deleteAfter") return v ? `${v} days` : "Never";
@@ -78,10 +78,10 @@ function dialog(name, r) {
     <div class="m-body rs">
       ${row("Folders", counts(r.folders.add.length, r.folders.have, r.folders.invalid, "already here"))}
       ${list("New folders", r.folders.add.map(n => `<li><span>${esc(n)}</span></li>`))}
-      ${row("Sources", counts(r.feeds.add.length, r.feeds.have, r.feeds.invalid, "already here"))}
-      ${list("New sources, and the address each is fetched from", r.feeds.add.map(f => `<li><span>${esc(f.name)} <small>${esc(f.folder)}</small></span><code>${esc(f.url)}</code></li>`))}
+      ${row("Feeds", counts(r.feeds.add.length, r.feeds.have, r.feeds.invalid, "already here"))}
+      ${list("New feeds, and the address each is fetched from", r.feeds.add.map(f => `<li><span>${esc(f.name)} <small>${esc(f.folder)}</small></span><code>${esc(f.url)}</code></li>`))}
       ${row("Saved articles", counts(r.saved.add, r.saved.have, r.saved.invalid, "already saved"))}
-      <p class="note">Folders, sources and saved articles you already have stay as they are.</p>
+      <p class="note">Folders, feeds and saved articles you already have stay as they are.</p>
       <label class="rs-check"><input type="checkbox" id="rsSettings" ${changes.length ? "" : "disabled"}><span>${changes.length ? `Also replace my settings with the file's (${plural(changes.length, "change")})` : "The file's settings match yours."}</span></label>
       <div id="rsChanges" hidden>
         <ul class="rs-changes">${changes.map(change).join("")}</ul>
@@ -104,6 +104,6 @@ export async function applyRestore(button) {
   try {
     const r = await send(picked.text, `?apply=true&settings=${replace}`);
     modal.close();
-    reloadHere(`Restored ${plural(r.feeds.add.length, "source")}, ${plural(r.folders.add.length, "folder")} and ${plural(r.saved.add, "saved article")}${r.settings.replaced ? " · settings replaced" : ""}`, "upload");
+    reloadHere(`Restored ${plural(r.feeds.add.length, "feed")}, ${plural(r.folders.add.length, "folder")} and ${plural(r.saved.add, "saved article")}${r.settings.replaced ? " · settings replaced" : ""}`, "upload");
   } catch (e) { button.disabled = false; toast("rose", "alert", refusal(e)); }
 }

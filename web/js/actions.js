@@ -1,9 +1,9 @@
 import { api } from "./api.js";
 import { confirmRefreshAll, extract, refreshStory } from "./extract.js";
-import { checkAlerts, setDesktop, toggleFollow, toggleMuteStory } from "./alerts.js";
+import { checkAlerts, setDesktop, toggleFollow, toggleMuteStory, unfollowMany } from "./alerts.js";
 import { markSeen } from "./follow.js";
 import { refresh } from "./live.js";
-import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickCoverageSources, pickSet, pickSources, removeFeed, removeFolder, renameFolder, saveCoverageSources, saveFeed, saveFeedURL, saveFolder, savePick, testFeed } from "./modals.js";
+import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickCoverageSources, pickSet, pickSources, removeFeed, removeFolder, renameFolder, sameType, saveCoverageSources, saveFeed, saveFeedURL, saveFolder, savePick, testFeed } from "./modals.js";
 import { observePreviews } from "./previews.js";
 import { blindNear, closestKey, pickSideA } from "./render/blind.js";
 import { closeNotes, notesAction, renderAll, renderRail, renderSide, renderStrip, renderTop, renderView, setScope, setView, toggleNotes } from "./render/chrome.js";
@@ -30,7 +30,13 @@ export function selectStory(id) {
   st.sel = id; if (!st.read.has(id)) markRead(id); st.read.add(id); st.reading = true; st.allHeads = false; st.allEdits = false; st.openEdits.clear(); st.gateOpen = false;
   if (!inScope(s)) st.scope = "folder:" + s.folder;
   if (isStory(s) && st.digestShut.has(s.folder)) setDigestShut(s.folder, false);  // opened from elsewhere: show its card
-  if (st.view !== "digest") { st.view = "digest"; renderAll(); return; }
+  if (st.view !== "digest") {
+    st.view = "digest"; renderAll();
+    // opened from another page: bring its card into the list's view, so the chosen story is the one on show
+    const card = $(`.s-card[data-sid="${CSS.escape(id)}"]`), list = $("#dList");
+    if (card && list) list.scrollTop += card.getBoundingClientRect().top - list.getBoundingClientRect().top - (list.clientHeight - card.offsetHeight) / 2;
+    return;
+  }
   renderRail(); renderSide(); renderTop();
   $(".view").classList.add("reading");
   drawList();
@@ -212,7 +218,7 @@ export function bindActions() {
         setSides(fo, { a: [el.dataset.f], b: "rest" }); renderView(); break;
       }
       case "blpick": pickSources(el.dataset.for); break;
-      case "blclear": st.blFolder = el.dataset.f; S.mySources = S.mySources.filter(id => FD[id] && FD[id].folder !== el.dataset.f); save(); renderView(true); toast("slate", "x", `Cleared your ${FM[el.dataset.f].name} sources`); break;
+      case "blclear": st.blFolder = el.dataset.f; S.mySources = S.mySources.filter(id => FD[id] && FD[id].folder !== el.dataset.f); save(); renderView(true); toast("slate", "x", `Cleared your ${FM[el.dataset.f].name} feeds`); break;
       case "pickset": pickSet(el.dataset.type); break;
       case "picksave": savePick(); break;
       case "scope-headlines": st.view = "headlines"; st.scope = el.dataset.scope; renderAll(); break;
@@ -347,6 +353,8 @@ export function bindActions() {
       case "unalert": S.alerts = S.alerts.filter(w => w !== el.dataset.w); save(); renderAll(true); break;
       case "alertdesk": setDesktop(!S.alertDesktop).then(() => renderView(true)); break;
       case "follow": toggleFollow(el.dataset.id); rerenderReader(); if (st.view === "settings") renderView(true); break;
+      case "skip": $("#view").focus(); break;
+      case "unfollowgone": unfollowMany(el.dataset.ids.split(",")); renderRail(); renderView(true); break;
       case "unfollow": toggleFollow(el.dataset.id); renderRail(); renderView(true); hideTip(); break;
       case "fstory": markSeen(el.dataset.id); selectStory(el.dataset.id); break;
       case "mutestory": case "unmutestory": toggleMuteStory(el.dataset.id); renderAll(true); break;
@@ -460,7 +468,7 @@ export function bindActions() {
     else if (el.id === "srcTo") { st.srcTo = el.value; paintPick(); }
     else if (el.dataset?.frule) { const [fid, k] = el.dataset.frule.split(":"); S.folderRules[fid] = { ...(S.folderRules[fid] || {}), [k]: el.value }; if (!el.value) delete S.folderRules[fid][k]; save(); syncDerived().then(renderStrip); const est = $("#est"); if (est) est.innerHTML = estimate(); }
     else if (el.dataset?.fcfg) { const [fid, k] = el.dataset.fcfg.split(":"); setCfg(fid, k, el.value); }
-    else if (el.dataset?.fmeta) { const [fid, k] = el.dataset.fmeta.split(":"); FD[fid][k] = k === "country" ? el.value.toUpperCase() : el.value; patchFeed(fid, { [k]: FD[fid][k] }).then(() => { if (k === "folder") return refresh(); renderSide(); if (st.view === "sources" || st.view === "settings") renderView(true); }).catch(err => toast("rose", "alert", err.message)); renderSide(); if (st.view === "sources" || st.view === "settings") renderView(true); }
+    else if (el.dataset?.fmeta) { const [fid, k] = el.dataset.fmeta.split(":"); FD[fid][k] = k === "country" ? el.value.toUpperCase() : k === "type" ? sameType(el.value) : el.value; el.value = FD[fid][k]; patchFeed(fid, { [k]: FD[fid][k] }).then(() => { if (k === "folder") return refresh(); renderSide(); if (st.view === "sources" || st.view === "settings") renderView(true); }).catch(err => toast("rose", "alert", err.message)); renderSide(); if (st.view === "sources" || st.view === "settings") renderView(true); }
     else if (el.dataset?.cmp) { const [sid, side] = el.dataset.cmp.split(":"), other = $(`[data-cmp="${sid}:${side === "a" ? "b" : "a"}"]`).value; side === "a" ? openCompare(sid, el.value, other === el.value ? null : other) : openCompare(sid, other, el.value); }
     else if (el.id === "opmlIn" && el.files[0]) { el.files[0].text().then(importOPML); el.value = ""; }
     else if (el.id === "restoreIn" && el.files[0]) { previewRestore(el.files[0]); el.value = ""; }

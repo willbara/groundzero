@@ -50,6 +50,13 @@ export function toggleFollow(id) {
   toast("sky", "follow", on ? "Following: it's listed in Saved, and you're told when it gets new articles or edits" : "No longer following");
   return on;
 }
+// Saved's "Remove all": stop following every story that has left the window
+export function unfollowMany(ids) {
+  if (!ids.length) return;
+  S.follow = S.follow.filter(x => !ids.includes(x));
+  save(); checkAlerts(true); ids.forEach(unfollowed);
+  toast("sky", "follow", `No longer following ${ids.length === 1 ? "1 story" : `${ids.length} stories`}`);
+}
 export function toggleMuteStory(id) {
   const on = !S.muteStories.includes(id);
   S.muteStories = on ? [...S.muteStories, id] : S.muteStories.filter(x => x !== id);
