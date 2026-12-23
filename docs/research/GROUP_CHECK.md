@@ -1,13 +1,13 @@
 # The group check
 
-Code: `gz/pipeline/groupcheck.py` (prompt, schema, settings; version `group2`) and `gz/pipeline/related.py` (the
-price-line rule). Live since 2026-11-27. Trial history is in [TRIAL.md](TRIAL.md).
+Code: `gz/pipeline/groupcheck.py` (prompt, schema, settings; version `group3`) and `gz/pipeline/related.py` (the
+price-line rule). Live since 2026-11-27; the question was reworded on 2026-12-23. Trial history is in [TRIAL.md](TRIAL.md).
 
 ## What it does
 
 Code proposes a group of two or more outlets' sentences (`diff.py`, then the display rules in `verify.check_lines`).
 The loaded chat model reads the lines the page would show, and is asked **twice**, the second time with the lines in
-reverse order. Each time it names the one specific fact most of the lines state, and lists the lines that state it.
+reverse order. Each time it names the specific fact the lines share, and lists the lines that report it.
 A line stays only if it is listed both times.
 
 - A group left with one outlet is not shown; its lines become individual voices.
@@ -50,6 +50,24 @@ Pass marks: at most **5%** of shown groups wrong; at least **75%** of right grou
 stories.
 
 ## Results
+
+**Reworded question, 2026-12-23 (`group3`, ships now; tuning result, not a final test).** The earlier question
+(`group2`) asked for the fact "most of these sentences state" and told the model to leave out a line that only mentions
+the matter. It hid many right matches, most of them of two outlets where one line is longer than the other. The new one
+asks whether a reader would learn the same thing from each line, and adds an example with a long and a short line.
+Both were asked the same way, in both line orders, about two sets judged before the comparison: 276 matches from 100
+development stories (251 right, 25 wrong), and 198 older practice matches (167 right, 31 wrong).
+
+| Model | Set | Right kept, `group2` | Right kept, `group3` | Wrong shown, `group2` | Wrong shown, `group3` |
+|---|---|---|---|---|---|
+| Qwen3.5-4B | 276 new | 81.7% | **88.8%** | 0.5% | 3.0% |
+| Qwen3.5-4B | 198 practice | 88.0% | **89.2%** | 3.2% | 3.8% |
+| LFM3-1.7B | 276 new | 82.5% | 93.6% | 7.6% | **7.8%** |
+| LFM3-1.7B | 198 practice | 77.8% | 89.2% | 10.9% | **12.3%** |
+
+It shows more right matches at the cost of a few more wrong ones. LFM3-1.7B is over the 5% mark with either question.
+A wrong match that was trimmed was judged again by the lines left, after the run. Nemotron has not been tried with the new
+question. Everything below was measured with `group2`.
 
 **Live check, Qwen 4B, 2026-11-27 (passed).** 123 stories, 419 articles, 179 groups, all judged blind before the check
 ran.
@@ -114,9 +132,9 @@ on new stories); triage variants (nothing reached +5 points right shown at 5% wr
 
 ## Open
 
-- The Nemotron check has no clean test. The next one needs new stories that no earlier test has used, with the marks
-  above fixed first.
-- The Qwen 4B and Nemotron results were both judged by one reader (me). An independent judge would be a stronger test.
+- `group3` needs a final test on stories no earlier test has used, with the marks above fixed first.
+- The Nemotron check has no clean test, and none at all with `group3`.
+- All results were judged by one reader. An independent judge would be a stronger test.
 
 ## How to repeat the test
 

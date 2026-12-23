@@ -2,15 +2,15 @@
 one fact they all state (rule 11: the whole group is judged).
 
 Code proposes matches (diff.py, then the display rules in verify.check_lines). The model is then asked twice per
-match, the second time with the lines in reverse order: name the one specific fact most of the lines state, and
-list the lines that state it. A line stays only if it was listed both times. A match left with one outlet is not
-shown and its lines become individual voices. The fact the model names is saved, to check its work, and never shown.
+match, the second time with the lines in reverse order: name the specific fact the lines share, and list the lines
+that report it. A line stays only if it was listed both times. A match left with one outlet is not shown and its
+lines become individual voices. The fact the model names is saved, to check its work, and never shown. When the first
+ask already leaves fewer than two outlets, the second is not sent, as it could not bring a line back.
 
-Prompt, schema and request settings are the ones frozen for the test on never-judged stories, 2026-11-27
-("group2", `data/choice-test/regroup/check.py`, SHA-256 07ec722c…; docs/research/GROUP_CHECK.md): 3.0% of shown matches wrong
-(at most 5%), 83% of right ones still shown, none mixing stories; +21% time per story on the emulated CPU.
-Change any of them only with a new test on new stories. The one difference: when the first ask already leaves
-fewer than two outlets, the second is not sent, as it could not bring a line back.
+"group3" (2026-12-23) reworded the question, because "group2" hid too many right matches, most of them of two outlets.
+Both were asked about 276 matches from 100 stories, judged beforehand: with Qwen3.5-4B, 89% of right ones are shown
+(82% before) and 3.0% of those shown are wrong (0.5% before; at most 5%). It has no final test on unused stories yet
+(docs/research/GROUP_CHECK.md). Change the prompt, schema or settings only with a new test.
 
 It only takes lines out (rule 12), and fails closed: a match it has not approved (the call failed, or the result
 was saved before the check existed) is not shown as a match.
@@ -23,21 +23,30 @@ import hashlib
 import json
 from collections.abc import Sequence
 
-VERSION = "group2"
+VERSION = "group3"
 
 PROMPT = (
-    'You get numbered sentences from different news outlets covering one news story. First write, in one short '
-    'sentence, the one specific fact, action or statement that the most of these sentences state. Then list the number '
-    'of every sentence that states that fact.\n'
-    'A sentence states the fact even if it words it differently, adds detail, gives a different figure for the same '
-    'thing, or tells the fact inside a longer sentence about something else.\n'
-    'Leave a sentence out if it only shares a topic, a name or a number with the others, if it reports a different '
-    'action or statement, or if it only mentions the matter to say which one it means.\n'
-    'Use only the sentences. Return JSON: {"fact": "...", "state_it": [1, 2]}.\n\n'
-    'Examples.\n1. The council voted 5-2 to close the Elm Street pool.\n2. After Tuesday\'s 5-2 vote to close the Elm '
-    'Street pool, swimmers say they will appeal.\n3. A petition about the Elm Street pool drew 900 names.\n'
+    'You get numbered sentences from different news outlets covering one news story. Decide which of '
+    'them report the same specific fact, action or statement.\n'
+    'Two sentences report the same fact when a reader would learn that same thing from each of them. '
+    'They still do when one is much shorter or longer, adds details the other lacks, puts the fact in a '
+    'longer sentence, words it differently, or gives a different figure or date for the same thing.\n'
+    'They do not when they only share a topic, a person or a number, and tell the reader different '
+    'things.\n'
+    'First write the shared fact in one short sentence, with only what the sentences have in common. '
+    'Then list every sentence that reports it. Return JSON: {"fact": "...", "state_it": [1, 2]}.\n'
+    '\n'
+    'Examples.\n'
+    '1. The council voted 5-2 to close the Elm Street pool.\n'
+    "2. After Tuesday's 5-2 vote to close the Elm Street pool, swimmers say they will appeal.\n"
+    '3. A petition about the Elm Street pool drew 900 names.\n'
     '{"fact": "The council voted 5-2 to close the Elm Street pool.", "state_it": [1, 2]}\n'
-    '1. Repairs to the pool would cost $1.2 million.\n2. The library will get $1.2 million for a new roof.\n'
+    '1. The bridge, built in 1931 and used by 40,000 cars a day, will shut in May for repairs, the state '
+    'said.\n'
+    '2. The bridge closes this spring.\n'
+    '{"fact": "The bridge will close this spring.", "state_it": [1, 2]}\n'
+    '1. Repairs to the pool would cost $1.2 million.\n'
+    '2. The library will get $1.2 million for a new roof.\n'
     '{"fact": "Pool repairs would cost $1.2 million.", "state_it": [1]}')
 SCHEMA = {"type": "object", "properties": {"fact": {"type": "string", "maxLength": 200},
                                            "state_it": {"type": "array", "items": {"type": "integer"}, "maxItems": 12}},

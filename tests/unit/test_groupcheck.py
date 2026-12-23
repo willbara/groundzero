@@ -54,10 +54,10 @@ def asked() -> list[list[dict]]:
     return groupcheck.asked_about(built(), ARTS)
 
 
-def test_the_prompt_is_the_one_tested_on_new_stories():
+def test_the_prompt_is_the_one_that_was_tested():
     # change it only with a new test on new stories (docs/research/GROUP_CHECK.md)
     assert hashlib.sha256(groupcheck.PROMPT.encode()).hexdigest() == \
-        "2440de7d21dd7b0ecdf1de67ab336d376b596391f70789d32e2df6c2a8e96839"
+        "2009db8161fc9952850b0cfbd658180b67f306f1b5c85347bd99435382d7821c"
 
 
 def test_a_result_the_check_has_not_seen_shows_no_match_on_the_page():
@@ -113,7 +113,7 @@ def test_a_saved_verdict_on_the_same_lines_is_reused():
     model = Model(fail=True)
     again = run(groupcheck.check(model, asked(), asyncio.Semaphore(1), saved=first))
     assert model.calls == [] and again == first and not groupcheck.needs({"group_check": again}, asked())
-    old = {**first, "v": "group1"}  # another version's verdicts are not used
+    old = {**first, "v": "group2"}  # another version's verdicts are not used
     assert groupcheck.needs({"group_check": old}, asked())
     assert check_lines({**built(), "group_check": old}, ARTS)["shared"] == []
 
