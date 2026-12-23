@@ -11,8 +11,9 @@
 
 Inventory, pool and freeze select stories using metadata only. A story is unused when no article of it has a
 model output, it has no saved facts, no development file names its id, and none of its articles is in a
-development database (by URL); any first-seen time qualifies (I said 2026-12-02: the cut-off is not needed,
-what matters is that the stories were never used). The pool is written once and split at random into a dev half
+development database (by URL). Archived development files count too: data/used-archives.txt lists their folders. Any
+first-seen time qualifies (I said 2026-12-02: the cut-off is not needed, what matters is that the stories were
+never used). The pool is written once and split at random into a dev half
 (for tuning) and a final half (judged once). The same articles share one extraction call
 between the current and old article choices. Judging sheets hide the choice each
 group came from and the check's answers.
@@ -59,21 +60,40 @@ def connect(db: Path) -> sqlite3.Connection:
 
 DEV_FILES = ("data", "tests/golden", "docs")
 DEV_SUFFIXES = {".json", ".jsonl", ".md", ".txt", ".py", ".csv"}
+ARCHIVES = "data/used-archives.txt"  # local: folders of development files moved out of the repo, one a line
+WHOLE_INBOX = ("inbox", "gz")  # the live database and its copies: being collected is not being used
+
+
+def archived() -> list[Path]:
+    """The folders ARCHIVES lists. Stops if the list or a folder is missing (a drive not mounted): the scan would
+    then pass stories that were already judged as unused."""
+    listing = ROOT / ARCHIVES
+    if not listing.is_file():
+        raise SystemExit(f"{ARCHIVES} is missing. List the folders that hold archived development files, one a line; "
+                         "leave it empty if there are none.")
+    lines = (x.strip() for x in listing.read_text().splitlines())
+    folders = [Path(x).expanduser() for x in lines if x and not x.startswith("#")]
+    if gone := [str(p) for p in folders if not p.is_dir()]:
+        raise SystemExit(f"Not found: {', '.join(gone)}. Mount the drive, or correct {ARCHIVES}.")
+    return folders
 
 
 def used_in_development() -> tuple[set[str], set[str]]:
-    """Story ids named in development files, and article URLs in development databases. Over-counts: ids from other
-    databases share the s<number> form, so some unused stories are left out too."""
+    """Story ids named in development files, and article URLs in development databases, in the repo and the archives.
+    Over-counts: ids from other databases share the s<number> form, so some unused stories are left out too."""
     ids, urls = set(), set()
-    files = [p for root in DEV_FILES for p in (ROOT / root).rglob("*") if p.is_file() and p.suffix in DEV_SUFFIXES]
+    archives = archived()
+    roots = [*(ROOT / root for root in DEV_FILES), *archives]
+    files = [p for root in roots for p in root.rglob("*") if p.is_file() and p.suffix in DEV_SUFFIXES]
     for path in files:
         ids |= set(re.findall(r"\bs\d{1,6}\b", path.read_text(errors="ignore")))
-    for path in (ROOT / "data").rglob("*.db"):
-        if path.name.startswith("inbox") or "backups" in path.parts:
-            continue
-        with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro&immutable=1", uri=True)) as d:
-            if d.execute("SELECT 1 FROM sqlite_master WHERE name='articles'").fetchone():
-                urls |= {u for (u,) in d.execute("SELECT url FROM articles")}
+    for root in (ROOT / "data", *archives):
+        for path in root.rglob("*.db"):
+            if path.name.startswith(WHOLE_INBOX) or "backups" in path.relative_to(root).parts:
+                continue
+            with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro&immutable=1", uri=True)) as d:
+                if d.execute("SELECT 1 FROM sqlite_master WHERE name='articles'").fetchone():
+                    urls |= {u for (u,) in d.execute("SELECT url FROM articles")}
     return ids, urls
 
 
