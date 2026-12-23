@@ -33,6 +33,7 @@ from ..llm.embed import normalize
 from ..models import Article, Feed
 from .cluster import ROUNDUP
 from .digest import Derived, DigestResult
+from .figures import is_date
 from .verify import nums_in
 
 MAX_ARTICLES = 6
@@ -56,6 +57,12 @@ def _not_a_count(item: dict) -> bool:
     else:
         absent = bool(_NO_AMOUNT.fullmatch(value) and _SAYS_NONE.search(item["quote"])) and "0" not in quoted
     return absent and bool(item["text"].strip())
+
+
+def _said_elsewhere(item: dict, items: list[dict]) -> bool:
+    """A date figure's date is already in another of the article's sentences, or its own sentence is only the date."""
+    date = item["value"].strip().rstrip(".").lower()
+    return is_date(item["text"]) or any(o["kind"] != "figure" and date in o["text"].lower() for o in items)
 
 
 def coverage_only(f: Feed, paywall_hint: set[str]) -> bool:
@@ -188,12 +195,19 @@ class StoryResult:
         out = []
         for ar in self.articles:
             fid = ar.article.feed
-            for it in ar.items:
+            items = ar.items
+            # With no body, what follows the headline's own statement is the model padding it out or making it up.
+            if ar.article.text.strip() in ("", ar.article.title.strip()):
+                items = items[:1]
+            for it in items:
+                dated = it["kind"] == "figure" and is_date(it["value"], it["label"])
+                if dated and _said_elsewhere(it, items):
+                    continue
                 q = {"o": fid, "t": it["quote"]}
                 if it["kind"] == "claim":
                     out.append({"kind": "claim", "t": it["text"], "o": [fid], "q": q, "who": it["who"],
                                 "claim_kind": "attributed", "article": ar.article.id})
-                elif it["kind"] == "figure" and not _not_a_count(it):
+                elif it["kind"] == "figure" and not dated and not _not_a_count(it):
                     out.append({"kind": "figure", "t": it["value"], "label": it["label"], "o": [fid], "q": q,
                                 "text": it["text"], "article": ar.article.id})
                 else:

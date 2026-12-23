@@ -60,6 +60,18 @@ class Quantity:
     unit: str = ""        # percent | times | money:<sign> | a measure | count
 
 
+_DAY = rf"(?:{_MONTH}\b\.?(?:\s*\d{{1,2}}(?:st|nd|rd|th)?)?|\d{{1,2}}(?:st|nd|rd|th)?\s+{_MONTH}\b\.?)"
+_DATE_ONLY = re.compile(rf"(?:(?:early|mid|late)[ -])?{_DAY}(?:,?\s*(?:19|20)\d\d)?|\d{{4}}-\d\d-\d\d", re.I)
+
+
+def is_date(value: str, label: str = "") -> bool:
+    """Whether `value` is a date and nothing else. A bare year counts only when the label says it is one."""
+    v = value.strip().rstrip(".")
+    if re.fullmatch(r"(?:19|20)\d\d", v):
+        return bool(re.search(r"date|year|deadline", label, re.I))
+    return bool(_DATE_ONLY.fullmatch(v))
+
+
 def parse(label: str, value: str, quote: str = "", sentence: str = "") -> Quantity | None:
     """The figure as a number and a unit, or None if it is not a quantity at all (date, address, identifier,
     name). The unit often isn't in the value ("68"), so the quote and then the fact sentence are searched."""

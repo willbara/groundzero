@@ -287,3 +287,28 @@ def test_a_followed_story_is_read_from_its_newest_day_once_two_outlets_are_in_it
     assert picks(moved) == [4, 3, 2, 1]                 # a run that doesn't follow it still reads the busiest day
     assert picks(moved, latest=True) == [6, 5]          # followed: what the story is about now
     assert picks(moved, latest=True, e=True) == [4, 3, 2, 1]  # an unreadable outlet doesn't count toward the two
+
+
+def test_a_date_is_not_a_figure():
+    quote = "South Carolina votes first on Jan. 22, 2028, followed by Nevada"
+    sentence = "South Carolina votes first on Jan. 22, 2028."
+    date = {"kind": "figure", "quote": quote, "text": "The primary opens on Jan. 22, 2028.", "value": "Jan. 22, 2028",
+            "label": "first primary"}
+    # another sentence has the date: the figure is left out; none has it: its own sentence is shown
+    assert [r["t"] for r in rows({"kind": "fact", "quote": "South Carolina votes first", "text": sentence}, date)] == [sentence]
+    assert [(r["kind"], r["t"]) for r in rows(date)] == [("unique", date["text"])]
+    assert rows({**date, "text": "Jan. 22, 2028"}) == []
+    # a count that looks like a year stays a figure
+    count = {"kind": "figure", "quote": "2000 people", "text": "2000 people came.", "value": "2000", "label": "people"}
+    assert rows(count)[0]["kind"] == "figure"
+
+
+def test_a_headline_with_no_body_gives_one_fact():
+    items = [{"kind": "fact", "quote": "a", "text": "First."}, {"kind": "fact", "quote": "b", "text": "Second."}]
+    full = [{"who": "", "label": "", "value": "", **x} for x in items]
+    for text, kept in (("", 1), ("A body that says more.", 2)):
+        a = art(1, "a", 0, text=text)
+        got = extract.StoryResult(story=None, picks=[a], skipped=[],
+                                  articles=[extract.ArticleResult(article=a, items=full)]).rows()
+        assert len(got) == kept
+
