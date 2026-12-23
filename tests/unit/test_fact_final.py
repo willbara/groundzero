@@ -44,6 +44,34 @@ def test_archived_files_count_as_used_and_whole_inboxes_do_not(root, tmp_path):
     assert urls == {"https://x.test/corpus", "https://x.test/archived"}
 
 
+def test_an_inbox_copy_under_another_name_is_left_out_when_listed(root, tmp_path):
+    _db(root / "data" / "trial" / "corpus.db", "https://x.test/only-collected")
+    _db(root / "data" / "corpus.db", "https://x.test/corpus")
+    (root / "data" / "used-archives.txt").write_text("not-used: data/trial/corpus.db\n")
+    assert fact_final.used_in_development() == (set(), {"https://x.test/corpus"})
+    (root / "data" / "used-archives.txt").write_text("not-used: data/gone.db\n")
+    with pytest.raises(SystemExit, match="gone.db"):
+        fact_final.used_in_development()
+
+
+def test_an_article_named_in_a_text_file_is_used_and_a_story_waiting_in_a_pool_is_not(root):
+    (root / "data" / "used-archives.txt").write_text("")
+    (root / "data" / "train.jsonl").write_text('{"url": "https://x.test/trained", "text": "…"}\n')
+    (root / "data" / "pool.json").write_text('{"final": ["s77"]}')
+    assert fact_final.used_in_development() == (set(), {"https://x.test/trained"})
+
+
+def test_the_first_stories_drawn_are_not_all_the_smallest(root, monkeypatch):
+    monkeypatch.setattr(fact_final, "used_in_development", lambda: (set(), set()))
+    outlets = {f"s{i}": 3 + i % 4 for i in range(80)}
+    monkeypatch.setattr(fact_final, "eligible", lambda *_: list(outlets.items()))
+    (db := root / "data" / "copy.db").write_bytes(b"x")
+    pool = fact_final.make_pool(None, db)
+    assert sorted(pool["dev"] + pool["final"]) == sorted(outlets)
+    for half in ("dev", "final"):
+        assert {outlets[s] for s in pool[half][:20]} == {3, 4, 5, 6}
+
+
 def test_it_stops_when_an_archive_or_the_list_is_missing(root, tmp_path):
     with pytest.raises(SystemExit, match="used-archives.txt is missing"):
         fact_final.used_in_development()

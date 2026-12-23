@@ -2,7 +2,7 @@
 
     python scripts/fact_final.py inventory COPY.db
     python scripts/fact_final.py pool COPY.db POOL_DIR           # once: unused stories, split into dev and final
-    python scripts/fact_final.py freeze COPY.db RUN_DIR --pool POOL_DIR/pool.json --split final --stories 60
+    python scripts/fact_final.py freeze COPY.db RUN_DIR --pool POOL_DIR/pool.json --split final --stories 60 [--skip 100]
     python scripts/fact_final.py propose COPY.db RUN_DIR
     # Complete proposed-verdicts.json using proposed-sheet.json before running the check.
     python scripts/fact_final.py check COPY.db RUN_DIR
@@ -10,11 +10,12 @@
     python scripts/fact_final.py score COPY.db RUN_DIR
 
 Inventory, pool and freeze select stories using metadata only. A story is unused when no article of it has a
-model output, it has no saved facts, no development file names its id, and none of its articles is in a
-development database (by URL). Archived development files count too: data/used-archives.txt lists their folders. Any
+model output, it has no saved facts, no development file names its id or the URL of one of its articles, and none of
+its articles is in a development database (by URL). Archived development files count too: data/used-archives.txt lists
+their folders, and the copies of the whole inbox that are not named like one ("not-used: PATH"). Any
 first-seen time qualifies (I said 2026-12-02: the cut-off is not needed, what matters is that the stories were
 never used). The pool is written once and split at random into a dev half
-(for tuning) and a final half (judged once). The same articles share one extraction call
+(for tuning) and a final half (judged once), each in random order; --skip passes over the ones already drawn. The same articles share one extraction call
 between the current and old article choices. Judging sheets hide the choice each
 group came from and the check's answers.
 """
@@ -62,34 +63,41 @@ DEV_FILES = ("data", "tests/golden", "docs")
 DEV_SUFFIXES = {".json", ".jsonl", ".md", ".txt", ".py", ".csv"}
 ARCHIVES = "data/used-archives.txt"  # local: folders of development files moved out of the repo, one a line
 WHOLE_INBOX = ("inbox", "gz")  # the live database and its copies: being collected is not being used
+NOT_USED = "not-used:"  # in ARCHIVES: a copy of the whole inbox under another name
+POOL = "pool.json"  # a story in a pool is not used until a run draws it; the run's own files name it then
 
 
-def archived() -> list[Path]:
-    """The folders ARCHIVES lists. Stops if the list or a folder is missing (a drive not mounted): the scan would
-    then pass stories that were already judged as unused."""
+def archived() -> tuple[list[Path], set[Path]]:
+    """The folders ARCHIVES lists, and the inbox copies it says are not development data. Stops if the list, a folder
+    or a copy is missing (a drive not mounted): the scan would then pass stories already judged as unused."""
     listing = ROOT / ARCHIVES
     if not listing.is_file():
         raise SystemExit(f"{ARCHIVES} is missing. List the folders that hold archived development files, one a line; "
                          "leave it empty if there are none.")
-    lines = (x.strip() for x in listing.read_text().splitlines())
-    folders = [Path(x).expanduser() for x in lines if x and not x.startswith("#")]
-    if gone := [str(p) for p in folders if not p.is_dir()]:
+    lines = [x.strip() for x in listing.read_text().splitlines() if x.strip() and not x.strip().startswith("#")]
+    folders = [Path(x).expanduser() for x in lines if not x.startswith(NOT_USED)]
+    copies = {ROOT / Path(x.removeprefix(NOT_USED).strip()).expanduser() for x in lines if x.startswith(NOT_USED)}
+    if gone := [str(p) for p in folders if not p.is_dir()] + [str(p) for p in copies if not p.is_file()]:
         raise SystemExit(f"Not found: {', '.join(gone)}. Mount the drive, or correct {ARCHIVES}.")
-    return folders
+    return folders, copies
 
 
 def used_in_development() -> tuple[set[str], set[str]]:
-    """Story ids named in development files, and article URLs in development databases, in the repo and the archives.
+    """Story ids and article URLs in development files and databases, in the repo and the archives.
     Over-counts: ids from other databases share the s<number> form, so some unused stories are left out too."""
     ids, urls = set(), set()
-    archives = archived()
+    archives, copies = archived()
     roots = [*(ROOT / root for root in DEV_FILES), *archives]
     files = [p for root in roots for p in root.rglob("*") if p.is_file() and p.suffix in DEV_SUFFIXES]
     for path in files:
-        ids |= set(re.findall(r"\bs\d{1,6}\b", path.read_text(errors="ignore")))
+        if path.name == POOL:
+            continue
+        text = path.read_text(errors="ignore")
+        ids |= set(re.findall(r"\bs\d{1,6}\b", text))
+        urls |= set(re.findall(r"https?://[^\s\"'<>\\)\]]+", text))  # training data names articles, not stories
     for root in (ROOT / "data", *archives):
         for path in root.rglob("*.db"):
-            if path.name.startswith(WHOLE_INBOX) or "backups" in path.relative_to(root).parts:
+            if path in copies or path.name.startswith(WHOLE_INBOX) or "backups" in path.relative_to(root).parts:
                 continue
             with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro&immutable=1", uri=True)) as d:
                 if d.execute("SELECT 1 FROM sqlite_master WHERE name='articles'").fetchone():
@@ -119,6 +127,8 @@ def make_pool(c: sqlite3.Connection, db: Path) -> dict:
         rng.shuffle(band)
         split["dev"] += band[: len(band) // 2]
         split["final"] += band[len(band) // 2:]
+    for half in split.values():  # else the first stories drawn would all be the ones with the fewest outlets
+        rng.shuffle(half)
     return {"db": digest(db), "seed": POOL_SEED, "excluded_ids": len(ids), "excluded_urls": len(urls), **split}
 
 
@@ -321,6 +331,7 @@ def main() -> None:
             command.add_argument("run", type=Path)
         if action == "freeze":
             command.add_argument("--stories", type=int, required=True)
+            command.add_argument("--skip", type=int, default=0, help="stories of this half already drawn by earlier runs")
             command.add_argument("--pool", type=Path, required=True)
             command.add_argument("--split", choices=("dev", "final"), required=True)
             command.add_argument("--set", nargs="*", default=[], metavar="KEY=JSON",
@@ -343,9 +354,9 @@ def main() -> None:
             pool = read(args.pool)
             if pool["db"] != fingerprint["db"]:
                 raise SystemExit("The pool was drawn from another database.")
-            ids = pool[args.split]
+            ids = pool[args.split][max(0, args.skip):]
             if not 1 <= args.stories <= len(ids):
-                raise SystemExit(f"Requested {args.stories} stories, with only {len(ids)} metadata candidates.")
+                raise SystemExit(f"Requested {args.stories} stories, with only {len(ids)} metadata candidates left.")
             run.mkdir(parents=True, exist_ok=True)
             overrides = {k: json.loads(v) for k, v in (s.split("=", 1) for s in args.set)}
             if unknown := set(overrides) - set(fingerprint["settings"]):
