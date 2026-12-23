@@ -1374,8 +1374,30 @@ button.field.drill:hover > .ctl .i { color: var(--accent); }
 .mf-acts .mf-del:hover { color: var(--err); border-color: color-mix(in oklab, var(--err) 45%, var(--line-2)); }
 .mf-inuse { font: 600 10.5px var(--mono); letter-spacing: .04em; color: var(--muted); }
 /* llama.cpp build: which build each side runs, and getting newer ones */
-.llb-find { padding-top: 12px; border-top: 1px solid var(--line); margin-bottom: 10px; }
-.llb-tag { margin-top: 2px; }
+.llb .mf-role .mf-list { background: var(--surface); }
+.llb .mf-role-head { flex-wrap: nowrap; }
+.llb .mf-role-head > div { min-width: 0; }
+.llb .mf-role-meta { flex: none; }
+.llb .mf-role-head small:not(:empty) { display: flex; align-items: center; gap: 7px; margin-top: 2px; }
+.llb .mf-role-head .dot { width: 6px; height: 6px; }
+.llb .mf-name { font-size: 13px; }
+.llb .mf-row .mf-sub { font: 12px var(--font); color: var(--muted); }
+.llb-find { margin-bottom: 12px; }
+.llb-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; margin: 0 2px 12px; }
+.llb-head > div { flex: 1 1 300px; min-width: 0; }
+.llb-head h5 { margin: 0 0 2px; font-size: 14px; font-weight: 600; color: var(--text-strong); }
+.llb-head p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.llb-rel { max-height: 292px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.llb-rel:focus-visible { outline: 2px solid var(--tone-line); outline-offset: 1px; }
+.llb-rel .mf-row { padding-block: 8px; }
+.llb-rel .mf-main { flex-flow: row wrap; align-items: center; gap: 2px 14px; }
+.llb-rel .mf-head { flex: 0 0 128px; }
+.llb-rel .mf-acts { min-width: 82px; justify-content: flex-end; }
+.llb-new { padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--tone); background: var(--tone-soft); }
+.llb-size { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.llb-tag { margin: 14px 2px 0; }
+.llb-tag label { display: block; margin-bottom: 6px; font-size: 12px; color: var(--muted); }
+.llb-tag .mf-hf-row { max-width: 320px; }
 /* Hugging Face: a repo to list, its files, and downloads with their progress */
 .mf-hf { padding-top: 12px; border-top: 1px solid var(--line); }
 .mf-hf label { display: block; margin-bottom: 6px; font-size: 15px; color: var(--text-strong); }

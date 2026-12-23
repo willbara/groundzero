@@ -8,6 +8,7 @@ import { renderView } from "./chrome.js";
 import { D, S, isoMin, st } from "../state.js";
 import { notify, pressDone, toast } from "../ui.js";
 import { $, I, esc, fmt } from "../util.js";
+import { paintRunning } from "./builds.js";
 import { loadModels } from "./models.js";
 
 const TONE = { app: "accent", chat: "orange", embed: "indigo" };
@@ -28,7 +29,7 @@ export async function loadServers(fresh = false) {
   loading = false;
   settleBusy();
   if (((first && st.servers) || api0 !== apiShown()) && showing()) renderView(true);  // the tab's other cards read it too
-  else paintServers();
+  else { paintServers(); paintRunning(); }
   clearTimeout(timer);
   const soon = again; again = false;
   if (showing()) { timer = setTimeout(loadServers, soon ? 0 : Object.keys(st.srvBusy || {}).length ? 1500 : 6000); loadModels(); }

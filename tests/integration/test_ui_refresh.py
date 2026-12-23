@@ -1,6 +1,8 @@
 """The Pipeline, Model and Filters & alerts pages of the 2026-12-02 UI refresh, on the pipeline stand-in."""
 from __future__ import annotations
 
+import re
+
 import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
@@ -609,20 +611,30 @@ def test_llama_build_card_finds_installs_switches_and_removes_a_build(fake_githu
         page.goto(pipeline_server + "#settings/models")
         sync_api.expect(page.locator("#srvBoard")).to_contain_text("Running")   # Settings draws itself again once the servers answer
         card = page.locator("#llamaCard")
-        sync_api.expect(card).to_contain_text("side runs")
         sync_api.expect(card).to_contain_text("No CPU build here yet")
+        sync_api.expect(card).to_contain_text("Newer builds haven't been tested with your models")
         card.locator('[data-act="llalook"]').click()
-        sync_api.expect(card.locator(".mf-row", has_text="b13559")).to_contain_text("to download")
+        sync_api.expect(card.locator(".mf-row", has_text="b13559")).to_contain_text(re.compile(r"Newest.*\d:\d\d.*MB", re.S))
         card.locator('[data-act="llaget"][data-b="b13559"]').click()
         row = card.locator("ul.mf-list").first.locator(".mf-row", has_text="b13559")
         sync_api.expect(row).to_contain_text("Installed from GitHub", timeout=10000)
         row.locator('[data-act="llause"]').click()
-        sync_api.expect(page.locator("#modal")).to_contain_text("Run the CPU side on b13559?")
+        sync_api.expect(page.locator("#modal")).to_contain_text("Use b13559 on the CPU?")
         with page.expect_response("**/api/llama/cpu"):
             page.click('[data-act="llausego"]')
         sync_api.expect(row).to_have_class("mf-row is-active")
-        sync_api.expect(card).to_contain_text("CPU side runs b13559")
+        sync_api.expect(card).to_contain_text("CPU uses b13559")
         assert (tmp_path / "data" / "run" / "llama.cpu").read_text().strip() == "b13559-cpu"
+        # which model is running on this side is said while its server answers, and not after
+        said = page.evaluate("""async () => {
+          const { st } = await import("/js/state.js"), { paintRunning } = await import("/js/render/builds.js");
+          return [true, false].map(ok => {
+            st.servers = { ...st.servers, services: [{ id: "embed", profile: "cpu", health: { ok } }] };
+            paintRunning();
+            return document.querySelector("#llamaRun").textContent;
+          });
+        }""")
+        assert said == ["Running now: grouping model", ""]
         page.screenshot(path=str(tmp_path / "llama-card.png"))
         # a build in use can't be removed from the page: there is no remove button on its row
         assert row.locator('[data-act="lladel"]').count() == 0
