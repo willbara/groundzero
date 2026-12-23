@@ -302,8 +302,9 @@ export function factsPanel(s) {
   const unique = byOutlet.map((r, k) => src
     ? ownRow(`${s.id}u${k}`, r)
     : row(`${s.id}u${k}`, r, `<span class="f-text">${esc(r.t)}</span><span class="f-by">${esc(FD[r.o[0]].name)}</span>`)).join("");
-  // a pipeline claim names a speaker only when its sentence shows them speaking; otherwise it just says it is attributed
-  const claimHead = r => `<span class="f-who">${r.who ? `${esc(r.who)}<span class="k">${r.kind === "direct" ? "direct quote" : "attributed"}</span>` : "Attributed"}${S.developerTools && r.moved ? `<span class="moved" data-tip="${esc("<b>Re-attributed by the support check</b><span class='m'>The article presents this as a claim. Its attribution is kept here.</span>")}">moved</span>` : ""}</span>`;
+  // a pipeline claim names a speaker only when its sentence shows them speaking; without a name it says it is attributed,
+  // or nothing when nobody speaks in it
+  const claimHead = r => `<span class="f-who">${r.who ? `${esc(r.who)}<span class="k">${r.kind === "direct" ? "direct quote" : "attributed"}</span>` : r.speaks === false ? "" : "Attributed"}${S.developerTools && r.moved ? `<span class="moved" data-tip="${esc("<b>Re-attributed by the support check</b><span class='m'>The article presents this as a claim. Its attribution is kept here.</span>")}">moved</span>` : ""}</span>`;
   const claims = f.claims.map((r, k) => src
     ? ownRow(`${s.id}c${k}`, r, claimHead(r))
     : row(`${s.id}c${k}`, r, `${claimHead(r)}<span class="f-text${r.kind === "direct" ? " direct" : ""}">${esc(r.t)}</span>${countPill(r.o)}`)).join("");

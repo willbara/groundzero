@@ -37,7 +37,9 @@ def _source_lines(lines: list[dict], name) -> str:
 
 
 def _claim_head(r: dict) -> str:
-    """A speaker is named only when the support check confirmed one."""
+    """A speaker is named only when the support check confirmed one, and "Attributed" only where someone speaks."""
+    if not r.get("who") and r.get("speaks") is False:
+        return ""
     kind = "direct quote" if r.get("kind") == "direct" else "attributed"
     return f"<strong>{esc(r['who'])}</strong> ({kind}) · " if r.get("who") else "<strong>Attributed</strong> · "
 

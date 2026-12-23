@@ -15,6 +15,7 @@ from typing import Any
 from ..models import Article, Feed, Story
 from . import summary
 from .cache import BoundedCache, content_key
+from .display import tidy
 from .tally import Ranked, assign_tiers, placement_order, sources_of
 from .text import lead_order
 from .verify import annotate_ok, check_lines, fact_stats, support_check
@@ -114,6 +115,8 @@ def _checked_facts(facts: dict, arts: Sequence[Article], gate: str, checked: boo
     else:
         facts.pop("summary", None)
     annotate_ok(facts, arts, gate)
+    if checked:
+        tidy(facts)
     _FACTS_CACHE.put(key, copy.deepcopy(facts))
     return facts
 
