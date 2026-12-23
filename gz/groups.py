@@ -79,7 +79,7 @@ def grouping(c: sqlite3.Connection, story_id: str) -> dict:
         "FROM story_articles sa JOIN articles a ON a.id = sa.article_id JOIN feeds f ON f.id = a.feed_id "
         "WHERE sa.story_id=? ORDER BY a.published_at, sa.article_id", (story_id,))]
     refused = [{"at": r["at"], "detail": json.loads(r["detail"])} for r in c.execute(
-        "SELECT at, detail FROM story_events WHERE story_id=? AND kind='refused_merge' ORDER BY at", (story_id,))]
+        "SELECT at, detail FROM story_events WHERE story_id=? AND kind='refused_join' ORDER BY at", (story_id,))]
     return {
         "story": story_id,
         "folder": story["folder_id"],

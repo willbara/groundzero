@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import numpy as np
 import pytest
 
-from gz import repo
+from gz import groups, repo
 from gz.db import Database
 from gz.models import Article, Feed, Folder
 from gz.pipeline import cluster
@@ -109,6 +109,9 @@ def test_sanity_check_refuses_and_logs(db):
     assert [x["why"] for x in r.refused] == ["no shared named entity", "60 h apart"]
     assert len(set(assigned(db).values())) == 3
     assert db.conn.execute("SELECT COUNT(*) FROM story_events WHERE kind='refused_join'").fetchone()[0] == 2
+    # the join record on the page lists what the pipeline logged
+    shown = [x["detail"] for sid in set(assigned(db).values()) for x in groups.grouping(db.conn, sid)["refused"]]
+    assert sorted(x["article"] for x in shown) == [2, 3] and {x["why"] for x in shown} == {"no shared named entity", "60 h apart"}
     # with the check off they would join
     add(db, 4, "a", "Unrelated words entirely", 2)
     vec[4] = unit(1)
