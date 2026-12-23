@@ -102,6 +102,19 @@ class Database:
         else:
             c.execute("COMMIT")
 
+    def fold_log(self) -> bool:
+        """Write the -wal file into the database and empty it. SQLite does this when the last connection closes, but
+        each worker thread keeps one open until the process ends. Gives up after 2 s if something is still reading or
+        writing: nothing is lost then, as the next start uses the log as it is."""
+        c = self.conn
+        c.execute("PRAGMA busy_timeout = 2000")
+        try:
+            return c.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0] == 0
+        except sqlite3.OperationalError:
+            return False
+        finally:
+            c.execute("PRAGMA busy_timeout = 30000")
+
     def close(self) -> None:
         c = getattr(self._local, "conn", None)
         if c is not None:

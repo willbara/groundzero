@@ -88,6 +88,7 @@ def create_app(cfg: Config | None = None, db: Database | None = None, resolver=N
         await app.state.scheduler.stop()
         await app.state.runner.stop()
         await app.state.llm.aclose()
+        app.state.db.fold_log()  # last: nothing above writes any more
 
     app = FastAPI(title="Groundzero", lifespan=lifespan)
     app.state.cfg = cfg
