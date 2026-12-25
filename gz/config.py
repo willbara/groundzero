@@ -169,6 +169,15 @@ class EmbedModel(BaseModel):
     passage_prefix: str = ""
 
 
+class GroupingCfg(BaseModel):
+    """An optional second embedding model used only to group articles into stories (gz/pipeline/pairs.py). `dir` holds
+    `model.gguf` and `pairs.npz`; empty: stories are grouped with the main embedding model (gz/pipeline/cluster.py)."""
+    dir: str = ""
+    url: str = "http://127.0.0.1:8083"
+    start: bool = True      # start its server for each run that needs it, and stop it after
+    timeout_s: float = 60
+
+
 class GpuCfg(BaseModel):
     ngl: int = 99
     chat_ctx: int = 8192
@@ -194,6 +203,7 @@ class Config(BaseSettings):
     chat: ChatCfg = Field(default_factory=ChatCfg)
     chat_api: ChatApiCfg = Field(default_factory=ChatApiCfg)
     embed: EmbedCfg = Field(default_factory=EmbedCfg)
+    grouping: GroupingCfg = Field(default_factory=GroupingCfg)
     gpu: GpuCfg = Field(default_factory=GpuCfg)
     candidates: list[Candidate] = Field(default_factory=list)
     embed_models: dict[str, EmbedModel] = Field(default_factory=dict)

@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 os.environ["GZ_BENCH_FILE"] = str(ROOT / "tests" / "golden" / "bench" / "none.json")  # never exists: no bench data in tests
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from gz.config import ChatApiCfg, Config  # noqa: E402
+from gz.config import ChatApiCfg, Config, GroupingCfg  # noqa: E402
 from gz.db import Database  # noqa: E402
 from gz.seed import seed_fixture  # noqa: E402
 
@@ -37,6 +37,7 @@ def make_cfg(tmp_path: Path, **over) -> Config:
     # Settings → Model's model files: a folder of the test's own, so nothing repoints or deletes the real models/
     cfg.chat.model, cfg.embed.model = str(tmp_path / "models" / "chat.gguf"), str(tmp_path / "models" / "embed.gguf")
     cfg.chat_api = ChatApiCfg()  # an API server set up in this computer's .env is never called by a test
+    cfg.grouping = GroupingCfg()  # nor is a grouping model set up there started
     cfg.ingest.fulltext_rate_per_host_s = 0  # no real site to be polite to; a test of the limit sets its own
     for k, v in over.items():
         setattr(cfg, k, v)

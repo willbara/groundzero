@@ -24,12 +24,12 @@ from ..db import Database
 from ..ingest import fetch as ingest_fetch
 from ..ingest import files, fulltext, icons, images
 from ..ingest.ssrf import Guard, Resolver
-from ..llm import embed, prompts
+from ..llm import embed, grouping, prompts
 from ..llm.api import ApiChat
 from ..llm.client import LLMError
 from ..llm.services import using
 from ..time import to_iso, utc_now
-from . import cluster, extract, facts_job, trial
+from . import cluster, extract, facts_job, pairs, trial
 from .digest import Settings as DigestSettings
 from .digest import derive
 from .text import esc
@@ -364,6 +364,25 @@ async def stage_embed(ctx: RunContext) -> None:
     ctx.stats.update(embedded=st.embedded, embed_calls=st.calls, embed_ms=round(st.ms))
     if st.calls:
         ctx.log(f"{st.embedded} embedded in {st.calls} calls · {st.ms / max(1, st.embedded):.0f} ms per article")
+    await _embed_for_grouping(ctx)
+
+
+async def _embed_for_grouping(ctx: RunContext) -> None:
+    """The vectors of the optional grouping model. Without them this run groups as if there were none."""
+    if not ctx.cfg.grouping.dir:
+        return
+    try:
+        score = pairs.Score(grouping.folder(ctx.cfg) / "pairs.npz")
+        # a story's older articles are compared too, so they need vectors as well
+        since = _window_start(ctx) - timedelta(hours=float(ctx.settings.get("window", 72)))
+        ids = repo.article_ids_in_play(ctx.db.conn, since)
+        if embed.missing(ctx.db.conn, score.name, ids):
+            async with grouping.embedder(ctx.cfg, score) as em:
+                st = await em.ensure(ctx.db, ids, ctx.run_id, on_batch=lambda d, n: ctx.progress(d / max(1, n)))
+            ctx.log(f"{st.embedded} embedded for grouping · {st.ms / max(1, st.embedded):.0f} ms per article")
+        ctx.services["pair_score"] = score
+    except (LLMError, OSError, ValueError, KeyError) as e:
+        ctx.log(f"Grouping model unavailable: {esc(str(e))}. This run groups with the main embedding model.", "warn")
 
 
 # ── cluster ─────────────────────────────────────────────────────────────────
@@ -381,12 +400,13 @@ def _cluster(ctx: RunContext) -> None:
     llm = _llm(ctx)
     p = cluster.Params.from_settings(ctx.settings)
     c = ctx.db.conn
-    ctx.log(f"cluster within each folder · {p.window_h:.0f} h window · "
-            f"threshold {p.sim:.3f}" + (" · entity/time check on" if p.sanity else ""))
+    score = ctx.services.get("pair_score")
+    ctx.log(f"cluster within each folder · {p.window_h:.0f} h window · " + ("grouping model" if score else
+            f"threshold {p.sim:.3f}" + (" · entity/time check on" if p.sanity else "")))
     ids = repo.article_ids_in_play(c, _window_start(ctx) - timedelta(hours=p.window_h))
-    vectors = embed.load(c, llm.embedder.model, ids)
+    vectors = embed.load(c, score.name if score else llm.embedder.model, ids)
     with ctx.db.tx() as t:
-        res = cluster.cluster_new(t, vectors, p)
+        res = pairs.cluster_new(t, vectors, p, score) if score else cluster.cluster_new(t, vectors, p)
     ctx.stats.update(joined=len(res.joined), new_stories=len(res.created), refused=len(res.refused))
     ctx.log(f"{len(res.joined)} joined a story · {len(res.created)} started a story"
             + (f" · {len(res.refused)} joins refused by the entity/time check" if res.refused else ""))

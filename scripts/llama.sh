@@ -8,7 +8,7 @@
 #   scripts/llama.sh run chat|embed           # foreground (systemd units)
 #
 # CPU profile without target emulation by default; GZ_EMULATE=1 pins to [emulate] cores and caps RAM.
-# The app never spawns these; it only talks to their URLs.
+# The app never spawns these; it only talks to their URLs. (The optional grouping model is the exception: gz/llm/grouping.py.)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; export ROOT
 CFG="${GZ_MODELS_TOML:-$ROOT/config/models.toml}"
