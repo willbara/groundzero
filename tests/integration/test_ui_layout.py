@@ -173,13 +173,16 @@ def test_settings_is_one_page_of_sections_in_aligned_rows(pipeline_server, size)
         open_view(page, "settings")
         page.click("#setAdv")  # every setting, the advanced ones too
         names = ["Appearance", "Reading", "Stories", "Alerts & muting", "Feeds & fetching", "Model & facts", "Data & backups"]
-        assert page.locator(".sp-head h2").all_inner_texts() == names
+        assert page.locator(".sp-sec .sp-head h2").all_inner_texts() == names
         wide = "document.querySelector('#view').scrollWidth - document.querySelector('#view').clientWidth"
         assert page.evaluate(wide) <= 0
-        for card in page.locator(".sp-card").all():  # controls share both edges of one column
-            edges = card.locator(":scope > .field:not(.drill):visible > .ctl").evaluate_all(
-                "els => els.map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left) + ':' + Math.round(r.right) })")
-            assert len(set(edges)) <= 1, edges
+        # controls share one column: its right edge everywhere, and its left one too, except beside the preview (each as wide as
+        # it needs) and for a lone switch on a phone (it sits beside its name)
+        for card in page.locator(".sp-card").all():
+            edges = card.locator(":scope > .field:not(.drill):visible > .ctl").evaluate_all("""(els, phone) => els.map(e => {
+                const r = e.getBoundingClientRect(), alone = phone && e.children.length === 1 && e.firstElementChild.matches('.switch');
+                return [alone || (!phone && e.closest('.has-side')) ? null : Math.round(r.left), Math.round(r.right)]; })""", size["width"] < 760)
+            assert len({right for _, right in edges}) <= 1 and len({left for left, _ in edges} - {None}) <= 1, edges
         wrapped = page.eval_on_selector_all(".sp-card .seg", "segs => segs.filter(s => new Set([...s.children].map(b => b.offsetTop)).size > 1).map(s => s.textContent)")
         assert not wrapped, wrapped
         # wide: "On this page" beside the sections marks the one it went to; narrow, it gives way to them
@@ -228,7 +231,7 @@ def test_a_click_survives_a_redraw_that_arrives_while_the_button_is_down(pipelin
         page.wait_for_timeout(300)
         page.mouse.up()
         sync_api.expect(light).to_have_attribute("aria-pressed", "true")
-        sync_api.expect(page.locator("#srvBoard .srv")).to_have_count(3)   # and the redraw still comes
+        sync_api.expect(page.locator("#mdTiles")).to_contain_text("Not answering")   # and the redraw still comes
         browser.close()
     assert not errors, errors
 
@@ -257,7 +260,7 @@ def test_appearance_settings_can_be_reverted_individually(pipeline_server):
         assert page.locator('[data-out="uiScale"]').inner_text() == "100%"
         assert scale.evaluate("el => document.activeElement === el")
         assert page.locator('html').evaluate("el => getComputedStyle(el).zoom") == "1"
-        revert("Brand accent")
+        revert("Accent color")
         assert page.get_by_role("button", name="Amber", exact=True).get_attribute("aria-pressed") == "true"
         revert("Reading font")
         assert page.locator('html').get_attribute('data-read-font') == "serif"

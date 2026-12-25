@@ -51,7 +51,7 @@ function settingsCard(fo) {
   const stuck = n && FOLDERS.length < 2;  // its sources would have nowhere to go
   return `<div class="set-cards">${card(esc(fo.name),
     field("Name", `<input type="text" data-fname="${fo.id}" value="${esc(fo.name)}" maxlength="80" aria-label="Folder name">`)
-    + field("Colour", `<div class="swatches fill">${TONES.map(t => `<button data-act="ftone" data-f="${fo.id}" data-t="${t}" aria-pressed="${toneOf(fo.id) === t}" aria-label="${t}" style="--c:var(--c-${t})"><i></i></button>`).join("")}</div>`)
+    + field("Color", `<div class="swatches fill">${TONES.map(t => `<button data-act="ftone" data-f="${fo.id}" data-t="${t}" aria-pressed="${toneOf(fo.id) === t}" aria-label="${t}" style="--c:var(--c-${t})"><i></i></button>`).join("")}</div>`)
     + field("Delete", `<button class="btn" data-act="askremovefolder" data-f="${fo.id}" ${stuck ? "disabled" : ""}>${I("trash")}Delete folder</button>`,
       stuck ? "To delete it, first make another folder for its feeds." : n ? "You choose where its feeds go." : ""))}${card("Rules",
     rule("sort", "Feed order", SOURCE_SORTS)

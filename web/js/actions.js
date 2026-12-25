@@ -2,7 +2,7 @@ import { api } from "./api.js";
 import { confirmRefreshAll, extract, refreshStory } from "./extract.js";
 import { checkAlerts, setDesktop, toggleFollow, toggleMuteStory, unfollowMany } from "./alerts.js";
 import { markSeen } from "./follow.js";
-import { refresh } from "./live.js";
+import { refresh, reloadHere } from "./live.js";
 import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickCoverageSources, pickSet, pickSources, removeFeed, removeFolder, renameFolder, sameType, saveCoverageSources, saveFeed, saveFeedURL, saveFolder, savePick, testFeed } from "./modals.js";
 import { observePreviews } from "./previews.js";
 import { blindNear, closestKey, pickSideA } from "./render/blind.js";
@@ -16,10 +16,11 @@ import { paintDetail, refreshLLM, startRun } from "./render/pipeline.js";
 import { cancelDownload, closeRepo, deleteFile, download, listRepo, useModel } from "./render/models.js";
 import { cancelInstall, chooseSide, install, lookForBuilds, removeBuild, useBuild } from "./render/builds.js";
 import { loadServers, serverAction, serverProfile, serverReasoning, setTrial, startNewOnly, toggleLog } from "./render/servers.js";
-import { SHOW, filterSettings, isSettingSub, settingsScrolled, applySettings, toggleApiToken, backupNow, confirmApi, editApi, estimate, fromZoneInput, loadBackups, loadGroupHealth, range, rangeFill, revertAppearance, saveApi, select, toggle, updateAppearance, updateSample, zoneField } from "./render/settings.js";
+import { paintModel } from "./render/manage.js";
+import { SHOW, filterSettings, isSettingSub, markSection, settingsScrolled, applySettings, toggleApiToken, backupNow, confirmApi, editApi, fromZoneInput, loadBackups, loadGroupHealth, range, rangeFill, revertAppearance, saveApi, select, toggle, updateAppearance, updateSample, zoneField } from "./render/settings.js";
 import { flushSettings } from "./state.js";
 import { replaceAddress } from "./nav.js";
-import { applyRestore, paintRestore, previewRestore } from "./restore.js";
+import { applyRestore, confirmDelete, confirmReset, paintRestore, previewRestore, resetSettings } from "./restore.js";
 import { D, DEFAULTS, FD, FM, FOLDERS, S, SM, cfgOf, hasSide, inScope, isStory, markRead, minIso, nowMin, patchFeed, removeSaved, save, scopeFolders, setCfg, setDigestShut, setSides, setSourcesShut, st, stories, syncDerived, toggleSave, toneOf } from "./state.js";
 import { hideTip, toast } from "./ui.js";
 import { $ } from "./util.js";
@@ -110,6 +111,13 @@ function commitAppearance(k) {
   if (k === "clock") { renderTop(); renderStrip(); }
   if (k === "sideCollapsed") renderRail();
 }
+// to a section of Settings, from "On this page" or the picker. A search is cleared: it may be hiding the section.
+function jumpTo(id) {
+  st.setTab = id;
+  if (st.setQ) { $("#setSearch").value = ""; filterSettings(""); }
+  $(`#set-${id}`).scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  replaceAddress(); markSection(id);
+}
 function focusSetting(field) {
   const ctl = field?.querySelector(".ctl");
   (ctl?.querySelector('[aria-pressed="true"]') || ctl?.querySelector("button, input"))?.focus({ preventScroll: true });
@@ -147,16 +155,10 @@ export function bindActions() {
     if (!el) return;
     const act = el.dataset.act, val = el.dataset.val;
     switch (act) {
-      case "view": if (el.dataset.tab) st.setTab = el.dataset.tab; setView(el.dataset.v); break;
-      case "settab": case "setjump": {
-        e.preventDefault();
-        st.setTab = val;
-        if (!$(`#set-${val}`)) { st.setJump = true; renderView(); break; }
-        $(`#set-${val}`).scrollIntoView({ block: "start", behavior: "smooth" }); replaceAddress();
-        document.querySelectorAll(".sp-toc a").forEach(a => a.dataset.val === val ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
-        break;
-      }
-      case "setsub": st.setTab = val; st.setJump = !isSettingSub(val); if (val === "data") st.storage = null; hideTip(); renderView(); $(".sp-crumb button, #setSearch")?.focus({ preventScroll: true }); break;
+      case "view": if (el.dataset.tab) { st.setTab = el.dataset.tab; st.setJump = true; } setView(el.dataset.v); break;
+      case "setjump": e.preventDefault(); jumpTo(val); break;
+      case "setoff": st.showOff = true; renderView(true); $('[data-act="trial"]')?.focus({ preventScroll: true }); break;
+      case "setsub": st.setTab = val; st.setAt = el.dataset.at || null; st.setJump = !isSettingSub(val); if (val === "data") st.storage = null; hideTip(); renderView(); $(".sp-crumb button, #setSearch")?.focus({ preventScroll: true }); break;
       case "setadv": {
         st.setAdv = !st.setAdv;
         try { localStorage.setItem("gz-set-adv", st.setAdv ? "1" : "0"); } catch { /* private mode */ }
@@ -234,6 +236,7 @@ export function bindActions() {
       case "fcfg": { const v = el.dataset.val; setCfg(el.dataset.f, el.dataset.k, v === "true" ? true : v === "false" ? false : v); if (el.dataset.k !== "cond") st.ftTest = null; openFeed(el.dataset.f); if (st.view === "sources") renderView(true); break; }
       case "fttest": testFeed(el.dataset.f); break;
       case "untag": { const c = cfgOf(el.dataset.f); setCfg(el.dataset.f, "tags", c.tags.filter(t => t !== el.dataset.w)); openFeed(el.dataset.f); break; }
+      case "choosefile": $(`#${el.dataset.for}`).click(); break;
       case "export": exportConfig(); break;
       case "exportopml": exportOPML(); break;
       case "dbcopy": copyDatabase(); break;
@@ -328,6 +331,7 @@ export function bindActions() {
       case "set": case "setsure": {
         const k = el.dataset.k;
         if (k === "provider" && val === "api_server" && S.provider !== val && act !== "setsure" && confirmApi()) break;
+        if (k === "deleteAfter" && act !== "setsure" && confirmDelete(+val)) break;
         if (act === "setsure") modal.close();
         S[k] = typeof DEFAULTS[k] === "number" ? +val : typeof DEFAULTS[k] === "boolean" ? val === "true" : val;
         if (el.closest(".ap-controls")) { commitAppearance(k); break; }
@@ -388,9 +392,16 @@ export function bindActions() {
       case "lladel": removeBuild(el.dataset.p, el.dataset.b); break;
       case "lladelgo": removeBuild(el.dataset.p, el.dataset.b, true); break;
       case "testconn": st.conn = "…"; renderView(true); refreshLLM().then(l => { const c = l.chat || {}, e = l.embed || {}; st.conn = c.ok ? `OK · ${c.model || "model"} loaded · n_ctx ${c.n_ctx ?? "?"} · ${Math.round(c.latency_ms ?? 0)} ms${e.ok ? ` · embed ${e.model || "ok"}` : ` · embed server ${e.state || "down"}`}` : `Chat server ${c.state || "down"}${c.error ? ` · ${c.error}` : ""}`; st.connOk = !!c.ok; if (st.view === "settings") renderView(true); }); break;
-      case "reset": {
-        Object.assign(S, structuredClone(DEFAULTS)); save({ reset: true }); applySettings(); renderAll(true);
-        syncDerived().then(saved => { if (saved) { renderAll(true); toast("slate", "refresh", "Settings reset"); } });
+      case "reset": confirmReset(); break;
+      case "resetgo": {
+        modal.close();
+        const zone = S.displayTz;
+        resetSettings(); applySettings(); renderAll(true);
+        syncDerived().then(saved => {
+          if (!saved) return;
+          if (S.displayTz !== zone) { reloadHere("Settings reset", "refresh"); return; }  // every time on the page changes
+          loadServers(); loadBackups(); renderAll(true); toast("slate", "refresh", "Settings reset");
+        });
         break;
       }
     }
@@ -437,13 +448,14 @@ export function bindActions() {
     applySettings();
     const out = $(`[data-out="${k}"]`); if (out && SHOW[k]) out.textContent = SHOW[k](S[k]);
     save();
-    const est = $("#est"); if (est) est.innerHTML = estimate();
+    paintModel();
     if (["cap", "model"].includes(k)) renderStrip();
     if (k === "minSources") renderRail();  // its unread count
   });
   document.addEventListener("change", e => {
     const el = e.target;
     if (el.matches?.("[data-scope-select]")) setScope(el.value);
+    else if (el.id === "setJump") jumpTo(el.value);
     else if (el.dataset?.setting) {
       const key = el.dataset.setting;
       // a time the copy schedule cannot use is put back, not sent (the server would refuse the whole save)
@@ -466,7 +478,7 @@ export function bindActions() {
     else if (el.dataset?.srcpick) { el.checked ? st.srcPick.add(el.dataset.srcpick) : st.srcPick.delete(el.dataset.srcpick); paintPick(); }
     else if (el.id === "srcAll") { document.querySelectorAll("[data-srcpick]").forEach(i => { i.checked = el.checked; el.checked ? st.srcPick.add(i.dataset.srcpick) : st.srcPick.delete(i.dataset.srcpick); }); paintPick(); }
     else if (el.id === "srcTo") { st.srcTo = el.value; paintPick(); }
-    else if (el.dataset?.frule) { const [fid, k] = el.dataset.frule.split(":"); S.folderRules[fid] = { ...(S.folderRules[fid] || {}), [k]: el.value }; if (!el.value) delete S.folderRules[fid][k]; save(); syncDerived().then(renderStrip); const est = $("#est"); if (est) est.innerHTML = estimate(); }
+    else if (el.dataset?.frule) { const [fid, k] = el.dataset.frule.split(":"); S.folderRules[fid] = { ...(S.folderRules[fid] || {}), [k]: el.value }; if (!el.value) delete S.folderRules[fid][k]; save(); syncDerived().then(renderStrip); }
     else if (el.dataset?.fcfg) { const [fid, k] = el.dataset.fcfg.split(":"); setCfg(fid, k, el.value); }
     else if (el.dataset?.fmeta) { const [fid, k] = el.dataset.fmeta.split(":"); FD[fid][k] = k === "country" ? el.value.toUpperCase() : k === "type" ? sameType(el.value) : el.value; el.value = FD[fid][k]; patchFeed(fid, { [k]: FD[fid][k] }).then(() => { if (k === "folder") return refresh(); renderSide(); if (st.view === "sources" || st.view === "settings") renderView(true); }).catch(err => toast("rose", "alert", err.message)); renderSide(); if (st.view === "sources" || st.view === "settings") renderView(true); }
     else if (el.dataset?.cmp) { const [sid, side] = el.dataset.cmp.split(":"), other = $(`[data-cmp="${sid}:${side === "a" ? "b" : "a"}"]`).value; side === "a" ? openCompare(sid, el.value, other === el.value ? null : other) : openCompare(sid, other, el.value); }

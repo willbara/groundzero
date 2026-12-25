@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import re
+from datetime import timedelta
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from .. import memory, repo
@@ -55,6 +56,13 @@ def source_icon(name: str, db: Database = Depends(deps.db)):
 def storage_use(db: Database = Depends(deps.db)):
     with db.tx(write=False) as c:
         return storage(c, db.path)
+
+
+@router.get("/storage/old")
+def storage_old(days: int = Query(ge=1, le=3650), db: Database = Depends(deps.db)):
+    """How many articles "Delete old articles" would delete now, for its confirmation."""
+    with db.tx(write=False) as c:
+        return {"days": days, "articles": len(repo.old_articles(c, utc_now() - timedelta(days=days)))}
 
 
 @router.get("/state")

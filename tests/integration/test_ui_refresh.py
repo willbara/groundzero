@@ -68,15 +68,15 @@ def test_developer_tools_hide_diagnostics_and_leave_pipeline_accessible(pipeline
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
         page.goto(pipeline_server + "#settings/servers")
-        page.wait_for_selector("#srvBoard .srv")
-        assert page.locator("#srvBoard .srv").count() == 3 and page.locator("#srvBoard .srv-link").count() == 2
+        page.wait_for_selector("#mdPage .srv")
+        assert page.locator("#mdPage .srv").count() == 3
         assert "outside Groundzero" in page.locator(".srv-meta").inner_text()  # tests run no systemd units
-        assert page.locator('#srvBoard [data-act="srv"]').count() == 0
+        assert page.locator('#mdPage [data-act="srv"]').count() == 0
         assert page.locator(".frz").count() == 0
-        assert page.locator(".srv-meta-line").count() == 0
+        assert page.locator(".srv-facts").count() == 0
         open_view(page, "pipeline")
         assert page.locator("#stages .stage").count() == 8
-        page.goto(pipeline_server + "#settings/data")
+        page.goto(pipeline_server + "#settings/model")
         toggle = page.get_by_role("switch", name="Developer tools")
         sync_api.expect(toggle).to_have_attribute("aria-checked", "false")
         with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
@@ -85,15 +85,13 @@ def test_developer_tools_hide_diagnostics_and_leave_pipeline_accessible(pipeline
         page.reload()
         sync_api.expect(toggle).to_have_attribute("aria-checked", "true")
         settings_at(page, "servers")
-        sync_api.expect(page.locator(".srv-meta-line")).to_have_count(1)  # the app's line; each model server has a grid
-        sync_api.expect(page.locator(".srv-facts")).to_have_count(2)
+        sync_api.expect(page.locator(".srv-facts")).to_have_count(3)
         settings_at(page, "diagnostics")
         assert page.locator(".frz dl div").count() >= 8  # the frozen settings, read from the server
-        settings_at(page, "data")
+        settings_at(page, "model")
         toggle.click()
-        assert page.locator("#set-diagnostics").count() == 0
         settings_at(page, "servers")
-        assert page.locator(".frz").count() == 0 and page.locator(".srv-meta-line").count() == 0
+        assert page.locator(".frz").count() == 0 and page.locator(".srv-facts").count() == 0
         browser.close()
     assert not errors, errors
 
@@ -130,16 +128,16 @@ def test_a_restarted_server_shows_restarting_until_it_answers(pipeline_server):
         page.route("**/api/servers", board)
         page.route("**/api/servers/chat/restart", control)
         page.goto(pipeline_server + "#settings/servers")
-        pill = page.locator("#srvBoard .srv-chat .srv-state")
+        pill = page.locator("#srv-chat .srv-state")
         sync_api.expect(pill).to_have_text("Running")
-        page.click('#srvBoard [data-act="srv"][data-s="chat"][data-a="restart"]')
+        page.click('#mdPage [data-act="srv"][data-s="chat"][data-a="restart"]')
         n = chat["polls"]
         for _ in range(3):  # down for three checks, 1.5 s apart
             page.clock.run_for(1600)
             page.wait_for_timeout(100)
         sync_api.expect(pill).to_have_text("Restarting…")
         assert chat["polls"] > n
-        assert page.locator('#srvBoard [data-act="srv"][data-s="chat"]').first.is_disabled()
+        assert page.locator('#mdPage [data-act="srv"][data-s="chat"]').first.is_disabled()
         chat["state"] = "ok"
         page.clock.run_for(1600)
         sync_api.expect(pill).to_have_text("Running")
@@ -173,8 +171,8 @@ def test_stopping_the_app_asks_first_then_says_how_to_start_it(pipeline_server):
         page.route("**/api/servers", board)
         page.route("**/api/servers/app/stop", stop)
         page.goto(pipeline_server + "#settings/servers")
-        tile, modal = page.locator("#srvBoard .srv-app"), page.locator("#modal")
-        button = '#srvBoard [data-act="srv"][data-s="app"][data-a="stop"]'
+        tile, modal = page.locator("#srv-app"), page.locator("#modal")
+        button = '#mdPage [data-act="srv"][data-s="app"][data-a="stop"]'
         page.click(button)
         sync_api.expect(modal).to_contain_text("scripts/serve.sh")
         modal.get_by_text("Cancel").click()
@@ -183,7 +181,7 @@ def test_stopping_the_app_asks_first_then_says_how_to_start_it(pipeline_server):
         page.click('#modal [data-act="srvgo"]')
         sync_api.expect(tile.locator(".srv-state")).to_have_text("Stopped")
         sync_api.expect(tile).to_contain_text("scripts/serve.sh")
-        sync_api.expect(page.locator('#srvBoard [data-act="srv"]')).to_have_count(0)  # nothing here can answer a click
+        sync_api.expect(page.locator('#mdPage [data-act="srv"]')).to_have_count(0)  # nothing here can answer a click
         app["up"] = True  # started again from the terminal
         page.clock.run_for(6500)
         sync_api.expect(tile.locator(".srv-state")).to_have_text("Running")
@@ -214,7 +212,8 @@ def test_a_stopped_chat_model_needs_attention_only_when_runs_use_it(pipeline_ser
         page.reload()
         page.wait_for_selector(".ov-sec")
         open_view(page, "settings")
-        sync_api.expect(page.locator("#srvBoard .srv-sum")).to_have_text(said)
+        settings_at(page, "servers")
+        sync_api.expect(page.locator("#srvTop .srv-sum")).to_have_text(said)
         browser.close()
     assert not errors, errors
 
@@ -307,7 +306,7 @@ def test_the_file_list_from_hugging_face_can_be_closed(pipeline_server):
         page.goto(pipeline_server + "#settings/models")
         # Settings draws itself again once the servers have answered; a click that lands in that moment (mouse down on
         # the old button, up on the new one) is lost, so wait for the answer first
-        sync_api.expect(page.locator("#srvBoard")).to_contain_text("Running")
+        sync_api.expect(page.locator("#mdPage")).to_contain_text("Running")
         page.fill("#hfRepo-chat", "someone/Tiny-GGUF")
         page.click("#hfForm-chat [type=submit]")
         sync_api.expect(page.locator("#mdlGet-chat .mf-hf-list")).to_contain_text("Tiny-Q4.gguf")
@@ -342,8 +341,8 @@ def test_model_files_switch_each_model_and_back(pipeline_server, cfg):
         sync_api.expect(chat_rows).to_have_count(2)
         sync_api.expect(embed_rows).to_have_count(2)
         # the two kinds are separate panels, each in its own colour
-        assert page.locator("section.mf-role.t-orange #mdlFiles-chat").count() == 1
-        assert page.locator("section.mf-role.t-indigo #mdlFiles-embed").count() == 1
+        assert page.locator("#set-chat .t-orange #mdlFiles-chat").count() == 1
+        assert page.locator("#set-embed .t-indigo #mdlFiles-embed").count() == 1
         row = lambda n: page.locator("#mdlFiles-chat .mf-file", has_text=n)  # noqa: E731
         erow = lambda n: page.locator("#mdlFiles-embed .mf-file", has_text=n)  # noqa: E731
         assert row(TESTED["chat"]).locator('[aria-label="In use for chat"]').count() == 1
@@ -450,13 +449,13 @@ def test_starting_the_chat_model_asks_which_articles_runs_read(pipeline_server):
         page.wait_for_selector('[data-act="set"][data-k="provider"]')
         if page.locator('[data-act="set"][data-k="provider"][data-val="local"][aria-pressed="false"]').count():
             page.click('[data-act="set"][data-k="provider"][data-val="local"]')
-        sync_api.expect(page.locator('[data-act="set"][data-k="chatServer"]')).to_have_count(2)
         settings_at(page, "servers")
-        page.click('#srvBoard [data-act="srvprof"][data-s="chat"][data-p="gpu"]')    # stopped: saved for next time
+        sync_api.expect(page.locator('[data-act="set"][data-k="chatServer"]')).to_have_count(2)
+        page.click('#mdPage [data-act="srvprof"][data-s="chat"][data-p="gpu"]')    # stopped: saved for next time
         sync_api.expect(page.locator(".toast", has_text="on the GPU next time")).to_have_count(1)
-        page.click('#srvBoard [data-act="srvlog"][data-s="chat"]')
+        page.click('#mdPage [data-act="srvlog"][data-s="chat"]')
         sync_api.expect(page.locator("#srvLog-chat")).to_contain_text("all slots are idle")
-        page.click('#srvBoard [data-act="srv"][data-s="chat"][data-a="start"]')
+        page.click('#mdPage [data-act="srv"][data-s="chat"][data-a="start"]')
         sync_api.expect(page.locator("#modal")).to_contain_text("Catch up on the inbox")
         page.click('[data-act="srvnew"]')
         page.wait_for_timeout(300)
@@ -557,7 +556,7 @@ def test_copies_kept_takes_any_whole_number_from_1_to_365(pipeline_server, tmp_p
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
         page.request.put(pipeline_server + "api/settings", data={"backupDir": str(tmp_path / "copies")})   # not the real data/backups
-        page.goto(pipeline_server + "#settings/data")
+        page.goto(pipeline_server + "#settings/backups")
         box = page.locator(".bk-keep")
         sync_api.expect(box).to_be_visible()
         sync_api.expect(page.locator('[data-k="backupKeep"][aria-pressed="true"]')).to_have_text("7")
@@ -609,7 +608,7 @@ def test_llama_build_card_finds_installs_switches_and_removes_a_build(fake_githu
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
         page.goto(pipeline_server + "#settings/models")
-        sync_api.expect(page.locator("#srvBoard")).to_contain_text("Running")   # Settings draws itself again once the servers answer
+        sync_api.expect(page.locator("#mdPage")).to_contain_text("Running")   # Settings draws itself again once the servers answer
         card = page.locator("#llamaCard")
         sync_api.expect(card).to_contain_text("No CPU build here yet")
         sync_api.expect(card).to_contain_text("Newer builds haven't been tested with your models")

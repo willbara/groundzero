@@ -1,16 +1,16 @@
 // Settings view. Model fields reflect the llama.cpp servers.
 import { api } from "../api.js";
-import { refresh } from "../live.js";
+import { backTo } from "../live.js";
 import { articleText, ftag, kpi, sThumb, short } from "./common.js";
 import { SORTS, cardHTML, readerTitle, summaryPanel } from "./digest.js";
 import { OV_RANKS } from "./overview.js";
 import { viewFolders } from "./folders.js";
-import { boardHTML, loadServers } from "./servers.js";
-import { loadModels, modelsCard } from "./models.js";
-import { llamaCard, loadLlama } from "./builds.js";
+import { manageLine, modelTiles, readyLine, viewModels } from "./manage.js";
+import { loadModels } from "./models.js";
+import { loadServers } from "./servers.js";
 import { alertOf, alerting } from "../alerts.js";
-import { D, DEFAULTS, FD, FEEDS, FOLDERS, S, SM, cutoffOf, flushSettings, indep, isoMin, live, loadText, multi, nowMin, rankCmp, secPerArticle, showFacts, st, wordIn } from "../state.js";
-import { $, CLOCK, I, durStr, esc, fmt, plural, span } from "../util.js";
+import { D, DEFAULTS, FD, FEEDS, FOLDERS, S, SM, flushSettings, indep, isoMin, live, loadText, multi, nowMin, showFacts, st, wordIn } from "../state.js";
+import { $, CLOCK, I, esc, fmt, plural, span } from "../util.js";
 import { modal, openModal } from "../modals.js";
 import { renderView } from "./chrome.js";
 import { toast } from "../ui.js";
@@ -18,12 +18,6 @@ import { toast } from "../ui.js";
 /* ── settings ── */
 export const ACCENTS = [["Amber", 32, 92], ["Ember", 12, 85], ["Signal", 150, 62], ["Ice", 200, 80], ["Violet", 262, 70], ["Newsprint", 40, 10]];
 export const TONES = ["sky", "pink", "green", "amber", "violet", "teal", "indigo", "orange", "rose", "slate"];
-export function estimate() {
-  const q = live().filter(s => indep(s) >= cutoffOf(s.folder)).sort(rankCmp), take = q.slice(0, S.cap);
-  const arts = take.reduce((n, s) => n + Math.min(s.feeds.size, 6), 0), per = secPerArticle();
-  const cost = S.provider === "api_server" ? `, roughly <b>${(Math.round(arts * (S.trunc + 1500) / 1000) * 1000).toLocaleString("en-US")}</b> tokens` : per ? `, roughly <b>${durStr(arts * per)}</b>` : "";
-  return `<b>${plural(q.length, "story", "stories")}</b> ${q.length === 1 ? "has" : "have"} enough outlets. A run reads up to <b>${take.length}</b>: about <b>${plural(arts, "article")}</b>${cost}.`;
-}
 // The model an API server runs: where article text goes, said before it is chosen and while it is in use
 const API_GOES = {
   here: () => "",
@@ -80,18 +74,17 @@ function providerField(d) {
   const a = d?.api, using = S.provider === "api_server", ready = !!a?.ready;
   const opts = [["local", "Built-in"], ["api_server", "API server"], ["off", "Off"]];
   const ctl = `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-act="set" data-k="provider" data-val="${v}" aria-pressed="${S.provider === v}"${v === "api_server" && !d ? " disabled" : ""}>${l}</button>`).join("")}</div>`;
-  if (!using) return field("Model", ctl, S.provider === "off" ? "Articles are still grouped into stories." : "");
+  if (!using) return field("Model to use", ctl, S.provider === "off" ? "Articles are still grouped into stories." : "");
   const h = a?.health, state = !h ? "Checking…" : h.ok ? "Connected" : `Not available${h.error ? `: ${h.error}` : ""}`;
   const used = st.lastRun?.stats, n = (used?.api_tokens_in || 0) + (used?.api_tokens_out || 0);
-  return field("Model", ctl, a?.ready ? API_GOES[a.place](a) : "")
+  return field("Model to use", ctl, a?.ready ? API_GOES[a.place](a) : "")
     + (ready ? field("API server", `<span title="${esc(a.host)}, ${a.token ? "with a token" : "no token"}"><b>${esc(a.model)}</b> · <span class="${!h ? "" : h.ok ? "ok" : "err"}">${esc(state)}</span></span> <button type="button" class="btn sm ghost" data-act="apiedit">Edit</button>`)
       : d ? field("API server", `<span class="err">Not connected</span> <button type="button" class="btn sm" data-act="apiedit">Connect</button>`, "Facts aren't extracted until one is connected.") : "")
     + field("Token limit per run", `<select data-set="apiTokens" aria-label="Token limit per run">${[100000, 250000, 500000, 1000000, 2000000, 0].map(v => `<option value="${v}"${S.apiTokens === v ? " selected" : ""}>${v ? v.toLocaleString("en-US") : "No limit"}</option>`).join("")}</select>`,
       n ? `The last run used ${n.toLocaleString("en-US")}.` : "");
 }
 const fieldId = label => `setting-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-export const field = (label, ctl, hint = "", labelTools = "") => {
-  const id = fieldId(label);
+export const field = (label, ctl, hint = "", labelTools = "", id = fieldId(label)) => {
   const lab = labelTools ? `<div class="lab"><span id="${id}">${label}</span>${labelTools}</div>` : `<span class="lab" id="${id}">${label}</span>`;
   return `<div class="field">${lab}<div class="ctl" role="group" aria-labelledby="${id}"${hint ? ` aria-describedby="${id}-help"` : ""}>${ctl}</div>${hint ? `<div class="hint" id="${id}-help">${hint}</div>` : ""}</div>`;
 };
@@ -104,12 +97,6 @@ export const toggle = (k, label = "") => `<button class="switch" role="switch"${
 export const segSet = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-act="set" data-k="${k}" data-val="${v}" aria-pressed="${String(S[k]) === String(v)}">${l}</button>`).join("")}</div>`;
 // A tab is a set of cards and a card is a set of rows (`field`), so a new setting is one more row or card.
 export const card = (title, body, tools = "", cls = "") => `<section class="panel set-card ${cls}"><header><h3>${title}</h3>${tools}</header>${body}</section>`;
-const nextFetch = () => D.nextRun ? `Next at ${esc(fmt(isoMin(D.nextRun)))}.` : "Runs are manual at the moment.";
-const nextExtraction = () => {
-  if (S.provider === "off") return "";
-  if (D.nextExtract) return `Next at ${esc(fmt(isoMin(D.nextExtract)))}.`;
-  return S.extractEvery === "Every fetch" && D.nextRun ? "" : "Runs are manual at the moment.";
-};
 // A time in the server's zone (the one every time on the page is shown in), for a datetime-local input, and back
 const zoneParts = ms => Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: CLOCK.tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(ms)).map(p => [p.type, p.value]));
 const asWall = ms => { const p = zoneParts(ms); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
@@ -180,7 +167,7 @@ export function updateSample(tab) {
   stage.innerHTML = sampleHTML(sampleStory());
   stage.scrollTop = y;
 }
-// Brand accent is one control, even though it stores two values.
+// Accent color is one control, even though it stores two values.
 const apKeys = k => k === "accent" ? ["hue", "sat"] : [k];
 const apChanged = k => apKeys(k).some(key => S[key] !== DEFAULTS[key]);
 export function revertAppearance(k) {
@@ -210,21 +197,20 @@ const apChoice = (label, k, hint, opts = AP_OPTIONS[k]) => apField(label, k, seg
    its name, choices or description. Rows for tuning the pipeline are marked Advanced and stay hidden until asked for. What you
    manage rather than set (folders, model servers, backups, lists of stories) opens as a page of its own. ── */
 const adv = html => html.replace(/class="field\b/, 'class="field adv');  // the first .field is the row itself: a div, or a drill button
-const drill = (sub, label, hint, value = "", act = "setsub") => `<button type="button" class="field drill" data-act="${act}" ${act === "view" ? `data-v="${sub}"` : `data-val="${sub}"`}><span class="lab">${label}</span><span class="ctl"><span class="drill-v">${value}</span>${I("chevR")}</span>${hint ? `<span class="hint">${hint}</span>` : ""}</button>`;
-const sec = (id, title, desc, body, extra = "", cls = "", lead = "") => `<section class="sp-sec" id="set-${id}" data-sec="${id}" aria-labelledby="set-${id}-h"><header class="sp-head"><h2 id="set-${id}-h">${title}</h2>${desc ? `<p>${desc}</p>` : ""}</header>${lead}<div class="panel sp-card ${cls}">${body}</div>${extra}</section>`;
-// a panel shown in full under a section's settings, with an address of its own (#settings/servers)
-const rich = (id, icon, title, body, meta = "", cls = "") => `<section class="panel sp-rich ${cls}" id="set-${id}"><header><h3>${I(icon)}${title}</h3>${meta}</header>${body}</section>`;
+const drill = (sub, label, hint, value = "", act = "setsub", at = "") => `<button type="button" class="field drill" data-act="${act}" ${act === "view" ? `data-v="${sub}"` : `data-val="${sub}"`}${at ? ` data-at="${at}"` : ""}><span class="lab">${label}</span><span class="ctl"><span class="drill-v">${value}</span>${I("chevR")}</span>${hint ? `<span class="hint">${hint}</span>` : ""}</button>`;
+const sec = (id, title, body, { lead = "", side = "", cls = "" } = {}) => `<section class="sp-sec${side ? " has-side" : ""}" id="set-${id}" data-sec="${id}" aria-labelledby="set-${id}-h"><header class="sp-head"><h2 id="set-${id}-h">${title}</h2></header>${lead}<div class="panel sp-card ${cls}">${body}</div>${side}</section>`;
+const advHead = `<h3 class="adv-head">Advanced</h3>`;
 // Which articles runs send to the model: all of a story's at the cutoff, or (the trial limit) only those first seen
 // from a time on
 function extractFrom(d) {
-  const on = !!d.extractSince;
-  const ctl = `<div class="seg"><button type="button" data-act="trial" data-val="off" aria-pressed="${!on}">Every story</button><button type="button" data-act="trial" data-val="now" aria-pressed="${on}">New articles only</button></div>`
+  const on = !!d?.extractSince, wait = d ? "" : " disabled";
+  const ctl = `<div class="seg"><button type="button" data-act="trial" data-val="off" aria-pressed="${!!d && !on}"${wait}>Every story</button><button type="button" data-act="trial" data-val="now" aria-pressed="${on}"${wait}>New articles only</button></div>`
     + (on ? `<label class="trial-since"><span>Since</span><input type="datetime-local" id="trialSince" value="${toZoneInput(d.extractSince)}"></label>` : "");
-  return field("Extract from", ctl, on && d.extractUntil ? `Until <b>${fmt(isoMin(d.extractUntil))}</b>.` : "");
+  return field("Stories to read", ctl, on && d.extractUntil ? `Until <b>${fmt(isoMin(d.extractUntil))}</b>.` : "");
 }
-const appearanceSec = () => sec("appearance", "Appearance", "",
+const appearanceSec = () => sec("appearance", "Appearance",
   apChoice("Theme", "theme")
-  + apField("Brand accent", "accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button type="button" data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`)
+  + apField("Accent color", "accent", `<div class="swatches">${ACCENTS.map(([nm, h, s]) => `<button type="button" data-act="accent" data-h="${h}" data-s="${s}" aria-pressed="${S.hue === h && S.sat === s}" aria-label="${nm}" data-tip="${esc(`<b>${nm}</b>`)}" style="--c:hsl(${h} ${s}% 60%)"><i></i></button>`).join("")}</div>`)
   + apRange("Glow", "glow", 0, 1.6, 0.1)
   + apChoice("Interface font", "uiFont")
   + apChoice("Headline font", "headFont")
@@ -232,23 +218,23 @@ const appearanceSec = () => sec("appearance", "Appearance", "",
   + apChoice("Time format", "clock")
   + zoneField()
   + apChoice("List density", "listDensity", "", [["comfortable", "Comfortable"], ["compact", "Compact"]])
-  + apChoice("Sidebar", "sideCollapsed", "Press [ to switch.", [[false, "Names"], [true, "Icons only"]]), "", "ap-controls");
-const readingSec = () => sec("reading", "Reading", "",
+  + apChoice("Sidebar", "sideCollapsed", "Press [ to switch.", [[false, "Names"], [true, "Icons only"]]), { cls: "ap-controls" });
+const readingSec = () => sec("reading", "Reading",
   apChoice("Reading font", "readFont")
   + apChoice("Text size", "readerSize")
   + apChoice("Line spacing", "readLeading", "", [["tight", "Tight"], ["standard", "Standard"], ["airy", "Airy"]])
   + apChoice("Paragraph spacing", "paraGap", "", [["compact", "Compact"], ["standard", "Standard"], ["roomy", "Roomy"]])
   + apChoice("Reader width", "readWidth", "", [["narrow", "Narrow"], ["standard", "Standard"], ["wide", "Wide"]])
   + apChoice("Summary style", "summaryStyle", "Written ones are shortened and checked.", [["written", "Written"], ["lines", "Outlets' sentences"]]),
-  `<div class="sp-extra">${previewPanel()}</div>`, "ap-controls");
-const storiesSec = () => sec("stories", "Stories", "",
-  field("Rolling window", segSet("window", [[48, "48 hours"], [72, "72 hours"]]))
+  { side: previewPanel(), cls: "ap-controls" });
+const storiesSec = () => sec("stories", "Stories",
+  field("Show stories from the last", segSet("window", [[48, "48 hours"], [72, "72 hours"]]))
   + field("Outlets for a story", range("minSources", 2, 10, 1, "Outlets for a story"), "Copies, and feeds from one publisher, count once.")
   + field("Overview ranking", segSet("ovRank", OV_RANKS.map(r => [r[0], r[1]])))
   + field("Stories per folder", segSet("ovTop", [5, 10, 15, 20].map(n => [n, n])))
   + field("Digest order", `<select data-set="digestSort" aria-label="Digest order">${SORTS.map(([id, label]) => `<option value="${id}"${S.digestSort === id ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`)
   + field("Story stale after", segSet("storyStaleAfter", [[24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]]), "Stale stories fade in Overview.")
-  + `<h3 class="adv-head">Advanced</h3>`
+  + advHead
   + adv(field("Similarity threshold", range("sim", 0.85, 0.99, 0.002, "Similarity threshold"), "Higher groups fewer articles together."))
   + adv(field("Name and time check", toggle("sanity", "Name and time check"), "Needs a shared name and 36 hours or less between articles."))
   + adv(drill("grouping", "Grouping reports", "Groups flagged as wrong.")));
@@ -259,7 +245,7 @@ const storyLine = (s, act, label, icon = "x") => `<li><button type="button" clas
 const mutedStories = () => S.muteStories.map(id => SM[id]).filter(s => s?.arts.length);
 function alertsSec() {
   const perm = "Notification" in window ? Notification.permission : "unsupported", hits = alerting().length, muted = mutedStories().length;
-  return sec("alerts", "Alerts & muting", "",
+  return sec("alerts", "Alerts & muting",
     field("Watch for", `<div class="mute-box">${chips(S.alerts, "unalert", "Stop watching")}<input id="alertIn" placeholder="${S.alerts.length ? "Add a word or phrase" : "Add a word or phrase, e.g. Fed"}" aria-label="Watch for a word or phrase"></div>`, "Matches whole words in headlines.")
     + field("Outlets before an alert", segSet("alertMin", [2, 3, 5, 8].map(v => [v, `${v}+`])), "How many outlets must carry a matching story.")
     + field("Desktop notifications", `<button class="switch" role="switch" aria-checked="${!!S.alertDesktop}" data-act="alertdesk" aria-label="Desktop notifications"></button>${perm === "denied" ? `<span class="tag sp-bad">Blocked by the browser</span>` : ""}`, "Only while this page is open in the background.")
@@ -272,47 +258,52 @@ function alertsSec() {
 // A fetching limit: "Default" is whatever the server's config says, shown beside it.
 const limit = (label, k, values, show = v => v) => field(label, `<select data-set="${k}" aria-label="${label}">${[0, ...values].map(v => `<option value="${v}" ${S[k] === v ? "selected" : ""}>${v ? show(v) : `Default · ${show(D.fetchDefaults?.[k] ?? "–")}`}</option>`).join("")}</select>`);
 const seconds = v => `${v} s`;
-const sourcesSec = () => sec("sources", "Feeds & fetching", "",
-  drill("folders", "Folders", "", `${plural(FOLDERS.length, "folder")} · ${plural(FEEDS.length, "feed")}`)
+// how fetching is going: what is fetched, when, what the last one brought, and the feeds that need a look
+function feedTiles() {
+  const r = D.lastRun, at = r && fmt(isoMin(r.finished_at || r.started_at)), ran = r && ["ok", "warn"].includes(r.status);
+  const bad = FEEDS.filter(f => !f.paused && f.health !== "ok"), failing = bad.filter(f => f.health === "err").length, stale = bad.length - failing;
+  const paused = FEEDS.filter(f => f.paused).length;
+  return `<div class="kpis sp-tiles">${kpi("sky", "rss", "Feeds", FEEDS.length, `in ${plural(FOLDERS.length, "folder")}${paused ? `, ${paused} paused` : ""}`)}${
+    kpi("indigo", "clock", "Next fetch", D.nextRun ? esc(fmt(isoMin(D.nextRun))) : "Manual", D.nextRun ? esc(S.schedule.toLowerCase()) : "when you press Run now")}${
+    kpi("violet", "download", "Last fetch", !r ? "None yet" : ran ? `${(r.stats?.new ?? 0).toLocaleString("en-US")} new` : "Failed", r ? esc(at) : "nothing fetched so far")}${
+    kpi(failing ? "rose" : stale ? "amber" : "green", bad.length ? "alert" : "check", "Need attention", bad.length || "None", bad.length ? [failing && `${failing} failing`, stale && `${stale} stale`].filter(Boolean).join(", ") : "every feed is up to date")}</div>`;
+}
+const sourcesSec = () => sec("sources", "Feeds & fetching",
+  drill("folders", "Folders", "", `${plural(FOLDERS.length, "folder")}, ${plural(FEEDS.length, "feed")}`)
   + (D.scheduler === false
     ? field("Fetch feeds", `<span class="ctl-say">Only when you press Run now</span>`, "Automatic fetching is turned off in the server's settings.")
-    : field("Fetch feeds", select("schedule", ["Every 30 min", "Hourly", "Every 3 hours"]), nextFetch()))
+    : field("Fetch feeds", select("schedule", ["Every 30 min", "Hourly", "Every 3 hours"])))
   + field("Mark a feed stale after", segSet("staleAfter", [[24, "1 day"], [48, "2 days"], [168, "7 days"], [336, "14 days"]]))
   + field("Full text", segSet("fulltext", [["own", "Open article pages"], ["feed", "Feed only"]]))
   + field("Headline pictures", toggle("headlineImages", "Headline pictures"))
-  + `<h3 class="adv-head">Advanced</h3>`
+  + advHead
   + adv(limit("Request timeout", "fetchTimeout", [10, 20, 30, 60], seconds))
   + adv(limit("Feeds at once", "fetchTotal", [4, 8, 16]))
   + adv(limit("Feeds at once per site", "fetchPerHost", [1, 2, 4]))
   + adv(limit("Pause per site", "fetchGap", [1, 2, 5, 10], seconds))
   + adv(limit("Article pages per run", "fetchPages", [100, 300, 600, 1200]))
   + adv(limit("Pictures per run", "fetchImages", [100, 300, 600, 1200]))
-  + adv(field("Junk text check", segSet("furnitureDays", [[7, "7 days"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "How far back to compare, to spot pages that open with a menu instead of the article.")));
+  + adv(field("Junk text check", segSet("furnitureDays", [[7, "7 days"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "How far back to compare, to spot pages that open with a menu instead of the article.")), { lead: feedTiles() });
+// With the model off, what extraction would read folds into one line; a search still finds each setting
+const whileOff = html => html.replaceAll('class="field', 'class="when-on field').replaceAll('class="adv-head', 'class="when-on adv-head');
 function modelSec() {
   if (!st.servers) loadServers();
-  const d = st.servers, chat = d?.services.find(s => s.id === "chat");
   if (!st.models) loadModels();
-  if (!st.llama) loadLlama();
-  const cfg = id => d?.services.find(s => s.id === id)?.config;
-  const frozen = (title, c) => `<div class="frz"><h4>${title}</h4><dl>${Object.entries(c || {}).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(String(v))}</dd></div>`).join("")}</dl></div>`;
-  const panels = `<div class="sp-extra sp-rich-list">
-      ${rich("servers", "server", "Model servers", boardHTML(), "", "srv-card")}
-      ${rich("models", "layers", "Model files", modelsCard(), "", "mf-card")}
-      ${rich("llama", "stack", "llama.cpp build", llamaCard(), "", "mf-card")}
-      ${S.developerTools ? rich("diagnostics", "terminal", "Started with", `<p class="note frz-note">Fixed in <code>config/models.toml</code> on the server. They can't be changed here.</p>
-        <div class="frz-grid">${frozen("Chat", cfg("chat"))}${frozen("Embedding", cfg("embed"))}</div><p class="note">Embedding model: <code>${esc(D.llm?.embed_name || "–")}</code></p>`) : ""}</div>`;
-  return sec("model", "Model & facts", "",
-    providerField(d)
-    + (d ? extractFrom(d) : "")
-    + field("Extract facts", select("extractEvery", ["Every fetch", "Hourly", "Every 3 hours", "Every 6 hours", "Twice a day"]), nextExtraction())
-    + field("Outlets before extracting", range("cutoff", 2, 8, 1, "Outlets before extracting", false), "Stories with fewer get counts only, no facts.")
-    + field("Stories per run", range("cap", 1, 30, 1, "Stories per run", false))
-    + `<div class="est" id="est">${estimate()}</div>`
-    + (d?.managed && S.provider !== "api_server" ? field("Chat server", segSet("chatServer", [["always", "Always on"], ["runs", "Only for runs"]]), "Only for runs frees its memory in between.") : "")
-    + `<h3 class="adv-head">Advanced</h3>`
-    + adv(field("Input truncation", range("trunc", 500, 2000, 250, "Input truncation"), "How much of each article the model reads."))
+  const d = st.servers, fold = S.provider === "off" && !st.showOff;
+  const extraction = extractFrom(d)
+    + field("How often", select("extractEvery", ["Every fetch", "Hourly", "Every 3 hours", "Every 6 hours", "Twice a day"]), "When facts are extracted.")
+    + field("Outlets needed", range("cutoff", 2, 8, 1, "Outlets needed"), `Stories with fewer get counts only, no facts. <span id="mdReady">${readyLine()}</span>`)
+    + field("Stories per run", range("cap", 1, 30, 1, "Stories per run", false));
+  const advanced = advHead
+    + adv(field("Article length read", range("trunc", 500, 2000, 250, "Article length read"), "How much of each article the model reads."))
     + adv(field("Quote matching", select("gate", ["normalized", "strict"]), "Normalized ignores quote style, case and spacing."))
-    + adv(field("Show dropped facts", toggle("showDropped", "Show dropped facts"))), panels);
+    + adv(field("Show dropped facts", toggle("showDropped", "Show dropped facts")));
+  return sec("model", "Model & facts",
+    providerField(d)
+    + (fold ? `<button type="button" class="field drill sp-fold" data-act="setoff"><span class="lab">Extraction settings</span><span class="ctl"><span class="drill-v">Show</span>${I("chevD")}</span><span class="hint">Hidden while the model is off.</span></button>${whileOff(extraction)}` : extraction)
+    + drill("models", "Manage models", "Start or stop them, and switch or download files.", `<span id="mdManage">${manageLine()}</span>`)
+    + field("Developer tools", toggle("developerTools", "Developer tools"), "Adds model speeds, logs, startup values, CPU or GPU, and reasoning.")
+    + (fold ? whileOff(advanced) : advanced), { lead: modelTiles() });
 }
 
 // Grouping reports: over the last 30 days, how many matched groups on the pages readers flagged. A report changes
@@ -343,8 +334,8 @@ export const zoneField = () => {
      </select> <span class="note" data-zone-now>${esc(zoneNow(cur))}</span>`);
 };
 /* ── backups: copies of the database, on a schedule, into a folder you choose (gz/backups.py) ── */
-const bkWhen = iso => new Intl.DateTimeFormat("en-GB", { timeZone: D.tzName, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: S.clock === "12h" ? "h12" : "h23" }).format(new Date(iso));
-const SUM = { ok: "checksum OK", missing: "no checksum", bad: "checksum does not match" };
+const bkWhen = iso => new Intl.DateTimeFormat("en-US", { timeZone: CLOCK.tz, month: "short", day: "numeric", hour: S.clock === "12h" ? "numeric" : "2-digit", minute: "2-digit", hourCycle: S.clock === "12h" ? "h12" : "h23" }).format(new Date(iso));
+const SUM = { ok: "Checksum OK", missing: "No checksum", bad: "Checksum does not match" };
 let backupsBusy = false;
 export async function loadBackups() {
   if (backupsBusy) return;
@@ -366,41 +357,36 @@ export async function backupNow() {
 }
 function backupsBody() {
   const b = st.backups;
-  if (!b) return `<p class="note">Checking the folder…</p>`;
-  if (b.fetchError) return `<p class="bk-warn" role="alert">The backup status could not be read. ${esc(b.fetchError)}</p>`;
-  const last = b.last;
-  const lastLine = !last ? `<b>None yet</b>`
-    : last.ok ? `<b>${esc(bkWhen(last.at))}</b><span class="bk-meta">${esc(last.file)} · ${bytes(last.bytes)}${last.scheduled ? "" : " · made by hand"}</span>`
-    : `<b class="bk-err">Failed ${esc(bkWhen(last.at))}</b><span class="bk-meta bk-err">${esc(last.error)}</span>`;
-  const nextLine = !b.next ? `<b>Off</b><span class="bk-meta">Copies are made by hand.</span>`
-    : b.feeds === false ? `<b>Waiting</b><span class="bk-meta">Copies start once the database has feeds.</span>`
-    : `<b>${esc(bkWhen(b.next))}</b>`;
+  if (!b) return `<div class="panel sp-card"><p class="note">Checking the folder…</p></div>`;
+  if (b.fetchError) return `<div class="panel sp-card"><p class="bk-warn" role="alert">The backup status could not be read. ${esc(b.fetchError)}</p></div>`;
+  const last = b.last, common = [7, 14, 30, 90].includes(+S.backupKeep);
+  const [lastSay, lastHint] = !last ? ["None yet", ""]
+    : last.ok ? [esc(bkWhen(last.at)), `${esc(last.file)}, ${bytes(last.bytes)}${last.scheduled ? "" : ", made by hand"}`]
+    : [`<span class="err">Failed ${esc(bkWhen(last.at))}</span>`, `<span class="bk-err">${esc(last.error)}</span>`];
+  const [nextSay, nextHint] = !b.next ? ["Off", "Copies are made by hand."] : b.feeds === false ? ["Waiting", "Copies start once the database has feeds."] : [esc(bkWhen(b.next)), ""];
   const checked = b.checkedCount ?? b.count ?? 0, keep = +S.backupKeep;
   const over = checked > keep ? checked + 1 - keep : 0;
   const warn = b.error ? `<p class="bk-warn" role="alert">This folder can't be written to: ${esc(b.error)}</p>` : "";
-  const item = (label, hint, ctl, cls = "") => `<div class="bk-item${cls ? ` ${cls}` : ""}"><div class="bk-lab"><span>${label}</span>${hint ? `<small>${hint}</small>` : ""}</div><div class="bk-ctl">${ctl}</div></div>`;
   const copies = !b.copies?.length ? `<p class="note">No copies in this folder yet.</p>`
     : `<ul class="bk-list" aria-label="Copies in this folder"><li class="bk-head"><span>When</span><span>Size</span><span>Check</span></li>${b.copies.slice(0, 8).map(c => `<li><span>${esc(bkWhen(c.at))}</span><span>${bytes(c.bytes)}</span><span class="bk-pill bk-${c.checksum}">${SUM[c.checksum] || c.checksum}</span></li>`).join("")}</ul>`
       + (b.copies.length > 8 ? `<p class="note">${b.copies.length - 8} older ${b.copies.length - 8 === 1 ? "copy" : "copies"} not shown.</p>` : "");
-  return `<div class="bk">
-    <div class="bk-summary" role="status">
-      <div class="bk-stat"><span class="bk-kicker">Last copy</span>${lastLine}</div>
-      <div class="bk-stat"><span class="bk-kicker">Next copy</span>${nextLine}</div>
-      <button type="button" class="btn bk-now" id="backup-now" data-act="backupnow">${I("download")}Back up now</button>
-    </div>
-    ${warn}
-    <div class="bk-grid">
-      ${item("Schedule", "A missed copy is made when the app starts.", segSet("backupEvery", [["Off", "Off"], ["Daily", "Every day"], ["Weekly", "Mondays"]]))}
-      ${item("Time", "", `<input class="bk-input bk-time" type="time" data-setting="backupAt" value="${esc(S.backupAt)}" aria-label="Time of the copy">`)}
-      ${item("Copies kept", `Past this, the oldest checked copy is deleted.${over > 0 ? ` <b class="bk-prune">The next backup deletes the ${over} oldest checked copies.</b>` : ""}`, segSet("backupKeep", [[7, "7"], [14, "14"], [30, "30"], [90, "90"]]) + `<input class="bk-input bk-keep" type="number" min="1" max="365" step="1" inputmode="numeric" data-setting="backupKeep" value="${[7, 14, 30, 90].includes(+S.backupKeep) ? "" : esc(S.backupKeep)}" placeholder="Other" aria-label="Number of copies to keep, if not one of these"${[7, 14, 30, 90].includes(+S.backupKeep) ? "" : ` aria-pressed="true"`}>`)}
-      ${item("Folder", "Relative paths start from the app's folder.", `<input class="bk-input" type="text" data-setting="backupDir" value="${esc(S.backupDir)}" placeholder="${esc(b.default)}" spellcheck="false" aria-label="Folder for copies">`, "bk-wide")}
-    </div>
-    <h4 class="bk-sub">Copies in this folder${b.copies?.length ? ` · ${bytes(b.totalBytes)}` : ""}</h4>
-    ${copies}
-    <p class="note">Pictures and icons are not included.</p>
-  </div>`;
+  return `<div class="panel sp-card">
+      ${field("Last copy", `<span class="ctl-say">${lastSay}</span><button type="button" class="btn sm bk-now" id="backup-now" data-act="backupnow">${I("download")}Back up now</button>`, lastHint)}
+      ${field("Next copy", `<span class="ctl-say">${nextSay}</span>`, nextHint)}
+      ${field("Schedule", segSet("backupEvery", [["Off", "Off"], ["Daily", "Every day"], ["Weekly", "Mondays"]]), "A missed copy is made when the app starts.")}
+      ${field("Time", `<input class="bk-input bk-time" type="time" data-setting="backupAt" value="${esc(S.backupAt)}" aria-label="Time of the copy">`)}
+      ${field("Copies kept", segSet("backupKeep", [[7, "7"], [14, "14"], [30, "30"], [90, "90"]]) + `<input class="bk-input bk-keep${common ? "" : " on"}" type="number" min="1" max="365" step="1" inputmode="numeric" data-setting="backupKeep" value="${common ? "" : esc(S.backupKeep)}" placeholder="Other" aria-label="Number of copies to keep, if not one of these">`, `Past this, the oldest checked copy is deleted.${over > 0 ? ` <b class="bk-prune">The next backup deletes the ${over} oldest checked copies.</b>` : ""}`)}
+      ${field("Folder", `<input type="text" data-setting="backupDir" value="${esc(S.backupDir)}" placeholder="${esc(b.default)}" spellcheck="false" aria-label="Folder for copies">`, "Relative paths start from the app's folder.")}
+      ${warn}</div>
+    <section class="sp-sec" aria-labelledby="bk-copies-h"><header class="sp-head"><h3 id="bk-copies-h">Copies in this folder</h3>${b.copies?.length ? `<p>${plural(b.count ?? b.copies.length, "copy", "copies")}, ${bytes(b.totalBytes)}. Pictures and icons are not included.</p>` : ""}</header>
+      <div class="panel sp-card">${copies}</div></section>`;
 }
-const fileButton = (id, accept) => `<label class="btn">${I("upload")}Choose file<input type="file" id="${id}" accept="${accept}" hidden></label>`;
+const backupsSub = () => { if (!st.backups) loadBackups(); return `<div class="md-page" id="backups-card">${backupsBody()}</div>`; };
+// the file input lives outside the page, so a redraw while the file window is open doesn't lose the choice
+const fileButton = (id, accept) => {
+  if (!$(`#${id}`)) document.body.append(Object.assign(document.createElement("input"), { type: "file", id, accept, hidden: true }));
+  return `<button class="btn" data-act="choosefile" data-for="${id}">${I("upload")}Choose file</button>`;
+};
 const download = (act, label) => `<button class="btn" data-act="${act}">${I("download")}${label}</button>`;
 /* ── storage: measured by the server each time the Data tab is opened ── */
 const bytes = n => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB` : `${Math.ceil(n / 1e3)} kB`;
@@ -428,17 +414,16 @@ const dataSec = () => {
   // what's stored, as tiles; filled in when the server has measured it
   const v = k => `<span data-store="${k}">${esc(stored(k))}</span>`;
   const tiles = `<div class="kpis sp-tiles">${kpi("indigo", "server", "Database", v("db"), "everything but pictures")}${kpi("sky", "columns", "Pictures", v("pictures"), v("pictureCount"))}${kpi("green", "book", "Articles", v("articles"), v("saved"))}${kpi("amber", "clock", "Oldest article", v("oldest"), "kept until deleted below")}</div>`;
-  const backups = `<div class="sp-extra sp-rich-list">${rich("backups", "shield", "Backups", `<div id="backups-card">${backupsBody()}</div>`, `<span class="pmeta" id="bk-drill">${backupLine()}</span>`)}</div>`;
-  return sec("data", "Data & backups", "",
-    field("Keep saved articles", toggle("keepSaved", "Keep saved articles"), "Off: bookmarks leave Saved after the rolling window.")
+  return sec("data", "Data & backups",
+    drill("backups", "Backups", "Schedule, folder and the copies made.", `<span id="bk-drill">${backupLine()}</span>`)
+    + field("Keep saved articles", toggle("keepSaved", "Keep saved articles"), `Off: bookmarks leave Saved after ${S.window} hours.`)
     + field("Delete old articles", segSet("deleteAfter", [[0, "Never"], [14, "14 days"], [30, "30 days"], [90, "90 days"]]), "Deleted for good at the next fetch, with run history that old. Bookmarked stories stay.")
     + field("Import feeds", fileButton("opmlIn", ".opml,.xml,text/xml"), "An OPML file. Duplicates are skipped.")
     + field("Export feeds", download("exportopml", "Export OPML"))
     + field("Export settings", download("export", "Export JSON"), "Includes folders, feeds and bookmarks.")
     + field("Restore", fileButton("restoreIn", ".json,application/json"), "From a JSON export. You see the changes first.")
     + field("Database copy", download("dbcopy", "Download copy"), "Everything but pictures.")
-    + field("Developer tools", toggle("developerTools", "Developer tools"), "Model speeds, server logs and extra checks.")
-    + field("Reset settings", `<button class="btn" data-act="reset">${I("refresh")}Reset</button>`, "Puts every setting back to its default."), backups, "", tiles);
+    + field("Reset settings", `<button class="btn" data-act="reset">${I("refresh")}Reset</button>`, "Back to the defaults. You see the changes first."), { lead: tiles });
 };
 // the Backups row: when the last copy was made
 const backupLine = () => { const b = st.backups; if (!b) return "…"; if (b.fetchError) return "Unavailable"; const l = b.last; return !l ? "No copies yet" : l.ok ? `Last copy ${esc(bkWhen(l.at))}` : `<span class="sp-bad">Last copy failed</span>`; };
@@ -453,31 +438,58 @@ const groupingSub = () => { if (!st.groupHealth) loadGroupHealth(); return `<sec
 const SECTIONS = [["appearance", "Appearance", appearanceSec], ["reading", "Reading", readingSec], ["stories", "Stories", storiesSec], ["alerts", "Alerts & muting", alertsSec], ["sources", "Feeds & fetching", sourcesSec], ["model", "Model & facts", modelSec], ["data", "Data & backups", dataSec]];
 const SUBS = {
   folders: ["Folders", "sources", () => viewFolders()], muted: ["Muted stories", "alerts", mutedSub], matches: ["Stories matching your alerts", "alerts", matchesSub],
-  grouping: ["Grouping reports", "stories", groupingSub],
+  grouping: ["Grouping reports", "stories", groupingSub], models: ["Manage models", "model", viewModels], backups: ["Backups", "data", backupsSub],
 };
-// panels shown in full on the page, each with an address of its own, and the section they're in
-const PANELS = { servers: ["Model servers", "model"], models: ["Model files", "model"], diagnostics: ["Started with", "model"], backups: ["Backups", "data"] };
-// the old tabs' addresses land on the section that took their settings
-const ALIAS = { extraction: "model", fetcher: "sources", clustering: "stories", filters: "alerts", mute: "alerts" };
-export const settingPlace = id => ALIAS[id] || id;
-export const SETTING_TABS = [...SECTIONS.map(([id, name]) => ({ id, name })), ...Object.entries({ ...SUBS, ...PANELS }).map(([id, [name]]) => ({ id, name }))];
+// earlier addresses land where their settings went: a section, a page, or a section of a page
+const ALIAS = { extraction: "model", fetcher: "sources", clustering: "stories", filters: "alerts", mute: "alerts", servers: "models", diagnostics: "models", llama: "models/engine" };
+// [the section or page an address names, the section of that page to open at]
+export const settingPlace = id => (ALIAS[id] || id).split("/");
+export const SETTING_TABS = [...SECTIONS.map(([id, name]) => ({ id, name })), ...Object.entries(SUBS).map(([id, [name]]) => ({ id, name }))];
 export const isSettingSub = id => !!SUBS[id];
+/* What the pages of their own hold, for the search: [name, words that find it too, page, its section, developer tools
+   only]. The Developer tools row names what it adds, so those are found while it is off. */
+const ELSEWHERE = [
+  ["Start or stop the chat model", "server restart running status", "models", "chat"],
+  ["When the chat model runs", "always on only for runs memory server", "models", "chat"],
+  ["Chat model files", "gguf download hugging face switch delete disk", "models", "chat"],
+  ["CPU or GPU", "processor graphics card runs on", "models", "chat", true],
+  ["Reasoning", "thinking", "models", "chat", true],
+  ["Startup values", "context temperature threads seed prompt config", "models", "chat", true],
+  ["Server logs", "journal errors", "models", "chat", true],
+  ["Start or stop the grouping model", "embedding server restart running status", "models", "embed"],
+  ["Grouping model files", "embedding gguf download hugging face switch delete disk", "models", "embed"],
+  ["Restart or stop Groundzero", "app server status", "models", "engine"],
+  ["llama.cpp build", "engine version update release github", "models", "engine"],
+  ["Back up now", "last copy backup", "backups"],
+  ["Backup schedule", "daily every day weekly mondays automatic copy", "backups"],
+  ["Backup time", "copy hour", "backups"],
+  ["Copies kept", "backup how many old", "backups"],
+  ["Backup folder", "directory path disk drive copies", "backups"],
+  ["Copies and their checksums", "backup list size check", "backups"],
+];
 export function viewSettings() {
   const sub = SUBS[st.setTab];
   if (sub) return `<div class="sp-subpage"><nav class="sp-crumb"><button type="button" class="btn ghost sm" data-act="setsub" data-val="${sub[1]}">${I("back")}Settings</button><span>${esc(SECTIONS.find(x => x[0] === sub[1])[1])}</span></nav><h2 class="sp-title">${sub[0]}</h2>${sub[2]()}</div>`;
   if (st.setAdv === undefined) st.setAdv = localStorage.getItem("gz-set-adv") === "1";
-  const cur = SECTIONS.some(x => x[0] === st.setTab) ? st.setTab : PANELS[st.setTab]?.[1] || "appearance";
+  const cur = SECTIONS.some(x => x[0] === st.setTab) ? st.setTab : "appearance";
   return `<div class="sp${st.setAdv ? " adv-on" : ""}"><div class="sp-main">
       <div class="sp-tools"><label class="search-box">${I("search")}<input type="search" id="setSearch" placeholder="Find a setting" value="${esc(st.setQ || "")}" aria-label="Find a setting" autocomplete="off"></label>
+        <select id="setJump" class="sp-jump" aria-label="Go to a section">${SECTIONS.map(([id, name]) => `<option value="${id}"${id === cur ? " selected" : ""}>${name}</option>`).join("")}</select>
         <span class="sp-adv"><button class="switch" role="switch" id="setAdv" aria-checked="${!!st.setAdv}" data-act="setadv" aria-labelledby="setAdvL"></button><span id="setAdvL">Advanced</span></span></div>
       <p class="sv-empty sp-none" hidden>${I("search")}No setting matches.</p>
       ${SECTIONS.map(([, , body]) => body()).join("")}
+      <section class="sp-found" id="setFound" aria-labelledby="setFoundH" hidden><header class="sp-head"><h2 id="setFoundH">On other pages</h2></header><div class="panel sp-card"></div></section>
     </div>
     <nav class="sp-toc" aria-label="On this page"><h4>On this page</h4>${SECTIONS.map(([id, name]) => `<a href="#settings/${id}" data-act="setjump" data-val="${id}"${id === cur ? ' aria-current="true"' : ""}>${name}</a>`).join("")}</nav></div>`;
 }
 // After drawing: the search's matches, the section asked for, and the "On this page" mark following the scroll
 export function afterSettings() {
-  if (isSettingSub(st.setTab)) return;
+  if (isSettingSub(st.setTab)) {
+    // a section of the page was asked for: hold it at the top while what is above it fills in
+    if (st.setAt && $(`#set-${st.setAt}`)) backTo({ sec: st.setAt, off: 20 });
+    st.setAt = null;
+    return;
+  }
   filterSettings(st.setQ || "");
   if (st.setJump) { st.setJump = false; const s = $(`#set-${st.setTab}`); if (s && st.setTab !== "appearance") s.scrollIntoView({ block: "start" }); else $("#view").scrollTop = 0; }
 }
@@ -488,28 +500,34 @@ export function filterSettings(q) {
   sp.classList.toggle("searching", !!q);
   let any = false;
   sp.querySelectorAll(".sp-sec").forEach(sec => {
-    const inTitle = q && sec.querySelector("h2").textContent.toLowerCase().includes(q);
-    let n = 0;
-    sec.querySelectorAll(".sp-card > .field, .sp-card > .est").forEach(f => {
-      const text = `${f.querySelector(".lab")?.textContent || ""} ${f.querySelector(".hint")?.textContent || ""} ${f.querySelector(".ctl")?.textContent || ""}`.toLowerCase();
-      const hit = !q || inTitle || (!f.classList.contains("est") && text.includes(q));
-      f.hidden = !hit;
-      if (hit) n++;
-    });
-    sec.hidden = !!q && !n;
+    const rows = [...sec.querySelectorAll(".sp-card > .field:not(.sp-fold)")];
+    let hits = rows.filter(f => !q || [".lab", ".hint", ".ctl"].some(c => f.querySelector(c)?.textContent.toLowerCase().includes(q)));
+    // a section's own name shows all of it, unless some of its rows are what was asked for
+    if (!hits.length && sec.querySelector("h2").textContent.toLowerCase().includes(q)) hits = rows;
+    rows.forEach(f => { f.hidden = !hits.includes(f); });
+    sec.hidden = !hits.length;
     if (!sec.hidden) any = true;
   });
-  sp.querySelector(".sp-none").hidden = any;
+  const words = q.split(/\s+/), found = !q ? [] : ELSEWHERE.filter(([name, also, , , dev]) => (!dev || S.developerTools) && words.every(w => `${name} ${also}`.toLowerCase().includes(w)));
+  const box = sp.querySelector(".sp-found");
+  box.hidden = !found.length;
+  box.querySelector(".sp-card").innerHTML = found.map(([name, , page, at]) => drill(page, name, "", SUBS[page][0], "setsub", at)).join("");
+  sp.querySelector(".sp-none").hidden = any || !!found.length;
 }
-// the section at the top of the page, marked in "On this page"
+// mark a section in "On this page", or in the picker that stands in for it on smaller screens
+export function markSection(id) {
+  document.querySelectorAll(".sp-toc a").forEach(a => a.dataset.val === id ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
+  const pick = $("#setJump"); if (pick) pick.value = id;
+}
+// the section at the top of the page, marked as you scroll
 export function settingsScrolled() {
   const v = $("#view"), secs = [...document.querySelectorAll(".sp-sec:not([hidden])")];
   if (!secs.length) return null;
-  const top = v.getBoundingClientRect().top + 90;
+  const top = v.getBoundingClientRect().top + 140;  // under the search, which stays in view
   let cur = secs[0];
   for (const s of secs) if (s.getBoundingClientRect().top <= top) cur = s;
   if (v.scrollTop + v.clientHeight >= v.scrollHeight - 4) cur = secs.at(-1);
-  document.querySelectorAll(".sp-toc a").forEach(a => a.dataset.val === cur.dataset.sec ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
+  markSection(cur.dataset.sec);
   return cur.dataset.sec;
 }
 export function applySettings() {

@@ -1,23 +1,23 @@
-// Settings → Model: the model files, one panel for chat models (models/chat/) and one for embedding models
-// (models/embedding/), each in its own colour (GET /api/models, gz/modelfiles.py). Each file with its size, quant,
+// Settings → Manage models: each model's files, chat models (models/chat/) and embedding models (models/embedding/),
+// in its own colour (GET /api/models, gz/modelfiles.py). Each file with its size, quant,
 // whether the final test covered it and how it has performed on this machine's own runs (gz/perf.py); switching the
 // model a server loads, deleting files nothing uses, and downloading from Hugging Face with progress and a checksum
 // check. A new embedding model embeds the articles in the window again on the next run.
 import { api } from "../api.js";
 import { modal, openModal } from "../modals.js";
+import { paintModel } from "./manage.js";
 import { loadServers } from "./servers.js";
 import { S, st } from "../state.js";
 import { notify, toast } from "../ui.js";
 import { $, I, esc } from "../util.js";
 
-// on Settings' main page, where the Model section shows the files (not on one of its sub-pages)
-const showing = () => st.view === "settings" && !["folders", "muted", "matches", "grouping"].includes(st.setTab);
+const showing = () => !!$("#mdPage");  // Manage models, where the files are listed
 const RUNNING = ["starting", "downloading", "verifying"];
 const why = e => e.message.replace(/^\w+ \S+: \d+ /, "");
 // what tells the two kinds of model apart: a colour, an icon and the job they do (the servers board uses the same)
 const ROLES = {
-  chat: { title: "Chat models", icon: "zap", tone: "orange", use: "Use for chat", inUse: "In use for chat", noun: "chat model" },
-  embed: { title: "Grouping models", icon: "grid", tone: "indigo", use: "Use for grouping", inUse: "In use for grouping", noun: "grouping model" },
+  chat: { icon: "zap", tone: "orange", use: "Use for chat", inUse: "In use for chat", noun: "chat model" },
+  embed: { icon: "grid", tone: "indigo", use: "Use for grouping", inUse: "In use for grouping", noun: "grouping model" },
 };
 const ORDER = ["chat", "embed"];
 let timer = null, loading = false;
@@ -28,7 +28,7 @@ export async function loadModels() {
   try { st.models = await api.get("/api/models"); st.modelsErr = null; } catch (e) { st.modelsErr = why(e); }
   loading = false;
   settleDownloads();
-  paintModels();
+  paintModels(); paintModel();
   clearTimeout(timer);
   // the servers board reloads this every few seconds; a download in progress wants its bar moving faster
   if (showing() && st.models?.downloads.some(d => RUNNING.includes(d.state))) timer = setTimeout(loadModels, 1000);
@@ -39,7 +39,7 @@ function settleDownloads() {
   for (const d of st.models?.downloads || []) {
     const key = `${d.role}/${d.name}`;
     if (seen[key] && RUNNING.includes(seen[key]) && d.state === "done")
-      notify({ kind: "model", tone: "green", icon: "download", title: `Downloaded ${d.name}`, body: `${size(d.total || d.done)}, checksum checked. It's in ${st.models.roles[d.role].folder}/; choose it under Model files.` });
+      notify({ kind: "model", tone: "green", icon: "download", title: `Downloaded ${d.name}`, body: `${size(d.total || d.done)}, checksum checked. Choose it under Settings, Manage models.` });
     else if (seen[key] && RUNNING.includes(seen[key]) && d.state === "failed")
       notify({ kind: "model", tone: "rose", icon: "alert", title: `Download failed: ${d.name}`, body: d.error });
     seen[key] = d.state;
@@ -109,7 +109,7 @@ function row(role, f, d) {
   const line = d.measured && b ? cols.filter(([k]) => b[k] != null).map(([k, name, , , show]) => `${show(b[k])} ${name.toLowerCase()}`).join(" · ") : "";
   const cells = d.measured ? cols.map(([k, , , , show, tip]) => {
     const v = b?.[k];
-    return `<td class="mf-num${v != null && v === d.best[k] ? " best" : ""}"${v == null ? "" : ` title="${esc(tip(b))}"`}>${v == null ? `<span class="mf-none">–</span>` : show(v)}</td>`;
+    return `<td class="mf-num${v != null && d.best[k] != null && show(v) === show(d.best[k]) ? " best" : ""}"${v == null ? "" : ` title="${esc(tip(b))}"`}>${v == null ? `<span class="mf-none">–</span>` : show(v)}</td>`;
   }).join("") : "";
   return `<tr class="mf-file${f.active ? " is-active" : ""}">
     <th scope="row" class="mf-who"><div class="mf-head"><b class="mf-name">${esc(f.name)}</b></div>
@@ -122,22 +122,21 @@ function table(role, files, runActive) {
   const head = `<thead><tr><th scope="col">Model</th>${measured ? cols.map(([, name, help]) => `<th scope="col" class="mf-num" title="${help}">${name}</th>`).join("") : ""}<th scope="col"><span class="sr">Actions</span></th></tr></thead>`;
   return `<div class="mf-scroll"><table class="mf-table">${head}<tbody>${files.map(f => row(role, f, { runActive, measured, best })).join("")}</tbody></table></div>`;
 }
-function diskHTML() {
+// what the model files take, and what is left for more; a disk that is nearly full is marked
+export function diskHTML() {
   const d = st.models;
-  if (!d) return `<div id="mdlDisk"></div>`;
-  const used = d.disk.total - d.disk.free, pct = Math.round(used / d.disk.total * 100);
-  const n = ORDER.reduce((k, r) => k + d.roles[r].files.length, 0);
-  return `<div id="mdlDisk" class="mf-disk"><span>${I("stack")}<b>${size(d.used)}</b> in ${n} file${n === 1 ? "" : "s"}</span><span class="mf-disk-free">${size(d.disk.free)} free of ${size(d.disk.total)}</span>
-      <div class="meter t-${pct > 90 ? "rose" : pct > 75 ? "amber" : "slate"}" role="img" aria-label="Disk ${pct}% used"><i style="width:${pct}%"></i></div></div>`;
+  if (!d) return `<p id="mdlDisk" class="note"></p>`;
+  const n = ORDER.reduce((k, r) => k + d.roles[r].files.length, 0), full = d.disk.free < d.disk.total * .1;
+  return `<p id="mdlDisk" class="note">Model files use ${size(d.used)} (${n} file${n === 1 ? "" : "s"}). <span${full ? ` class="mf-full"` : ""}>${size(d.disk.free)} free on this disk.</span></p>`;
 }
-// one panel's files: its header says which kind of model this is, what it does and which one is in use
-export function filesHTML(role) {
+// one model's files: its header says where they are and what they take
+function filesHTML(role) {
   const d = st.models, R = ROLES[role];
   if (!d) return `<div id="mdlFiles-${role}"><p class="note" style="margin:0 0 12px">${st.modelsErr ? `Couldn't read model files${S.developerTools ? ` · ${esc(st.modelsErr)}` : ""}` : "Reading model files…"}</p></div>`;
   const r = d.roles[role], runActive = !!st.servers?.runActive;
   return `<div id="mdlFiles-${role}">
-    <div class="mf-role-head"><span class="mf-role-ico">${I(R.icon)}</span><div><h4>${R.title}</h4></div>
-      <span class="mf-role-meta"><code>${esc(r.folder)}/</code> · ${r.files.length} file${r.files.length === 1 ? "" : "s"}, ${size(r.used)}</span></div>
+    <div class="mf-role-head"><h4>Model files</h4>
+      <span class="mf-role-meta">${r.files.length} file${r.files.length === 1 ? "" : "s"}, ${size(r.used)}, in <code>${esc(r.folder)}/</code></span></div>
     ${r.files.length ? table(role, r.files, runActive) : `<p class="note" style="margin:0 0 12px">No ${R.noun} files yet.</p>`}
   </div>`;
 }
@@ -167,15 +166,13 @@ function getHTML(role) {
   }).join("");
   return `<div id="mdlGet-${role}">${bars ? `<ul class="mf-dls">${bars}</ul>` : ""}${list}</div>`;
 }
-export function hfFormHTML(role) {
+function hfFormHTML(role) {
   const eg = role === "embed" ? "e.g. unsloth/embeddinggemma-300m-GGUF" : "e.g. unsloth/Qwen3.5-4B-GGUF";
   return `<form id="hfForm-${role}" class="mf-hf" data-r="${role}"><label for="hfRepo-${role}">Download ${role === "embed" ? "a grouping" : "a chat"} model from Hugging Face</label>
     <div class="mf-hf-row"><input id="hfRepo-${role}" type="text" placeholder="owner/name, ${eg}" value="${esc(st.hfRepo?.[role] || "")}" spellcheck="false" autocomplete="off" autocapitalize="off">
     <button class="btn sm" type="submit">${I("search")}List files</button></div></form>`;
 }
-const rolePanel = role => `<section class="mf-role t-${ROLES[role].tone}" aria-label="${ROLES[role].title}">${filesHTML(role)}${hfFormHTML(role)}${getHTML(role)}</section>`;
-
-export const modelsCard = () => `${diskHTML()}${ORDER.map(rolePanel).join("")}`;
+export const filesPanel = role => `<div class="panel mf-card t-${ROLES[role].tone}">${filesHTML(role)}${hfFormHTML(role)}${getHTML(role)}</div>`;
 
 export async function listRepo(role) {
   const repo = ($(`#hfRepo-${role}`)?.value || "").trim().replace(/^https?:\/\/huggingface\.co\//, "").replace(/\/(tree|blob|resolve)\/.*$/, "").replace(/\/$/, "");

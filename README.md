@@ -140,7 +140,7 @@ Runs happen hourly or on **Run now**, one at a time.
 
 ## 🧠 Model servers
 
-Models run under llama.cpp, pinned to release `b13559` (commit `6a72ead`). **Settings → Model → llama.cpp build** installs and switches to other releases. Everything lives in the repo under `.local/` and `models/`, both gitignored. Chat models go in `models/chat/` and embedding models in `models/embedding/`; `models/chat.gguf` and `models/embed.gguf` are links to the one each server loads, and **Settings → Model** switches them (and downloads from Hugging Face into the right folder).
+Models run under llama.cpp, pinned to release `b13559` (commit `6a72ead`). **Settings → Manage models → llama.cpp build** installs and switches to other releases. Everything lives in the repo under `.local/` and `models/`, both gitignored. Chat models go in `models/chat/` and embedding models in `models/embedding/`; `models/chat.gguf` and `models/embed.gguf` are links to the one each server loads, and **Settings → Manage models** switches them (and downloads from Hugging Face into the right folder).
 
 The recommended chat model is NVIDIA Nemotron 3.5 Bolt E4B, quantised by Unsloth (UD-Q3_K_XL). Download `NVIDIA-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf` from [unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF](https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF) into `models/chat/`, then link it as `models/chat.gguf` (`ln -s chat/<file> models/chat.gguf`), or pick it under **Settings → Model**. The embed model is [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small), which you build yourself from the official weights because the prebuilt conversions are unusable. Start both with `scripts/llama.sh start` (also `status`, `stop` and `flags`). See [docs/research/MODEL_BENCHMARKS.md](docs/research/MODEL_BENCHMARKS.md) for model comparisons.
 
@@ -150,7 +150,7 @@ Without model servers, a run still fetches feeds and tallies existing groups. Ne
 
 ### Using an API server instead
 
-The chat model can run on any server that works like OpenAI's API: an online provider, or Ollama, LM Studio, vLLM or llama-server elsewhere on your computer or network. Choose **Settings → Model → API server** and enter its address (usually ending in `/v1`), the model's name and, if it needs one, its token. **Edit** changes them later. The local embedding server is still needed: grouping always happens on your machine.
+The chat model can run on any server that works like OpenAI's API: an online provider, or Ollama, LM Studio, vLLM or llama-server elsewhere on your computer or network. Choose **Settings → Model & facts → API server** and enter its address (usually ending in `/v1`), the model's name and, if it needs one, its token. **Edit** changes them later. The local embedding server is still needed: grouping always happens on your machine.
 
 - **What is sent.** The title and first part of each article a run reads, and the sentences being matched and summarised. With an online provider that text leaves your machine, and its terms and prices apply. The app asks before switching to one.
 - **The token** is kept in the `.env` file in the app's folder, not in the database, exports or backups, and the page is never sent it. Changing the address asks for it again.
@@ -159,7 +159,7 @@ The chat model can run on any server that works like OpenAI's API: an online pro
 
 ### Switching and comparing models
 
-**Settings → Model** has a panel for chat models and one for embedding models, each in its own colour. Either server can be pointed at another file there (it restarts on it), files can be downloaded from Hugging Face into the right folder, and files nothing uses can be deleted. A chat model starts with reasoning off; with developer tools on, a switch beside the CPU/GPU one turns it on for any model.
+**Settings → Manage models** has a section for the chat model and one for the grouping (embedding) model. Either server can be pointed at another file there (it restarts on it), files can be downloaded from Hugging Face into the right folder, and files nothing uses can be deleted. A chat model starts with reasoning off; with developer tools on, a switch under the CPU/GPU one turns it on for any model.
 
 Next to each file the page shows how it has performed **on your own runs**, not a benchmark: for chat models the share of facts whose quote was found in the article, the middle time per article, facts kept, tokens written per second and the server's peak memory; for embedding models articles per second and peak memory. The numbers come from the newest calls of each file and the setup it last ran in (CPU or GPU, reasoning, context size), so a file shows dashes until it has done a run. Memory is read from the server process when a run ends, so it appears for servers on this computer.
 
@@ -185,9 +185,9 @@ Build the embed file with `scripts/convert_embed.py` (the commands are at the to
 
 ## 💾 Backups
 
-Export and restore are under **Settings → Data**. Restore shows what it would change before it does anything.
+Export and restore are under **Settings → Data & backups**. Restore shows what it would change before it does anything.
 
-The app makes its own copies. **Settings → Data → Backups** chooses the schedule (off, every day or Mondays), the time, how many copies to keep (7 by default; 7, 14, 30, 90 or any number from 1 to 365 of your own; each is about the size of the database, and the page shows their total), and the folder. The default folder is `data/backups/` in the app's folder; a relative path starts there. Each copy is checked before it is kept and has a `.sha256` file beside it. Only copies that match their checksum are counted and deleted as new ones are made. A copy missed while the app was off is made when it starts. Copies hold the articles, settings and sources, not pictures. Run one by hand with the **Back up now** button, or with `uv run python scripts/backup_db.py`. A copy on the same disk does not survive that disk, so copy the newest one somewhere else too.
+The app makes its own copies. **Settings → Data & backups → Backups** chooses the schedule (off, every day or Mondays), the time, how many copies to keep (7 by default; 7, 14, 30, 90 or any number from 1 to 365 of your own; each is about the size of the database, and the page shows their total), and the folder. The default folder is `data/backups/` in the app's folder; a relative path starts there. Each copy is checked before it is kept and has a `.sha256` file beside it. Only copies that match their checksum are counted and deleted as new ones are made. A copy missed while the app was off is made when it starts. Copies hold the articles, settings and sources, not pictures. Run one by hand with the **Back up now** button, or with `uv run python scripts/backup_db.py`. A copy on the same disk does not survive that disk, so copy the newest one somewhere else too.
 
 To put a downloaded database in place, stop the app, move the old database and its `-wal` and `-shm` files aside together, copy the download to `data/gz.db`, and start again.
 

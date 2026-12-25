@@ -58,12 +58,13 @@ def aged(empty_db):
 
 
 def test_only_what_is_wholly_old_goes(aged):
+    said = repo.old_articles(aged.conn, utc_now() - timedelta(days=30))
     with aged.tx() as c:
         gone = repo.delete_old(c, utc_now() - timedelta(days=30))
     c = aged.conn
     assert titles(c) == {"old-but-ongoing", "newer-in-same-story", "old-saved", "old-beside-saved", "recent",
                          "just-inside", "quiet-latest"}
-    assert len(gone) == 4  # old-alone, old-alone-b, old-never-grouped, quiet-earlier
+    assert len(gone) == len(said) == 4  # as many as Settings says before the choice: old-alone, old-alone-b, old-never-grouped, quiet-earlier
     assert {r[0] for r in c.execute("SELECT id FROM stories")} == {"s-live", "s-saved", "s-new", "s-edge", "s-quiet-2"}
     for table in ("facts", "story_facts", "read_state", "story_events"):
         assert {r[0] for r in c.execute(f"SELECT story_id FROM {table}")} == {"s-live"}, table

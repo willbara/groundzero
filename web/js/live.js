@@ -64,7 +64,7 @@ export function backTo(at) {
   const put = () => { const s = sec(); if (at.end) v.scrollTop = v.scrollHeight; else if (s) v.scrollTop += s.getBoundingClientRect().top - v.getBoundingClientRect().top - at.off; };
   // late fonts resize the page without changing its markup, and panels fill in or are drawn again: follow both
   const ro = new ResizeObserver(put);
-  const watch = () => { ro.disconnect(); const page = v.querySelector(".sp"); if (page) ro.observe(page); put(); };
+  const watch = () => { ro.disconnect(); const page = v.querySelector(".sp, .sp-subpage"); if (page) ro.observe(page); put(); };
   const mo = new MutationObserver(watch);
   const ends = ["wheel", "touchstart", "keydown", "pointerdown"];
   const stop = () => { ro.disconnect(); mo.disconnect(); ends.forEach(e => v.removeEventListener(e, stop)); };

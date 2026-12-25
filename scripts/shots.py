@@ -7,6 +7,7 @@ settings are used for the golden set and for later comparisons, so diffs mean be
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from PIL import Image, ImageChops
@@ -33,7 +34,7 @@ def new_page(browser, allowed_prefixes: tuple[str, ...], clock_iso: str = "2026-
     ctx = browser.new_context(viewport=VIEWPORT, device_scale_factor=1, color_scheme="dark",
                               timezone_id="America/Chicago")
     page = ctx.new_page()
-    page.clock.install(time=clock_iso)
+    page.clock.install(time=datetime.fromisoformat(clock_iso) - timedelta(seconds=1))  # it runs until paused, so start earlier
     page.clock.pause_at(clock_iso)
     route_local_only(page, allowed_prefixes)
     return ctx, page

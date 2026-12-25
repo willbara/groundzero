@@ -281,11 +281,9 @@ def was_deleted(c: sqlite3.Connection, feed_id: str, url: str, guid: str | None)
     return c.execute(f"SELECT 1 FROM deleted_items WHERE key IN ({','.join('?' * len(keys))})", keys).fetchone() is not None
 
 
-def delete_old(c: sqlite3.Connection, cutoff: datetime) -> list[int]:
-    """Delete articles published before `cutoff`, a whole story at a time, so no story is left in part and no saved
-    fact loses its source. A story stays while any of its articles is newer, is saved, or is the latest its source
-    has (so a quiet source still shows when it last published). Returns the ids deleted."""
-    rows = c.execute(
+def old_articles(c: sqlite3.Connection, cutoff: datetime) -> list[sqlite3.Row]:
+    """The articles `delete_old` would delete at `cutoff`. Settings counts them before the choice is made."""
+    return c.execute(
         "WITH latest AS (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY feed_id ORDER BY published_at DESC, "
         "id DESC) AS n FROM articles) WHERE n=1), "
         "a AS (SELECT x.id, x.feed_id, x.url, x.guid, sa.story_id, COALESCE(sa.story_id, '#' || x.id) AS grp, "
@@ -293,6 +291,13 @@ def delete_old(c: sqlite3.Connection, cutoff: datetime) -> list[int]:
         "FROM articles x LEFT JOIN story_articles sa ON sa.article_id=x.id) "
         "SELECT id, feed_id, url, guid, story_id FROM a WHERE grp NOT IN (SELECT grp FROM a WHERE stays)",
         (to_iso(cutoff),)).fetchall()
+
+
+def delete_old(c: sqlite3.Connection, cutoff: datetime) -> list[int]:
+    """Delete articles published before `cutoff`, a whole story at a time, so no story is left in part and no saved
+    fact loses its source. A story stays while any of its articles is newer, is saved, or is the latest its source
+    has (so a quiet source still shows when it last published). Returns the ids deleted."""
+    rows = old_articles(c, cutoff)
     if not rows:
         return []
     c.executemany("INSERT OR IGNORE INTO deleted_items(key) VALUES(?)",

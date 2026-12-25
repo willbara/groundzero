@@ -4,9 +4,9 @@ one page of sections with sub-pages under some of them."""
 from __future__ import annotations
 
 # old names for places in Settings, as earlier addresses and tests had them
-SECTION = {"extraction": "model", "fetcher": "sources", "clustering": "stories", "filters": "alerts", "mute": "alerts"}
-SUBPAGE = {"folders", "muted", "matches", "grouping"}
-PANEL = {"servers", "models", "backups", "diagnostics"}  # shown in full on the page, each under its section
+SECTION = {"extraction": "model", "fetcher": "sources", "clustering": "stories", "filters": "alerts", "mute": "alerts",
+           "servers": "models", "diagnostics": "models", "llama": "models"}
+SUBPAGE = {"folders", "muted", "matches", "grouping", "models", "backups"}
 
 
 def open_view(page, view: str) -> None:
@@ -31,11 +31,8 @@ def settings_at(page, place: str = "appearance", advanced: bool = False) -> None
         page.click(".sp-crumb [data-act=setsub]")
     if advanced and page.get_attribute("#setAdv", "aria-checked") != "true":
         page.click("#setAdv")
-    if place in PANEL:
-        page.wait_for_selector(f"#set-{place}")
-        page.eval_on_selector(f"#set-{place}", "e => e.scrollIntoView()")  # one step: the page is drawn again as its data arrives
-    elif place in SUBPAGE:
-        page.click(f'[data-act="setsub"][data-val="{place}"]')
+    if place in SUBPAGE:
+        page.locator(f'.sp-sec [data-act="setsub"][data-val="{place}"]').click()
         page.wait_for_selector(".sp-subpage")
     elif page.locator(f'.sp-toc [data-val="{place}"]:visible').count():
         page.click(f'.sp-toc [data-val="{place}"]')

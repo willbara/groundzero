@@ -142,7 +142,7 @@ function timingHTML() {
     <div class="split"><i class="a" style="flex:${p}"></i><i class="b" style="flex:${100 - p}"></i></div>
     <div class="split-key"><span><i class="a"></i>Reading ${secs(t.prompt_ms)} s</span><span><i class="b"></i>Writing ${secs(t.gen_ms)} s</span></div>` : ""}`;
 }
-// The model servers as they answer now; Settings → Model starts and restarts them
+// The model servers as they answer now; Settings → Manage models starts and restarts them
 const named = m => m ? ` · ${esc(m)}` : "";
 function modelsPanel() {
   const row = (srv, name, role, off) => {
@@ -151,7 +151,7 @@ function modelsPanel() {
     return `<div class="pm-row"><span class="dot ${dot}"></span><span class="pm-name"><b>${esc(name)}</b><small>${role}</small></span><span class="model-state ${dot}">${word}</span></div>`;
   };
   const chat = st.llm?.chat, ctx = chat?.ok && chat.n_ctx ? ` · ${chat.n_ctx.toLocaleString()} ctx` : S.provider === "api_server" ? " · API server" : "";
-  return `<section class="panel t-orange s5 models"><header><h3>${I("server")}Models</h3><button type="button" class="btn sm ghost" data-act="view" data-v="settings" data-tab="model">${I("settings")}Servers</button></header>
+  return `<section class="panel t-orange s5 models"><header><h3>${I("server")}Models</h3><button type="button" class="btn sm ghost" data-act="view" data-v="settings" data-tab="models">${I("settings")}Servers</button></header>
     ${row(chat, "Chat model", `Extracts facts${named((chat?.ok && chat.model) || D.llm?.chat_name)}${ctx}`, !llmOn())}
     ${row(st.llm?.embed, "Grouping model", `Groups articles into stories${named((D.llm?.embed_name || "").replace(/-spm$/, ""))}`)}
     <div class="model-speed">${timingHTML()}</div></section>`;

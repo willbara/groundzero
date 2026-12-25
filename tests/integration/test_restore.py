@@ -295,7 +295,7 @@ def test_the_database_copy_is_whole_and_leaves_nothing_behind(cfg, full, tmp_pat
 def settled(page):
     """Settings draws itself again once the servers have answered, and a file chosen or a click made before that is
     lost with the old elements. Wait for the answer."""
-    page.wait_for_function("document.querySelector('#srvBoard')?.textContent.includes('Running')")
+    page.wait_for_function("document.querySelector('#mdTiles')?.textContent.includes('answering')")
 
 
 @pytest.mark.ui

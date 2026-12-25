@@ -51,8 +51,8 @@ export function applyAddress() {
   const q = new URLSearchParams(m[3] || "");
   st.view = m[1];
   st.reading = false;
-  const place = m[2] && settingPlace(m[2]);  // the old tabs' names, in saved links, land on their sections
-  if (place && SETTING_TABS.some(t => t.id === place)) { st.setTab = place; st.setJump = true; }
+  const [place, at] = m[2] ? settingPlace(m[2]) : [];  // the old tabs' names, in saved links, land on their sections
+  if (place && SETTING_TABS.some(t => t.id === place)) { st.setTab = place; st.setJump = true; st.setAt = at || null; }
   const scope = q.get("scope") || "all";
   if (validScope(scope)) st.scope = scope;
   const story = q.get("story");

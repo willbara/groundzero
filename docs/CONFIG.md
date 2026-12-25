@@ -8,10 +8,10 @@ Two layers, highest precedence first:
 
 Groundzero saves interface settings such as theme, mute words and extraction limits as JSON values in the
 configured SQLite database's `settings` table. They survive server restarts and load when any browser opens
-the app. If you move to a different database, use **Settings → Data → Export JSON**
+the app. If you move to a different database, use **Settings → Data & backups → Export JSON**
 and restore with settings selected, or move the database using the backup instructions in the README.
 
-Settings → Fetcher can stand in for these `[ingest]` limits: `timeout_s`, `total_concurrency`,
+Settings → Feeds & fetching (Advanced) can stand in for these `[ingest]` limits: `timeout_s`, `total_concurrency`,
 `per_host_concurrency`, `fulltext_rate_per_host_s`, `fulltext_max_per_run` and `images_max_per_run`. While a setting
 reads "Default", the value here (or in the environment) applies. The page offers only a few values, with a pause of at
 least 1 s per site. The user agent and `allow_private_cidrs` can only be set here.
@@ -27,8 +27,8 @@ least 1 s per site. The user agent and `allow_private_cidrs` can only be set her
 | `server.auth_token` | unset | Shared token. Enter it in the browser's sign-in form to set an HttpOnly cookie. Scripts use `Authorization: Bearer …`. Set it via the environment. |
 | `server.scheduler` | `true` | Periodic runs. Always off for a fixture DB (frozen clock). |
 | `server.log_level` | `info` | |
-| `server.log_json` | `true` | JSON lines to `data/logs/gz.log` (5 × 5 MB rotation) when started with `python -m gz`, or with `GZ_LOG_FILE=data/logs/gz.log` set (`scripts/dev.sh` does). The Log button on the app's tile in Settings → Model shows its last lines. |
-| `time.display_tz` | `America/Chicago` | Display only; everything is stored in UTC. The default for every time on the page; Settings → Appearance → Interface behaviour → Time zone overrides it. |
+| `server.log_json` | `true` | JSON lines to `data/logs/gz.log` (5 × 5 MB rotation) when started with `python -m gz`, or with `GZ_LOG_FILE=data/logs/gz.log` set (`scripts/dev.sh` does). The Log button under App and engine in Settings → Manage models (developer tools on) shows its last lines. |
+| `time.display_tz` | `America/Chicago` | Display only; everything is stored in UTC. The default for every time on the page; Settings → Appearance → Time zone overrides it. |
 | `ingest.user_agent` | `Groundzero/0.1 (…)` | Honest default UA. Feeds can use a reader or browser profile instead. |
 | `ingest.timeout_s` | `20` | Per request. |
 | `ingest.per_host_concurrency` | `2` | Parallel requests to one host. |
@@ -65,7 +65,7 @@ through a proxy or tunnel that keeps its own `Host`, set `server.auth_token`.
 `GZ_CHAT_MODEL`, `GZ_CHAT_URL`, `GZ_RUN_TAG`, `GZ_PROFILE`, `GZ_REASONING` (`on` or `off`).
 
 **API server.** The chat model can run on any OpenAI-compatible server (`gz/llm/api.py`) instead of the app's own. Set it in
-the environment or `.env`, then choose Settings → Model → API server; or enter it there, which writes the first three to `.env` (`gz/chatapi.py`) and uses them at once. Changing
+the environment or `.env`, then choose Settings → Model & facts → API server; or enter it there, which writes the first three to `.env` (`gz/chatapi.py`) and uses them at once. Changing
 the address asks for the token again, so a saved token can't be pointed at another server. The page can't change values
 the app was started with, such as a container's `-e`. In `.env`, put comments on lines of their own: systemd reads a
 comment after a value as part of it.
@@ -84,10 +84,10 @@ output length if it still thinks. Article length is counted at 4 characters per 
 (429 or 5xx) is asked again up to 3 times. While an API server is in use, the app stops its own chat server if systemd runs
 it. In the container, pass the variables with `-e`.
 
-**Model files.** Chat models live in `models/chat/` and embedding models in `models/embedding/`; the two links `models/chat.gguf` and `models/embed.gguf` name the ones in use. Settings → Model switches either link (and restarts that server if it is running), downloads into the right folder and shows what each file has measured on this computer's own runs (`llm_calls`, `gz/perf.py`: for chat the middle seconds per article, tokens per second, facts kept and the share verified; for embedding articles per second; for both the server's peak memory, read from its process when a run ends, and the context it ran with), instead of the benchmark files. Files loose in `models/` are filed into their folder when the app starts. Changing the embedding model embeds the articles in the window again on the next run, and the grouping threshold was tuned on e5.
+**Model files.** Chat models live in `models/chat/` and embedding models in `models/embedding/`; the two links `models/chat.gguf` and `models/embed.gguf` name the ones in use. Settings → Manage models switches either link (and restarts that server if it is running), downloads into the right folder and shows what each file has measured on this computer's own runs (`llm_calls`, `gz/perf.py`: for chat the middle seconds per article, tokens per second, facts kept and the share verified; for embedding articles per second; for both the server's peak memory, read from its process when a run ends, and the context it ran with), instead of the benchmark files. Files loose in `models/` are filed into their folder when the app starts. Changing the embedding model embeds the articles in the window again on the next run, and the grouping threshold was tuned on e5.
 
 **Reasoning.** Every chat model starts with `--reasoning off --reasoning-budget 0`, so none spends its output on thinking
-(with the first flag alone, Nemotron 3.5 still thought in some group checks and gave no JSON). Settings → Model
+(with the first flag alone, Nemotron 3.5 still thought in some group checks and gave no JSON). Settings → Manage models
 (developer tools on) has a Reasoning off/on switch for any chat model. The choice is the file `data/run/chat.reasoning`:
 `scripts/llama.sh run` (the installed units) starts the server with it, and fact extraction then stops sending
 `enable_thinking=false`. Group checks and summaries always ask for no thinking. Hand-started servers (`start`: tests,

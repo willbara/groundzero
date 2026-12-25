@@ -1,4 +1,4 @@
-// Settings → Model: the llama.cpp build each side (CPU, GPU) runs (GET /api/llama, gz/llamabuilds.py). The build
+// Settings → Manage models: the llama.cpp build each side (CPU, GPU) runs (GET /api/llama, gz/llamabuilds.py). The build
 // config/models.toml names is the default one; this card lists it with the builds installed from GitHub, finds newer releases, installs one (checked against GitHub's checksum) and switches a side to
 // another build. A switch starts the servers on that side again; if one won't start, the old build comes back.
 import { api } from "../api.js";
@@ -8,7 +8,7 @@ import { S, isoMin, st } from "../state.js";
 import { notify, toast } from "../ui.js";
 import { $, CLOCK, I, esc, fmtTime } from "../util.js";
 
-const showing = () => st.view === "settings" && !["folders", "muted", "matches", "grouping"].includes(st.setTab);
+const showing = () => !!$("#mdPage");  // Manage models
 const RUNNING = ["starting", "downloading", "verifying", "unpacking"];
 const why = e => e.message.replace(/^\w+ \S+: \d+ /, "");
 const size = n => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`;
@@ -43,7 +43,7 @@ function settle() {
   const seen = st.llamaSeen || (st.llamaSeen = {});
   for (const d of st.llama?.downloads || []) {
     if (seen[d.id] && RUNNING.includes(seen[d.id]) && d.state === "done")
-      notify({ kind: "model", tone: "green", icon: "download", title: `Installed llama.cpp ${d.tag}`, body: `For the ${SIDE[d.profile]}, checksum checked. Choose it under Model → llama.cpp build.` });
+      notify({ kind: "model", tone: "green", icon: "download", title: `Installed llama.cpp ${d.tag}`, body: `For the ${SIDE[d.profile]}, checksum checked. Choose it under Settings, Manage models.` });
     else if (seen[d.id] && RUNNING.includes(seen[d.id]) && d.state === "failed")
       notify({ kind: "model", tone: "rose", icon: "alert", title: `Install failed: llama.cpp ${d.tag}`, body: d.error });
     seen[d.id] = d.state;
@@ -122,9 +122,9 @@ function cardHTML() {
   const seg = both.length > 1 ? `<div class="seg" role="group" aria-label="CPU or GPU">${both.map(x => `<button type="button" data-act="llaside" data-p="${x}" aria-pressed="${x === p}">${SIDE[x]}</button>`).join("")}</div>` : "";
   const mine = d.installed.filter(b => b.profile === p);
   const rows = (pr.default.present ? row(p, { ...pr.default, id: null }, pr) : "") + mine.map(b => row(p, b, pr)).join("");
-  return `<div id="llamaCard" class="llb t-sky">
-    <section class="mf-role"><div class="mf-role-head"><span class="mf-role-ico">${I("stack")}</span><div><h4>${rows ? `${SIDE[p]} uses ${label(pr.using)}` : `No ${SIDE[p]} build here yet`}</h4>${runningHTML(p)}</div>${seg ? `<span class="mf-role-meta">${seg}</span>` : ""}</div>
-      ${rows ? `<ul class="mf-list">${rows}</ul>` : ""}</section>
+  return `<div id="llamaCard" class="llb">
+    <div class="mf-role-head"><div><h4>llama.cpp build</h4><p>${rows ? `The ${SIDE[p]} uses ${label(pr.using)}.` : `No ${SIDE[p]} build here yet.`}</p>${runningHTML(p)}</div>${seg ? `<span class="mf-role-meta">${seg}</span>` : ""}</div>
+      ${rows ? `<ul class="mf-list">${rows}</ul>` : ""}
     ${releasesHTML(p)}
   </div>`;
 }
