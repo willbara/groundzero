@@ -25,7 +25,8 @@ only with a new test on new stories.
 
 **Model.** The check runs on whatever model is loaded as `[chat]`. The live check was tested with Qwen3.5-4B (Q4_K_M).
 Since the switch to Nemotron 3.5 Bolt E4B, the check runs on Nemotron, which needed `--reasoning-budget 0`; every chat model now
-starts with `--reasoning off` (see [CONFIG.md](../CONFIG.md)). Without it, Nemotron spends the 200-token cap on its reasoning, and every check returns no
+starts with `--reasoning off --reasoning-budget 0` (see [CONFIG.md](../CONFIG.md)); from
+2026-12-11 to 2026-12-25 it was `--reasoning off` alone, and on b13559 4 of 29 Nemotron checks then returned no JSON. Without either, Nemotron spends the 200-token cap on its reasoning, and every check returns no
 JSON (126 of 175 groups failed this way in the 2026-12-06 test). The Nemotron check has only the diagnostic below as a
 test; see "Open".
 
@@ -111,6 +112,18 @@ The first Nemotron run (`data/final-test/final-nemotron/`, no reasoning budget) 
 are not used. The 75.0% is at the mark, not clear of it, and this was one run with one reader. Its one diagnostic
 run is not a clean final test.
 
+**Nemotron final test with `group3`, 2026-12-25: narrow fail.** `scripts/fact_final.py` on 100 final stories never used for
+tuning, prompt v14, marks as above, 257 proposed groups judged blind before the check ran (102 of them already judged
+blind for other models). One reader (Claude). The check was run twice.
+
+| Run | Groups | Links | Wrong | Right kept | Cross-story | Errors | Result |
+|---|---|---|---|---|---|---|---|
+| 1 | 190 | 307 | 5.3% | 91.5% | 0 | 0 | fail: wrong matches over 5% |
+| 2 | 191 | 308 | 5.2% | 92.0% | 0 | 0 | fail: wrong matches over 5% |
+
+It misses by one group (10 wrong; 9 would pass). Without the "label" verdicts it is 3.7% in run 1. Qwen3.5-4B on the same
+stories: 211 groups, 1.4% wrong, 88.3% right kept. Nemotron keeps slightly more right matches and lets more wrong ones by.
+
 ## A second checker model
 
 Practice set (377 groups; the 179 in brackets). Each setup is one GPU run with the frozen prompt, both line orders, plus
@@ -133,7 +146,7 @@ on new stories); triage variants (nothing reached +5 points right shown at 5% wr
 ## Open
 
 - `group3` needs a final test on stories no earlier test has used, with the marks above fixed first.
-- The Nemotron check has no clean test, and none at all with `group3`.
+- Nemotron, the default model, narrowly fails the final test with `group3` (2026-12-25).
 - All results were judged by one reader. An independent judge would be a stronger test.
 
 ## How to repeat the test

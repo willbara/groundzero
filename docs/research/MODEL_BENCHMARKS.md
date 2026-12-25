@@ -62,7 +62,9 @@ the Qwen3.5-9B is above 90%. In these runs only the two 4B-class models met the 
 - **Nemotron needs its reasoning turned off on the server.** It writes its reasoning into the reply as a
   `<|channel>thought … <channel|>` block. The client strips that block (`gz/llm/client.py`). The fact-group check has a
   200-token output cap, and with reasoning on, the reasoning used up the cap, so no JSON came back. The fix was
-  `--reasoning-budget 0`. Every chat model now starts with `--reasoning off` (see [CONFIG.md](../CONFIG.md)). With it, the 2026-12-06 check
+  `--reasoning-budget 0`. Every chat model now starts with `--reasoning off --reasoning-budget 0` (see
+  [CONFIG.md](../CONFIG.md)); on b13559, `--reasoning off` alone let 4 of 29 group checks think and return no JSON
+  (2026-12-25). With the budget, the 2026-12-06 check
   replayed cleanly (zero errors, see [GROUP_CHECK.md](GROUP_CHECK.md)).
 - **Qwen3.5-9B is the best extractor measured** (91.1% verified, 89.7% of core events on every seed). It breaks the shape
   rule on seed 42 and is about twice as slow on CPU. It is a strong-profile candidate only.

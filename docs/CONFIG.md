@@ -85,7 +85,8 @@ it. In the container, pass the variables with `-e`.
 
 **Model files.** Chat models live in `models/chat/` and embedding models in `models/embedding/`; the two links `models/chat.gguf` and `models/embed.gguf` name the ones in use. Settings → Model switches either link (and restarts that server if it is running), downloads into the right folder and shows what each file has measured on this computer's own runs (`llm_calls`, `gz/perf.py`: for chat the middle seconds per article, tokens per second, facts kept and the share verified; for embedding articles per second; for both the server's peak memory, read from its process when a run ends, and the context it ran with), instead of the benchmark files. Files loose in `models/` are filed into their folder when the app starts. Changing the embedding model embeds the articles in the window again on the next run, and the grouping threshold was tuned on e5.
 
-**Reasoning.** Every chat model starts with `--reasoning off`, so none spends its output on thinking. Settings → Model
+**Reasoning.** Every chat model starts with `--reasoning off --reasoning-budget 0`, so none spends its output on thinking
+(with the first flag alone, Nemotron 3.5 still thought in some group checks and gave no JSON). Settings → Model
 (developer tools on) has a Reasoning off/on switch for any chat model. The choice is the file `data/run/chat.reasoning`:
 `scripts/llama.sh run` (the installed units) starts the server with it, and fact extraction then stops sending
 `enable_thinking=false`. Group checks and summaries always ask for no thinking. Hand-started servers (`start`: tests,

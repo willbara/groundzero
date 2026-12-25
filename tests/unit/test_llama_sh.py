@@ -57,3 +57,11 @@ def test_the_chosen_side_follows_the_servers_cpu_or_gpu_choice(tree):
     (tree / "data/run").mkdir(parents=True, exist_ok=True)
     (tree / "data/run/chat.profile").write_text("gpu\n")
     assert run(tree, "run", "chat").startswith("config-gpu ")
+
+
+def test_reasoning_off_also_sends_a_budget_of_zero(tree):
+    # with --reasoning off alone, Nemotron 3.5 still thought in 4 of 29 group checks and gave no JSON
+    assert "--reasoning off --reasoning-budget 0" in run(tree, "run", "chat")
+    (tree / "data/run").mkdir(parents=True, exist_ok=True)
+    (tree / "data/run/chat.reasoning").write_text("on\n")
+    assert "--reasoning-budget" not in run(tree, "run", "chat")

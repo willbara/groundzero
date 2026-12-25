@@ -68,9 +68,11 @@ build_cmd() {  # $1 = chat|embed  -> prints the llama-server argv
   if [[ "$which" == chat ]]; then
     ctx="$chat_ctx"; np="$chat_parallel"
     [[ "$PROFILE" == gpu ]] && { ctx="$gpu_chat_ctx"; np="$gpu_chat_parallel"; }
+    # Nemotron 3.5 starts to think now and then with reasoning off; a budget of 0 ends that at once, so the JSON still comes.
+    local budget=""; [[ "$reasoning" == off ]] && budget="--reasoning-budget 0"
     echo "$BIN" -m "$chat_model" --host 127.0.0.1 --port "$(port_of "$chat_url")" \
       -c "$ctx" -np "$np" -ngl "$ngl" -t "$chat_threads" --jinja \
-      ${chat_cache_ram_mb:+--cache-ram "$chat_cache_ram_mb"} --reasoning "$reasoning" ${GZ_CHAT_EXTRA_ARGS:-}
+      ${chat_cache_ram_mb:+--cache-ram "$chat_cache_ram_mb"} --reasoning "$reasoning" $budget ${GZ_CHAT_EXTRA_ARGS:-}
   else
     echo "$BIN" -m "$embed_model" --host 127.0.0.1 --port "$(port_of "$embed_url")" \
       --alias "$(basename "$embed_model")" --embeddings --pooling "$embed_pooling" -c "$embed_ctx" -ngl "$ngl" -t "$embed_threads"
@@ -145,7 +147,7 @@ status() {
 
 flags() {
   local help; help="$("$BIN" --help 2>&1)" || true
-  for f in --jinja --reasoning --embeddings --pooling -np -ngl -c -t --host --port; do
+  for f in --jinja --reasoning --reasoning-budget --embeddings --pooling -np -ngl -c -t --host --port; do
     grep -q -- "$f" <<<"$help" && echo "ok   $f" || echo "MISSING $f"
   done
   "$BIN" --version 2>&1 | head -2
