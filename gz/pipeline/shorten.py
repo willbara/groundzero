@@ -1,7 +1,7 @@
 """Whether a written sentence is a true shortening of one line an outlet printed (rule 11: nothing the model writes is
 shown on its say-so).
 
-`fails(text, line)` gives the reason it is not, or "". Every number, name, quoted word and content word must be in the
+`fails(text, line)` gives the reason it is not, or "". `overtaken` tells a line the story has since moved on from. Every number, name, quoted word and content word must be in the
 line; a negation, a hedge, a condition and a source must stay; a claim keeps its speaker; and something still to come,
 or near a place, is not told as done, or as at it. Both sides are put in one spelling first ("Dec. 6" and "December 6",
 "$5bn" and "$5 billion", "fell" and "falls"), so a sentence is not refused for how it is written. Wordings count as
@@ -321,6 +321,157 @@ def moved(t: str, src: str) -> bool:
     return any(p and re.search(rf"\b(?:at|in|inside|on)\b(?: [\w'-]+){{0,3}} {re.escape(p)}\b", t) for p in places)
 
 
+# ── how much, who, and what has happened since ──────────────────────────────
+
+_ABOUT = {p: kind for kind, ps in {
+    "nearly": "nearly|almost|just under|close to", "about": "about|roughly|approximately|around|some|an estimated|estimated",
+    "more": "more than|over|above|upwards of|north of|exceeding", "least": "at least|no fewer than|a minimum of",
+    "most": "up to|as many as|as much as|as high as|at most|no more than", "less": "less than|fewer than|under|below",
+    "average": "an average of"}.items() for p in ps.split("|")}
+_COUNT = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|half|a dozen|dozens"
+_AMOUNT = re.compile(
+    rf"(?:\b(?P<about>{'|'.join(sorted(_ABOUT, key=len, reverse=True))}) )?(?P<n>[$€£¥]?\s?\d[\d,.]*\d|[$€£¥]?\d|\b(?:{_COUNT})\b)"
+    r"(?P<unit> (?:thousand|million|billion|trillion|years?|months?|weeks?|days?|hours?|decades?)\b)?", re.I)
+_FIXED = re.compile(r"\b(?:the|a|an|its|his|her|their|this|that|these|those|another|every|all)$", re.I)
+
+
+def _amounts(t: str) -> list[tuple[re.Match, tuple[str, str], str]]:
+    """Each amount of a text in one spelling, with what the text says of it: "" when it is given as exact."""
+    out = []
+    for m in _AMOUNT.finditer(t):
+        unit = (m["unit"] or "").strip().lower().rstrip("s")
+        about = (m["about"] or "").lower()
+        if about in ("over", "under", "about", "around") and unit in ("year", "month", "week", "day", "hour", "decade"):
+            continue  # "over 10 years" is a time span as often as a limit
+        out.append((m, (m["n"].replace(" ", "").lower(), unit), _ABOUT.get(about, "")))
+    return out
+
+
+def with_limits(text: str, line: dict) -> str:
+    """The sentence with the "nearly", "at least" or "up to" its line has before the same amount put back."""
+    said: dict[tuple[str, str], set[str]] = {}
+    for m, amount, kind in _amounts(norm(line["t"])):
+        said.setdefault(amount, set()).add((m["about"] or "").lower() if kind else "")
+    for m, amount, kind in reversed(_amounts(text)):
+        words_ = said.get(amount, set())
+        if kind or len(words_) != 1 or "" in words_ or _FIXED.search(text[:m.start("n")].rstrip()):
+            continue
+        n, start = m["n"].lstrip(), m.end("n") - len(m["n"].lstrip())
+        put = next(iter(words_))
+        if not text[:start].strip():
+            put, n = put[0].upper() + put[1:], n[0].lower() + n[1:]
+        text = f"{text[:start]}{put} {n}{text[m.end('n'):]}"
+    return text
+
+
+def amount_changed(t: str, src: str) -> bool:
+    """"$1.4 trillion" where the line has "nearly $1.4 trillion", or the other way round."""
+    said: dict[tuple[str, str], set[str]] = {}
+    for _, amount, kind in _amounts(src):
+        said.setdefault(amount, set()).add(kind)
+    return any(amount in said and kind not in said[amount] for _, amount, kind in _amounts(t))
+
+
+OPEN = "name the line leaves open"
+_IT = {"it", "him", "her", "them", "he", "she", "they"}
+_AUX = set("is are was were has have had will would also now be been".split())
+
+
+def misplaced_name(t: str, src: str) -> bool:
+    """A name written where the line has only "it" or "they", though the line first gives that name later: "trailing
+    Dune 3" from "trailing it … against Dune 3". A name given before may be what it stands for."""
+    a, b = _TOKEN.findall(t), _TOKEN.findall(src)
+    low = [re.sub(r"'s$", "", w.lower()) for w in b]
+
+    def wrong(verb: str, name: str, step: int) -> bool:
+        at = [j for j, w in enumerate(b) if key(w) == key(verb)]
+        beside = []
+        for j in at:
+            k = j + step
+            while 0 <= k < len(b) and (low[k] in ("the", "a", "an") if step > 0 else low[k] in _AUX):
+                k += step
+            beside.append((k, low[k] if 0 <= k < len(b) else ""))
+        if not any(w in _IT for _, w in beside) or any(w not in _IT for _, w in beside):
+            return False
+        return name in low and low.index(name) > min(k for k, _ in beside)
+
+    for i, w in enumerate(a):
+        name = re.sub(r"'s$", "", w.lower())
+        if not w[0].isupper() or name in CALENDAR or name in JOINERS:
+            continue
+        j = i - 1
+        while j >= 0 and a[j].lower() in ("the", "a", "an"):
+            j -= 1
+        if j >= 0 and a[j].islower() and a[j] not in JOINERS and wrong(a[j], name, 1):
+            return True
+        j = i + 1
+        while j < len(a) and a[j].lower() in _AUX:
+            j += 1
+        if j < len(a) and a[j].islower() and a[j] not in JOINERS and wrong(a[j], name, -1):
+            return True
+    return False
+
+
+_MAY = re.compile(r"([a-z][\w-]{3,}) (?:could|may|might)\b")
+
+
+def made_certain(t: str, src: str) -> bool:
+    """The sentence keeps the thing the line says only "might" be, and drops the "might": "called for a new agency"
+    from "claiming that a new agency might be needed"."""
+    if _HEDGE.search(t):
+        return False
+    mine, have = {key(w) for w in words(t)}, [key(w) for w in words(src)]
+    return any(m[1] not in JOINERS and key(m[1]) in mine and have.count(key(m[1])) == 1 for m in _MAY.finditer(src))
+
+
+_PLAN = re.compile(r"(?:\bwill|'ll|\b(?:is|are|was|were) (?:expected|set|due|scheduled|poised|preparing|planning|about) to|"
+                   r"\b(?:plans|expects|intends) to)\b(?: (?:be|also|now|then|formally|officially))*", re.I)
+_CALLED_OFF = {key(w) for w in "miss skip cancel postpone scrap abandon".split()}
+# Not single events: "lets schools opt out" and "will let schools opt out" are the same news.
+_ONGOING = {key(w) for w in "let block serve produce retain keep remain include feature star use continue have be need show "
+                            "offer support run work co-chair".split()}
+_MIGHT = {"may", "might", "could", "would", "should", "if"}
+_NOT = {"not", "never", "won't", "cannot", "isn't", "doesn't", "didn't", "wouldn't"}
+
+
+def overtaken(text: str, later: Sequence[str]) -> bool:
+    """Whether a line tells as still to come what the story's later lines or headlines tell as done, or called off:
+    "is expected to sign the farm bill" beside "Trump signs farm bill", "will attend the service" beside "to miss
+    Christmas service". Both must name the same doer and the same thing."""
+    t = norm(text)
+    m = _PLAN.search(t)
+    if not m or _NEG.search(t[m.start():m.end() + 5]):
+        return False
+    content = lambda ws: [key(w) for w in ws if w.lower() not in JOINERS and w.lower() not in CALENDAR]  # noqa: E731
+    before = _TOKEN.findall(re.split(r"[.;:] ", t[:m.start()])[-1])[-6:]
+    after = _TOKEN.findall(re.split(r"[.;:]", t[m.end():])[0])[:12]
+    if not before or not after:
+        return False
+    verb, who, what = key(after[0]), set(content(before)), content(after[1:])
+    numbers = {w for w in after if w[0].isdigit()}
+    if not who or not what or verb in _ONGOING:
+        return False
+    for h in later:
+        b = _TOKEN.findall(norm(h))
+        for p, w in enumerate(b):
+            off = key(w) in _CALLED_OFF - {verb} and b[p + 1:p + 2] != ["out"] \
+                and not {x.lower() for x in b[max(0, p - 3):p]} & (_NOT | _MIGHT) or \
+                key(w) == verb and bool({x.lower() for x in b[max(0, p - 3):p]} & _NOT)
+            done = key(w) == verb and not off and (_past(w) or re.search(r"[^'s]s$", w)) and not _to_come(b, p, 4)
+            if not (off or done) or not who & set(content(b[max(0, p - 6):p])):
+                continue
+            rest = b[p + 1:p + 11]
+            if "ahead" in rest:
+                continue
+            theirs = {x for x in rest if x[0].isdigit()}
+            if numbers and theirs and not numbers & theirs:
+                continue
+            same = set(what) & set(content(rest))
+            if len(same) >= 2 or done and what[0] in same:
+                return True
+    return False
+
+
 _CUT = re.compile(r"\b(?:v|vs|Mr|Mrs|Ms|Dr|No|St|Sen|Rep|Gov|Gen|Lt|Prof|Sgt|Col)\.?$")
 
 
@@ -409,6 +560,12 @@ def fails(text: str, line: dict, near: dict[str, set[str]] | None = None, nouns:
         return "negation dropped"
     if _kept_without(_HEDGE, re.sub(r"\beven if\b", "", src), t):
         return "hedge dropped"
+    if made_certain(t, src):
+        return "hedge dropped"
+    if amount_changed(t, src):
+        return "amount changed"
+    if misplaced_name(t, src):
+        return OPEN
     if _UNLESS.search(src) and not _UNLESS.search(t) and _RULES.search(t):
         return "condition dropped"
     if _NEG.search(t) and _LIMIT.search(src) and not _LIMIT.search(t):

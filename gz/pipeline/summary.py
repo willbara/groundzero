@@ -27,6 +27,7 @@ import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import cache
 
 from ..llm.api import ApiChat
 from ..time import DEFAULT_TZ
@@ -134,7 +135,7 @@ _OPENS = re.compile(
     r"yet|meanwhile|instead|then|though|although|moreover|furthermore|additionally|in addition|as a result|as such|"
     r"as part|for example|for instance|in fact|be warned|here|there|both|such|other|another|to be|not only|even so|"
     r"according to (?:him|her|them|it|its|his)|with (?:that|this|the arrival)|since then|after that|before that|"
-    r"at the time|unlike|while|what|why|how|if you|you|one of|in (?:each|both|either) cases?|the (?:former|latter)|as for|"
+    r"at the (?:same )?time|unlike|while|what|why|how|if you|you|one of|in (?:each|both|either) cases?|the (?:former|latter)|as for|"
     r"as a refresher|at the heart of)\b", re.I)
 _LEANS = re.compile(r"^(?:[^,\"“]{2,60}, ){0,2}(?:it|he|she|they|we|i)(?:['’]\w+)?\b|\bhowever\b,?|"
                     r"^(?:in|on) (?:that|this|the same)\b|, too[,.]|"
@@ -210,9 +211,16 @@ def lines_of(shown: dict, arts: Sequence) -> list[dict]:
     order: one line per matched group, each individual voice, and each claim whose sentence shows its speaker. A
     matched line carries the group's others (`others`): each outlet's sentence of the same fact. At most MAX_LINES, and
     PER_OUTLET from any one outlet (a 12-line list was once 7 from one outlet, and the card failed on outlets): every
-    matched line first, then the voices that stand by themselves, then the rest."""
+    matched line first, then the voices that stand by themselves, then the rest. A line the story has moved on from
+    (`shorten.overtaken`) is left out."""
     never = datetime.min.replace(tzinfo=UTC)
     at = {a.id: a.at or never for a in arts}
+    told = [(at[a.id], a.title) for a in arts] + [(at.get(x["a"], never), x["t"]) for row in shown.get("shared", [])
+                                                  for x in row.get("lines", [])]
+
+    @cache
+    def old(a: int, t: str) -> bool:  # the story has moved on since this line was written
+        return shorten.overtaken(clean(t), [h for when, h in told if when >= at.get(a, never) and h != t])
     out: list[dict] = []
     seen: set[tuple[str, str]] = set()
     per: dict[str, int] = {}
@@ -225,17 +233,17 @@ def lines_of(shown: dict, arts: Sequence) -> list[dict]:
 
     for row in shown.get("shared", []):
         group = [x for x in row.get("lines", []) if not x.get("again")]
-        fresh = [x for x in group if related.seen_as(x) not in seen]
+        fresh = [x for x in group if related.seen_as(x) not in seen and not old(x["a"], x["t"])]
         if fresh:
             x = min(fresh, key=lambda x: (x["f"] == "title", bool(_OPENS.match(clean(x["t"]))), len(x["t"].split()) > 45,
                                           per.get(x["o"], 0), at.get(x["a"], never), x["s"]))
             add(x, "matched", others=fresh)
             per[x["o"]] = per.get(x["o"], 0) + 1
     for row in shown.get("unique", []):
-        if row.get("lines"):
+        if row.get("lines") and not old(row["lines"][0]["a"], row["lines"][0]["t"]):
             add(row["lines"][0], "voice")
     for row in shown.get("claims", []):
-        if row.get("lines") and row.get("who"):
+        if row.get("lines") and row.get("who") and not old(row["lines"][0]["a"], row["lines"][0]["t"]):
             add(row["lines"][0], "claim", row["who"])
 
     def order(x: dict) -> tuple:
@@ -313,6 +321,8 @@ class _Card:
         if again and not self._adds_enough(text, x):
             self.dropped.append({"text": text, "line": x["t"], "fail": "line used twice"})
             return
+        if x["f"] != "title":
+            text = shorten.with_limits(text, x)
         why = "opens on a pronoun" if _PRONOUN.match(text) and not self.kept else self.fails(text, x)
         if why in ("attribution dropped", "claim written as fact"):
             if (whole := shorten.credited(text, x)) and not shorten.fails(whole, x, self.near, self.nouns):
@@ -324,7 +334,7 @@ class _Card:
             line = next((y for y in [*cited[1:], *x["others"], *self.lines] if y is not x and self.free(y)
                          and not self.fails(text, y) and shorten.in_order(text, y["t"]) >= SAME_ORDER), None)
         self.used.update(id(y) for y in cited)
-        own = [y for z in cited for y in [z, *z["others"]] if alone(y)]
+        own = [y for z in cited for y in [z, *z["others"]] if alone(y) and not (y is x and why == shorten.OPEN)]
         if line and not self.kept and not leads(text, self.about):
             if best := next((y for y in own if leads(clean(y["t"]), self.about)), None):
                 self.kept.append((clean(best["t"]), best, "outlet"))

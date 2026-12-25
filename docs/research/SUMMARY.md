@@ -58,6 +58,20 @@ cards are mostly the model's own sentences.
 after. The group check fell from 16.6 to 14.1 s, and the summary rose from 19.6 to 21.7 s. The server's peak memory did not
 change (5.0 GB). One story read on demand gets no saving from the shared order: about +15%, against +10% for `sum1`.
 
+### First live cards, and three checks added after them (2026-12-25)
+
+The first 30 cards made by the live app were read against their lines, not blind: 2 clearly repeated a point (4 more were
+close), 3 had a wrong or overstated fact, 2 had a line the story had moved on from, and 3 mixed stories (from grouping).
+Code now checks for the wrong facts and the old lines; the prompts are unchanged.
+
+- **Amounts and "might":** a "nearly", "at least" or "up to" the sentence left out is put back, or the sentence is refused.
+  So is one that keeps a thing its line says only "might" be, or gives a name for an "it" the line explains only later.
+- **Lines the story has moved on from** are not given to the model: "is expected to sign the farm bill" once a headline or
+  matched line, no older, says it was signed, or "will attend" once one says the same person will miss it.
+- **Effect:** the wording checks touch 6 of 1,660 saved drafts. The old-line check left out 16 lines in 351 stories, all
+  rightly by my reading, after its first form also caught ongoing things ("will let schools"). 4 of 251 earlier cards change.
+  The faulty farm bill, AI agency, box office and church service cards came out right when made again.
+
 ### Marks missed
 
 - **Invented or distorted facts: 0.** The blind reading found 4 in 164 cards: a planned sentencing told as done, "at" for

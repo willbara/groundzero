@@ -208,6 +208,61 @@ def test_a_dropped_source_is_put_back():
     assert shorten.credited("Home sales fell 6.2% last month.", line) == line["t"]
 
 
+def test_a_lost_nearly_or_at_least_is_put_back():
+    line = L("Programs covered by the bill are projected to cost nearly $1.4 trillion over 10 years.")
+    assert fails("The bill is projected to cost $1.4 trillion over 10 years.", line) == "amount changed"
+    whole = shorten.with_limits("The bill is projected to cost $1.4 trillion over 10 years.", line)
+    assert whole == "The bill is projected to cost nearly $1.4 trillion over 10 years." and fails(whole, line) == ""
+    killed = L("The strikes killed at least two people in the capital, and at least two people were killed in the east.")
+    assert shorten.with_limits("Two people were killed in the capital.", killed) == "At least two people were killed in the capital."
+
+
+def test_an_amount_given_both_ways_or_as_exact_is_left_alone():
+    both = L("The fund raised $5 million, just over $5 million with interest.")
+    assert shorten.with_limits("The fund raised $5 million.", both) == "The fund raised $5 million."
+    assert fails("The fund raised over $5 million.", L("The fund raised $5 million.")) == "amount changed"
+    assert fails("The plan runs 10 years.", L("The plan runs over 10 years.")) == ""  # a span of time
+
+
+def test_the_thing_a_line_says_only_might_be_is_not_told_as_wanted():
+    line = L("Sam Orr has called for the government to expand its oversight of AI, claiming that a new federal agency "
+             "might be needed.")
+    assert fails("Sam Orr called for a new federal agency.", line) == "hedge dropped"
+    assert fails("Sam Orr called for the government to expand its oversight of AI.", line) == ""
+
+
+def test_it_does_not_become_a_name_the_line_gives_later():
+    line = L("Doomsday is only barely trailing it in an era where it is competing during its opening weekend against Dune 3.")
+    assert fails("Doomsday is only barely trailing Dune 3.", line) == "name the line leaves open"
+    before = L("Tesla built the van in Austin, and dealers sold it for $29,000.")
+    assert fails("Tesla built the van in Austin.", before) == ""
+
+
+def test_a_line_is_overtaken_once_the_story_says_it_happened_or_was_called_off():
+    sign = "President Ana Ruiz is expected to sign the farm bill into law on Wednesday."
+    assert shorten.overtaken(sign, ["Ruiz signs farm bill, delaying cuts"])
+    assert shorten.overtaken("The king and Queen Clara will attend the Christmas service in Norfolk.",
+                             ["Queen Clara to miss Christmas Day church service as she recovers from flu"])
+    for later in ("Ruiz to sign farm bill", "Ruiz signs trade deal", "Senate signs off farm bill", "Ruiz may sign farm bill"):
+        assert not shorten.overtaken(sign, [later]), later
+    assert not shorten.overtaken("Ruiz signed the farm bill.", ["Ruiz signs farm bill"])
+    assert not shorten.overtaken("Acme will let schools turn off AI in search.", ["Acme lets schools turn off AI in search"])
+    assert not shorten.overtaken("Acme will release Widget 28 in May.", ["Acme releases Widget 27 early"])
+
+
+def test_the_model_is_not_given_a_line_the_story_has_moved_on_from():
+    f = {"unique": [{"lines": [dict(L("Ruiz is expected to sign the farm bill on Wednesday.", o=o, a=a))]}
+                    for o, a in (("a", 1), ("b", 2))]}
+    at = datetime(2026, 12, 23, 9, tzinfo=UTC)
+    arts = [SimpleNamespace(id=1, at=at, title="Farm bill nears the finish"),
+            SimpleNamespace(id=2, at=at + timedelta(hours=2), title="What the farm bill does")]
+    assert [x["o"] for x in summary.lines_of(f, arts)] == ["a", "b"]
+    arts[1].title = "Ruiz signs farm bill"
+    assert summary.lines_of(f, arts) == []
+    arts[1].at = at - timedelta(days=1)  # an older headline says nothing about it
+    assert [x["o"] for x in summary.lines_of(f, arts)] == ["a"]
+
+
 def test_lost_commas_come_back_from_the_line():
     line = L("The state will rescind, void, and nullify the plans.")
     assert shorten.with_commas("The state will rescind void and nullify the plans.", line) == line["t"]
@@ -262,6 +317,12 @@ def test_a_failed_sentence_gives_way_to_the_outlets_own():
     s = build(reply((1, VOTE), (2, "The council said the site will reopen as a park.")))  # hedge dropped
     assert s["dropped"][0]["fail"] == "hedge dropped"
     assert texts(s) == [VOTE, LINES[1]["t"]] and [x["by"] for x in s["sentences"]] == ["model", "outlet"]
+
+
+def test_an_outlets_sentence_with_an_open_it_does_not_replace_a_refused_one():
+    line = L("Doomsday is only barely trailing it while it is competing during its opening weekend against Dune 3.")
+    s = build(reply((1, VOTE), (4, "Doomsday is only barely trailing Dune 3."), (2, LINES[1]["t"])), [*LINES[:3], *lines(line)])
+    assert not any("Doomsday" in t for t in texts(s)) and s["dropped"][0]["fail"] == shorten.OPEN
 
 
 def test_a_failed_sentence_may_be_supported_by_another_line_of_the_same_fact():
@@ -345,7 +406,7 @@ def test_a_reply_that_makes_no_sense_never_shows_the_models_words():
 # ── the list the model chooses from ─────────────────────────────────────────
 
 def test_no_outlet_fills_the_list_the_model_chooses_from():
-    arts = [SimpleNamespace(id=n, at=datetime(2026, 12, 1, tzinfo=UTC) + timedelta(hours=n)) for n in range(1, 41)]
+    arts = [SimpleNamespace(id=n, title="", at=datetime(2026, 12, 1, tzinfo=UTC) + timedelta(hours=n)) for n in range(1, 41)]
     unique = [{"lines": [{"o": "a", "a": n, "f": "text", "s": 0, "e": 9, "t": f"A says {n}.", "q": "x"}]}
               for n in range(1, 9)]
     unique += [{"lines": [{"o": "b", "a": 20 + n, "f": "text", "s": 0, "e": 9, "t": f"B says {n}.", "q": "x"}]}
@@ -356,7 +417,7 @@ def test_no_outlet_fills_the_list_the_model_chooses_from():
 
 
 def test_a_match_is_shown_to_the_model_by_its_clearest_sentence():
-    arts = [SimpleNamespace(id=n, at=datetime(2026, 12, n, tzinfo=UTC)) for n in (1, 2, 3)]
+    arts = [SimpleNamespace(id=n, title="", at=datetime(2026, 12, n, tzinfo=UTC)) for n in (1, 2, 3)]
     title = {**L("Council votes", "a"), "f": "title"}
     leaning = L("But it voted to close the pool.", "b", a=2)
     clear = L("The council voted to close the pool.", "c", a=3)
