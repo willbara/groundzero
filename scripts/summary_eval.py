@@ -2,12 +2,12 @@
 what the model wrote, what the code check said, and the input lines, for judging.
 
     uv run python scripts/summary_eval.py data/gz.db OUT.json [--stories ID ...] [--limit N] [--skip N]
-                                         [--extracted] [--candidate | --write]
+                                         [--extracted] [--write]
     uv run python scripts/summary_eval.py data/gz.db --inventory
 
 Only stories with saved facts and no articles at or after the locked cut-off are used. The inventory counts them
 without loading article text or contacting a model. The copy is thrown away; --write saves each summary back into
-the database if its underlying facts are still current. A candidate run can only use a copy.
+the database if its underlying facts are still current.
 """
 from __future__ import annotations
 
@@ -66,7 +66,6 @@ async def main() -> None:
     ap.add_argument("--extracted", action="store_true")
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--inventory", action="store_true")
-    ap.add_argument("--candidate", action="store_true")
     a = ap.parse_args()
     if a.inventory:
         with closing(read_only(a.db)) as src:
@@ -78,9 +77,6 @@ async def main() -> None:
         ap.error("provide an output file")
     if a.out.resolve() == a.db.resolve():
         ap.error("the output file must be separate from the database")
-    if a.candidate and a.write:
-        ap.error("the sum2 candidate can only run on a copy")
-    version = summary.CANDIDATE if a.candidate else summary.VERSION
     with tempfile.TemporaryDirectory() as tmp:
         dst = Path(tmp) / "copy.db"
         with closing(read_only(a.db)) as src, closing(sqlite3.connect(dst)) as d:
@@ -109,9 +105,8 @@ async def main() -> None:
         t0 = time.perf_counter()
         f, _ = raw[sid]
         shown = check_lines(json.loads(json.dumps(f)), d.arts, require_check=True, verify_rows=False)
-        lines = summary.lines_of(shown, d.arts, version)
-        got, new = await summary.make(llm.chat, f, d.arts, d.title, names, sem, model,
-                                      version=version, embedder=llm.embedder)
+        lines = summary.lines_of(shown, d.arts)
+        got, new = await summary.make(llm.chat, f, d.arts, d.title, names, sem, model)
         writes.append((sid, got, new))
         out.append({"story": sid, "title": d.title, "seconds": round(time.perf_counter() - t0, 2), "lines": lines,
                     "input": summary.prompt_text(d.title, lines, names, d.arts), "n_lines": len(lines),

@@ -38,7 +38,7 @@ CUTOFF = datetime(2026, 12, 2, 6, 0, tzinfo=UTC)
 
 
 async def no_summary(*a, **k):
-    return {"v": "skipped", "lines": []}, None
+    return facts_job.summary.Draft(result={"v": "skipped", "lines": []})
 
 
 async def one_run(master: Path, ids: list[str], limit: int, seed: int, out: Path) -> None:
@@ -93,7 +93,7 @@ async def main() -> None:
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    facts_job.summary.make = no_summary  # not what is measured; keeps the runs to the extraction's own work
+    facts_job.summary.draft = no_summary  # not what is measured; keeps the runs to the extraction's own work
     skip = {s["story"] for d in a.skip_dir for s in json.loads((Path(d) / "run.json").read_text())["stories"]}
     with tempfile.TemporaryDirectory() as tmp:
         master = Path(tmp) / "master.db"

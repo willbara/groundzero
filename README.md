@@ -281,7 +281,7 @@ invented articles anyone can run the scripts on. To reproduce a score, build you
 | [docs/EXTRACTION.md](docs/EXTRACTION.md) | What the model extracts and how it is scored |
 | [docs/research/GROUP_CHECK.md](docs/research/GROUP_CHECK.md) | The group check and how it was tested |
 | [docs/research/TRIAL.md](docs/research/TRIAL.md) | The live extraction trial |
-| [docs/research/SUMMARY.md](docs/research/SUMMARY.md) | The story summary: shipped, frozen test failed, parked |
+| [docs/research/SUMMARY.md](docs/research/SUMMARY.md) | The story summary: how it works, its tests and the marks it misses |
 | [docs/research/GROUPING.md](docs/research/GROUPING.md) | Story-grouping research: parked |
 | [docs/research/MODEL_BENCHMARKS.md](docs/research/MODEL_BENCHMARKS.md) | Model measurements |
 | [tests/golden/README.md](tests/golden/README.md) | Golden test data, the invented sample set, and how to rebuild the real-article scores locally |

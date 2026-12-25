@@ -17,7 +17,9 @@ SAID = "The dam broke on Sunday."
 
 
 def checks(chat) -> int:
-    return sum(1 for k, b in chat.calls if k == "chat" and b["messages"][0]["content"] == groupcheck.PROMPT)
+    """The questions asked about the match. The summary's repeat check asks the same question about its own sentences."""
+    return sum(1 for k, b in chat.calls if k == "chat" and b["messages"][0]["content"] == groupcheck.PROMPT
+               and all(SAID in ln for ln in b["messages"][1]["content"].splitlines()))
 
 
 def page_story(client) -> str:

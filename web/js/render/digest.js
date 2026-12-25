@@ -203,7 +203,7 @@ export function summaryPanel(s, sample = false) {
       ${sample ? "" : `<div id="${target}"${shown ? "" : " hidden"}>${shown ? lineDetail(s, l) : ""}</div>`}
     </li>`;
   });
-  return `<section class="panel t-sky r-sec summary"><header>${heading}<span class="pmeta">Written by the local model</span></header>
+  return `<section class="panel t-sky r-sec summary"><header>${heading}<span class="pmeta">${sm.api ? "Written by API model" : "Written by the local model"}</span></header>
     <ul class="sum-lines">${sentences.join("")}</ul></section>`;
 }
 export function editsPanel(s) {

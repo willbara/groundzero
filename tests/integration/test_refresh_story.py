@@ -83,7 +83,7 @@ def test_refresh_writes_the_summary_a_story_has_none_of_without_reading_it_again
         with pipeline_db.tx() as t:
             repo.update_story_facts(t, sid, {**facts, "summary": {"v": "sum1", "form": "picked", "lines": [],
                                                                   "fail": "fewer than 2 outlets"}}, made)
-            t.execute("DELETE FROM model_outputs WHERE data LIKE '{\"summary\"%'")  # as if it were never asked
+            t.execute("DELETE FROM model_outputs WHERE data LIKE '{\"draft\"%'")  # as if it were never asked
         with respx.mock(assert_all_called=False) as mock:
             mock.route().respond(404)  # no page changed
             r = client.post(f"/api/stories/{sid}/refresh").json()["refresh"]

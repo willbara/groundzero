@@ -56,6 +56,18 @@ def test_source_excerpts_hide_only_unpaired_marks_across_paragraphs(opening, clo
         assert f"<mark>{escape(expected)}</mark>" in detail
 
 
+@pytest.mark.parametrize(("api", "header"), [(False, "Written by the local model"), (True, "Written by API model")])
+def test_a_summary_says_which_kind_of_model_wrote_it(api, header):
+    text = "The lanterns glow blue."
+    lines = [{"o": "a", "a": 1, "f": "text", "s": 0, "e": len(text), "t": text}]
+    card = {"form": "written", "sentences": [{"text": text, "from": 0}], "lines": lines, **({"api": True} if api else {})}
+    node, _ = compute_driver_executable()
+    script = RENDER.replace("summary: { lines }", f"summary: {json.dumps(card)}")
+    result = subprocess.check_output([node, "--input-type=module", "-e", script, json.dumps({"text": text, "lines": lines})],
+                                     cwd=Path(__file__).resolve().parents[2], text=True)
+    assert f'<span class="pmeta">{header}</span>' in json.loads(result)[1]
+
+
 def test_highlight_keeps_a_pair_split_across_its_boundary_and_an_inch_mark():
     # A long paragraph exceeds the verifier's quotation window, but fits in the expanded detail.
     first = 'We cut a 6" ribbon.'

@@ -304,8 +304,7 @@ async def remake_summary(db: Database, llm: LLM, cfg: Config, settings: dict, d:
     names = {x.id: x.name for x in feeds}
     read = _as_read(db.conn, {d.id: got})[d.id]
     new, out = await summary.make(llm.chat, {k: v for k, v in read.items() if k != "summary"}, d.arts, d.title, names,
-                                  await _slots(llm), opt.model, saved=lambda key: repo.model_output(db.conn, key),
-                                  embedder=llm.embedder)
+                                  await _slots(llm), opt.model, saved=lambda key: repo.model_output(db.conn, key))
     if new.get("error") or new == f.get("summary"):
         return False
     with db.tx() as c:
@@ -314,54 +313,66 @@ async def remake_summary(db: Database, llm: LLM, cfg: Config, settings: dict, d:
         return bool(repo.update_story_facts(c, d.id, {**f, "summary": new}, made))  # not if read again meanwhile
 
 
+# Stories taken through the group check, then the summary draft, then its repeat check, together. Calls of one kind in a
+# row share their instructions in the server's prompt cache; more at once would save little and lose more if a run stops.
+AT_ONCE = 8
+
+
 async def do_diff(db: Database, llm: LLM, jobs: list[Job], run_id: int | None, model: str, log: Log,
-                  on_demand: bool = False, *, summary_version: str = summary.VERSION) -> dict[str, int]:
+                  on_demand: bool = False) -> dict[str, int]:
     tot = {"shared": 0, "unique": 0, "claims": 0}
     embed_ok = True
     sem, verdicts, t0 = await _slots(llm), [], time.perf_counter()
     names = {f.id: f.name for f in repo.list_feeds(db.conn)}
     made: dict[str, int] = {}
     t_sum = 0.0
-    for j in list(jobs):
-        facts = [r for r in j.rows if r["kind"] == "unique" and r["status"] == "verified"]
-        figs = [r for r in j.rows if r["kind"] == "figure" and r["status"] == "verified"]
-        fv = lv = None
-        if embed_ok:
-            try:
-                fv = await _embed(llm, [r["t"] for r in facts])
-                lv = await _embed(llm, [r["label"] for r in figs])
-            except LLMError as e:
-                embed_ok = False
-                log(f'<span class="w">fact embed unavailable</span> ({esc(str(e)[:120])}): facts are kept per outlet, '
-                    "not grouped", "warn")
-                fv = lv = None
-        shaped = diff.build(j.rows, fv, lv, j.story.arts, j.story.feeds)
-        before = repo.story_facts_raw(db.conn, [j.story.id]).get(j.story.id, ({}, None))[0]
-        await check_groups(llm, shaped, j.story.arts, sem, saved=before.get("group_check"))
-        verdicts.append(shaped["group_check"])
+    todo = list(jobs)
+    for n in range(0, len(todo), AT_ONCE):
+        shapes: list[tuple[Job, dict]] = []
+        for j in todo[n:n + AT_ONCE]:
+            facts = [r for r in j.rows if r["kind"] == "unique" and r["status"] == "verified"]
+            figs = [r for r in j.rows if r["kind"] == "figure" and r["status"] == "verified"]
+            fv = lv = None
+            if embed_ok:
+                try:
+                    fv = await _embed(llm, [r["t"] for r in facts])
+                    lv = await _embed(llm, [r["label"] for r in figs])
+                except LLMError as e:
+                    embed_ok = False
+                    log(f'<span class="w">fact embed unavailable</span> ({esc(str(e)[:120])}): facts are kept per outlet, '
+                        "not grouped", "warn")
+                    fv = lv = None
+            shaped = diff.build(j.rows, fv, lv, j.story.arts, j.story.feeds)
+            before = repo.story_facts_raw(db.conn, [j.story.id]).get(j.story.id, ({}, None))[0]
+            await check_groups(llm, shaped, j.story.arts, sem, saved=before.get("group_check"))
+            verdicts.append(shaped["group_check"])
+            shapes.append((j, shaped))
         t1 = time.perf_counter()
-        shaped["summary"], new = await summary.make(llm.chat, shaped, j.story.arts, j.story.title, names, sem, model,
-                                                    saved=lambda key: repo.model_output(db.conn, key),
-                                                    version=summary_version, embedder=llm.embedder)
+        drafts = [await summary.draft(llm.chat, shaped, j.story.arts, j.story.title, names, sem, model,
+                                      saved=lambda key: repo.model_output(db.conn, key)) for j, shaped in shapes]
         t_sum += time.perf_counter() - t1
-        kind = "failed" if shaped["summary"].get("error") else shaped["summary"].get("form", "none") \
-            if shaped["summary"]["lines"] else "none"
-        made[kind] = made.get(kind, 0) + 1
-        with db.tx() as c:
-            if new:  # kept even if the story can't be saved: the same lines won't be asked again
-                repo.save_model_output(c, new[0], new[1], new[2], False)
-            if saved := _still_there(c, j):  # again: comparing waits on the embedding server
-                repo.save_story_facts(c, j.story.id, shaped, run_id, model, prompts.active().VERSION, j.sig, on_demand)
-                if on_demand:
-                    repo.set_story_extracted(c, j.story.id, j.sig, on_demand=True)
-        if not saved:
-            _log_removed(log, j)
-            jobs.remove(j)
-            continue
-        trial.record(db, j, shaped, run_id, model, prompts.active().VERSION, on_demand)
-        tot["shared"] += len(shaped["shared"])
-        tot["unique"] += len(shaped["unique"])
-        tot["claims"] += len(shaped["claims"])
+        for (j, shaped), draft in zip(shapes, drafts, strict=True):
+            t1 = time.perf_counter()
+            shaped["summary"], new = await summary.finish(llm.chat, draft, sem)
+            t_sum += time.perf_counter() - t1
+            kind = "failed" if shaped["summary"].get("error") else shaped["summary"].get("form", "none") \
+                if shaped["summary"]["lines"] else "none"
+            made[kind] = made.get(kind, 0) + 1
+            with db.tx() as c:
+                if new:  # kept even if the story can't be saved: the same lines won't be asked again
+                    repo.save_model_output(c, new[0], new[1], new[2], False)
+                if saved := _still_there(c, j):  # again: comparing waits on the embedding server
+                    repo.save_story_facts(c, j.story.id, shaped, run_id, model, prompts.active().VERSION, j.sig, on_demand)
+                    if on_demand:
+                        repo.set_story_extracted(c, j.story.id, j.sig, on_demand=True)
+            if not saved:
+                _log_removed(log, j)
+                jobs.remove(j)
+                continue
+            trial.record(db, j, shaped, run_id, model, prompts.active().VERSION, on_demand)
+            tot["shared"] += len(shaped["shared"])
+            tot["unique"] += len(shaped["unique"])
+            tot["claims"] += len(shaped["claims"])
     _log_check(log, verdicts, time.perf_counter() - t0 - t_sum, "")
     if made:
         log(f"summary · {made.get('written', 0)} written · {made.get('picked', 0)} picked lines · "

@@ -75,7 +75,7 @@ def asked_about(f: dict, arts: Sequence) -> list[list[dict]]:
     return [r["lines"] for r in check_lines(unchecked, arts)["shared"]]
 
 
-async def _ask(chat, lines: Sequence[dict], order: list[int], sem: asyncio.Semaphore) -> dict:
+async def ask(chat, lines: Sequence[dict], order: list[int], sem: asyncio.Semaphore) -> dict:
     text = "\n".join(f"{n}. {' '.join(lines[i]['t'].split())[:CLIP]}" for n, i in enumerate(order, 1))
     async with sem:
         res = await chat.chat([{"role": "system", "content": PROMPT}, {"role": "user", "content": text}],
@@ -92,10 +92,10 @@ def record(lines: Sequence[dict], kept: Sequence[dict], asks: list[dict] | None 
 
 async def check_one(chat, lines: Sequence[dict], sem: asyncio.Semaphore) -> dict:
     forward = list(range(len(lines)))
-    asks = [await _ask(chat, lines, forward, sem)]
+    asks = [await ask(chat, lines, forward, sem)]
     keep = set(asks[0]["listed"])
     if _outlets([lines[i] for i in keep]) >= 2:
-        asks.append(await _ask(chat, lines, forward[::-1], sem))
+        asks.append(await ask(chat, lines, forward[::-1], sem))
         keep &= set(asks[1]["listed"])
     kept = [x for i, x in enumerate(lines) if i in keep]
     return record(lines, kept if _outlets(kept) >= 2 else [], asks)

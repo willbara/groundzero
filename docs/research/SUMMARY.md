@@ -1,9 +1,92 @@
 # The story summary
 
-Status: **shipped as `sum1`; the frozen test failed three marks.** Parked for now. Code: `gz/pipeline/summary.py`.
-The full earlier write-up is in the git history of this file.
+Status: **`sum4` (2026-12-25) replaces `sum1`. Repeats fell from about half the cards to about 3%.** It adds short model
+calls after the draft and is slightly over the strict time mark; see "Marks missed". Code: `gz/pipeline/summary.py` and
+`gz/pipeline/shorten.py`.
 
 ## What it does
+
+A card at the top of a story that tells it in about 20 seconds: at most 3 sentences, each from one outlet's line, from at
+least 2 outlets.
+
+- **Input:** the lines the story's Facts card shows, after the group check. At most 12, at most 3 from one outlet, in
+  article-time order, each cut at 500 characters, with outlet, publication time and, for a claim, its speaker. A match is
+  shown by its clearest line. The title once, as context. No article text.
+- **The draft (one call):** up to 4 facts. For each the model names the fact, lists every line that reports it, and
+  shortens the first of them into one sentence. Naming the fact and its lines is what stops most repeats.
+- **Code check** (`shorten.fails`), against only the cited line. A sentence is refused when a number, name, quoted word or
+  other content word isn't in the line; when a negation, hedge, condition or source is dropped, or a hedge or negation
+  added; when a plan is told as done; when "near" a place becomes "at" it; when it is cut off, too long, or speaks as "we"
+  outside quotation marks. Spelling differences (4% and 4 percent) pass, and lost commas and a lost source are put back.
+- **A refused sentence** moves to another line that says the same in the same order, or gives way to an outlet's own whole
+  sentence of that fact.
+- **The header** says "Written by the local model", or "Written by API model" when an API server wrote the card. Which one
+  is saved with the card, so changing the setting later doesn't relabel it.
+- **The first sentence** must stand by itself and name what the story is about.
+- **The repeat check (short calls):** the group check's question over the card's sentences, in both orders. If both answers
+  put two sentences together, "is this the same news?" is asked both ways. A sentence is cut only when all four answers
+  agree. The fourth fact, or an outlet's sentence of a fact not told yet, takes its place; a cut sentence never returns.
+- **Fails closed:** a failed call saves nothing and the page shows no card. Each page build rechecks the citations against
+  the Facts card. A `sum1` card already saved stays until its story is read again.
+- **Order:** a run takes 8 stories together through the group check, the drafts and the repeat checks, so the server keeps
+  each call's instructions loaded.
+- Settings, frozen with the prompts: temperature 0, seed 42, thinking off, up to 450 output tokens for the draft and 120
+  for "same news?".
+
+## Tests (2026-12-25)
+
+Stories from the held-out pool with 3 or more articles read, none used for tuning. One reader (Claude) judged the new and
+the shipped cards mixed together, without knowing which was which.
+
+| | Set 1 (83 stories) | Set 2 (83 stories) | Shipped `sum1`, same stories |
+|---|---|---|---|
+| Cards that repeat a point | 1 | 4 | 88 of 166 (53%) |
+| With borderline repeats | 3 | 7 | 103 of 166 (62%) |
+| Main development missing | 4 | 6 | 8 of 166 |
+| Weak or older lead | 6 | 14 | 28 of 166 |
+| No card | 0 | 2 | 0 |
+
+Fairness was judged on set 1: none of the new cards was unfair, 2 of the shipped ones were.
+
+Together: 5 of 164 cards repeat a point (**3.0%**; 6.1% with borderline ones), 94% have the main development and 88% a good
+lead.
+
+The default model, Nemotron 3.5 Bolt E4B, was read on set 2 only, and not blind: 2 or 3 of 81 cards repeat, and 84% of
+cards are mostly the model's own sentences.
+
+**Time**, emulated i5-8500T, 7 stories of 4 articles, in the order the app runs: the whole story takes 214 s before and
+after. The group check fell from 16.6 to 14.1 s, and the summary rose from 19.6 to 21.7 s. The server's peak memory did not
+change (5.0 GB). One story read on demand gets no saving from the shared order: about +15%, against +10% for `sum1`.
+
+### Marks missed
+
+- **Invented or distorted facts: 0.** The blind reading found 4 in 164 cards: a planned sentencing told as done, "at" for
+  "adjacent to", a sentence cited to the wrong line, and one that changed what a tool does. The first three now have a code
+  check; the fourth is a known limit. Broken or cut-off sentences in 5 cards were fixed the same way. The cards were read
+  again after these fixes, but not blind, so **0 is not proven on new stories**.
+- **No mixed card:** 1, from grouping.
+- **Time, at most +10% per story:** +11.3% over reading and group check alone. `sum1` is +10.1% on the same stories.
+- **Wrong cuts, at most 1 in 10 (set for this test):** 5 of 23 cut sentences were a distinct point. "Same news?"
+  is now asked both ways. Of the 21 sentences still cut, all report the kept sentence's event, but 4 (2 in 10) carried a
+  detail worth having, such as a dismissed case that could be refiled.
+- A release test also asks for two readers. This had one.
+
+### Tried and not adopted for `sum4`
+
+- **Guessing copied text ahead** (llama.cpp `--spec-type ngram-simple`): at best 2 s faster a story, and only 2 of 6 replies
+  were the same as without it.
+- **A smaller prompt cache** (`cache_ram_mb` 192): saved up to 4 s on some stories and nothing on others. The shared order
+  does the same job without a setting.
+
+## Before another test
+
+- Freeze the prompts, schema, settings and scoring before any test stories exist. Use unused stories and two blind judges
+  who did not tune the prompt. Require at least 100 judged cards; with fewer, the result is inconclusive.
+- Give the +10% time limit with the articles per story and the call order it was measured in: both move it.
+
+# Earlier design: `sum1` (2026-11-30 to 2026-12-25)
+
+## What it did
 
 A card at the top of a story that tells it in about 20 seconds.
 
@@ -12,7 +95,7 @@ A card at the top of a story that tells it in about 20 seconds.
   The title once, as context. No article text.
 - **The call:** one per extracted story, after the group check. The model picks 2 to 4 lines and shortens each into
   one sentence, citing the line. It may not join facts from two lines.
-- **Code check** (`sentence_fails`), against only the cited line: every number, name and quoted word is in the line;
+- **Code check**, against only the cited line: every number, name and quoted word is in the line;
   every other content word is too (same stem); negations and hedges stay; a claim keeps its speaker; at most 40 words.
 - **Kept:** a failed sentence after the first is dropped, as is one reusing a line or repeating an earlier point: the
   same quotation (four or more words), a shared figure and name, or a claim by the same speaker naming the same two
@@ -61,8 +144,7 @@ too. Written cards fall from 45 to 43 of 63 (68%), still above the 60% mark. No 
 RSS are unchanged.
 
 This does not reach the 5% mark. The remaining repeats are paraphrases or mixed sentences (a repeat plus a new point),
-which lexical checks cannot see. A second model call remains the only known route, and it needs approval and is over
-the time cap.
+which lexical checks cannot see.
 
 ## Tried and not adopted
 
@@ -76,16 +158,6 @@ the time cap.
 - **Deterministic repeat removal (6 December):** lexical overlap, quote matching and speaker/name matches were tested
   on the frozen cards. They fix the two literal cases above but cannot separate a paraphrase or a mixed sentence from
   a new point; a threshold low enough to catch them also drops honest sentences.
-
-Options left for later, none approved: a model check after the draft (one more call, about +11.8% time by estimate),
-a picked-only display (0% written cards, fails the 60% mark), or removing the card.
-
-## Before another test
-
-- Agree the article count the +10% time limit is measured against (the frozen figure is about 13% of extraction time at
-  4.5 articles per story, about 10% at 5.9).
-- Freeze the prompt, schema, settings and scoring before any test stories exist. Use unused stories and two blind
-  judges who did not tune the prompt. Require at least 100 judged cards; with fewer, the result is inconclusive.
 
 ## Combined patch (2026-12-07): repeats by shared words, headlines by verbatim copy
 

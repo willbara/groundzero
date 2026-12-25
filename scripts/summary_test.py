@@ -122,7 +122,6 @@ async def main() -> None:
     ap.add_argument("--corpus", type=Path, default=DATA / "corpus.db", help="exclude stories with tuning corpus URLs")
     ap.add_argument("--skip", nargs="*", type=Path, default=[], help="additional prior result or story-list JSON files")
     ap.add_argument("--inventory", action="store_true", help="count possible stories without fetching text or using a model")
-    ap.add_argument("--candidate", action="store_true", help="use the sum2 candidate")
     a = ap.parse_args()
     if a.window < 1 or a.min_sources < 2:
         ap.error("set a positive window and at least two sources")
@@ -141,7 +140,6 @@ async def main() -> None:
         ap.error(f"provide an output directory and request at least {MIN_STORIES} stories")
     if (out / "stories.json").exists() or (out / "run.json").exists():
         ap.error("use a new output directory and pass earlier results outside data/summary-test to --skip")
-    version = summary.CANDIDATE if a.candidate else summary.VERSION
     logs: list[str] = []
 
     def log(html: str, level: str = "info") -> None:
@@ -178,7 +176,7 @@ async def main() -> None:
             jobs = await facts_job.do_extract(db, llm, opt, stories, feeds, None, log)
             t_extract = time.perf_counter() - t0
             facts_job.do_verify(db, jobs, None, log)
-            await facts_job.do_diff(db, llm, jobs, None, opt.model, log, summary_version=version)
+            await facts_job.do_diff(db, llm, jobs, None, opt.model, log)
             saved = repo.story_facts_raw(c, [j.story.id for j in jobs])
             rows = []
             for j in jobs:
@@ -187,14 +185,14 @@ async def main() -> None:
                 if not f:
                     continue
                 shown = check_lines(json.loads(json.dumps(f)), d.arts, require_check=True, verify_rows=False)
-                lines = summary.lines_of(shown, d.arts, version)
+                lines = summary.lines_of(shown, d.arts)
                 rows.append({"story": d.id, "title": d.title, "indep": d.indep, "articles": len(j.result.picks),
                              "extract_s": round(j.result.seconds, 1),
                              "input": summary.prompt_text(d.title, lines, names, d.arts), "lines": lines,
                              "summary": f.get("summary"), "baseline": baseline(lines, d.arts),
                              "names": names_of(lines, names)})
     (out / "run.json").write_text(json.dumps({
-        "extract_s": round(t_extract, 1), "model": opt.model, "summary_version": version, "stories": rows,
+        "extract_s": round(t_extract, 1), "model": opt.model, "summary_version": summary.VERSION, "stories": rows,
     }, indent=1, ensure_ascii=False, default=str))
     (out / "log.txt").write_text("\n".join(logs))
     print(f"wrote {len(rows)} stories to {out / 'run.json'}")

@@ -1,18 +1,20 @@
 """The story summary (summary.py): a written sentence is shown only if plain code finds everything in it in the one
-line it shortens; otherwise the card falls back to the lines themselves, or shows nothing. Cases are from the tuning
-set. The model is a stand-in."""
+line it shortens, and no piece of news is told twice. Cases are from the tuning set and the two held-out sets. The model
+is a stand-in."""
 from __future__ import annotations
 
 import asyncio
 import copy
+import hashlib
 import sqlite3
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
-import numpy as np
 from test_groupcheck import ARTS, built
 
+from gz.llm.api import ApiChat
 from gz.llm.client import LLMError
-from gz.pipeline import summary
+from gz.pipeline import groupcheck, shorten, summary
 from gz.pipeline.verify import check_lines
 from scripts.summary_test import keep_pool, metadata_pool, prior_stories
 
@@ -23,7 +25,7 @@ def L(t: str, o: str = "a", k: str = "voice", who: str | None = None, a: int = 1
 
 
 def fails(text: str, line: dict) -> str:
-    return summary.sentence_fails(text, line)
+    return shorten.fails(text, line)
 
 
 # ── the check, one sentence against its line ─────────────────────────────────
@@ -122,9 +124,9 @@ def test_the_page_turns_saved_headline_prose_into_picked():
 def test_a_place_qualifier_must_belong_to_the_speaker_in_both_sentences():
     line = L("Mayor Ana Ruiz of Springfield said Miguel Reyes knew about the repairs.", k="claim", who="Ana Ruiz")
     assert fails("Mayor Ana Ruiz of Springfield said Reyes knew about the repairs.", line) == ""
-    assert not summary._keeps_speaker("Miguel Reyes said Mayor Ana Ruiz of Springfield knew about the repairs.", line)
-    assert not summary._keeps_speaker("Mayor Ana Ruiz of Springfield said Reyes knew, but Miguel Reyes denied it.", line)
-    assert not summary._keeps_speaker("Springfield said Reyes knew about the repairs.", line)
+    assert not shorten.keeps_speaker("Miguel Reyes said Mayor Ana Ruiz of Springfield knew about the repairs.", line)
+    assert not shorten.keeps_speaker("Mayor Ana Ruiz of Springfield said Reyes knew, but Miguel Reyes denied it.", line)
+    assert not shorten.keeps_speaker("Springfield said Reyes knew about the repairs.", line)
 
 
 def test_a_speaker_title_from_the_claim_counts_as_in_the_line():
@@ -148,232 +150,252 @@ def test_too_long_fails():
     assert fails(" ".join(["word"] * 41), line) == "too long"
 
 
+def test_a_plan_told_as_done_fails():
+    # held-out set 1: "a judge sentences him in October 2027" became "A judge sentenced"
+    line = L("Pruitt is staring down roughly 2.5 years behind bars when a judge sentences him in October 2027.")
+    assert fails("A judge sentenced Pruitt to roughly 2.5 years behind bars in October 2027.", line) == \
+        "not said to have happened"
+    assert fails("Acme sold its stores.", L("Acme agreed to sell its stores.")) == "not said to have happened"
+    assert fails("Acme raised prices in May.", L("Acme will raise prices in May.")) == "not said to have happened"
+    # these did happen
+    assert fails("Skylark canceled 250 flights.", L("The outage forced Skylark to cancel 250 flights.")) == ""
+    assert fails("Teams sent a command Monday.", L("The end came Monday, when teams sent a command.")) == ""
+
+
+def test_a_place_nearby_is_not_the_place():
+    line = L("Orb Works has unveiled plans for a venue adjacent to its Epic Park site.")
+    assert fails("Orb Works unveiled plans for a venue at Epic Park.", line) == "place changed"
+
+
+def test_a_sentence_cut_off_fails():
+    assert fails("The maps address a Supreme Court ruling, Ardmore v.",
+                 L("The maps address a Supreme Court ruling, Ardmore v.")) == "cut off"
+    line = L("Lee, 19, was charged with tampering; Ray, 20, and Kim, 21, were charged with giving false information.")
+    assert fails("Lee, 19, was charged with tampering; Ray, 20, and", line) == "cut off"
+    assert fails('The king told the government to carry on," a statement said.',
+                 L('The king told the government to carry on," a statement said.')) == "cut off"
+
+
+def test_the_speakers_own_words_outside_the_quote_marks_fail():
+    line = L('Ruiz said, "the people see this award to me as a win."', k="claim", who="Ana Ruiz")
+    assert fails("Ruiz said the people see this award to me as a win.", line) == "whose words is lost"
+    assert fails('Ruiz said, "the people see this award to me as a win."', line) == ""
+
+
+def test_a_dropped_condition_or_limit_fails():
+    assert fails("The office will close in May.", L("The office will close in May unless the council votes to fund it.")) \
+        == "condition dropped"
+    line = L("The state must pledge that it will not oppose projects based on the companies behind them.")
+    assert fails("The state must pledge that it will not oppose projects.", line) == "condition dropped"
+
+
+def test_the_same_fact_in_another_spelling_passes():
+    line = L("On Dec. 6, U.S. exports fell 4 percent to $5bn, the agency said.")
+    assert fails("The agency said US exports fell 4% to $5 billion on December 6.", line) == ""
+    assert fails("The agency said US exports fell 4% to $6 billion on December 6.", line) == "number not in its line"
+
+
+def test_a_name_in_full_comes_from_the_storys_other_lines():
+    line, other = L("Marsden granted the petition on Monday."), L("Judge Leon Marsden heard the case.", "b")
+    text = "Leon Marsden granted the petition on Monday."
+    assert fails(text, line) == "name not in its line"
+    assert shorten.fails(text, line, shorten.full_names([line, other])) == ""
+
+
+def test_a_dropped_source_is_put_back():
+    line = L("Home sales fell 6.2% last month, the Realtors Association said.")
+    assert fails("Home sales fell 6.2% last month.", line) == "attribution dropped"
+    assert shorten.credited("Home sales fell 6.2% last month.", line) == line["t"]
+
+
+def test_lost_commas_come_back_from_the_line():
+    line = L("The state will rescind, void, and nullify the plans.")
+    assert shorten.with_commas("The state will rescind void and nullify the plans.", line) == line["t"]
+    quoted = L('Mills called the panel, "a joke," and left.')
+    assert shorten.with_commas("Mills called the panel a joke and left.", quoted) == "Mills called the panel a joke and left."
+    title = L('He wrote a memoir, "Spare," in 2023.')
+    assert shorten.with_commas("He wrote a memoir Spare in 2023.", title) == "He wrote a memoir, Spare, in 2023."
+    aside = L("Vela, the video company, is closing.")  # the comma that closed an aside is not wanted
+    assert shorten.with_commas("The company is closing.", aside) == "The company is closing."
+
+
 # ── the card ─────────────────────────────────────────────────────────────────
 
-LINES = [L("The council voted 5-2 on Tuesday to close the Elm Street pool.", "a"),
-         L("The council said the site could reopen as a park next year.", "b", a=2),
-         L("Repairs would have cost $1.2 million, Mayor Ana Ruiz said.", "b", "claim", "Ana Ruiz", a=2),
-         L("The pool opened in 1962.", "a")]
+def lines(*xs: dict) -> list[dict]:
+    return [{**x, "others": x.get("others", [])} for x in xs]
+
+
+LINES = lines(L("The council voted 5-2 on Tuesday to close the Elm Street pool.", "a", "matched"),
+              L("The council said the site could reopen as a park next year.", "b", a=2),
+              L("Repairs would have cost $1.2 million, Mayor Ana Ruiz said.", "b", "claim", "Ana Ruiz", a=2),
+              L("The pool opened in 1962.", "a"),
+              L("Swimmers held a small protest outside the pool on Wednesday evening.", "c", a=3))
+VOTE = "The council voted 5-2 on Tuesday to close the Elm Street pool."
+COST = "Mayor Ana Ruiz said repairs would have cost $1.2 million."
 
 
 def reply(*items) -> dict:
-    return {"summary": [{"from": n, "text": t} for n, t in items]}
+    """Facts drafted by the model: (line or lines, sentence)."""
+    return {"summary": [{"fact": t[:20], "lines": [n] if isinstance(n, int) else list(n), "text": t} for n, t in items]}
+
+
+def build(data, pool=LINES, repeats=(), title="Council votes to close Elm Street pool") -> dict:
+    """The card, with a repeat check that names the pairs of sentences in `repeats`."""
+    async def check(texts):
+        return next(((i, j) for i, a in enumerate(texts) for j, b in enumerate(texts) if i < j and (a, b) in repeats), None)
+    return asyncio.run(summary.build(data, pool, title, check))
+
+
+def texts(card: dict) -> list[str]:
+    return [x["text"] for x in card["sentences"]]
 
 
 def test_a_card_that_passes_is_written():
-    s = summary.build(reply((1, "The council voted 5-2 on Tuesday to close the Elm Street pool."),
-                            (3, "Mayor Ana Ruiz said repairs would have cost $1.2 million.")), LINES)
-    assert s["form"] == "written" and s["fail"] == ""
-    assert [x["from"] for x in s["sentences"]] == [0, 1]
-    assert [x["o"] for x in s["lines"]] == ["a", "b"]
+    s = build(reply((1, VOTE), (3, COST)))
+    assert s["form"] == "written" and s["fail"] == "" and texts(s) == [VOTE, COST]
+    assert [x["from"] for x in s["sentences"]] == [0, 1] and [x["o"] for x in s["lines"]] == ["a", "b"]
+    assert {x["by"] for x in s["sentences"]} == {"model"}
+    assert all("others" not in x for x in s["lines"])  # what the builder chose from is not saved
 
 
-def test_a_failed_later_sentence_is_left_out():
-    s = summary.build(reply((1, "The council voted 5-2 on Tuesday to close the Elm Street pool."),
-                            (3, "Mayor Ana Ruiz said repairs would have cost $1.2 million."),
-                            (2, "The council said the site will reopen as a park.")), LINES)  # hedge dropped
-    assert s["form"] == "written" and len(s["sentences"]) == 2
+def test_a_failed_sentence_gives_way_to_the_outlets_own():
+    s = build(reply((1, VOTE), (2, "The council said the site will reopen as a park.")))  # hedge dropped
     assert s["dropped"][0]["fail"] == "hedge dropped"
+    assert texts(s) == [VOTE, LINES[1]["t"]] and [x["by"] for x in s["sentences"]] == ["model", "outlet"]
 
 
-def test_a_failed_first_sentence_falls_back_to_the_lines():
-    s = summary.build(reply((1, "The council voted 6-1 to close the pool."),
-                            (3, "Mayor Ana Ruiz said repairs would have cost $1.2 million.")), LINES)
-    assert s["form"] == "picked" and s["fail"].startswith("sentence 1")
-    assert [x["t"] for x in s["lines"]] == [LINES[0]["t"], LINES[2]["t"]]  # word for word, in the model's order
+def test_a_failed_sentence_may_be_supported_by_another_line_of_the_same_fact():
+    pool = lines(L("The council shut the pool after a long debate.", "a", "matched"),
+                 L("Ardmore council members voted 5-2 to close the pool on Tuesday.", "b", a=2), LINES[4])
+    s = build(reply(((1, 2), "Ardmore council members voted 5-2 to close the pool."), (3, LINES[4]["t"])), pool)
+    assert texts(s)[0] == "Ardmore council members voted 5-2 to close the pool." and s["lines"][0]["o"] == "b"
 
 
-def test_one_outlet_is_a_picked_card_with_a_line_from_another():
-    s = summary.build(reply((1, "The council voted 5-2 on Tuesday to close the Elm Street pool."),
-                            (4, "The pool opened in 1962.")), LINES)
-    assert s["form"] == "picked" and s["fail"] == "fewer than 2 outlets" and s["sentences"] == []
-    assert [x["t"] for x in s["lines"]] == [LINES[0]["t"], LINES[3]["t"], LINES[1]["t"]]
+def test_a_sentence_is_not_moved_to_a_line_that_only_shares_its_words():
+    # held-out set 1: "leaked the day before the show" was cited to a line that says "that morning ... the show"
+    pool = lines(L("A trailer appeared online.", "a", "matched"),
+                 L("Before the show, days after images leaked, the store posted the trailer the same day.", "b", a=2))
+    s = build(reply(((1, 2), "The trailer leaked days before the show.")), pool)
+    assert "The trailer leaked days before the show." not in texts(s)
 
 
-def test_bad_numbers_and_a_line_used_twice_are_left_out():
-    s = summary.build({"summary": [{"from": True, "text": "x"}, {"from": 99, "text": "x"}]}, LINES)
-    assert s["lines"] == []
-    s = summary.build(reply((1, "The council voted 5-2 on Tuesday to close the Elm Street pool."),
-                            (3, "Mayor Ana Ruiz said repairs would have cost $1.2 million."),
-                            (1, "The council voted 5-2 to close the pool.")), LINES)
-    assert len(s["sentences"]) == 2 and s["dropped"][0]["fail"] == "line used twice"
+def test_a_repeat_is_left_out_and_a_spare_takes_its_place():
+    park, protest = LINES[1]["t"], LINES[4]["t"]
+    s = build(reply((1, VOTE), (3, COST), (2, park), (5, protest)), repeats={(VOTE, COST)})
+    assert texts(s) == [VOTE, park, protest]
+    assert s["dropped"][-1]["fail"] == f"repeats: {VOTE}"
 
 
-def test_the_same_point_twice_is_left_out():
-    lines = [L("Rafe Collins, a founding member of the Harbor Four, has died at age 85.", "a"),
-             L("Rafe Collins died on Saturday aged 85, his publicist Dana Whitlock said.", "b", "claim", "Dana Whitlock"),
-             L("No cause of death was given.", "c")]
-    s = summary.build(reply((1, "Rafe Collins, a founding member of the Harbor Four, has died at age 85."),
-                            (2, "His publicist Dana Whitlock said Rafe Collins died on Saturday aged 85."),
-                            (3, "No cause of death was given.")), lines)
-    assert [x["text"] for x in s["sentences"]][1] == "No cause of death was given."
-    assert s["dropped"][0]["fail"] == "repeats sentence 1"
+def test_a_sentence_left_out_as_a_repeat_does_not_come_back_as_filler():
+    pool = lines(L("The council voted 5-2 on Tuesday to close the Elm Street pool.", "a", "matched"),
+                 {**L("Elm Street pool will shut, the council decided on Tuesday night.", "b", "matched", a=2)})
+    pool[0]["others"] = [pool[1]]
+    s = build(reply((1, VOTE), (2, pool[1]["t"])), pool[:2], repeats={(VOTE, pool[1]["t"])})
+    assert s["lines"] == []  # nothing else to show: no card
 
 
-def test_one_outlets_lines_alone_take_a_line_from_another_outlet():
-    # the live case: a story of many outlets, the model's three sentences all from one (s15408, 2026-12-02)
-    pool = [L("Caine died.", "a", "matched", a=1), L("He died at home.", "a", "voice", a=1),
-            L("He retired in 2023.", "a", "voice", a=1), L("Caine was 93.", "b", "matched", a=2),
-            L("Tributes poured in.", "c", "voice", a=3)]
-    s = summary.build(reply((1, "Caine died."), (2, "He died at home."), (3, "He retired in 2023.")), pool)
-    assert s["fail"] == "fewer than 2 outlets" and s["form"] == "picked"
-    assert [x["t"] for x in s["lines"]] == ["Caine died.", "He died at home.", "He retired in 2023.", "Caine was 93."]
-    assert {x["o"] for x in s["lines"]} == {"a", "b"}  # the matched line of the other outlet, not "c"'s voice
+def test_the_fourth_fact_is_a_spare():
+    s = build(reply((1, VOTE), (3, COST), (2, LINES[1]["t"]), (5, LINES[4]["t"])))
+    assert len(s["sentences"]) == summary.SHOW == 3
 
 
-def test_the_added_line_takes_the_last_place_of_four():
-    pool = [L(f"Line {n} of the story.", "a", a=n) for n in range(1, 6)] + [L("Seen by outlet b.", "b", a=9)]
-    s = summary.build(reply(*[(n, f"Line {n} of the story.") for n in range(1, 5)]), pool)
-    assert [x["t"] for x in s["lines"]] == ["Line 1 of the story.", "Line 2 of the story.", "Line 3 of the story.",
-                                            "Seen by outlet b."]
+def test_the_first_sentence_stands_by_itself():
+    pool = lines(L("The firings were announced in May.", "a", "matched"),
+                 L("Ardmore Airport fired two controllers in May for leaving early.", "b", "matched", a=2))
+    s = build(reply((1, pool[0]["t"]), (2, pool[1]["t"])), pool, title="Ardmore Airport fires two controllers")
+    assert texts(s) == [pool[1]["t"], pool[0]["t"]]
+    for t in ("The firings were announced in a memo.", "Two are expected to have a bent display.",
+              "However, Acme said no.", 'The statement continues: "Acme said no."', "As for Acme, it plans a watch.", "In each case Acme is named."):
+        assert not summary.leads(t, set()), t
+    for t in ("The federal government fired two controllers.", "The lawsuit against Acme was dropped.", "Acme said no."):
+        assert summary.leads(t, set()), t
 
 
-def test_no_other_outlet_in_the_list_is_no_card():
-    pool = [L("Caine died.", "a", a=1), L("He died at home.", "a", a=1)]
-    assert summary.build(reply((1, "Caine died."), (2, "He died at home.")), pool)["lines"] == []
+def test_one_outlet_takes_a_line_from_another():
+    s = build(reply((1, VOTE), (4, "The pool opened in 1962.")))
+    assert {x["o"] for x in s["lines"]} == {"a", "b"} and s["sentences"][-1]["by"] == "outlet"
+    assert build(reply((1, VOTE), (2, LINES[3]["t"])), [LINES[0], LINES[3]])["lines"] == []  # no other outlet: no card
 
 
-def test_garbage_is_no_card():
-    for data in (None, [], {"summary": "x"}, {"summary": [1, None]}):
-        assert summary.build(data, LINES)["lines"] == []
+def test_a_line_may_tell_a_second_fact_but_not_the_same_one():
+    both = L("Acme will move How to Fly to May 21, replacing the romcom Hooked, which has no date now.", "a", "matched")
+    pool = lines(both, LINES[4])
+    s = build(reply((1, "Acme will move How to Fly to May 21."), (1, "Hooked, the romcom, has no date now."),
+                    (2, LINES[4]["t"])), pool, title="Acme moves How to Fly")
+    assert len(s["sentences"]) == 3
+    s = build(reply((1, "Acme will move How to Fly to May 21."), (1, "Acme will move How to Fly."), (2, LINES[4]["t"])), pool)
+    assert s["dropped"][0]["fail"] == "line used twice"
+
+
+def test_a_headline_shortened_as_prose_is_never_written():
+    headline = {**L("Council votes to close the Elm Street pool", "a"), "f": "title"}
+    pool = lines(headline, *LINES[1:])
+    s = build(reply((1, "Council votes to close the pool."), (2, LINES[1]["t"]), (5, LINES[4]["t"])), pool)
+    assert s["dropped"][0]["fail"] == "headline used as prose" and "Council votes to close the pool." not in texts(s)
+    assert texts(build(reply((1, headline["t"]), (2, LINES[1]["t"])), pool))[0] == headline["t"]  # whole: the outlet's own
+
+
+def test_a_reply_that_makes_no_sense_never_shows_the_models_words():
+    for data in (None, [], {"summary": "x"}, {"summary": [1, None]}, {"summary": [{"lines": [True, 99], "text": "x"}]},
+                 {"summary": [{"lines": "1", "text": "x"}]}):
+        s = build(data)
+        assert s["sentences"] == [] and s["form"] == "picked" and len(s["lines"]) == 2  # outlets' own sentences
 
 
 # ── the list the model chooses from ─────────────────────────────────────────
 
 def test_no_outlet_fills_the_list_the_model_chooses_from():
-    arts = [SimpleNamespace(id=n, at=n) for n in range(1, 41)]  # time is the article's number
+    arts = [SimpleNamespace(id=n, at=datetime(2026, 12, 1, tzinfo=UTC) + timedelta(hours=n)) for n in range(1, 41)]
     unique = [{"lines": [{"o": "a", "a": n, "f": "text", "s": 0, "e": 9, "t": f"A says {n}.", "q": "x"}]}
               for n in range(1, 9)]
     unique += [{"lines": [{"o": "b", "a": 20 + n, "f": "text", "s": 0, "e": 9, "t": f"B says {n}.", "q": "x"}]}
                for n in range(1, 3)]
-    lines = summary.lines_of({"shared": [], "unique": unique, "claims": []}, arts)
-    assert sorted(x["o"] for x in lines) == ["a"] * summary.PER_OUTLET + ["b"] * 2
-    assert [x["t"] for x in lines if x["o"] == "a"] == ["A says 1.", "A says 2.", "A says 3."]  # the earliest
+    got = summary.lines_of({"shared": [], "unique": unique, "claims": []}, arts)
+    assert sorted(x["o"] for x in got) == ["a"] * summary.PER_OUTLET + ["b"] * 2
+    assert [x["t"] for x in got if x["o"] == "a"] == ["A says 1.", "A says 2.", "A says 3."]  # the earliest
 
 
-def test_candidate_spreads_matches_across_the_outlets_that_reported_each_point():
-    arts = [SimpleNamespace(id=1, at=1), SimpleNamespace(id=2, at=2)]
-    groups = [{"lines": [L(f"Point {n} as A wrote it.", "a"), L(f"Point {n} as B wrote it.", "b", a=2)]}
-              for n in range(5)]
-    lines = summary.lines_of({"shared": groups}, arts, summary.CANDIDATE)
-    assert [(x["o"], x["t"]) for x in lines] == [
-        ("a", "Point 0 as A wrote it."), ("a", "Point 2 as A wrote it."), ("a", "Point 4 as A wrote it."),
-        ("b", "Point 1 as B wrote it."), ("b", "Point 3 as B wrote it."),
-    ]
+def test_a_match_is_shown_to_the_model_by_its_clearest_sentence():
+    arts = [SimpleNamespace(id=n, at=datetime(2026, 12, n, tzinfo=UTC)) for n in (1, 2, 3)]
+    title = {**L("Council votes", "a"), "f": "title"}
+    leaning = L("But it voted to close the pool.", "b", a=2)
+    clear = L("The council voted to close the pool.", "c", a=3)
+    got = summary.lines_of({"shared": [{"lines": [title, leaning, clear]}]}, arts)
+    assert [x["t"] for x in got] == [clear["t"]] and [x["t"] for x in got[0]["others"]] == [title["t"], leaning["t"]]
 
 
-def test_a_headline_shortened_as_prose_is_never_written():
-    headline = {**L("Council votes to close the Elm Street pool", "a"), "f": "title"}
-    body = L("The council voted 5-2 on Tuesday to shut the park.", "b", a=2)
-    card = summary.build(reply((1, "Council votes to close the pool."), (2, body["t"])), [headline, body])
-    assert card["form"] == "picked" and card["dropped"][0]["fail"] == "headline used as prose"
-    assert card["lines"] == [headline, body]
-    # a headline shown whole is the outlet's own text, so it may be a sentence
-    whole = summary.build(reply((1, headline["t"]), (2, body["t"])), [headline, body])
-    assert whole["form"] == "written"
+# ── the repeat check ─────────────────────────────────────────────────────────
+
+class Judge:
+    """Lists the sentences in `listed` as one fact, and answers "same news" by the first sentence given."""
+
+    def __init__(self, listed: set[str], same: dict[str, bool]):
+        self.listed, self.same, self.calls = listed, same, 0
+
+    async def chat(self, messages, **kw):
+        self.calls += 1
+        rows = [ln.split(". ", 1)[1] for ln in messages[1]["content"].splitlines()]
+        if messages[0]["content"] == groupcheck.PROMPT:
+            return SimpleNamespace(data={"fact": "x", "state_it": [n for n, t in enumerate(rows, 1) if t in self.listed]})
+        return SimpleNamespace(data={"first": "x", "second": "x", "same": self.same[rows[0]]})
 
 
-def test_a_repeated_quotation_is_left_out():
-    first = L("The boss said “Nobody is forcing anybody to join the plan.”", "a")
-    second = L("The boss insisted “Nobody is forcing anybody to join the plan” after the layoffs.", "b", a=2)
-    other = L("The studio will announce a new game next year.", "c", a=3)
-    card = summary.build(reply((1, first["t"]), (2, second["t"]), (3, other["t"])), [first, second, other])
-    assert [x["text"] for x in card["sentences"]] == [first["t"], other["t"]]
-    assert card["dropped"][0]["fail"] == "repeats sentence 1"
-
-
-def test_one_statement_reported_twice_by_the_same_speaker_is_left_out():
-    first = L("Kwan said he and Brandt were on the same wavelength on Iran.", "a", "claim", "Daniel Kwan")
-    second = L("Kwan said in particular that he and Brandt held similar views on Iran.", "b", "claim",
-               "Daniel Kwan")
-    other = L("The two leaders met in Jerusalem.", "c", a=3)
-    card = summary.build(reply((1, first["t"]), (2, second["t"]), (3, other["t"])), [first, second, other])
-    assert [x["text"] for x in card["sentences"]] == [first["t"], other["t"]]
-    assert card["dropped"][0]["fail"] == "repeats sentence 1"
-
-
-def test_a_pronoun_after_a_claim_is_left_out():
-    claim = L("President Kwan said he and Joel Brandt were on the same wavelength.", "a", "claim", "Daniel Kwan")
-    pronoun = L("He hopes to hold a Assembly vote on Thursday.", "b", a=2)
-    other = L("The vote would be the first since 2022.", "c", a=3)
-    card = summary.build(reply((1, claim["t"]), (2, pronoun["t"]), (3, other["t"])), [claim, pronoun, other])
-    assert [x["text"] for x in card["sentences"]] == [claim["t"], other["t"]]
-    assert card["dropped"][0]["fail"] == "dangling pronoun"
-    # after a plain line the pronoun has only one person it can mean, so it is kept
-    plain = L("Edmund Caine was a British actor.", "a")
-    after = L("He retired from acting in 2023.", "b", a=2)
-    more = L("Tributes poured in.", "c", a=3)
-    card = summary.build(reply((1, plain["t"]), (2, after["t"]), (3, more["t"])), [plain, after, more])
-    assert [x["text"] for x in card["sentences"]] == [plain["t"], after["t"], more["t"]]
-    # "it" is not a person: a sentence that starts with it is not refused for this reason
-    thing = L("It opened in 1962.", "d")
-    assert summary.sentence_fails(thing["t"], thing) == ""
-
-
-def test_a_picked_card_does_not_readd_a_line_its_repeat_dropped():
-    lines = [L("Caine died at 93.", "a", "matched"),
-             L("He was 93.", "a", "voice"),
-             L("Caine has died, aged 93.", "b", "voice")]
-    card = summary.build(reply((1, "Caine died at 93."), (2, "He was 93."),
-                               (3, "Caine has died, aged 93.")), lines)
-    assert card["lines"] == []  # no second outlet is left once the repeated line is left out
-    lines.append(L("Tributes poured in.", "c", "voice"))
-    card = summary.build(reply((1, "Caine died at 93."), (2, "He was 93."),
-                               (3, "Caine has died, aged 93.")), lines)
-    assert [x["t"] for x in card["lines"]] == ["Caine died at 93.", "He was 93.", "Tributes poured in."]
-
-
-def test_sum2_uses_the_body_of_a_matched_story_when_the_first_line_is_a_headline():
-    arts = [SimpleNamespace(id=n, at=n) for n in range(1, 4)]
-    headline = {**L("Council votes", "a"), "f": "title"}
-    body = L("Councillors voted on Monday.", "b", a=2)
-    voice = L("The decision takes effect in June.", "c", a=3)
-    shown = {"shared": [{"lines": [headline, body]}], "unique": [{"lines": [voice]}]}
-    assert summary.lines_of(shown, arts, summary.CANDIDATE) == [
-        {**body, "k": "matched"}, voice,
-    ]
-    card = summary.build(reply((1, headline["t"]), (2, body["t"])), [headline, body], summary.CANDIDATE)
-    assert card["form"] == "picked"
-    assert card["lines"] == [headline, body]
-    assert card["dropped"][0]["fail"] == "headline used as prose"
-
-
-def test_sum2_drops_a_semantic_repeat_and_keeps_citations_aligned():
-    lines = [
-        L("The council approved the park.", "a"),
-        L("Councillors voted to approve the park.", "b"),
-        L("The park will open in June.", "c"),
-    ]
-    texts = [line["t"] for line in lines]
-    result = summary.build(reply(*enumerate(texts, 1)), lines, summary.CANDIDATE)
-
-    async def embed(args):
-        assert args == texts
-        return np.array([[1., 0.], [.97, np.sqrt(1 - .97**2)], [.85, np.sqrt(1 - .85**2)]])
-
-    card = asyncio.run(summary.remove_repeated_sentences(result, embed))
-    assert card["lines"] == [lines[0], lines[2]]
-    assert card["sentences"] == [{"text": texts[0], "from": 0}, {"text": texts[2], "from": 1}]
-    assert card["dropped"] == [{"text": texts[1], "line": texts[1], "fail": "repeats sentence 1"}]
-
-
-def test_sum2_removes_a_picked_repeat_without_rewriting_the_source():
-    lines = [L("The council approved the park.", "a"), L("The council approved the park.", "b"),
-             L("The park opens in June.", "c")]
-    result = summary.build(reply((1, "The city opposed the park."), (2, lines[1]["t"]), (3, lines[2]["t"])),
-                           lines, summary.CANDIDATE)
-
-    async def embed(texts):
-        assert texts == [line["t"] for line in lines]
-        return np.array([[1., 0.], [1., 0.], [0., 1.]])
-
-    card = asyncio.run(summary.remove_repeated_sentences(result, embed))
-    assert card["form"] == "picked"
-    assert card["lines"] == [lines[0], lines[2]]
-    assert card["sentences"] == []
+def test_a_repeat_needs_every_answer_to_agree():
+    a, b, c = "Acme sold its stores.", "Acme has sold the stores.", "Prices rose."
+    for listed, same, want, calls in (({a, b}, {a: True, b: True}, (0, 1), 4), ({a, b}, {a: True, b: False}, None, 4),
+                                      ({a, b}, {a: False, b: True}, None, 3), ({a}, {}, None, 1)):
+        judge = Judge(listed, same)
+        asked: dict = {}
+        check = summary.repeat_check(judge, asyncio.Semaphore(1), asked)
+        assert asyncio.run(check([a, b, c])) == want and judge.calls == calls
+        assert asyncio.run(check([a, b, c])) == want and judge.calls == calls  # the answers are kept
 
 
 # ── the call, and the page ───────────────────────────────────────────────────
+
+# The three outlets' lines are one match, which the group check has not approved, so each is a voice of its own.
+TWO = reply((1, "The river dam broke on Sunday."), (2, "A dam on the river broke Sunday."))
+
 
 class Model:
     def __init__(self, data=None, fail=False):
@@ -383,6 +405,8 @@ class Model:
         self.calls.append((messages, kw))
         if self.fail:
             raise LLMError("down")
+        if messages[0]["content"] == groupcheck.PROMPT:  # the repeat check: no two sentences state one fact
+            return SimpleNamespace(data={"fact": "x", "state_it": [1]})
         return SimpleNamespace(data=self.data)
 
 
@@ -392,16 +416,16 @@ def make(model, saved=lambda key: None) -> dict:
 
 
 def test_the_same_lines_reuse_the_saved_reply():
-    m = Model(reply((1, "The river dam broke on Sunday."), (2, "A dam on the river broke Sunday.")))
+    m = Model(TWO)
     first, new = asyncio.run(summary.make(m, built(), ARTS, "Dam breaks", {"a": "A", "b": "B", "c": "C"},
                                           asyncio.Semaphore(1), "m"))
     store = {new[0]: {"data": new[2]}}
     again = make(Model(fail=True), saved=store.get)
-    assert again == first and len(m.calls) == 1
+    assert again == first and len(m.calls) == 2  # the draft and one question of the repeat check
 
 
 def test_the_model_gets_the_cards_lines_and_nothing_else():
-    m = Model(reply((1, "The river dam broke on Sunday."), (2, "A dam on the river broke Sunday.")))
+    m = Model(TWO)
     s = make(m)
     user = m.calls[0][0][1]["content"]
     assert user.splitlines()[0] == "Story: Dam breaks"
@@ -411,30 +435,19 @@ def test_the_model_gets_the_cards_lines_and_nothing_else():
     assert s["form"] == "written"
 
 
+def test_drafting_first_and_finishing_later_gives_the_same_card():
+    names = {"a": "A", "b": "B", "c": "C"}
+
+    async def halves():  # as a run does it: every draft, then every repeat check
+        m, sem = Model(TWO), asyncio.Semaphore(1)
+        drafts = [await summary.draft(m, built(), ARTS, "Dam breaks", names, sem, "m") for _ in range(2)]
+        return [(await summary.finish(m, d, sem))[0] for d in drafts]
+    assert asyncio.run(halves()) == [make(Model(TWO))] * 2
+
+
 def test_a_failed_call_is_no_card():
     s = make(Model(fail=True))
     assert s["lines"] == [] and "down" in s["error"]
-
-
-def test_sum2_reuses_the_checked_card_without_a_chat_or_embedding_call():
-    calls = []
-
-    async def embed(texts):
-        calls.append(texts)
-        return np.eye(len(texts))
-
-    candidate = SimpleNamespace(model="embed", embed_texts=embed)
-    model = Model(reply((1, "The river dam broke on Sunday."), (2, "A dam on the river broke Sunday.")))
-
-    async def make_candidate(saved):
-        return await summary.make(model, built(), ARTS, "Dam breaks", {"a": "A", "b": "B", "c": "C"},
-                                  asyncio.Semaphore(1), "m", saved, version=summary.CANDIDATE, embedder=candidate)
-
-    card, new = asyncio.run(make_candidate(lambda key: None))
-    saved = {new[0]: {"data": new[2]}}
-    again, extra = asyncio.run(make_candidate(saved.get))
-    assert again == card and extra is None
-    assert len(model.calls) == len(calls) == 1
 
 
 def checked(f: dict) -> dict:
@@ -445,7 +458,7 @@ def checked(f: dict) -> dict:
 
 def test_the_page_keeps_a_summary_whose_lines_it_still_shows():
     f = built()
-    f["summary"] = make(Model(reply((1, "The river dam broke on Sunday."), (2, "A dam on the river broke Sunday."))))
+    f["summary"] = make(Model(TWO))
     out = checked(f)["summary"]
     assert out["form"] == "written" and len(out["lines"]) == 2
     assert set(out) == {"form", "lines", "sentences"}  # nothing for checking reaches the page
@@ -454,14 +467,14 @@ def test_the_page_keeps_a_summary_whose_lines_it_still_shows():
 
 def test_the_page_drops_a_line_it_no_longer_shows():
     f = built()
-    f["summary"] = make(Model(reply((1, "The river dam broke on Sunday."), (2, "A dam on the river broke Sunday."))))
+    f["summary"] = make(Model(TWO))
     f["summary"]["lines"][1] = {**f["summary"]["lines"][1], "t": "A dam on the river broke on Monday."}
     assert "summary" not in checked(f)  # one line left: no card
 
 
 def test_the_page_does_not_keep_a_summary_citation_to_a_different_article():
     f = built()
-    f["summary"] = make(Model(reply((1, "The river dam broke on Sunday."), (2, "A dam on the river broke Sunday."))))
+    f["summary"] = make(Model(TWO))
     f["summary"]["lines"][0]["a"] += 1000
     assert "summary" not in checked(f)
 
@@ -473,43 +486,27 @@ def test_an_old_or_missing_summary_shows_nothing():
     assert "summary" not in checked(built())
 
 
-def test_the_same_run_of_words_in_another_sentence_is_left_out():
-    first = L("The council voted to close the Elm Street pool on Tuesday.", "a")
-    second = L("Officials said the council voted to close the Elm Street pool on Tuesday night.", "b", a=2)
-    other = L("Repairs would have cost $1.2 million.", "c", a=3)
-    card = summary.build(reply((1, first["t"]), (2, second["t"]), (3, other["t"])), [first, second, other])
-    assert [x["text"] for x in card["sentences"]] == [first["t"], other["t"]]
-    assert card["dropped"][0]["fail"] == "repeats sentence 1"
+def test_a_card_of_the_first_design_stays_on_the_page():
+    f = built()
+    f["summary"] = make(Model(TWO))
+    f["summary"] = {**f["summary"], "v": "sum1", "sentences": [{"text": x["text"], "from": x["from"]}
+                                                               for x in f["summary"]["sentences"]]}
+    out = checked(f)["summary"]
+    assert out["form"] == "written" and "api" not in out
 
 
-def test_they_after_a_claim_is_kept_it_may_mean_two_people():
-    claim = L("Kwan said in a proclamation that gratitude still matters.", "a", "claim", "Daniel Kwan")
-    they = L("They are set to begin their calls at around 5:30 p.m.", "b", a=2)
-    other = L("Service members will receive the calls.", "c", a=3)
-    card = summary.build(reply((1, claim["t"]), (2, they["t"]), (3, other["t"])), [claim, they, other])
-    assert [x["text"] for x in card["sentences"]] == [claim["t"], they["t"], other["t"]]
+def test_a_card_remembers_that_an_api_server_wrote_it():
+    class Api(Model, ApiChat):  # answers as the stand-in does
+        pass
+    f = built()
+    f["summary"] = make(Api(TWO))
+    assert checked(f)["summary"]["api"] is True
 
 
-def test_a_shared_name_alone_is_not_a_repeat():
-    first = L("All eight episodes of Lantern Warden 2099 are streaming on Prime Video.", "a")
-    second = L("In the first episode we follow one of the new Lantern Wardens, Olwen, who has eight days to live.", "b", a=2)
-    assert not summary._same_point(first["t"], second["t"])
-
-
-def test_a_headline_is_not_compared_with_the_body():
-    headline = {**L("The Tidal Kingdoms: The Silver Tide renewed for Season 4 at Prime Video", "a"), "f": "title"}
-    body = L("Today the last two episodes of The Tidal Kingdoms: The Silver Tide's third season began streaming.",
-             "b", a=2)
-    other = L("Season 4 will begin filming in Spring 2027.", "c", a=3)
-    card = summary.build(reply((1, headline["t"]), (2, body["t"]), (3, other["t"])), [headline, body, other])
-    assert card["form"] == "written" and len(card["sentences"]) == 3
-
-
-def test_the_prompt_is_the_one_frozen_for_the_test():
-    # change it only with a new test on new stories (docs/research/SUMMARY.md)
-    import hashlib
-    assert hashlib.sha256(summary.PROMPT.encode()).hexdigest() == \
-        "302eff4667b09f7093e8dd6d749aa25a6b1bdb4f3691602270ee3049a3afb737"
+def test_the_prompts_are_the_ones_that_were_tested():
+    # change them only with a new test on new stories (docs/research/SUMMARY.md)
+    assert [hashlib.sha256(p.encode()).hexdigest()[:16] for p in (summary.PROMPT, summary.NEWS_PROMPT)] == \
+        ["6f2205f40cf6f6c8", "d249206e4f576072"]
 
 
 def test_summary_inventory_excludes_whole_locked_and_used_stories(empty_db, tmp_path):

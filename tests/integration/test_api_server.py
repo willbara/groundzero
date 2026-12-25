@@ -48,6 +48,8 @@ def test_a_run_uses_the_api_server_and_never_the_local_one(ex):
     assert r["stats"]["api_tokens_in"] == 1000 * len(api.calls) and r["stats"]["api_tokens_out"] == 100 * len(api.calls)
     calls = db.conn.execute("SELECT DISTINCT model, file, profile, prompt_tokens FROM llm_calls WHERE kind='extract'").fetchall()
     assert [tuple(c) for c in calls] == [("some-model", "api:some-model", "api", 1000)]
+    cards = [json.loads(x["facts"])["summary"] for x in db.conn.execute("SELECT facts FROM story_facts")]
+    assert any(s["lines"] for s in cards) and all(s.get("api") for s in cards if s["lines"])
 
 
 def test_the_local_server_is_used_unless_the_api_server_is_chosen(cfg, pipeline_db):

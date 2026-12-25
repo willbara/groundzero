@@ -51,7 +51,7 @@ def test_extract_verify_diff(ex):
     # every call is recorded with real timings; the prompt carries the system instructions first
     calls = db.conn.execute("SELECT COUNT(*), SUM(ok), SUM(prompt_ms > 0) FROM llm_calls WHERE kind='extract'").fetchone()
     asked = sum(1 for k, b in chat.calls if k == "chat"
-                and b["messages"][0]["content"] not in (groupcheck.PROMPT, summary.PROMPT))
+                and b["messages"][0]["content"] not in (groupcheck.PROMPT, summary.PROMPT, summary.NEWS_PROMPT))
     assert calls[0] == asked == calls[1] == calls[2] > 0
     body = next(b for k, b in chat.calls if k == "chat")
     assert body["messages"][0]["role"] == "system" and body["response_format"]["type"] == "json_schema"
