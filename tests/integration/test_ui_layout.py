@@ -176,13 +176,17 @@ def test_settings_is_one_page_of_sections_in_aligned_rows(pipeline_server, size)
         assert page.locator(".sp-sec .sp-head h2").all_inner_texts() == names
         wide = "document.querySelector('#view').scrollWidth - document.querySelector('#view').clientWidth"
         assert page.evaluate(wide) <= 0
-        # controls share one column: its right edge everywhere, and its left one too, except beside the preview (each as wide as
-        # it needs) and for a lone switch on a phone (it sits beside its name)
+        # controls share both edges of one column, except the left one of a lone switch on a phone (it sits beside its name)
         for card in page.locator(".sp-card").all():
             edges = card.locator(":scope > .field:not(.drill):visible > .ctl").evaluate_all("""(els, phone) => els.map(e => {
                 const r = e.getBoundingClientRect(), alone = phone && e.children.length === 1 && e.firstElementChild.matches('.switch');
-                return [alone || (!phone && e.closest('.has-side')) ? null : Math.round(r.left), Math.round(r.right)]; })""", size["width"] < 760)
+                return [alone ? null : Math.round(r.left), Math.round(r.right)]; })""", size["width"] < 760)
             assert len({right for _, right in edges}) <= 1 and len({left for left, _ in edges} - {None}) <= 1, edges
+        if size["width"] >= 760:  # beside the preview, the choices line up too, and both cards end together
+            segs, ends = page.evaluate("""() => { const r = e => e.getBoundingClientRect(), s = document.querySelector('.has-side');
+                return [[...s.querySelectorAll('.sp-card .seg')].map(e => [r(e).left, r(e).right].map(Math.round).join()),
+                        [...s.querySelectorAll('.sp-card, .ap-preview')].map(e => Math.round(r(e).bottom))]; }""")
+            assert len(set(segs)) == 1 and len(set(ends)) == 1, (segs, ends)
         wrapped = page.eval_on_selector_all(".sp-card .seg", "segs => segs.filter(s => new Set([...s.children].map(b => b.offsetTop)).size > 1).map(s => s.textContent)")
         assert not wrapped, wrapped
         # wide: "On this page" beside the sections marks the one it went to; narrow, it gives way to them

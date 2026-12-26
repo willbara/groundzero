@@ -158,6 +158,7 @@ def test_a_picker_stands_in_for_the_section_list_on_smaller_screens(page):
 
 @pytest.mark.ui
 def test_a_file_chosen_while_the_page_redraws_is_kept(page, tmp_path):
+    page.on("filechooser", lambda _: None)  # listening takes a moment to start, so well before the press
     ready(page)
     file = tmp_path / "export.json"
     file.write_text("{}")
@@ -168,3 +169,17 @@ def test_a_file_chosen_while_the_page_redraws_is_kept(page, tmp_path):
     page.evaluate("import('/js/render/chrome.js').then(m => m.renderAll(true))")
     chooser.value.set_files(str(file))
     expect(page.locator("#toast")).to_contain_text("a Groundzero export")
+
+
+@pytest.mark.ui
+def test_the_keyboard_keeps_its_place_when_the_servers_answer(page):
+    held = []
+    page.route("**/api/servers", lambda r: held.append(r))
+    open_view(page, "settings")
+    font = page.locator('[data-act="set"][data-k="readFont"][data-val="mono"]')
+    font.evaluate("b => { b.old = true; b.focus({ preventScroll: true }); }")
+    expect(page.locator("#mdTiles")).to_contain_text("…")
+    held.pop(0).continue_()
+    expect(page.locator("#mdTiles")).not_to_contain_text("…")
+    assert not font.evaluate("b => !!b.old")  # drawn again
+    expect(font).to_be_focused()

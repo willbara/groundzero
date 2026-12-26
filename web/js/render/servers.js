@@ -29,7 +29,12 @@ export async function loadServers(fresh = false) {
   await pressDone();
   loading = false;
   settleBusy();
-  if (((first && st.servers) || api0 !== apiShown()) && showing()) renderView(true);  // other rows on the page read it too
+  if (((first && st.servers) || api0 !== apiShown()) && showing()) {  // other rows on the page read it too
+    const a = document.activeElement?.closest("#view :is(button, input, select)");  // whatever has the keyboard keeps it
+    const key = a && (a.id ? `#${a.id}` : a.localName + Object.entries(a.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}="${CSS.escape(v)}"]`).join(""));
+    renderView(true);
+    if (key) $(`#view ${key}`)?.focus({ preventScroll: true });
+  }
   else { paintServers(); paintRunning(); paintModel(); }
   clearTimeout(timer);
   const soon = again; again = false;

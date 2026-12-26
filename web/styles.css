@@ -1184,15 +1184,15 @@ button.field.drill:hover > .ctl .i { color: var(--accent); }
 .has-side > .sp-card { order: 2; }
 .ap-preview > header { margin-bottom: 10px; }
 .ap-preview > header h3 { color: var(--text-strong); font-size: 14px; }
-.ap-preview > header > .btn { margin-left: auto; }
+.ap-preview > header > .btn { margin: 0 -12px 0 auto; }  /* its words, not its padding, meet the edge */
 .ap-preview .ap-sample-label { margin: 0 0 12px; color: var(--muted); }
-.ap-tabs { margin-bottom: 12px; }
+.ap-tabs { align-self: flex-start; margin-bottom: 12px; }
 .ap-tabs button[aria-selected="true"] { color: var(--pick-ink); font-weight: 700; background: var(--pick-soft); box-shadow: inset 0 0 0 1px var(--pick-line); }
 .ap-stage { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; border-top: 1px solid var(--line); }
 .ap-stage > .empty { padding: 24px 12px; }
 .ap-sheet { padding: 12px 0; overflow-wrap: anywhere; }
 /* Show the same width ratios even in a preview narrower than any full-size reading column. */
-.ap-reading .reader { max-width: calc(var(--read-width) * 100% / 1200); }
+.ap-reading .reader { max-width: calc(var(--read-width) * 100% / 1200); margin-inline: 0; }
 .ap-reading .r-title { font-size: calc(24px * var(--rs)); }
 .ap-reading .r-meta { margin: 0 0 12px; }
 .ap-reading .summary > header { flex-wrap: wrap; gap: 4px; }
@@ -1204,16 +1204,17 @@ button.field.drill:hover > .ctl .i { color: var(--accent); }
 .ap-revert { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 3px 5px; border-radius: 5px; color: var(--muted); font-size: 12px; }
 .ap-revert:hover, .ap-revert:focus-visible { color: var(--accent-ink); background: var(--accent-soft); }
 @container settings (min-width: 780px) {
-  .has-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 42%); column-gap: 12px; align-items: start; }
+  .has-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 42%); column-gap: 12px; }
   .has-side > .sp-head { grid-column: 1 / -1; }
-  .ap-preview { position: sticky; top: 48px; }
+  .ap-preview { display: flex; flex-direction: column; }  /* as tall as the settings beside it */
   .has-side > .sp-card { order: 1; } .ap-preview { order: 2; }
-  .has-side .field { grid-template-columns: minmax(0, 1fr) auto; }
-  .has-side .field > .ctl { justify-content: flex-end; }
-  .ap-stage { max-height: clamp(160px, calc(var(--ui-vh) - 330px), 292px); }
+  .has-side .field { grid-template-columns: minmax(0, 1fr) 264px; }
+  .has-side .field .seg { display: flex; flex: 1; }
+  .has-side .field .seg button { flex: 1 1 0; justify-content: center; text-align: center; }
+  .ap-stage { flex: 1 1 0; min-height: 160px; }
 }
 @container settings (max-width: 779px) {
-  .panel.ap-preview { position: sticky; top: 40px; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 12px; padding: 10px 12px 0; background: var(--solid); }
+  .panel.ap-preview { position: sticky; top: 40px; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 12px; padding: 10px 20px 0; background: var(--solid); }
   .ap-preview > header { grid-column: 2; grid-row: 1; margin: 0; }
   .ap-preview > header h3, .ap-preview .ap-sample-label { display: none; }
   .ap-tabs { justify-self: start; margin: 0; flex-wrap: nowrap; }
@@ -1844,7 +1845,7 @@ select { -webkit-appearance: none; appearance: none; background-image: url("data
   .sp-tools .search-box { flex: 1 1 0; min-width: 0; height: 44px; }
   .sp-jump { flex: 0 1 44%; height: 44px; }
   .sp-sec, .sp-found { scroll-margin-top: 68px; }
-  .panel.ap-preview { top: 48px; }
+  .panel.ap-preview { top: 48px; padding-inline: 14px; }
   .sp-card button.field.drill, .sp-card .field:has(> .ctl > .switch:only-child) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "lab ctl" "hint ctl"; gap: 0 14px; align-items: center; min-height: 52px; }
   .sp-card .field:has(> .ctl > .switch:only-child) > .ctl { justify-content: flex-end; }
   .sp-card button.field.drill > .ctl { max-width: 46vw; }
