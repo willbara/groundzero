@@ -1623,6 +1623,9 @@ button.ntf-item:hover b { text-decoration: underline; text-decoration-color: var
   :is(.set-card, .sp-card) .field { grid-template-columns: minmax(0, 1fr); grid-template-areas: "lab" "hint" "ctl"; grid-template-rows: auto; gap: 6px 0; }
   :is(.set-card, .sp-card) .field > .lab { min-height: 0; }
   :is(.set-card, .sp-card) .seg button { padding: 0 9px; }
+  /* four choices or more fill the row, with room for a wider font than ours */
+  .sp-card .seg:has(> :nth-child(4)) { display: flex; flex: 1 1 auto; }
+  .sp-card .seg:has(> :nth-child(4)) button { flex: 1 1 auto; justify-content: center; padding: 0 4px; }
   .top .m-compare { display: inline-flex; order: 5; flex: 1 1 100%; }
   .m-compare button { flex: 1; justify-content: center; }
   .status-wrap { display: none; }

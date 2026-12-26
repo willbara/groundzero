@@ -187,8 +187,11 @@ def test_settings_is_one_page_of_sections_in_aligned_rows(pipeline_server, size)
                 return [[...s.querySelectorAll('.sp-card .seg')].map(e => [r(e).left, r(e).right].map(Math.round).join()),
                         [...s.querySelectorAll('.sp-card, .ap-preview')].map(e => Math.round(r(e).bottom))]; }""")
             assert len(set(segs)) == 1 and len(set(ends)) == 1, (segs, ends)
-        wrapped = page.eval_on_selector_all(".sp-card .seg", "segs => segs.filter(s => new Set([...s.children].map(b => b.offsetTop)).size > 1).map(s => s.textContent)")
-        assert not wrapped, wrapped
+        for font in ("sans", "mono"):  # mono is about as wide as any font a phone falls back to
+            page.evaluate("f => { document.documentElement.dataset.uiFont = f; }", font)
+            wrapped = page.eval_on_selector_all(".sp-card .seg", "segs => segs.filter(s => new Set([...s.children].map(b => b.offsetTop)).size > 1).map(s => s.textContent)")
+            assert not wrapped, wrapped
+        page.evaluate("() => { document.documentElement.dataset.uiFont = 'sans'; }")
         # wide: "On this page" beside the sections marks the one it went to; narrow, it gives way to them
         toc = page.locator(".sp-toc")
         if size["width"] > 1060:
