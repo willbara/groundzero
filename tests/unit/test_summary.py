@@ -82,6 +82,24 @@ def test_a_dropped_negation_on_the_kept_part_fails():
     assert fails("Harbor Registry has taken some systems offline.", line) == ""
 
 
+def test_a_time_bound_survives_shortening_and_saved_card_rechecks():
+    line = L("Orvane will not open the new station until June, after the ceremony in May.")
+    wrong = "Orvane will open the new station in May."
+    assert fails(wrong, line) == "time bound changed"
+    assert fails("Orvane will open the new station in June.", line)
+    assert fails("Orvane will not open the new station until May.", line)
+    assert fails(line["t"], line) == ""
+    assert fails(wrong, L(line["t"].replace("will not", "won’t")))
+    other = L("The city approved the construction budget on Friday.", "b", a=2)
+    card = build(reply((1, wrong), (2, other["t"])), lines(line, other), title="Orvane station")
+    assert card["sentences"][0]["by"] == "outlet"
+    assert card["sentences"][0]["text"] == line["t"]
+    card["sentences"][0].update(text=wrong, by="model")
+    f = {"unique": [{"lines": [line]}, {"lines": [other]}], "summary": card}
+    summary.recheck(f)
+    assert f["summary"]["form"] == "picked"
+
+
 def test_an_added_negation_or_hedge_fails():
     line = L("The council voted to close the pool.")
     assert fails("The council did not vote to close the pool.", line) == "negation added"

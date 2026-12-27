@@ -545,7 +545,8 @@ def recheck(f: dict) -> None:
         lost_speaker = any(x.get("k") == "claim" and y.get("by") != "outlet" and not keeps_speaker(y["text"], x)
                            for x, y in pairs)
         headline_prose = any(x.get("f") == "title" and not verbatim(y["text"], x["t"]) for x, y in pairs)
-        if len(lines) != len(s["lines"]) or lost_speaker or headline_prose:
+        changed_bound = any(shorten.changed_time_bound(y["text"], x["t"]) for x, y in pairs)
+        if len(lines) != len(s["lines"]) or lost_speaker or headline_prose or changed_bound:
             s = {**s, "form": "picked"}
     if len(lines) < 2 or _outlets(lines) < 2:
         return

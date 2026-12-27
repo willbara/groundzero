@@ -502,7 +502,14 @@ def in_order(text: str, src: str) -> float:
     return row[-1] / max(1, len(a))
 
 
-_NOT_UNTIL = re.compile(r"(?:n't|\bnot)\b(?=[^,.;]{3,60}\buntil\b)")
+_NOT_UNTIL = re.compile(r"(?:n['’]t|\bnot|\bcannot)\b[^.;!?]*\buntil\b", re.I)
+
+
+def changed_time_bound(text: str, source: str) -> bool:
+    """A lower bound is not a promise of an exact date. Keep the source wording for these lines."""
+    return bool(_NOT_UNTIL.search(source)) and not verbatim(text, source)
+
+
 _UNLESS = re.compile(r"\b(?:unless|except(?: if| when)?|only if|provided that|as long as)\b", re.I)
 _LIMIT = re.compile(r"\b(?:based on|solely|merely|just because|simply because)\b", re.I)  # after a "not": what it is limited to
 _RULES = re.compile(r"\b(?:would|will|must|can|cannot|may|ban|bans|banned|require[sd]?)\b")
@@ -555,8 +562,9 @@ def fails(text: str, line: dict, near: dict[str, set[str]] | None = None, nouns:
         return "negation added"
     if _HEDGE.search(t) and not _HEDGE.search(src):
         return "hedge added"
-    # "will not return until May" may be told as "will return in May"
-    if _kept_without(_NEG, _NOT_UNTIL.sub("", src) if re.search(r"\b(?:on|in|until)\b", t) else src, t):
+    if changed_time_bound(t0, line["t"]):
+        return "time bound changed"
+    if _kept_without(_NEG, src, t):
         return "negation dropped"
     if _kept_without(_HEDGE, re.sub(r"\beven if\b", "", src), t):
         return "hedge dropped"
