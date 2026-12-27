@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 import numpy as np
 import pytest
 
-from gz import repo
+from gz import groups, repo
 from gz.db import Database
 from gz.models import Article, Feed, Folder
 from gz.pipeline import cluster
@@ -95,6 +95,22 @@ def test_undo_puts_back_the_story_its_read_state_and_its_facts(db):
     assert tuple(db.conn.execute("SELECT * FROM stories WHERE id='s1'").fetchone())[:4] == s1_before[:4]
     with db.tx() as c, pytest.raises(ValueError, match="exists already"):
         cluster.undo_merge(c, ev)
+
+
+def test_a_merge_explains_the_move_and_undo_restores_each_original_join(db):
+    vecs = grouped(db, [*SPLIT, (6, "b", "Zorblax recall: regulators fine maker again", 51)])
+    before = groups.grouping(db.conn, "s3")
+    assert before["articles"][1]["rule"]["method"] == "similarity"
+    with db.tx() as c:
+        m, = cluster.merge_candidates(c, vecs, rare=10)
+        event = cluster.apply_merge(c, m)
+        merged = groups.grouping(c, "s1")
+        assert sum(a["first"] for a in merged["articles"]) == 1
+        assert merged["rule"] is None
+        for a in merged["articles"][-2:]:
+            assert a["rule"] == {"method": "merge", "score": m.score} and a["sim"] is None
+        cluster.undo_merge(c, event)
+        assert groups.grouping(c, "s3") == before
 
 
 def test_merges_never_chain(db):

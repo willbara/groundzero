@@ -74,10 +74,12 @@ def grouping(c: sqlite3.Connection, story_id: str) -> dict:
         "SELECT sa.article_id, sa.sim, sa.join_rule, sa.joined_at, a.title, a.published_at, f.name AS outlet "
         "FROM story_articles sa JOIN articles a ON a.id = sa.article_id JOIN feeds f ON f.id = a.feed_id "
         "WHERE sa.story_id=? ORDER BY a.published_at, sa.article_id", (story_id,))]
+    # A merge or a folder split can leave several articles without individual scores.
+    unscored = sum(a["sim"] is None and not a["join_rule"] for a in articles)
     for a in articles:
         raw = a.pop("join_rule")
         a["rule"] = json.loads(raw) if raw else None
-        a["first"] = a["sim"] is None
+        a["first"] = a["sim"] is None and not raw and (unscored == 1 or story_id == f"s{a['article_id']}")
     rules = [a["rule"] for a in articles if not a["first"]]
     refused = [{"at": r["at"], "detail": json.loads(r["detail"])} for r in c.execute(
         "SELECT at, detail FROM story_events WHERE story_id=? AND kind='refused_join' ORDER BY at", (story_id,))]

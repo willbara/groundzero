@@ -204,7 +204,8 @@ def refile_story(c: sqlite3.Connection, story_id: str) -> list[str]:
         c.execute("INSERT INTO stories(id,folder_id,created_at,last_at,seq) VALUES(?,?,?,?,?)",
                   (new, folder, moved[0]["published_at"], moved[-1]["published_at"], next_story_seq(c)))
         for r in moved:
-            c.execute("UPDATE story_articles SET story_id=?, sim=NULL, join_rule=NULL WHERE article_id=?", (new, r["id"]))
+            c.execute("UPDATE story_articles SET story_id=?, sim=NULL, join_rule=? WHERE article_id=?",
+                      (new, J({"method": "split"}), r["id"]))
         c.execute("INSERT INTO read_state(story_id,read_at) SELECT ?, read_at FROM read_state WHERE story_id=?",
                   (new, story_id))
         log_story_event(c, story_id, "split", {"into": new, "folder": folder, "articles": len(moved)})

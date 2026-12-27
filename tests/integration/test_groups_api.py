@@ -33,5 +33,6 @@ def test_report_health_and_grouping_through_the_api(seeded_db, tmp_path):
 
         grouping = client.get(f"/api/stories/{sid}/grouping").json()
         assert grouping["story"] == sid and grouping["rule"] is None  # no recorded rule in the fixture
-        assert grouping["articles"] and grouping["articles"][0]["first"] is True  # the first article starts the story
+        assert grouping["articles"] and sum(a["first"] for a in grouping["articles"]) <= 1
+        assert all(a["rule"] is None for a in grouping["articles"])
         assert grouping["refused"] == []

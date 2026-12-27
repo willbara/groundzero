@@ -259,6 +259,9 @@ const whyPanel = (s, r) => {
   const pill = a => {
     if (!a) return `<span class="gw-pill gw-none">not in this story now</span>`;
     if (a.first) return `<span class="gw-pill gw-first">starts the story</span>`;
+    if (a.rule?.method === "merge") return `<span class="gw-pill gw-none">Story merge · ${a.rule.score.toFixed(3)}</span>`;
+    if (a.rule?.method === "split") return `<span class="gw-pill gw-none">Moved with its feed</span>`;
+    if (a.sim == null) return `<span class="gw-pill gw-none">Rule not recorded</span>`;
     const method = a.rule?.method === "pairs" ? "Grouping model" : "Similarity";
     const label = a.rule ? `${method} · minimum ${a.rule.join_score.toFixed(3)}` : "Rule not recorded";
     return `<span class="gw-pill ${a.rule ? "gw-above" : "gw-none"}"><b>${a.sim.toFixed(3)}</b>${label}</span>`;
@@ -266,7 +269,7 @@ const whyPanel = (s, r) => {
   const rows = r.lines.map(l => {
     const a = by.get(l.a), rule = a?.rule;
     let detail = "";
-    if (rule) {
+    if (rule?.window_h != null) {
       const checks = rule.method === "pairs" ? "Pair scores from nearby articles"
         : rule.sanity ? `Shared name within ${rule.max_gap_h} h · headline name required below ${rule.sure_score}`
         : "Name and time check off";

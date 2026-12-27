@@ -14,7 +14,9 @@ story keep their assignment during a run.
 
 With developer tools on, **Why is this grouped?** shows the method, score and cutoff recorded for each join.
 The optional model's score and cutoff are both displayed on a 0–1 scale. Compare a score only with the cutoff
-for that join. Older records lack this information, so the page leaves their rule unknown.
+for that join. If a story merge moved the article, the inspector shows the score for the two stories.
+Moving a feed to another folder can split a story without scoring it again. Older records lack this
+information, so the page leaves their rule unknown.
 
 Filtering by time before the 40-article limit fixed a case where expired stories hid an eligible match.
 Replaying the same 1,459 labelled articles on either side of this change gave identical precision and recall

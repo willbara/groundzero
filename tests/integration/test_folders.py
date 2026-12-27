@@ -122,6 +122,8 @@ def test_a_moved_source_takes_its_articles_out_of_shared_stories(world):
         assert after["only-a"] == f"{games} s-only-a" and after["mixed-b"] == "news s-mixed"
         folder, new = after["mixed-a"].split()
         assert folder == games and new != "s-mixed"
+        moved = client.get(f"/api/stories/{new}/grouping").json()["articles"]
+        assert moved[0]["rule"] == {"method": "split"} and not moved[0]["first"]
         assert db.conn.execute("SELECT extracted, extract_sig FROM stories WHERE id='s-mixed'").fetchone()[:] == (0, None)
         assert {r[0] for r in db.conn.execute("SELECT story_id FROM read_state")} == {"s-mixed", new}
         state = {s["id"]: s["folder"] for s in client.get("/api/state").json()["stories"]}

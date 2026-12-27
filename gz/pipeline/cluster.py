@@ -423,7 +423,9 @@ def apply_merge(c: sqlite3.Connection, m: Merge) -> int:
     read = c.execute("SELECT read_at FROM read_state WHERE story_id=?", (m.src,)).fetchone()
     detail = {"from": m.src, "score": m.score, "shared": m.shared, "gap_h": m.gap_h, "story": dict(row),
               "articles": links, "read_at": read[0] if read else None, "rows": saved}
-    c.execute("UPDATE story_articles SET story_id=? WHERE story_id=?", (m.into, m.src))
+    # The source story's joins describe a different story. The event retains them for undo.
+    rule = json.dumps({"method": "merge", "score": m.score})
+    c.execute("UPDATE story_articles SET story_id=?, sim=NULL, join_rule=? WHERE story_id=?", (m.into, rule, m.src))
     c.execute("UPDATE stories SET created_at=MIN(created_at, ?), last_at=MAX(last_at, ?) WHERE id=?",
               (row["created_at"], row["last_at"], m.into))
     c.execute("DELETE FROM read_state WHERE story_id=?", (m.src,))
@@ -447,8 +449,8 @@ def undo_merge(c: sqlite3.Connection, event_id: int) -> str:
 
     put("stories", d["story"])
     for link in d["articles"]:
-        c.execute("UPDATE story_articles SET story_id=?, sim=?, joined_at=? WHERE article_id=? AND story_id=?",
-                  (d["from"], link["sim"], link["joined_at"], link["article_id"], ev["story_id"]))
+        c.execute("UPDATE story_articles SET story_id=?, sim=?, joined_at=?, join_rule=? WHERE article_id=? AND story_id=?",
+                  (d["from"], link["sim"], link["joined_at"], link.get("join_rule"), link["article_id"], ev["story_id"]))
     for table in (*_STORY_TABLES, "fact_group_members"):
         for row in d["rows"].get(table, []):
             put(table, row)

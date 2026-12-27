@@ -58,15 +58,19 @@ def test_group_inspector_distinguishes_pair_similarity_and_older_joins(pipeline_
             { article_id: 1, sim: 0.65, rule: { method: "pairs", join_score: 0.5, window_h: 72 } },
             { article_id: 2, sim: 0.95, rule: { method: "similarity", join_score: 0.91, window_h: 48, sanity: false } },
             { article_id: 3, sim: 0.83, rule: null },
+            { article_id: 4, sim: null, rule: { method: "merge", score: 0.97 } },
+            { article_id: 5, sim: null, rule: { method: "split" } },
           ] });
-          const outlets = Object.keys(FD).slice(0, 3);
+          const outlets = Object.keys(FD).slice(0, 5);
           const lines = outlets.map((o, i) => ({ o, a: i + 1, t: "The fair opened." }));
           const facts = { sourced: true, shared: [{ o: outlets, lines }], unique: [], claims: [], dropped: [] };
           const el = document.createElement("div");
           el.innerHTML = factsPanel({ id: "mixed", facts });
           return [...el.querySelectorAll(".gw-line")].map(row => row.textContent);
         }""")
-        assert len(rows) == 3
+        assert len(rows) == 5
+        assert "Story merge · 0.970" in rows[3] and "minimum" not in rows[3]
+        assert "Moved with its feed" in rows[4] and "window" not in rows[4]
         assert "Grouping model · minimum 0.500" in rows[0] and "72 h window" in rows[0]
         assert "Similarity · minimum 0.910" in rows[1] and "48 h window" in rows[1]
         assert "Rule not recorded" in rows[2] and "minimum" not in rows[2]
