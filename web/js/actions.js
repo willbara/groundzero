@@ -384,6 +384,7 @@ export function bindActions() {
       case "hfget": download(el.dataset.r, el.dataset.n); break;
       case "dlcancel": cancelDownload(el.dataset.r, el.dataset.n); break;
       case "llaside": chooseSide(el.dataset.p); break;
+      case "llabackend": st.llamaVulkan = el.dataset.p === "vulkan"; chooseSide("gpu"); break;
       case "llalook": lookForBuilds(); break;
       case "llaget": install(el.dataset.p, el.dataset.b); break;
       case "llacancel": cancelInstall(el.dataset.b); break;

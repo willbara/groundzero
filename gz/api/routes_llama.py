@@ -38,12 +38,13 @@ async def releases(request: Request, refresh: bool = False):
 class InstallIn(BaseModel):
     tag: str
     profile: str
+    vulkan: bool = False
 
 
 @router.post("/install")
 async def install(request: Request, body: InstallIn):
     try:
-        return request.app.state.llama.install(body.tag.strip().lower(), body.profile).as_dict()
+        return request.app.state.llama.install(body.tag.strip().lower(), body.profile, vulkan=body.vulkan).as_dict()
     except BuildRefused as e:
         raise refused(e) from e
 

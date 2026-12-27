@@ -84,6 +84,8 @@ output length if it still thinks. Article length is counted at 4 characters per 
 (429 or 5xx) is asked again up to 3 times. While an API server is in use, the app stops its own chat server if systemd runs
 it. In the container, pass the variables with `-e`.
 
+**GPU builds.** Under Settings → Manage models → llama.cpp build, choose GPU and then CUDA or Vulkan before installing. The choice filters downloads. Use selects the installed build for the GPU servers. Both variants of one release can coexist. Vulkan builds need a working Vulkan driver and are listed only when the release includes the Linux x64 archive.
+
 **Model files.** Chat models live in `models/chat/` and embedding models in `models/embedding/`; the two links `models/chat.gguf` and `models/embed.gguf` name the ones in use. Settings → Manage models switches either link (and restarts that server if it is running), downloads into the right folder and shows what each file has measured on this computer's own runs (`llm_calls`, `gz/perf.py`: for chat the middle seconds per article, tokens per second, facts kept and the share verified; for embedding articles per second; for both the server's peak memory, read from its process when a run ends, and the context it ran with), instead of the benchmark files. Files loose in `models/` are filed into their folder when the app starts. Changing the embedding model embeds the articles in the window again on the next run, and the grouping threshold was tuned on e5.
 
 **Reasoning.** Every chat model starts with `--reasoning off --reasoning-budget 0`, so none spends its output on thinking

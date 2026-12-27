@@ -28,6 +28,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .config import ROOT, Config
+from .llamabuilds import LlamaBuilds
 
 SERVICES = ("app", "chat", "embed")
 PROFILES = ("cpu", "gpu")
@@ -100,8 +101,7 @@ class Servers:
 
     # ── CPU or GPU ──
     def gpu_available(self) -> bool:
-        b = Path(self.cfg.runtime.llama_server_gpu)
-        b = b if b.is_absolute() else ROOT / b
+        b = LlamaBuilds(self.cfg).binary("gpu")
         return b.is_file() and os.access(b, os.X_OK)
 
     def profile_file(self, service: str) -> Path:
@@ -128,7 +128,7 @@ class Servers:
         if service not in ("chat", "embed") or profile not in PROFILES:
             raise ValueError(f"unknown {service} {profile}")
         if profile == "gpu" and not self.gpu_available():
-            raise Refused("There's no GPU build of llama-server here (runtime.llama_server_gpu).")
+            raise Refused("Choose a GPU build of llama-server in Manage models first.")
         if not self.managed or not self.unit_name(service):
             raise Refused("This server is not run by systemd here, so it can't be controlled from the page.")
         u = await asyncio.to_thread(self.unit, service)

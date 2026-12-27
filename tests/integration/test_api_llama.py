@@ -58,6 +58,28 @@ def test_a_release_is_downloaded_checked_unpacked_and_listed(client, llama, tmp_
     assert client.post("/api/llama/install", json={"tag": "b13559", "profile": "cpu"}).status_code == 409   # already there
 
 
+def test_vulkan_and_cuda_coexist_and_only_the_gpu_can_select_them(client, llama, tmp_path, monkeypatch):
+    builds = llama(github({13559: archive(13559)}))
+    monkeypatch.setattr("gz.llamabuilds.ROOT", tmp_path)
+    sizes = client.get("/api/llama/releases").json()["releases"][0]["size"]
+    assert 0 < sizes["gpu-vulkan"] < sizes["gpu"]
+    assert client.post("/api/llama/install", json={"tag": "b13559", "profile": "cpu", "vulkan": True}).status_code == 409
+    for vulkan, variant in ((True, "gpu-vulkan"), (False, "gpu")):
+        assert client.post("/api/llama/install", json={"tag": "b13559", "profile": "gpu", "vulkan": vulkan}).is_success
+        assert wait(client, "b13559", variant)["state"] == "done"
+    name = "b13559-gpu-vulkan"
+    assert not (builds.dir / name / "libcudart.so").exists()
+    assert client.put("/api/llama/cpu", json={"build": name}).status_code == 409
+    assert client.put("/api/llama/gpu", json={"build": name}).is_success
+    assert builds.binary("gpu") == builds.dir / name / "llama-server"
+    assert client.app.state.servers.gpu_available()
+    assert builds.listing()["profiles"]["gpu"]["flavor"] == "ubuntu-vulkan-x64"
+    assert client.delete(f"/api/llama/builds/{name}").status_code == 409
+    builds.cfg.runtime.llama_server_gpu = str(builds.dir / "b13559-gpu" / "llama-server")
+    assert builds.listing()["profiles"]["gpu"]["defaultId"] == "b13559-gpu"
+    assert client.delete("/api/llama/builds/b13559-gpu").status_code == 409
+
+
 def test_the_gpu_build_brings_its_runtime_libraries(client, llama, tmp_path):
     llama(github({13559: archive(13559)}))
     client.post("/api/llama/install", json={"tag": "b13559", "profile": "gpu"})

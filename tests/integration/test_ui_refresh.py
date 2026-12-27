@@ -637,5 +637,13 @@ def test_llama_build_card_finds_installs_switches_and_removes_a_build(fake_githu
         page.screenshot(path=str(tmp_path / "llama-card.png"))
         # a build in use can't be removed from the page: there is no remove button on its row
         assert row.locator('[data-act="lladel"]').count() == 0
+        card.locator('[data-act="llaside"][data-p="gpu"]').click()
+        card.get_by_role("button", name="Vulkan").click()
+        card.locator('[data-act="llaget"][data-b="b13559"]').click()
+        gpu = card.locator(".mf-row", has_text="Vulkan")
+        sync_api.expect(gpu).to_contain_text("Installed from GitHub", timeout=10000)
+        assert (tmp_path / ".local/llama-builds/b13559-gpu-vulkan/llama-server").is_file()
+        card.get_by_role("button", name="CUDA").click()
+        sync_api.expect(card.locator('[data-act="llaget"][data-b="b13559"]')).to_be_visible()
         assert not errors, errors
         browser.close()

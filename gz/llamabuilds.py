@@ -4,7 +4,7 @@ Each model server runs one llama-server, the CPU or the GPU build (gz/servers.py
 (`[runtime] llama_server_cpu` / `llama_server_gpu`) are the defaults. This module adds release builds from GitHub:
 
 * `releases()` lists the newest ones, with the size of the file this machine would need (`FLAVORS`).
-* `install()` downloads one into `.local/llama-builds/<tag>-<cpu|gpu>/`, checks each archive against the sha256 GitHub
+* `install()` downloads one into `.local/llama-builds/<tag>-<cpu|gpu|gpu-vulkan>/`, checks each archive against the sha256 GitHub
   records for it, unpacks it beside its libraries, and runs `llama-server --version` before keeping it.
 * `select()` writes the page's choice to `data/run/llama.<cpu|gpu>`; scripts/llama.sh `run` reads it when a unit starts
   (hand-started servers, tests and benchmarks ignore it, like the CPU/GPU choice). No file means the config's build.
@@ -33,12 +33,12 @@ from .config import ROOT, Config
 
 PROFILES = ("cpu", "gpu")
 # the GitHub release asset flavour for each profile: the plain Linux x64 build (it picks the best CPU code at run time),
-# and the CUDA 13.5 build with its runtime libraries in a second archive
-FLAVORS = {"cpu": "ubuntu-x64", "gpu": "ubuntu-cuda-13.5-x64"}
+# CUDA 13.5 with its runtime libraries in a second archive, or Vulkan
+FLAVORS = {"cpu": "ubuntu-x64", "gpu": "ubuntu-cuda-13.5-x64", "gpu-vulkan": "ubuntu-vulkan-x64"}
 API = "https://api.github.com/repos/ggml-org/llama.cpp"
 DOWNLOAD = "https://github.com/ggml-org/llama.cpp/releases/download"
 TAG = re.compile(r"^b\d{1,7}$")
-ID = re.compile(r"^(b\d{1,7})-(cpu|gpu)$")
+ID = re.compile(r"^(b\d{1,7})-(cpu|gpu)(?:(?<=gpu)-vulkan)?$")
 VERSION = re.compile(r"build (\d+), commit ([0-9a-f]{7,40})")
 RUNNING = ("starting", "downloading", "verifying", "unpacking")
 SPARE = 2 * 1024**3
@@ -54,6 +54,7 @@ class Install:
     id: str
     tag: str
     profile: str
+    variant: str
     total: int = 0
     done: int = 0
     state: str = "starting"   # starting | downloading | verifying | unpacking | done | failed | cancelled
@@ -149,8 +150,14 @@ class LlamaBuilds:
             if v and self._named(v):   # a source build reports "build 1": the config knows which release it was cut from
                 v = {**v, "build": int(self.cfg.runtime.llama_build[1:])}
             using = self.version(self.binary(p)) if chosen[p] else v
-            profiles[p] = {"flavor": FLAVORS[p], "selected": chosen[p], "default": {"present": b.is_file(), "build": v and v["build"], "commit": v and v["commit"]},
-                           "using": {"build": using and using["build"], "commit": using and using["commit"]}}
+            default_id = b.parent.name if b.parent.parent == self.dir and ID.fullmatch(b.parent.name) else None
+            active_id = chosen[p] or default_id or ""
+            variant = "gpu-vulkan" if active_id.endswith("-vulkan") else p
+            profiles[p] = {
+                "flavor": FLAVORS[variant], "selected": chosen[p], "defaultId": default_id,
+                "default": {"present": b.is_file(), "build": v and v["build"], "commit": v and v["commit"]},
+                "using": {"build": using and using["build"], "commit": using and using["commit"]},
+            }
         return {"profiles": profiles, "installed": installed, "downloads": [i.as_dict() for i in self.installs.values()]}
 
     def select(self, profile: str, build: str | None) -> None:
@@ -171,6 +178,8 @@ class LlamaBuilds:
         m = ID.match(build or "")
         if not m or not (self.dir / build).is_dir():
             raise Refused(f"{build} isn't installed")
+        if (self.dir / build / "llama-server").resolve() == self.default_binary(m.group(2)).resolve():
+            raise Refused("The configured default build cannot be removed.")
         if any(self.selected(p) == build for p in PROFILES):
             raise Refused(f"{build} is in use. Choose another build first.")
         if (i := self.installs.get(build)) and i.state in RUNNING:
@@ -206,21 +215,24 @@ class LlamaBuilds:
         for rel in r.json():
             if not TAG.match(rel.get("tag_name", "")):
                 continue
-            sizes = {p: sum(a["size"] for a in self._assets(rel, p)) or None for p in PROFILES}
+            sizes = {p: sum(a["size"] for a in self._assets(rel, p)) or None for p in FLAVORS}
             out.append({"tag": rel["tag_name"], "published": rel.get("published_at"), "size": sizes})
         self._releases = (time.time(), out)
         return out
 
     # ── installing ──
-    def install(self, tag: str, profile: str) -> Install:
+    def install(self, tag: str, profile: str, *, vulkan: bool = False) -> Install:
         if not TAG.match(tag or "") or profile not in PROFILES:
             raise Refused("Give a build number such as b13559, for the CPU or the GPU side")
-        key = build_id(tag, profile)
+        if vulkan and profile != "gpu":
+            raise Refused("Vulkan requires the GPU profile")
+        variant = "gpu-vulkan" if vulkan else profile
+        key = build_id(tag, variant)
         if (self.dir / key / "llama-server").exists():
             raise Refused(f"{key} is already installed")
         if key in self.installs and self.installs[key].state in RUNNING:
             raise Refused(f"{key} is already installing")
-        i = Install(key, tag, profile)
+        i = Install(key, tag, profile, variant)
         i.task = asyncio.create_task(self._fetch(i))
         self.installs[key] = i
         return i
@@ -246,9 +258,9 @@ class LlamaBuilds:
                     raise Refused(f"GitHub has no release {i.tag}")
                 if r.status_code != 200:
                     raise Refused(f"GitHub answered {r.status_code}")
-                assets = self._assets(r.json(), i.profile)
+                assets = self._assets(r.json(), i.variant)
                 if not assets:
-                    raise Refused(f"{i.tag} has no {FLAVORS[i.profile]} build")
+                    raise Refused(f"{i.tag} has no {FLAVORS[i.variant]} build")
                 if any(not str(a.get("digest", "")).startswith("sha256:") for a in assets):
                     raise Refused("GitHub gives no checksum for this release, so it can't be checked")
                 i.total = sum(a["size"] for a in assets)

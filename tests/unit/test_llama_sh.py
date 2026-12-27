@@ -28,6 +28,7 @@ def tree(tmp_path):
     fake(tmp_path / runtime["llama_server_cpu"], "config-cpu")
     fake(tmp_path / runtime["llama_server_gpu"], "config-gpu")
     fake(tmp_path / ".local/llama-builds/b100-cpu/llama-server", "page-cpu")
+    fake(tmp_path / ".local/llama-builds/b100-gpu-vulkan/llama-server", "page-vulkan")
     return tmp_path
 
 
@@ -57,6 +58,8 @@ def test_the_chosen_side_follows_the_servers_cpu_or_gpu_choice(tree):
     (tree / "data/run").mkdir(parents=True, exist_ok=True)
     (tree / "data/run/chat.profile").write_text("gpu\n")
     assert run(tree, "run", "chat").startswith("config-gpu ")
+    assert run(tree, "run", "chat", choice="b100-gpu-vulkan", side="gpu").startswith("page-vulkan ")
+    assert run(tree, "run", "embed", choice="b100-gpu-vulkan").startswith("config-cpu ")
 
 
 def test_reasoning_off_also_sends_a_budget_of_zero(tree):

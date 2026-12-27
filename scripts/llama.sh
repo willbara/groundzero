@@ -56,7 +56,7 @@ pick_bin() {
   if [[ "$PROFILE" == gpu ]]; then BIN="$runtime_llama_server_gpu"; else BIN="$runtime_llama_server_cpu"; fi
   if (( USE_PAGE )) && [[ -f "$RUN/llama.$PROFILE" ]]; then
     local b cand; b="$(tr -dc 'A-Za-z0-9._-' <"$RUN/llama.$PROFILE")"; cand="$ROOT/.local/llama-builds/$b/llama-server"
-    if [[ "$b" =~ ^b[0-9]+-$PROFILE$ && -x "$cand" ]]; then BIN="$cand"; export LD_LIBRARY_PATH="$(dirname "$cand")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
+    if [[ -x "$cand" && ( "$b" =~ ^b[0-9]+-$PROFILE$ || ( "$PROFILE" == gpu && "$b" =~ ^b[0-9]+-gpu-vulkan$ ) ) ]]; then BIN="$cand"; export LD_LIBRARY_PATH="$(dirname "$cand")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
   fi
 }
 pick_bin

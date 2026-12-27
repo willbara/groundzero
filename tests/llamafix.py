@@ -36,7 +36,8 @@ def github(builds: dict[int, bytes], *, wrong_digest: bool = False, claim: dict[
     for n, data in builds.items():
         tag = f"b{n}"
         assets = []
-        for name in (f"llama-{tag}-bin-ubuntu-x64.tar.gz", f"llama-{tag}-bin-ubuntu-cuda-13.5-x64.tar.gz", f"cudart-llama-{tag}-bin-ubuntu-cuda-13.5-x64.tar.gz"):
+        for name in (f"llama-{tag}-bin-ubuntu-x64.tar.gz", f"llama-{tag}-bin-ubuntu-vulkan-x64.tar.gz",
+                     f"llama-{tag}-bin-ubuntu-cuda-13.5-x64.tar.gz", f"cudart-llama-{tag}-bin-ubuntu-cuda-13.5-x64.tar.gz"):
             blob = data if name.startswith("llama-") else archive(n, libs_only=True)
             if claim and n in claim and name.startswith("llama-"):
                 blob = archive(claim[n])
