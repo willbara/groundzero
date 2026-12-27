@@ -91,12 +91,15 @@ export function confirmDelete(days) {
   openModal(`<div class="m-head"><h3>Delete articles older than ${days} days?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
     <div class="m-body"><p style="margin:0" id="delCount" role="status">Counting the articles…</p>
       <p class="note">They go for good at the next fetch, with run history that old, and it repeats from then on. Bookmarked stories stay, and so does each feed's latest article.</p></div>
-    <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-rose" id="delGo" data-act="setsure" data-k="deleteAfter" data-val="${days}">${button(0)}</button></div>`);
-  api.get(`/api/storage/old?days=${days}`).then(({ articles: n }) => {
-    if (!$("#delCount")) return;
-    $("#delCount").innerHTML = n ? `<b>${n.toLocaleString("en-US")} ${n === 1 ? "article" : "articles"}</b> would be deleted now.` : "Nothing is that old yet.";
-    $("#delGo").innerHTML = button(n);
-  }, () => { if ($("#delCount")) $("#delCount").textContent = "The number of articles couldn't be counted."; });
+    <div class="m-foot"><button class="btn" data-act="close" autofocus>Cancel</button><button class="btn tone t-rose" id="delGo" disabled data-act="setsure" data-k="deleteAfter" data-val="${days}">${button(0)}</button></div>`);
+  // A canceled preview may finish after a new dialog opens with the same element IDs.
+  const count = $("#delCount"), confirm = $("#delGo");
+  api.get(`/api/storage/old?days=${days}`).then(({ days: requested, articles: n }) => {
+    if (requested !== days || !Number.isSafeInteger(n) || n < 0) throw new Error("Invalid article count");
+    count.innerHTML = n ? `<b>${n.toLocaleString("en-US")} ${n === 1 ? "article" : "articles"}</b> would be deleted now.` : "Nothing is that old yet.";
+    confirm.innerHTML = button(n);
+    confirm.disabled = false;
+  }).catch(() => { count.textContent = "Could not count the articles. Cancel and try again."; });
   return true;
 }
 

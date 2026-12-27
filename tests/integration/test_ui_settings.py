@@ -79,6 +79,35 @@ def test_deleting_old_articles_says_how_many_go_and_waits_for_a_yes(page, pipeli
     expect(page.locator('[data-k="deleteAfter"][data-val="90"]')).to_have_attribute("aria-pressed", "true")
 
 
+@pytest.mark.ui
+def test_a_canceled_deletion_preview_cannot_change_the_next_count(page):
+    ready(page)
+    page.evaluate("""() => {
+        const original = window.fetch;
+        window.fetch = (url, ...args) => {
+            if (url === "/api/storage/old?days=90") return new Promise(resolve => {
+                window.finishOld = () => resolve(Response.json({ days: 90, articles: 2 }));
+            });
+            if (url === "/api/storage/old?days=14") return Promise.resolve(Response.json({ days: 14, articles: 100 }));
+            if (url === "/api/storage/old?days=30") return Promise.reject(new Error("offline"));
+            return original(url, ...args);
+        };
+    }""")
+    page.click('[data-k="deleteAfter"][data-val="90"]')
+    expect(page.locator("#delGo")).to_be_disabled()
+    page.locator("#modal").get_by_text("Cancel").click()
+    page.click('[data-k="deleteAfter"][data-val="14"]')
+    expect(page.locator("#delGo")).to_have_text("Delete 100 articles")
+    page.evaluate("window.finishOld()")
+    expect(page.locator("#delCount")).to_contain_text("100 articles")
+    expect(page.locator("#delGo")).to_have_text("Delete 100 articles")
+    page.locator("#modal").get_by_text("Cancel").click()
+    page.click('[data-k="deleteAfter"][data-val="30"]')
+    expect(page.locator("#delCount")).to_contain_text("Could not count")
+    expect(page.locator("#delGo")).to_be_disabled()
+    assert saved(page)["deleteAfter"] == 0
+
+
 def test_the_count_for_an_age_is_checked_and_answered(pipeline_client):
     assert pipeline_client.get("/api/storage/old?days=3650").json() == {"days": 3650, "articles": 0}
     assert pipeline_client.get("/api/storage/old?days=0").status_code == 422
