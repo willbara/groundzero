@@ -200,7 +200,9 @@ class Reader:
         self.asked.append(text)
         if "summary" in kw["schema"]["properties"]:
             lines = [x.split(" — ", 1)[1] for x in text.splitlines() if " — " in x]
-            return SimpleNamespace(data={"summary": [{"from": n, "text": t} for n, t in enumerate(lines[:2], 1)]})
+            return SimpleNamespace(data={"summary": [{"fact": "Vote", "lines": [n], "text": t} for n, t in enumerate(lines[:2], 1)]})
+        if "same" in kw["schema"]["properties"]:
+            return SimpleNamespace(data={"first": "Vote", "second": "Vote", "same": True})
         return SimpleNamespace(data={"fact": "Approved.", "state_it": [1, 2]})
 
 

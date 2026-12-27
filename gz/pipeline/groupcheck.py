@@ -81,8 +81,11 @@ async def ask(chat, lines: Sequence[dict], order: list[int], sem: asyncio.Semaph
         res = await chat.chat([{"role": "system", "content": PROMPT}, {"role": "user", "content": text}],
                               schema=SCHEMA, max_tokens=MAX_TOKENS, temperature=TEMPERATURE, seed=SEED, no_think=True)
     data = res.data if isinstance(res.data, dict) else {}
-    nums = [n for n in data.get("state_it") or [] if isinstance(n, int) and not isinstance(n, bool)]
-    return {"fact": str(data.get("fact", "")), "listed": sorted({order[n - 1] for n in nums if 1 <= n <= len(order)})}
+    nums = data.get("state_it")
+    if (not isinstance(data.get("fact"), str) or not isinstance(nums, list)
+            or any(type(n) is not int or not 1 <= n <= len(order) for n in nums)):
+        raise ValueError("invalid group verdict")
+    return {"fact": data["fact"], "listed": sorted({order[n - 1] for n in nums})}
 
 
 def record(lines: Sequence[dict], kept: Sequence[dict], asks: list[dict] | None = None, error: str = "") -> dict:

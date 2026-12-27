@@ -414,11 +414,11 @@ def test_a_headline_shortened_as_prose_is_never_written():
     assert texts(build(reply((1, headline["t"]), (2, LINES[1]["t"])), pool))[0] == headline["t"]  # whole: the outlet's own
 
 
-def test_a_reply_that_makes_no_sense_never_shows_the_models_words():
+def test_a_malformed_draft_never_generates_a_card_from_unselected_lines():
     for data in (None, [], {"summary": "x"}, {"summary": [1, None]}, {"summary": [{"lines": [True, 99], "text": "x"}]},
                  {"summary": [{"lines": "1", "text": "x"}]}):
         s = build(data)
-        assert s["sentences"] == [] and s["form"] == "picked" and len(s["lines"]) == 2  # outlets' own sentences
+        assert s["lines"] == [] and s["error"]
 
 
 # ── the list the model chooses from ─────────────────────────────────────────
@@ -522,6 +522,19 @@ def test_drafting_first_and_finishing_later_gives_the_same_card():
         drafts = [await summary.draft(m, built(), ARTS, "Dam breaks", names, sem, "m") for _ in range(2)]
         return [(await summary.finish(m, d, sem))[0] for d in drafts]
     assert asyncio.run(halves()) == [make(Model(TWO))] * 2
+
+
+async def test_malformed_replies_are_never_cached_or_used_to_drop_a_sentence():
+    class BadReply(Model):
+        async def chat(self, messages, **kw):
+            return SimpleNamespace(data=self.data[messages[0]["content"]])
+
+    both = {"fact": "dam broke", "state_it": [1, 2]}
+    for draft, group, verdict in (({}, both, {}), (TWO, {}, {}), (TWO, both, {}),
+                                  (TWO, both, {"first": "a", "second": "b", "same": "false"})):
+        chat = BadReply({summary.PROMPT: draft, groupcheck.PROMPT: group, summary.NEWS_PROMPT: verdict})
+        s, save = await summary.make(chat, built(), ARTS, "Dam breaks", {}, asyncio.Semaphore(1))
+        assert s["lines"] == [] and s["error"] and save is None
 
 
 def test_a_failed_call_is_no_card():

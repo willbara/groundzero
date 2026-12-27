@@ -310,13 +310,8 @@ class _Card:
 
     def add(self, item: dict) -> None:
         """One drafted fact: the model's sentence if a line supports it, or an outlet's own sentence of that fact."""
-        text = " ".join(str(item.get("text") or "").split())
-        named = item.get("lines") if isinstance(item.get("lines"), list) else []
-        cited = [self.lines[n - 1] for n in named
-                 if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= len(self.lines)]
-        if not cited:
-            self.dropped.append({"text": text, "line": "", "fail": "no line named"})
-            return
+        text = " ".join(item["text"].split())
+        cited = [self.lines[n - 1] for n in item["lines"]]
         x, again = cited[0], not self.free(cited[0])
         if again and not self._adds_enough(text, x):
             self.dropped.append({"text": text, "line": x["t"], "fail": "line used twice"})
@@ -363,16 +358,29 @@ class _Card:
         self.dropped.append({"text": text, "line": line["t"], "fail": f"repeats: {self.kept[pair[0]][0]}"})
 
 
+def _valid_draft(data, count: int) -> bool:
+    items = data.get("summary") if isinstance(data, dict) else None
+    if not isinstance(items, list) or not 1 <= len(items) <= MAX_FACTS:
+        return False
+    for item in items:
+        if not isinstance(item, dict) or not all(isinstance(item.get(k), str) and item[k].strip() for k in ("fact", "text")):
+            return False
+        refs = item.get("lines")
+        if not isinstance(refs, list) or not 1 <= len(refs) <= 8 or any(type(n) is not int or not 1 <= n <= count for n in refs):
+            return False
+    return True
+
+
 async def build(data, lines: Sequence[dict], title: str, repeats: Repeats) -> dict:
     """The saved summary from the model's reply: {v, form, sentences: [{text, from, by}], lines, dropped, fail}. `from` is
     an index into `lines`, `by` is "model" for a shortened line and "outlet" for the outlet's own sentence. `repeats`
     is given the sentences to be shown and names a pair that tells one piece of news twice, or None. No card: `lines`
     is empty."""
+    if not _valid_draft(data, len(lines)):
+        return _failed(ValueError("invalid summary draft"))
     card = _Card(lines, title)
-    items = data.get("summary") if isinstance(data, dict) else None
-    for item in (items if isinstance(items, list) else [])[:MAX_FACTS]:
-        if isinstance(item, dict):
-            card.add(item)
+    for item in data["summary"]:
+        card.add(item)
     card.order()
     while pair := await repeats(card.shown()):
         card.cut(pair)
@@ -428,7 +436,9 @@ def repeat_check(chat, sem: asyncio.Semaphore, asked: dict[str, dict]) -> Repeat
                                       schema=NEWS_SCHEMA, max_tokens=NEWS_TOKENS, temperature=TEMPERATURE, seed=SEED,
                                       no_think=True)
             data = res.data if isinstance(res.data, dict) else {}
-            asked[q] = {"same": bool(data.get("same", True))}
+            if not isinstance(data.get("same"), bool) or not all(isinstance(data.get(k), str) for k in ("first", "second")):
+                raise ValueError("invalid repeat verdict")
+            asked[q] = {"same": data["same"]}
         return asked[q]["same"]
 
     async def repeats(texts: list[str]) -> tuple[int, int] | None:
@@ -480,7 +490,7 @@ async def draft(chat, facts: dict, arts: Sequence, title: str, names: dict[str, 
         k = request_key(model, msgs)
         before = (saved(k) or {}).get("data") or {}
         data = before.get("draft")
-        if data is None:
+        if not _valid_draft(data, len(lines)):
             async with sem:
                 res = await chat.chat(msgs, schema=SCHEMA, max_tokens=MAX_TOKENS, temperature=TEMPERATURE, seed=SEED,
                                       no_think=True)
@@ -495,11 +505,14 @@ async def finish(chat, d: Draft, sem: asyncio.Semaphore) -> tuple[dict, tuple[st
     if d.result is not None:
         return d.result, None
     try:
-        asked = dict(d.before.get("asked") or {})
+        # Earlier caches coerced malformed verdicts to True. Reuse the draft but ask again in that case.
+        asked = dict(d.before.get("checked") or {})
         result = await build(d.data, d.lines, d.title, repeat_check(chat, sem, asked))
+        if result.get("error"):
+            return result, None
         if isinstance(chat, ApiChat):  # saved with the card: the setting may change after it is written
             result["api"] = True
-        now = {"draft": d.data, "asked": asked}
+        now = {"draft": d.data, "checked": asked}
         return result, (d.key, d.lines[0]["a"], now) if now != d.before else None
     except Exception as e:  # noqa: BLE001  as above
         return _failed(e), None
