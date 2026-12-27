@@ -502,6 +502,8 @@ def in_order(text: str, src: str) -> float:
     return row[-1] / max(1, len(a))
 
 
+# A dateline or bullet that opens an outlet's line.
+DATELINE = re.compile(r"^(?:[A-Z][A-Z .,'-]{2,40}(?:\([A-Z]+\))?\s*[—–-]+\s*|[-•·]\s+|(?:WATCH|UPDATE|BREAKING|NEW):\s*)")
 # A source line can contain periods in abbreviations and decimal amounts before "until".
 _NOT_UNTIL = re.compile(r"(?:n['’]t|\bnot|\bcannot)\b[^;!?]*\buntil\b", re.I)
 _TRAILING_CONTEXT = re.compile(r", (?:after|following|which|where)\b", re.I)
@@ -513,7 +515,8 @@ def changed_time_bound(text: str, source: str) -> bool:
         return False
 
     def wording(s: str) -> str:
-        return " ".join(s.casefold().replace("’", "'").split()).removesuffix(".")
+        s = DATELINE.sub("", " ".join(s.split()))  # the outlet's own sentence is shown without it
+        return s.casefold().replace("’", "'").removesuffix(".")
 
     whole, kept = wording(source), wording(text)
     if kept == whole:

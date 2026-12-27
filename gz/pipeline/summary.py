@@ -128,7 +128,6 @@ NEWS_TOKENS = 120
 
 # ── an outlet's sentence that can stand by itself ───────────────────────────
 
-_DATELINE = re.compile(r"^(?:[A-Z][A-Z .,'-]{2,40}(?:\([A-Z]+\))?\s*[—–-]+\s*|[-•·]\s+|(?:WATCH|UPDATE|BREAKING|NEW):\s*)")
 # Openings that lean on the sentence before.
 _OPENS = re.compile(
     r"^[\"'“‘(\s-]*(?:that|this|these|those|it|its|he|she|they|his|her|their|we|our|but|and|or|so|also|however|still|"
@@ -154,7 +153,7 @@ _TIES = set("of for against in at by from between to on who that with behind abo
 
 def clean(t: str) -> str:
     """An outlet's sentence without its dateline or bullet."""
-    return _DATELINE.sub("", " ".join(t.split()))
+    return shorten.DATELINE.sub("", " ".join(t.split()))
 
 
 def alone(x: dict) -> bool:

@@ -114,6 +114,20 @@ def test_a_bounded_date_can_lose_a_trailing_aside_but_no_part_of_the_date():
     assert f["summary"]["form"] == "written"
 
 
+def test_a_dateline_is_not_a_changed_time_bound():
+    kept = "Orvane will not open the new station until June 18, 2031."
+    line = L("PORT LIRREN — " + kept)
+    assert fails(kept, line) == ""
+    assert fails("Orvane will open the new station in June.", line) == "time bound changed"
+    other = L("The city approved the construction budget on Friday.", "b", a=2)
+    card = build(reply((1, kept), (2, other["t"])), lines(line, other), title="Orvane station")
+    card["form"] = "written"
+    card["sentences"][0].update(text=summary.clean(line["t"]), by="outlet")
+    f = {"unique": [{"lines": [line]}, {"lines": [other]}], "summary": card}
+    summary.recheck(f)
+    assert f["summary"]["form"] == "written"
+
+
 def test_periods_inside_a_line_do_not_hide_a_date_change():
     for action in ("reopen its U.S. office", "put $3.2 million into the station"):
         line = L(f"Orvane will not {action} until June, after the ceremony in May.")
