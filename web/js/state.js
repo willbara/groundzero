@@ -43,11 +43,11 @@ function cachePendingSettings() {
     else sessionStorage.removeItem(PENDING_KEY);
   } catch { /* storage unavailable */ }
 }
-export function save({ also = [] } = {}) {
+export function save() {
   const current = settingsSnapshot();
-  // Send only local edits, since another tab may have saved different settings. A reset also sends what it put back.
+  // Send only local edits, since another tab may have saved different settings.
   for (const key of settingKeys) {
-    if (also.includes(key) || current[key] !== lastSettings[key]) pendingSettings[key] = structuredClone(S[key]);
+    if (current[key] !== lastSettings[key]) pendingSettings[key] = structuredClone(S[key]);
   }
   lastSettings = current;
   cacheTheme();

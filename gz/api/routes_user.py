@@ -26,6 +26,18 @@ def put_settings(values: dict = Body(...), db: Database = Depends(deps.db)):
     return user_settings.load(db.conn)
 
 
+@router.post("/settings/reset")
+def reset_settings(expected: dict = Body(...), db: Database = Depends(deps.db)):
+    """Reset only the fields listed in the confirmation, provided their old values still match."""
+    with db.tx() as c:
+        current = user_settings.load(c)
+        if any(k not in current or current[k] != v for k, v in expected.items()):
+            raise HTTPException(409, "Settings changed. Review them before resetting.")
+        if expected.get("provider") == "off":
+            raise HTTPException(422, "Reset cannot turn the model on.")
+        return user_settings.save(c, {k: user_settings.DEFAULTS[k] for k in expected})
+
+
 @router.put("/bookmarks/{article_id}")
 def bookmark_on(article_id: int, db: Database = Depends(deps.db)):
     with db.tx() as c:

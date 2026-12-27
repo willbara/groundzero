@@ -4,7 +4,7 @@ import { api } from "./api.js";
 import { reloadHere } from "./live.js";
 import { modal, openModal } from "./modals.js";
 import { ACCENTS, SHOW } from "./render/settings.js";
-import { DEFAULTS, S, flushSettings, save } from "./state.js";
+import { DEFAULTS, S, flushSettings } from "./state.js";
 import { toast } from "./ui.js";
 import { $, I, esc, plural } from "./util.js";
 
@@ -66,9 +66,11 @@ const changeLine = x => `<li><span>${esc(NAMES[x.key] || x.key)}</span><span>${s
 const KEPT = ["follow", "mute", "muteStories", "alerts", "folderTones", "folderRules", "folderOrder", "mySources", "coverageSources"];
 // A model turned off stays off, so a reset never starts one.
 const resetKeys = () => Object.keys(DEFAULTS).filter(k => !KEPT.includes(k) && !(k === "provider" && S.provider === "off"));
+let reviewedReset;
 export function confirmReset() {
-  const changes = resetKeys().filter(k => NAMES[k] && k !== "sat" && JSON.stringify(S[k]) !== JSON.stringify(DEFAULTS[k]))
+  const changes = resetKeys().filter(k => NAMES[k] && JSON.stringify(S[k]) !== JSON.stringify(DEFAULTS[k]))
     .map(key => ({ key, from: S[key], to: DEFAULTS[key] })).sort(byPage);
+  reviewedReset = Object.fromEntries(changes.map(x => [x.key, structuredClone(x.from)]));
   const fewer = S.backupKeep > DEFAULTS.backupKeep;
   openModal(`<div class="m-head"><h3>Reset settings?</h3><button class="icon-btn" data-act="close" aria-label="Close">${I("x")}</button></div>
     <div class="m-body rs">${changes.length ? `<p style="margin:0">${plural(changes.length, "setting")} ${changes.length === 1 ? "goes" : "go"} back to ${changes.length === 1 ? "its default" : "their defaults"}:</p>
@@ -77,10 +79,22 @@ export function confirmReset() {
     ${fewer ? `<div class="warnbox rs-warn" role="alert">${I("alert")}<span>Only ${DEFAULTS.backupKeep} backup copies are kept after this. The next backup deletes the oldest ones past that.</span></div>` : ""}
     <div class="m-foot"><button class="btn" data-act="close" autofocus>${changes.length ? "Cancel" : "Close"}</button>${changes.length ? `<button class="btn tone t-rose" data-act="resetgo">${I("refresh")}Reset ${plural(changes.length, "setting")}</button>` : ""}</div>`, "wide");
 }
-export function resetSettings() {
-  const keys = resetKeys();
-  for (const k of keys) S[k] = structuredClone(DEFAULTS[k]);
-  save({ also: keys });
+export async function resetSettings() {
+  const expected = reviewedReset;
+  if (!expected) return;
+  reviewedReset = null;
+  if (!await flushSettings()) { modal.close(); return; }
+  try {
+    await api.post("/api/settings/reset", expected);
+    reloadHere("Settings reset", "refresh");
+  } catch (e) {
+    if (e.message.startsWith("POST /api/settings/reset: 409 ")) {
+      reloadHere("Settings changed. Review them before resetting.", "alert");
+    } else {
+      modal.close();
+      toast("rose", "alert", e.message);
+    }
+  }
 }
 
 /* ── deleting old articles ── */

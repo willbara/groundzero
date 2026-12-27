@@ -2,7 +2,7 @@ import { api } from "./api.js";
 import { confirmRefreshAll, extract, refreshStory } from "./extract.js";
 import { checkAlerts, setDesktop, toggleFollow, toggleMuteStory, unfollowMany } from "./alerts.js";
 import { markSeen } from "./follow.js";
-import { refresh, reloadHere } from "./live.js";
+import { refresh } from "./live.js";
 import { addFeedModal, confirmRemove, confirmRemoveFolder, copyDatabase, exportConfig, exportOPML, folderModal, importOPML, modal, movePicked, openArticle, openCompare, openFeed, openPalette, palGo, palMove, palSearch, palSel, palette, pickCoverageSources, pickSet, pickSources, removeFeed, removeFolder, renameFolder, sameType, saveCoverageSources, saveFeed, saveFeedURL, saveFolder, savePick, testFeed } from "./modals.js";
 import { observePreviews } from "./previews.js";
 import { blindNear, closestKey, pickSideA } from "./render/blind.js";
@@ -393,17 +393,7 @@ export function bindActions() {
       case "lladelgo": removeBuild(el.dataset.p, el.dataset.b, true); break;
       case "testconn": st.conn = "…"; renderView(true); refreshLLM().then(l => { const c = l.chat || {}, e = l.embed || {}; st.conn = c.ok ? `OK · ${c.model || "model"} loaded · n_ctx ${c.n_ctx ?? "?"} · ${Math.round(c.latency_ms ?? 0)} ms${e.ok ? ` · embed ${e.model || "ok"}` : ` · embed server ${e.state || "down"}`}` : `Chat server ${c.state || "down"}${c.error ? ` · ${c.error}` : ""}`; st.connOk = !!c.ok; if (st.view === "settings") renderView(true); }); break;
       case "reset": confirmReset(); break;
-      case "resetgo": {
-        modal.close();
-        const zone = S.displayTz;
-        resetSettings(); applySettings(); renderAll(true);
-        syncDerived().then(saved => {
-          if (!saved) return;
-          if (S.displayTz !== zone) { reloadHere("Settings reset", "refresh"); return; }  // every time on the page changes
-          loadServers(); loadBackups(); renderAll(true); toast("slate", "refresh", "Settings reset");
-        });
-        break;
-      }
+      case "resetgo": resetSettings(); break;
     }
   });
   document.addEventListener("keydown", e => {

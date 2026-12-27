@@ -54,11 +54,32 @@ def test_reset_asks_first_and_keeps_what_the_reader_made(page):
     modal.get_by_text("Cancel").click()
     assert saved(page)["cap"] == 4
     page.click('[data-act="reset"]')
-    with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
+    with page.expect_response("**/api/settings/reset"):
         page.click('[data-act="resetgo"]')
     now = saved(page)
     assert now["theme"] == "dark" and now["cap"] == 10
     assert now["provider"] == "off" and now["mute"] == ["GTA"] and now["alerts"] == ["Fed"] and now["folderTones"] == {"news": "rose"}
+
+
+@pytest.mark.ui
+def test_reset_only_changes_the_settings_listed_in_the_dialog(page):
+    change(page, theme="light", provider="local", backupKeep=7)
+    ready(page)
+    page.click('[data-act="reset"]')
+    assert page.request.put(page.base + "api/settings", data={"provider": "off", "backupKeep": 10}).ok
+    with page.expect_response("**/api/settings/reset") as response:
+        page.click('[data-act="resetgo"]')
+    assert response.value.ok
+    now = saved(page)
+    assert now["theme"] == "dark" and now["provider"] == "off" and now["backupKeep"] == 10
+
+
+def test_stale_reset_changes_nothing(pipeline_client):
+    assert pipeline_client.put("/api/settings", json={"theme": "light", "backupKeep": 12}).is_success
+    result = pipeline_client.post("/api/settings/reset", json={"theme": "light", "backupKeep": 10})
+    assert result.status_code == 409
+    now = pipeline_client.get("/api/settings").json()
+    assert now["theme"] == "light" and now["backupKeep"] == 12
 
 
 @pytest.mark.ui
