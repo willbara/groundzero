@@ -23,12 +23,13 @@ Settings, frozen with the prompt: temperature 0, seed 42, thinking off, up to 20
 `{"fact": text up to 200 characters, "state_it": line numbers}`, each line cut at 600 characters. Change any of these
 only with a new test on new stories.
 
-**Model.** The check runs on whatever model is loaded as `[chat]`. The live check was tested with Qwen3.5-4B (Q4_K_M).
-Since the switch to Nemotron 3.5 Bolt E4B, the check runs on Nemotron, which needed `--reasoning-budget 0`; every chat model now
-starts with `--reasoning off --reasoning-budget 0` (see [CONFIG.md](../CONFIG.md)); from
-2026-12-11 to 2026-12-25 it was `--reasoning off` alone, and on b13559 4 of 29 Nemotron checks then returned no JSON. Without either, Nemotron spends the 200-token cap on its reasoning, and every check returns no
-JSON (126 of 175 groups failed this way in the 2026-12-06 test). The Nemotron check has only the diagnostic below as a
-test; see "Open".
+**Model.** The check runs on the loaded `[chat]` model. The default, Nemotron 3.5 Bolt E4B, exceeded the 5% limit
+for wrong matches in both runs of the December 25 test with `group3`. The earlier Qwen3.5-4B results below used
+Q4_K_M.
+
+All chat models start with `--reasoning off --reasoning-budget 0` (see [CONFIG.md](../CONFIG.md)). From December 11
+to December 25 the server used `--reasoning off` alone. On b13559, 4 of 29 Nemotron checks then returned no JSON.
+Without either flag, reasoning could use up the 200-token limit. This caused 126 failures in 175 groups on December 6.
 
 Cost (Qwen 4B, emulated i5-8500T): +21.0% time per story, about 6 s per group.
 
@@ -67,8 +68,9 @@ development stories (251 right, 25 wrong), and 198 older practice matches (167 r
 | LFM3-1.7B | 198 practice | 77.8% | 89.2% | 10.9% | **12.3%** |
 
 It shows more right matches at the cost of a few more wrong ones. LFM3-1.7B is over the 5% mark with either question.
-A wrong match that was trimmed was judged again by the lines left, after the run. Nemotron has not been tried with the new
-question. Everything below was measured with `group2`.
+When the check trimmed a wrong match, the reader judged the remaining lines again after the run.
+
+### Earlier results with `group2`
 
 **Live check, Qwen 4B, 2026-11-27 (passed).** 123 stories, 419 articles, 179 groups, all judged blind before the check
 ran.
@@ -112,7 +114,9 @@ The first Nemotron run (`data/final-test/final-nemotron/`, no reasoning budget) 
 are not used. The 75.0% is at the mark, not clear of it, and this was one run with one reader. Its one diagnostic
 run is not a clean final test.
 
-**Nemotron final test with `group3`, 2026-12-25: narrow fail.** `scripts/fact_final.py` on 100 final stories never used for
+### Nemotron final test with `group3` on 2026-12-25
+
+Both runs exceeded the limit for wrong matches. We ran `scripts/fact_final.py` on 100 stories never used for
 tuning, prompt v14, marks as above, 257 proposed groups judged blind before the check ran (102 of them already judged
 blind for other models). One reader (Claude). The check was run twice.
 
@@ -145,9 +149,8 @@ on new stories); triage variants (nothing reached +5 points right shown at 5% wr
 
 ## Open
 
-- `group3` needs a final test on stories no earlier test has used, with the marks above fixed first.
-- Nemotron, the default model, narrowly fails the final test with `group3` (2026-12-25).
-- All results were judged by one reader. An independent judge would be a stronger test.
+- Repeat the `group3` test on stories no earlier test has used. Fix the marks above before selecting stories.
+- Have a second reader judge independently. The December 25 runs shared the same stories and one reader's verdicts.
 
 ## How to repeat the test
 

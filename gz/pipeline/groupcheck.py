@@ -9,8 +9,9 @@ ask already leaves fewer than two outlets, the second is not sent, as it could n
 
 "group3" (2026-12-23) reworded the question, because "group2" hid too many right matches, most of them of two outlets.
 Both were asked about 276 matches from 100 stories, judged beforehand: with Qwen3.5-4B, 89% of right ones are shown
-(82% before) and 3.0% of those shown are wrong (0.5% before; at most 5%). It has no final test on unused stories yet
-(docs/research/GROUP_CHECK.md). Change the prompt, schema or settings only with a new test.
+(82% before) and 3.0% of those shown are wrong (0.5% before). With Nemotron on the December 25 final set, 5.3% and
+5.2% of shown matches were wrong, above the 5% limit in both runs (docs/research/GROUP_CHECK.md).
+Change the prompt, schema or settings only with a new test.
 
 It only takes lines out (rule 12), and fails closed: a match it has not approved (the call failed, or the result
 was saved before the check existed) is not shown as a match.

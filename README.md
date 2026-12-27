@@ -292,7 +292,7 @@ invented articles anyone can run the scripts on. To reproduce a score, build you
 
 The core service is built and usable.
 
-> **Not yet reliable:** matching facts across outlets. A group can still join lines that don't make the same point. The [group check](docs/research/GROUP_CHECK.md), live since 2026-11-27, removes most such groups on the test set. Its question was reworded on 2026-12-23 to show more right matches; the new wording has not had a final test on unused stories, and has not been tried with Nemotron, the default model.
+> **Matching facts across outlets still needs work.** On December 25, the [group check](docs/research/GROUP_CHECK.md) with Nemotron, the default model, kept 91.5–92.0% of correct matches. In two runs on the same 100 stories, 5.3% and 5.2% of the matches shown were wrong. Both runs exceeded the 5% limit.
 
 Still open: validation on the CPU-only target, a profile for stronger machines, and Miniflux and FreshRSS sync.
 
