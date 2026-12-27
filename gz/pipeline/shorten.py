@@ -502,12 +502,27 @@ def in_order(text: str, src: str) -> float:
     return row[-1] / max(1, len(a))
 
 
-_NOT_UNTIL = re.compile(r"(?:n['’]t|\bnot|\bcannot)\b[^.;!?]*\buntil\b", re.I)
+# A source line can contain periods in abbreviations and decimal amounts before "until".
+_NOT_UNTIL = re.compile(r"(?:n['’]t|\bnot|\bcannot)\b[^;!?]*\buntil\b", re.I)
+_TRAILING_CONTEXT = re.compile(r", (?:after|following|which|where)\b", re.I)
 
 
 def changed_time_bound(text: str, source: str) -> bool:
-    """A lower bound is not a promise of an exact date. Keep the source wording for these lines."""
-    return bool(_NOT_UNTIL.search(source)) and not verbatim(text, source)
+    """Preserve the whole statement through the date. Only a trailing aside may be cut."""
+    if not _NOT_UNTIL.search(source):
+        return False
+
+    def wording(s: str) -> str:
+        return " ".join(s.casefold().replace("’", "'").split()).removesuffix(".")
+
+    whole, kept = wording(source), wording(text)
+    if kept == whole:
+        return False
+    if not whole.startswith(kept) or not _NOT_UNTIL.search(kept):
+        return True
+    # A bare comma can still be inside a date ("June 18, 2031") or introduce a condition.
+    tail = whole[len(kept):]
+    return not _TRAILING_CONTEXT.match(tail) or bool(_UNLESS.search(tail) or _SOURCED.search(tail))
 
 
 _UNLESS = re.compile(r"\b(?:unless|except(?: if| when)?|only if|provided that|as long as)\b", re.I)

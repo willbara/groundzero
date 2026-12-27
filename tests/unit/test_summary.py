@@ -100,6 +100,26 @@ def test_a_time_bound_survives_shortening_and_saved_card_rechecks():
     assert f["summary"]["form"] == "picked"
 
 
+def test_a_bounded_date_can_lose_a_trailing_aside_but_no_part_of_the_date():
+    kept = "Orvane will not open the new station until June 18, 2031."
+    line = L(kept[:-1] + ", after the ceremony in May.")
+    assert fails(kept, line) == ""
+    assert fails(kept.replace(", 2031", ""), line) == "time bound changed"
+    assert fails(kept, L(kept[:-1] + ", unless the permit arrives early.")) == "time bound changed"
+    other = L("The city approved the construction budget on Friday.", "b", a=2)
+    card = build(reply((1, kept), (2, other["t"])), lines(line, other), title="Orvane station")
+    assert card["sentences"][0]["text"] == kept
+    f = {"unique": [{"lines": [line]}, {"lines": [other]}], "summary": card}
+    summary.recheck(f)
+    assert f["summary"]["form"] == "written"
+
+
+def test_periods_inside_a_line_do_not_hide_a_date_change():
+    for action in ("reopen its U.S. office", "put $3.2 million into the station"):
+        line = L(f"Orvane will not {action} until June, after the ceremony in May.")
+        assert fails(f"Orvane will not {action} until May.", line) == "time bound changed"
+
+
 def test_an_added_negation_or_hedge_fails():
     line = L("The council voted to close the pool.")
     assert fails("The council did not vote to close the pool.", line) == "negation added"

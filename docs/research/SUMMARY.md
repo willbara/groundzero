@@ -32,8 +32,8 @@ least 2 outlets.
   boolean `true` in both confirmations. When the app rebuilds a summary it can reuse a valid draft, but it asks
   again for repeat verdicts saved before this validation.
 - **Saved cards.** Each page build rechecks citations against the Facts card. A line with a time bound such as
-  "will not open until June" keeps the source wording. If a saved card rewrote that bound, the page shows the
-  source lines. Older `sum1` cards remain eligible until the story is read again.
+  "will not open until June" keeps the source wording through the full date. The model can omit a trailing
+  aside. If a saved card rewrote the bound, the page shows the source lines. Older `sum1` cards remain eligible until the story is read again.
 - **Order:** a run takes 8 stories together through the group check, the drafts and the repeat checks, so the server keeps
   each call's instructions loaded.
 - Settings, frozen with the prompts: temperature 0, seed 42, thinking off, up to 450 output tokens for the draft and 120
