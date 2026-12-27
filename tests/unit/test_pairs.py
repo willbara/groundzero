@@ -91,6 +91,27 @@ def test_an_article_without_a_vector_waits(db, score):  # noqa: F811
     assert assigned(db) == {1: "s1", 2: "s2"}
 
 
+def test_the_candidate_limit_still_allows_more_members_of_the_same_story(db, score, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(pairs, "NEAR", 1)
+    for i in range(1, 10):
+        add(db, i, "a", f"Orvane board item {i}", i)
+    vecs = {i: unit(1, 0) for i in range(1, 10)}
+    vecs[8] = unit(0, 1)
+    group(db, vecs, score, article_ids=range(1, 9))
+    assert assigned(db)[8] == "s8"
+    original = pairs.Score.__call__
+    sizes = []
+
+    def counted(self, x):
+        sizes.append(len(x))
+        return original(self, x)
+
+    monkeypatch.setattr(pairs.Score, "__call__", counted)
+    group(db, vecs, score)
+    assert sizes == [pairs.PER_STORY]
+    assert assigned(db)[9] == "s1"
+
+
 def test_a_story_is_scored_by_its_three_closest_articles(db, score):  # noqa: F811
     for i in range(4):
         add(db, i + 1, "a", f"Orvane board item {i}", i)

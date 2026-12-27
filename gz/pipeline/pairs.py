@@ -64,6 +64,8 @@ class Score:
 
 
 def _dot(a: Mapping[str, float], b: Mapping[str, float]) -> float:
+    if len(b) < len(a):
+        a, b = b, a
     return sum(v * b[w] for w, v in a.items() if w in b)
 
 
@@ -87,7 +89,7 @@ class _Articles:
         seen = Counter(w for i in rows for w in self.names[i] | self.heads[i])
         top = math.log(len(rows) + 1)
         self.rare = {w: math.log((len(rows) + 1) / (n + 1)) / top for w, n in seen.items()}
-        self.crowd = self._crowding()
+        self.crowd = dict(zip(self.ids, self._crowding().tolist(), strict=True))
 
     def _crowding(self) -> np.ndarray:
         """Each article's mean similarity to its ten closest in the folder."""
@@ -106,9 +108,10 @@ class _Articles:
 
     def pair(self, a: int, b: int, cos: float) -> tuple[float, ...]:
         heads, names = self.heads[a] & self.heads[b], self.names[a] & self.names[b]
-        x, y = self.crowd[self.at_row[a]], self.crowd[self.at_row[b]]
+        x, y = self.crowd[a], self.crowd[b]
         return (cos, _dot(self.words[a], self.words[b]), _dot(self.title_words[a], self.title_words[b]),
-                sum(self.rare[w] for w in heads), sum(self.rare[w] for w in names), len(heads), min(len(names), 10),
+                sum(map(self.rare.__getitem__, heads)), sum(map(self.rare.__getitem__, names)),
+                len(heads), min(len(names), 10),
                 min(abs(self.hours[a] - self.hours[b]), 96) / 24, 2 * cos - x - y, min(x, y), max(x, y),
                 min(len(self.nums[a] & self.nums[b]), 5), float(self.rows[a]["feed_id"] == self.rows[b]["feed_id"]))
 
@@ -165,17 +168,18 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: clu
         found: dict[int, list[int]] = {}
         start, end = at - window, at + window
         eligible = 0
-        for k in story_of[near]:
-            first, last = spans[k]
-            if last < start or first > end:
-                continue
-            found.setdefault(int(k), [])
-            eligible += 1
-            if eligible == NEAR:
-                break
-        for x in near:
-            if (g := found.get(int(story_of[x]))) is not None and len(g) < PER_STORY:
-                g.append(int(x))
+        # Keep collecting each candidate's closest members after the shortlist closes.
+        for x, k in zip(near.tolist(), story_of[near].tolist(), strict=True):
+            if eligible < NEAR:
+                first, last = spans[k]
+                if last < start or first > end:
+                    continue
+                eligible += 1
+                group = found.setdefault(k, [])
+            else:
+                group = found.get(k)
+            if group is not None and len(group) < PER_STORY:
+                group.append(x)
         pairs = [(k, x) for k, g in found.items() for x in g]
         if not pairs:
             return None
