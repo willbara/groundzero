@@ -1,8 +1,10 @@
 # The story summary
 
-Status: **`sum4` (2026-12-25) replaces `sum1`. Repeats fell from about half the cards to about 3%.** It adds short model
-calls after the draft and is slightly over the strict time mark; see "Marks missed". Code: `gz/pipeline/summary.py` and
-`gz/pipeline/shorten.py`.
+**`sum4` replaced `sum1` on 2026-12-25.** Two successive versions cut repeats substantially in blind comparisons.
+The current code and default model still need a fresh blind test. The December tests also found distorted facts,
+lost details and a timing overrun. See [Marks missed](#marks-missed).
+
+The implementation is in `gz/pipeline/summary.py` and `gz/pipeline/shorten.py`.
 
 ## What it does
 
@@ -26,8 +28,12 @@ least 2 outlets.
 - **The repeat check (short calls):** the group check's question over the card's sentences, in both orders. If both answers
   put two sentences together, "is this the same news?" is asked both ways. A sentence is cut only when all four answers
   agree. The fourth fact, or an outlet's sentence of a fact not told yet, takes its place; a cut sentence never returns.
-- **Fails closed:** a failed call saves nothing and the page shows no card. Each page build rechecks the citations against
-  the Facts card. A `sum1` card already saved stays until its story is read again.
+- **Invalid replies.** A malformed draft or failed check produces no card and saves no replies. A cut requires a
+  boolean `true` in both confirmations. When the app rebuilds a summary it can reuse a valid draft, but it asks
+  again for repeat verdicts saved before this validation.
+- **Saved cards.** Each page build rechecks citations against the Facts card. A line with a time bound such as
+  "will not open until June" keeps the source wording. If a saved card rewrote that bound, the page shows the
+  source lines. Older `sum1` cards remain eligible until the story is read again.
 - **Order:** a run takes 8 stories together through the group check, the drafts and the repeat checks, so the server keeps
   each call's instructions loaded.
 - Settings, frozen with the prompts: temperature 0, seed 42, thinking off, up to 450 output tokens for the draft and 120
@@ -35,8 +41,10 @@ least 2 outlets.
 
 ## Tests (2026-12-25)
 
-Stories from the held-out pool with 3 or more articles read, none used for tuning. One reader (Claude) judged the new and
-the shipped cards mixed together, without knowing which was which.
+Each set contained 83 different held-out stories with at least three articles read. One reader (Claude) judged
+the candidate and `sum1` cards mixed together, without knowing which was which. After set 1, the wording,
+lead and citation checks were tightened on development stories. The revision was frozen before set 2. Further
+changes followed set 2, including asking the final repeat question in both orders.
 
 | | Set 1 (83 stories) | Set 2 (83 stories) | Shipped `sum1`, same stories |
 |---|---|---|---|
@@ -46,17 +54,21 @@ the shipped cards mixed together, without knowing which was which.
 | Weak or older lead | 6 | 14 | 28 of 166 |
 | No card | 0 | 2 | 0 |
 
-Fairness was judged on set 1: none of the new cards was unfair, 2 of the shipped ones were.
+The reader assessed fairness on set 1 only and judged two `sum1` cards and none of the new cards unfair.
 
-Together: 5 of 164 cards repeat a point (**3.0%**; 6.1% with borderline ones), 94% have the main development and 88% a good
-lead.
+The first version repeated a point on **1 of 83** cards, compared with 42 of 83 for `sum1`. The revised version
+repeated a point on **4 of 81** cards, compared with 46 of 83 for `sum1`. Two stories in set 2 produced no new card.
 
-The default model, Nemotron 3.5 Bolt E4B, was read on set 2 only, and not blind: 2 or 3 of 81 cards repeat, and 84% of
-cards are mostly the model's own sentences.
+Pooling the two versions gives 5 of 164 cards (3.0%), or 10 of 164 (6.1%) including borderline repeats. Across
+those cards, 94% included the main development and 88% had a good lead. These figures describe the two trials.
 
-**Time**, emulated i5-8500T, 7 stories of 4 articles, in the order the app runs: the whole story takes 214 s before and
-after. The group check fell from 16.6 to 14.1 s, and the summary rose from 19.6 to 21.7 s. The server's peak memory did not
-change (5.0 GB). One story read on demand gets no saving from the shared order: about +15%, against +10% for `sum1`.
+The default model, Nemotron 3.5 Bolt E4B, had a separate, unblinded reading on set 2 only. Two or three of 81
+cards repeated a point. On 84% of cards, the model wrote most of the sentences.
+
+**Timing.** On an emulated i5-8500T, the app processed seven stories of four articles each in its usual order.
+Both versions took 214 s per story. The group check fell from 16.6 to 14.1 s, and the summary rose from 19.6 to 21.7 s. The server's peak memory did not
+change (5.0 GB). For a single story read on demand, the summary step rose from 20.7 to 31.9 s. That added about
+15% to the time for reading and group checking alone, compared with about 10% for `sum1`.
 
 ### First live cards, and three checks added after them (2026-12-25)
 
@@ -94,7 +106,8 @@ Code now checks for the wrong facts and the old lines; the prompts are unchanged
 
 ## Before another test
 
-- Freeze the prompts, schema, settings and scoring before any test stories exist. Use unused stories and two blind judges
+- Freeze the code, prompts, schema, model, settings and scoring before selecting stories. Report changes as separate
+  trials and count stories with no card separately. Use unused stories and two blind judges
   who did not tune the prompt. Require at least 100 judged cards; with fewer, the result is inconclusive.
 - Give the +10% time limit with the articles per story and the call order it was measured in: both move it.
 
