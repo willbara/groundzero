@@ -48,6 +48,19 @@ def test_joins_within_a_folder_and_window_and_never_moves_an_article(db, score):
     assert assigned(db) == {1: "s1", 2: "s1", 3: "s3", 4: "s4", 5: "s5", 6: "s1"}
 
 
+def test_articles_outside_the_window_do_not_crowd_out_a_recent_match(db, score):  # noqa: F811
+    for i in range(1, pairs.NEAR + 1):
+        add(db, i, "a", "Orvane city transit update", 0)
+    first, second = pairs.NEAR + 1, pairs.NEAR + 2
+    add(db, first, "a", "Orvane city transit announcement", 82)
+    add(db, second, "b", "Orvane city transit vote", 83)
+    vecs = {i: unit(1, 0) for i in range(1, second + 1)}
+    vecs[first] = unit(1, .2)  # a good match, but every old article is closer
+    group(db, vecs, score)
+    stories = assigned(db)
+    assert stories[1] != stories[first] == stories[second]
+
+
 def test_an_article_without_a_vector_waits(db, score):  # noqa: F811
     add(db, 1, "a", "Orvane reinstates Quint", 0)
     add(db, 2, "b", "Quint returns to Orvane", 1)

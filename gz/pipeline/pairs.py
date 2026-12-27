@@ -158,8 +158,19 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: clu
         cos = arts.vecs @ arts.vecs[arts.at_row[aid]]
         near = np.nonzero((story_of >= 0) & (arts.folder == folder))[0]
         near = near[np.argsort(-cos[near], kind="stable")]
-        found: dict[int, list[int]] = {int(k): [] for k in story_of[near[:NEAR]]
-                                       if spans[k][1] >= at - window and spans[k][0] <= at + window}
+        # Count only articles of eligible stories toward NEAR. A busy story outside the
+        # window can otherwise consume every place before we consider a recent match.
+        found: dict[int, list[int]] = {}
+        start, end = at - window, at + window
+        eligible = 0
+        for k in story_of[near]:
+            first, last = spans[k]
+            if last < start or first > end:
+                continue
+            found.setdefault(int(k), [])
+            eligible += 1
+            if eligible == NEAR:
+                break
         for x in near:
             if (g := found.get(int(story_of[x]))) is not None and len(g) < PER_STORY:
                 g.append(int(x))
