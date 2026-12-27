@@ -70,8 +70,8 @@ def test_a_story_is_scored_by_its_three_closest_articles(db, score):  # noqa: F8
 
 
 @pytest.mark.parametrize("title", [
-    "Open Thread", "Latest news bulletin | December 25th, 2026 – Midday", "Oracle earnings, chip sales and G20 | Morning Bid",
-    "Mara Quint returns, Trump halts Iowa blast, Ukraine hits Russian ship"])
+    "Open Thread", "Latest news bulletin | April 18th, 2031 – Evening", "Orvane earnings, bike sales and freight | Morning Bid",
+    "Mara Quint returns, Alder closes old bridge, Orvane launches new ferry"])
 def test_digests_and_repeated_posts_join_nothing(db, score, title):  # noqa: F811
     assert pairs.stands_alone(title)
     for i in (1, 2, 3):
@@ -83,8 +83,8 @@ def test_digests_and_repeated_posts_join_nothing(db, score, title):  # noqa: F81
 
 @pytest.mark.parametrize("title", [
     "No evidence Quint, Orvane committed a crime but investigation continues, Attorney General says",
-    "Cyber-attacks affect NIB travel, NSW police website, Tafe and Legal Aid as hacking crisis continues",
-    "Nvidia stock loses half its value in just over two months | Morning Bid"])
+    "Outages affect Westbay trains, Larch County ticket offices, ferries and taxis as repairs continue",
+    "Orvane shares recover half their losses in two weeks | Morning Bid"])
 def test_one_story_with_commas_is_not_a_digest(title):
     assert not pairs.stands_alone(title)
 
