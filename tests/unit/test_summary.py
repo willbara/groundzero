@@ -503,6 +503,15 @@ def test_the_same_lines_reuse_the_saved_reply():
     assert again == first and len(m.calls) == 2  # the draft and one question of the repeat check
 
 
+def test_an_old_cache_reuses_the_draft_but_checks_the_verdict_again():
+    first, new = asyncio.run(summary.make(Model(TWO), built(), ARTS, "Dam breaks", {"a": "A", "b": "B", "c": "C"},
+                                          asyncio.Semaphore(1), "m"))
+    legacy = {"draft": new[2]["draft"], "asked": new[2]["checked"]}
+    model = Model(fail=False)
+    assert make(model, saved={new[0]: {"data": legacy}}.get) == first
+    assert [messages[0]["content"] for messages, _ in model.calls] == [groupcheck.PROMPT]
+
+
 def test_the_model_gets_the_cards_lines_and_nothing_else():
     m = Model(TWO)
     s = make(m)
