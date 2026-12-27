@@ -46,6 +46,35 @@ def test_live_refresh_moves_an_already_loaded_article_into_its_story(pipeline_se
 
 
 @pytest.mark.ui
+def test_group_inspector_distinguishes_pair_similarity_and_older_joins(pipeline_server):
+    with sync_api.sync_playwright() as p:
+        browser, page, errors = open_page(p, pipeline_server)
+        rows = page.evaluate("""async () => {
+          const { FD, S, st } = await import("/js/state.js");
+          const { factsPanel } = await import("/js/render/digest.js");
+          S.developerTools = true;
+          st.grpWhy = "mixeds0";
+          st.grouping.set("mixed", { folder: "news", refused: [], articles: [
+            { article_id: 1, sim: 0.65, rule: { method: "pairs", join_score: 0.5, window_h: 72 } },
+            { article_id: 2, sim: 0.95, rule: { method: "similarity", join_score: 0.91, window_h: 48, sanity: false } },
+            { article_id: 3, sim: 0.83, rule: null },
+          ] });
+          const outlets = Object.keys(FD).slice(0, 3);
+          const lines = outlets.map((o, i) => ({ o, a: i + 1, t: "The fair opened." }));
+          const facts = { sourced: true, shared: [{ o: outlets, lines }], unique: [], claims: [], dropped: [] };
+          const el = document.createElement("div");
+          el.innerHTML = factsPanel({ id: "mixed", facts });
+          return [...el.querySelectorAll(".gw-line")].map(row => row.textContent);
+        }""")
+        assert len(rows) == 3
+        assert "Grouping model · minimum 0.500" in rows[0] and "72 h window" in rows[0]
+        assert "Similarity · minimum 0.910" in rows[1] and "48 h window" in rows[1]
+        assert "Rule not recorded" in rows[2] and "minimum" not in rows[2]
+        assert not errors, errors
+        browser.close()
+
+
+@pytest.mark.ui
 def test_each_stage_tile_says_where_its_number_is_from_and_lists_what_it_counts(pipeline_server):
     with sync_api.sync_playwright() as p:
         browser, page, errors = open_page(p, pipeline_server)
