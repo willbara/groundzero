@@ -1,11 +1,32 @@
 # Grouping research
 
-Status: **parked** (2026-12-03; on 2026-12-14 another attempt at split stories and two at standalone pages missed their marks). Code: `gz/pipeline/cluster.py`. Open items are listed at the end of the status notes.
-Earlier runs and full tables are in git history (`git log -- docs/research/GROUPING.md`).
+## How stories are grouped
 
-## Where it stands
+Both methods keep stories within a folder and use the configured time window. Articles already assigned to a
+story keep their assignment during a run.
 
-Added-feed precision is 0.906, against a mark of 0.950. Every attempt to raise it has missed its mark:
+- **Main embedding model** (`gz/pipeline/cluster.py`). This is the default. The similarity threshold and the
+  optional name and time check govern joins.
+- **Optional grouping model** (`gz/pipeline/pairs.py`). With [grouping configured](../CONFIG.md), the app
+  selects up to 40 nearest articles from eligible stories. It compares up to six articles per story and averages
+  the three best pair scores, or all scores if fewer are available. The model supplies its own cutoff. If loading
+  the model or obtaining its embeddings fails, the run logs a warning and falls back to the main model.
+
+With developer tools on, **Why is this grouped?** shows the method, score and cutoff recorded for each join.
+The optional model's score and cutoff are both displayed on a 0–1 scale. Compare a score only with the cutoff
+for that join. Older records lack this information, so the page leaves their rule unknown.
+
+Filtering by time before the 40-article limit fixed a case where expired stories hid an eligible match.
+Replaying the same 1,459 labelled articles on either side of this change gave identical precision and recall
+on each of the three sets below. The sets have been used during development. A fresh evaluation needs new
+articles and a cutoff fixed before looking at the results.
+
+## Earlier experiments with the main embedding model
+
+The following results cover the work through 2026-12-14. Earlier runs and full tables are in Git history
+(`git log -- docs/research/GROUPING.md`).
+
+Added-feed precision was 0.906 against a target of 0.950. The following attempts missed their marks.
 
 | Attempt | Date | Result |
 |---|---|---|

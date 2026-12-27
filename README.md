@@ -163,7 +163,9 @@ The chat model can run on any server that works like OpenAI's API: an online pro
 
 Next to each file the page shows how it has performed **on your own runs**, not a benchmark: for chat models the share of facts whose quote was found in the article, the middle time per article, facts kept, tokens written per second and the server's peak memory; for embedding models articles per second and peak memory. The numbers come from the newest calls of each file and the setup it last ran in (CPU or GPU, reasoning, context size), so a file shows dashes until it has done a run. Memory is read from the server process when a run ends, so it appears for servers on this computer.
 
-Switching the embedding model makes the next run embed the articles in the window again, and grouping was tuned on the default one, so another model can group worse until the similarity setting is tuned for it. A model that needs its own pooling or prefixes gets an entry in `[embed_models]` in `config/models.toml` ([docs/CONFIG.md](docs/CONFIG.md)).
+Switching the main embedding model makes the next run embed articles in the window again. The similarity threshold was tuned for the default model. A replacement may need a different threshold, pooling method or prefix. See [model configuration](docs/CONFIG.md).
+
+The optional `[grouping]` model uses its own cutoff for story joins. When configured to start automatically, it runs a second server while it embeds articles. Fact matching still uses the main embedding model. [Grouping research](docs/research/GROUPING.md) explains when the similarity setting applies.
 
 <details>
 <summary><strong>Build llama.cpp and the embed model</strong></summary>
@@ -282,7 +284,7 @@ invented articles anyone can run the scripts on. To reproduce a score, build you
 | [docs/research/GROUP_CHECK.md](docs/research/GROUP_CHECK.md) | The group check and how it was tested |
 | [docs/research/TRIAL.md](docs/research/TRIAL.md) | The live extraction trial |
 | [docs/research/SUMMARY.md](docs/research/SUMMARY.md) | The story summary: how it works, its tests and the marks it misses |
-| [docs/research/GROUPING.md](docs/research/GROUPING.md) | Story-grouping research: parked |
+| [docs/research/GROUPING.md](docs/research/GROUPING.md) | Story grouping methods and earlier experiments |
 | [docs/research/MODEL_BENCHMARKS.md](docs/research/MODEL_BENCHMARKS.md) | Model measurements |
 | [tests/golden/README.md](tests/golden/README.md) | Golden test data, the invented sample set, and how to rebuild the real-article scores locally |
 
