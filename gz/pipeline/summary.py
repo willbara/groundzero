@@ -436,7 +436,9 @@ def repeat_check(chat, sem: asyncio.Semaphore, asked: dict[str, dict]) -> Repeat
                                       schema=NEWS_SCHEMA, max_tokens=NEWS_TOKENS, temperature=TEMPERATURE, seed=SEED,
                                       no_think=True)
             data = res.data if isinstance(res.data, dict) else {}
-            if not isinstance(data.get("same"), bool) or not all(isinstance(data.get(k), str) for k in ("first", "second")):
+            if (not isinstance(data.get("same"), bool)
+                    or not all(isinstance(data.get(k), str) for k in ("first", "second"))
+                    or (data["same"] and not (data["first"].strip() and data["second"].strip()))):
                 raise ValueError("invalid repeat verdict")
             asked[q] = {"same": data["same"]}
         return asked[q]["same"]

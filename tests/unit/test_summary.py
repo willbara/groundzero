@@ -560,10 +560,24 @@ async def test_malformed_replies_are_never_cached_or_used_to_drop_a_sentence():
 
     both = {"fact": "dam broke", "state_it": [1, 2]}
     for draft, group, verdict in (({}, both, {}), (TWO, {}, {}), (TWO, both, {}),
-                                  (TWO, both, {"first": "a", "second": "b", "same": "false"})):
+                                  (TWO, both, {"first": "a", "second": "b", "same": "false"}),
+                                  (TWO, both, {"first": "a", "second": " ", "same": True}),
+                                  (TWO, {**both, "fact": ""}, {"first": "a", "second": "b", "same": True})):
         chat = BadReply({summary.PROMPT: draft, groupcheck.PROMPT: group, summary.NEWS_PROMPT: verdict})
         s, save = await summary.make(chat, built(), ARTS, "Dam breaks", {}, asyncio.Semaphore(1))
         assert s["lines"] == [] and s["error"] and save is None
+
+
+async def test_a_clear_no_match_still_keeps_both_sentences():
+    class NoMatch:
+        async def chat(self, messages, **kw):
+            assert messages[0]["content"] == groupcheck.PROMPT
+            return SimpleNamespace(data={"fact": "", "state_it": []})
+
+    asked = {}
+    check = summary.repeat_check(NoMatch(), asyncio.Semaphore(1), asked)
+    assert await check(["The dam broke.", "A new bridge opened."]) is None
+    assert list(asked.values()) == [{"listed": []}]
 
 
 def test_a_failed_call_is_no_card():

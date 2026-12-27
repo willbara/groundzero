@@ -84,7 +84,8 @@ async def ask(chat, lines: Sequence[dict], order: list[int], sem: asyncio.Semaph
     data = res.data if isinstance(res.data, dict) else {}
     nums = data.get("state_it")
     if (not isinstance(data.get("fact"), str) or not isinstance(nums, list)
-            or any(type(n) is not int or not 1 <= n <= len(order) for n in nums)):
+            or any(type(n) is not int or not 1 <= n <= len(order) for n in nums)
+            or (len(set(nums)) >= 2 and not data["fact"].strip())):
         raise ValueError("invalid group verdict")
     return {"fact": data["fact"], "listed": sorted({order[n - 1] for n in nums})}
 
