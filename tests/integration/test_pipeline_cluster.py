@@ -64,12 +64,17 @@ def test_cluster_pipeline_and_cached_embeddings(pipe):
 
 def test_a_grouping_model_that_cannot_start_leaves_grouping_to_the_main_one(pipe, cfg, tmp_path):
     client, _, db = pipe
+    assert client.get("/api/state").json()["groupingModel"] is False
     cfg.grouping.dir = str(tmp_path / "no-such-model")
+    assert client.get("/api/state").json()["groupingModel"] is True
     r = run(client)
     lines = [ln["html"] for ln in r["log"]]
     assert r["status"] == "warn" and any("Grouping model unavailable" in ln for ln in lines), lines
     assert r["stats"]["joined"] > 0 and any(ln.startswith("cluster ") and "threshold" in ln for ln in lines)
     assert db.conn.execute("SELECT COUNT(*) FROM articles WHERE waiting=1").fetchone()[0] == 0
+    sid = db.conn.execute("SELECT story_id FROM story_articles WHERE sim IS NOT NULL LIMIT 1").fetchone()[0]
+    rule = client.get(f"/api/stories/{sid}/grouping").json()["rule"]
+    assert rule["method"] == "similarity" and rule["join_score"] == .5
 
 
 def test_embed_server_down_leaves_headlines_waiting_and_still_tallies(pipe):

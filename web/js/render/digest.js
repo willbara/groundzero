@@ -255,28 +255,32 @@ const whyPanel = (s, r) => {
   const g = st.grouping.get(s.id);
   if (!g || g === "loading") return `<div class="grp-why"><p class="gw-foot">Looking up the joins…</p></div>`;
   if (g.error) return `<div class="grp-why"><p class="gw-foot" role="alert">The joins could not be read. ${esc(g.error)}</p></div>`;
-  const bar = g.rule.join_score;
   const by = new Map(g.articles.map(a => [a.article_id, a]));
-  const pill = a => !a ? `<span class="gw-pill gw-none">not in this story now</span>`
-    : a.first ? `<span class="gw-pill gw-first">starts the story</span>`
-    : `<span class="gw-pill ${a.sim >= bar ? "gw-above" : "gw-below"}"><b>${a.sim.toFixed(3)}</b>${a.sim >= bar ? "above" : "below"} ${bar}</span>`;
+  const pill = a => {
+    if (!a) return `<span class="gw-pill gw-none">not in this story now</span>`;
+    if (a.first) return `<span class="gw-pill gw-first">starts the story</span>`;
+    const method = a.rule?.method === "pairs" ? "Grouping model" : "Similarity";
+    const label = a.rule ? `${method} · minimum ${a.rule.join_score.toFixed(3)}` : "Rule not recorded";
+    return `<span class="gw-pill ${a.rule ? "gw-above" : "gw-none"}"><b>${a.sim.toFixed(3)}</b>${label}</span>`;
+  };
   const rows = r.lines.map(l => {
-    const a = by.get(l.a);
-    return `<li class="gw-line"><div class="gw-head"><span class="gw-outlet">${fav(l.o, "sm")}${esc(FD[l.o]?.name || l.o)}</span>${pill(a)}</div><p class="gw-text">${esc(sourceExcerpt(l.t))}</p></li>`;
+    const a = by.get(l.a), rule = a?.rule;
+    let detail = "";
+    if (rule) {
+      const checks = rule.method === "pairs" ? "Pair scores from nearby articles"
+        : rule.sanity ? `Shared name within ${rule.max_gap_h} h · headline name required below ${rule.sure_score}`
+        : "Name and time check off";
+      detail = `<p class="gw-foot">${esc(checks)} · ${esc(rule.window_h)} h window</p>`;
+    }
+    return `<li class="gw-line"><div class="gw-head"><span class="gw-outlet">${fav(l.o, "sm")}${esc(FD[l.o]?.name || l.o)}</span>${pill(a)}</div>${detail}<p class="gw-text">${esc(sourceExcerpt(l.t))}</p></li>`;
   }).join("");
   const folder = FM[g.folder] ? FM[g.folder].name : g.folder;
-  const rule = [
-    ["Folder", `${folder} only`],
-    ["Join score", `${bar} or more`],
-    ["Name and time", g.rule.sanity ? `Share a name with the story and fall within ${g.rule.max_gap_h} h` : "Off"],
-    ...(g.rule.sanity ? [["Headline name", `Needed below ${g.rule.sure_score}`]] : []),
-  ].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
   const refused = g.refused.length ? `${g.refused.length} refused join${g.refused.length > 1 ? "s" : ""} recorded` : "No refused joins recorded";
   return `<div class="grp-why">
     <p class="gw-title">${I("info")}How these lines were grouped</p>
-    <dl class="gw-rule">${rule}</dl>
+    <dl class="gw-rule"><dt>Folder</dt><dd>${esc(folder)}</dd></dl>
     <ul class="gw-lines" aria-label="Lines in this group">${rows}</ul>
-    <p class="gw-foot">${refused}. The score measures similarity in topic and wording, not whether a claim is true.</p>
+    <p class="gw-foot">${refused}. Scores from different methods use different scales.</p>
   </div>`;
 };
 

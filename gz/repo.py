@@ -204,7 +204,7 @@ def refile_story(c: sqlite3.Connection, story_id: str) -> list[str]:
         c.execute("INSERT INTO stories(id,folder_id,created_at,last_at,seq) VALUES(?,?,?,?,?)",
                   (new, folder, moved[0]["published_at"], moved[-1]["published_at"], next_story_seq(c)))
         for r in moved:
-            c.execute("UPDATE story_articles SET story_id=?, sim=NULL WHERE article_id=?", (new, r["id"]))
+            c.execute("UPDATE story_articles SET story_id=?, sim=NULL, join_rule=NULL WHERE article_id=?", (new, r["id"]))
         c.execute("INSERT INTO read_state(story_id,read_at) SELECT ?, read_at FROM read_state WHERE story_id=?",
                   (new, story_id))
         log_story_event(c, story_id, "split", {"into": new, "folder": folder, "articles": len(moved)})
@@ -515,9 +515,10 @@ def create_story(c: sqlite3.Connection, story_id: str, folder: str, at: datetime
               (story_id, folder, topic, to_iso(at), to_iso(at), next_story_seq(c) if seq is None else seq))
 
 
-def add_to_story(c: sqlite3.Connection, story_id: str, article_id: int, at: datetime, sim: float | None = None) -> None:
-    c.execute("INSERT INTO story_articles(story_id,article_id,sim,joined_at) VALUES(?,?,?,?)",
-              (story_id, article_id, sim, to_iso(at)))
+def add_to_story(c: sqlite3.Connection, story_id: str, article_id: int, at: datetime, sim: float | None = None,
+                 *, rule: dict | None = None) -> None:
+    c.execute("INSERT INTO story_articles(story_id,article_id,sim,joined_at,join_rule) VALUES(?,?,?,?,?)",
+              (story_id, article_id, sim, to_iso(at), J(rule) if rule else None))
     c.execute("UPDATE stories SET last_at=MAX(last_at, ?) WHERE id=?", (to_iso(at), story_id))
 
 

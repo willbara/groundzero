@@ -272,6 +272,7 @@ def _full_state(c: sqlite3.Connection, cfg: Config, asof: datetime | None, defer
                    "seenIso": to_iso(e.seen_at)} for e in pending],
         "derived": {"asof": to_iso(asof), "stories": derived, "totals": totals},
         "settings": settings,
+        "groupingModel": bool(cfg.grouping.dir),
         "bookmarks": [mark(r) for r in bookmarks],
         "read": repo.read_ids(c, [s["id"] for s in stories]),
         "paywallHint": json.loads(repo.meta_get(c, "paywall_hint") or "[]"),

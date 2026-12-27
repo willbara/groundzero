@@ -10,9 +10,7 @@ import sqlite3
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 
-from . import settings as user_settings
 from .pipeline import groupcheck
-from .pipeline.cluster import Params
 from .time import to_iso
 
 REASONS = {
@@ -68,23 +66,25 @@ def health(c: sqlite3.Connection, now: datetime) -> dict:
 
 
 def grouping(c: sqlite3.Connection, story_id: str) -> dict:
-    """The rule a story's articles joined by (the saved settings, as the pipeline reads them), and each article's join
-    score. Raises LookupError for no such story."""
+    """Each article's original rule and score. Older joins have no recorded rule."""
     story = c.execute("SELECT id, folder_id FROM stories WHERE id=?", (story_id,)).fetchone()
     if story is None:
         raise LookupError(story_id)
-    params = Params.from_settings(user_settings.load(c))
     articles = [dict(r) for r in c.execute(
-        "SELECT sa.article_id, sa.sim, sa.joined_at, a.title, a.published_at, f.name AS outlet "
+        "SELECT sa.article_id, sa.sim, sa.join_rule, sa.joined_at, a.title, a.published_at, f.name AS outlet "
         "FROM story_articles sa JOIN articles a ON a.id = sa.article_id JOIN feeds f ON f.id = a.feed_id "
         "WHERE sa.story_id=? ORDER BY a.published_at, sa.article_id", (story_id,))]
+    for a in articles:
+        raw = a.pop("join_rule")
+        a["rule"] = json.loads(raw) if raw else None
+        a["first"] = a["sim"] is None
+    rules = [a["rule"] for a in articles if not a["first"]]
     refused = [{"at": r["at"], "detail": json.loads(r["detail"])} for r in c.execute(
         "SELECT at, detail FROM story_events WHERE story_id=? AND kind='refused_join' ORDER BY at", (story_id,))]
     return {
         "story": story_id,
         "folder": story["folder_id"],
-        "rule": {"folder": story["folder_id"], "join_score": params.sim, "sure_score": params.sure_sim,
-                 "max_gap_h": params.max_gap_h, "sanity": params.sanity},
-        "articles": [{**a, "first": a["sim"] is None} for a in articles],
+        "rule": rules[0] if rules and all(r == rules[0] for r in rules) else None,
+        "articles": articles,
         "refused": refused,
     }

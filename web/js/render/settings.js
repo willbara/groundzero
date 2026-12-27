@@ -235,8 +235,8 @@ const storiesSec = () => sec("stories", "Stories",
   + field("Digest order", `<select data-set="digestSort" aria-label="Digest order">${SORTS.map(([id, label]) => `<option value="${id}"${S.digestSort === id ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`)
   + field("Story stale after", segSet("storyStaleAfter", [[24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]]), "Stale stories fade in Overview.")
   + advHead
-  + adv(field("Similarity threshold", range("sim", 0.85, 0.99, 0.002, "Similarity threshold"), "Higher groups fewer articles together."))
-  + adv(field("Name and time check", toggle("sanity", "Name and time check"), "Needs a shared name and 36 hours or less between articles."))
+  + adv(field("Similarity threshold", range("sim", 0.85, 0.99, 0.002, "Similarity threshold"), D.groupingModel ? "Only used if the grouping model is unavailable." : "Higher groups fewer articles together."))
+  + adv(field("Name and time check", toggle("sanity", "Name and time check"), D.groupingModel ? "Only used if the grouping model is unavailable." : "Needs a shared name and 36 hours or less between articles."))
   + adv(drill("grouping", "Grouping reports", "Groups flagged as wrong.")));
 const chips = (list, act, label) => list.map(w => `<span class="chip plain">${esc(w)}<small title="Listed stories that match now">${storiesWith(w)}</small><button data-act="${act}" data-w="${esc(w)}" aria-label="${label} ${esc(w)}">${I("x")}</button></span>`).join("");
 const storiesWith = w => { const k = multi().filter(s => wordIn(w, s)).length; return k ? ` · ${k}` : ""; };

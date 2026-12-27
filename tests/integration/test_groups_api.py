@@ -32,6 +32,6 @@ def test_report_health_and_grouping_through_the_api(seeded_db, tmp_path):
         assert health["groups_reported"] == 0  # the reported pair is not one of the groups on the pages
 
         grouping = client.get(f"/api/stories/{sid}/grouping").json()
-        assert grouping["story"] == sid and grouping["rule"]["join_score"] == 0.922  # the default setting
+        assert grouping["story"] == sid and grouping["rule"] is None  # no recorded rule in the fixture
         assert grouping["articles"] and grouping["articles"][0]["first"] is True  # the first article starts the story
         assert grouping["refused"] == []

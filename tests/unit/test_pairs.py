@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 from test_cluster import T0, add, assigned, db, unit  # noqa: F401 - db is a fixture
 
+from gz import groups, repo
 from gz.config import GroupingCfg
 from gz.llm import grouping
 from gz.llm.client import LLMError
@@ -59,6 +60,25 @@ def test_articles_outside_the_window_do_not_crowd_out_a_recent_match(db, score):
     group(db, vecs, score)
     stories = assigned(db)
     assert stories[1] != stories[first] == stories[second]
+
+
+def test_inspector_keeps_the_original_rule_across_fallback_and_settings_changes(db, score):  # noqa: F811
+    vecs = {i: unit(1) for i in range(1, 5)}
+    for i in (1, 2):
+        add(db, i, "a", "Orvane opens new station", i)
+    group(db, vecs, score)
+    assert groups.grouping(db.conn, "s1")["rule"] == {"method": "pairs", "join_score": .5, "window_h": 72}
+    add(db, 3, "b", "Orvane opens new station", 3)
+    with db.tx() as c:
+        cluster.cluster_new(c, vecs, cluster.Params(sim=.9, sanity=False))
+        repo.settings_put(c, {"sim": .99, "sanity": True})
+    record = groups.grouping(db.conn, "s1")
+    assert record["rule"] is None
+    first, pair, fallback = record["articles"]
+    assert first["first"] and pair["rule"]["method"] == "pairs"
+    assert fallback["rule"]["join_score"] == .9 and not fallback["rule"]["sanity"]
+    db.conn.execute("UPDATE story_articles SET join_rule=NULL WHERE article_id=2")
+    assert groups.grouping(db.conn, "s1")["articles"][1]["rule"] is None
 
 
 def test_an_article_without_a_vector_waits(db, score):  # noqa: F811

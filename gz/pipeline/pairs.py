@@ -127,6 +127,8 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: clu
     if not todo:
         return res
     window = timedelta(hours=p.window_h)
+    # Both the stored score and the displayed threshold use the same scale.
+    rule = {"method": "pairs", "join_score": 1 / (1 + math.exp(-score.bar)), "window_h": p.window_h}
     since = to_iso(parse_iso(todo[0]["published_at"]) - window)
     rows = c.execute(f"SELECT s.id sid, {cols} FROM stories s CROSS JOIN story_articles sa ON sa.story_id=s.id "
                      "CROSS JOIN articles a ON a.id=sa.article_id CROSS JOIN feeds f ON f.id=a.feed_id "
@@ -189,7 +191,7 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: clu
         best = None if alone else best_story(aid, r["folder_id"], at)
         if best and best[1] >= score.bar:
             sid, sim = ids[best[0]], 1 / (1 + math.exp(-best[1]))   # kept as a share from 0 to 1
-            repo.add_to_story(c, sid, aid, at, sim=round(sim, 4))
+            repo.add_to_story(c, sid, aid, at, sim=round(sim, 4), rule=rule)
             res.joined.append((aid, sid, sim))
         else:
             sid = f"s{aid}"

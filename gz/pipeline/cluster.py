@@ -293,7 +293,9 @@ def cluster_new(c: sqlite3.Connection, vectors: Mapping[int, np.ndarray], p: Par
                 repo.log_story_event(c, best.id, "refused_join", res.refused[-1])
                 join = False
         if join:
-            repo.add_to_story(c, best.id, aid, at, sim=round(best_sim, 4))
+            rule = {"method": "similarity", "join_score": p.sim, "window_h": p.window_h, "sanity": p.sanity,
+                    "sure_score": p.sure_sim, "max_gap_h": p.max_gap_h}
+            repo.add_to_story(c, best.id, aid, at, sim=round(best_sim, 4), rule=rule)
             best.add(v, at, ents, doc, head=title_ents)
             res.joined.append((aid, best.id, best_sim))
         else:
